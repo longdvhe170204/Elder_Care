@@ -219,6 +219,12 @@ public class SettlementService {
     @Transactional
     public Statement confirm(Target target, long residentId) {
         posting.lock(residentId);
+        // Góp ý demo BF-10: Kế toán đã quyết toán thì thông báo bảng kỳ cuối gửi Kế toán đã xử lý
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                "M11.BALANCE",
+                String.valueOf(residentId),
+                java.util.Set.of("COST_FINAL_STATEMENT_FOR_ACCOUNTANT"),
+                time.now()));
         Evaluation ev = evaluate(residentId);
         Basis basis = basis(ev, residentId);
         List<Unmet> unmet = SettlementRules.confirmationUnmet(basis, ev.result(), ev.exceptionApproved());

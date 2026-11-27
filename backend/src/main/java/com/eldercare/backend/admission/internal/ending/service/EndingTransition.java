@@ -192,6 +192,12 @@ public class EndingTransition {
                 .after(Map.of("status", "COMPLETED", "actualEndedAt", effectiveAt.toString()))
                 .details(Map.of("historyId", result.historyId()))
                 .build());
+        // Góp ý demo BF-10: hồ sơ hoàn tất thì nhắc đồ chưa trả, quá ngày dự kiến đã xử lý
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                ResidencyEndingService.ENTITY_TYPE,
+                String.valueOf(endingId),
+                java.util.Set.of("BELONGING_UNRETURNED_AT_ENDING", "M02_ENDING_OVERDUE_MARKED"),
+                time.now()));
         events.publishEvent(new ResidencyEndingCompleted(
                 endingId, residentId, endDate, time.now(), familyNotice.text(ending, endDate)));
     }

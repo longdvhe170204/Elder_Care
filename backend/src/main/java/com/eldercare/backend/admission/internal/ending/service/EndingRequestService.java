@@ -317,6 +317,12 @@ public class EndingRequestService {
 
     SimpleRecord<EndingRequestContent> change(
             SimpleRecord<EndingRequestContent> record, String status, EndingRequestContent content) {
+        // Góp ý demo BF-10: yêu cầu hết chờ thì thông báo "gửi yêu cầu" của Hành chính đã xử lý
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                EndingRequestContent.KIND.code(),
+                String.valueOf(record.id()),
+                java.util.Set.of("M02_ENDING_REQUEST_SUBMITTED"),
+                time.now()));
         return records.change(
                         EndingRequestContent.KIND,
                         record.id(),
