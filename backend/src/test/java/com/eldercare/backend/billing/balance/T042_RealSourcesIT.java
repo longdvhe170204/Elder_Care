@@ -165,10 +165,8 @@ class T042_RealSourcesIT extends MySqlIntegrationTestBase {
         user.set(manager.user());
         items.approve(new CostItemSelection(List.of(item), null), null);
         user.set(office.user());
+        // Góp ý demo BF-10: Hành chính gửi chốt là chốt luôn
         statements.submit(statement);
-        user.set(manager.user());
-        statements.finalizeStatement(
-                statement, "\"" + statements.read(statement).version() + "\"");
 
         assertThat(costs.finalizedStatement(statement)).isPresent();
         assertThat(costs.unfinalizedTotal(resident)).isZero();
