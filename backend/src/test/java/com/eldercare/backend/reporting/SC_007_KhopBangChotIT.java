@@ -150,10 +150,8 @@ class SC_007_KhopBangChotIT extends MySqlIntegrationTestBase {
         current.set(manager.user());
         for (long id : ids) items.approve(selection(id), null);
         current.set(office.user());
+        // Q-461 (2026-11-27): Hành chính gửi chốt là bảng chốt luôn
         statements.submit(statement);
-        current.set(manager.user());
-        statements.finalizeStatement(
-                statement, "\"" + statements.read(statement).version() + "\"");
     }
 
     private static CostItemSelection selection(long... ids) {
