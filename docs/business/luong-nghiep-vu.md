@@ -339,6 +339,8 @@ Khởi phát: người đại diện đề nghị thay đổi, Bác sĩ đánh g
 
 - Người "Chốt" là **Quản lý viện** (Q-131, chú thích ¹⁷ của Phụ lục 27).
 - Chỉ **Kế toán** tải file cho kế toán (Q-212); Hành chính kiểm tra và gửi chốt.
+- Hành chính không chốt bảng nào, kể cả bảng kỳ cuối (Q-462). Người kiểm tra không tự duyệt khoản mình kiểm tra.
+- Hệ thống nhắc hằng ngày: Hành chính khi kỳ đã qua mà thiếu bảng thường; Hành chính (bảng còn mở) hoặc Quản lý viện (bảng chờ chốt) khi tới hạn chốt. Bảng chốt xong thì người thân có quyền xem chi phí được báo kỳ, tổng tiền và việc số dư đã bị trừ.
 - Khoản mua hộ có số tiền thực tế vượt số người đại diện đã đồng ý: vượt không quá [10%] (CFG-M11-06), hoặc số thực tế không quá CFG-M11-02, thì ghi được đã mua, Quản lý viện duyệt kèm lý do, người đại diện được báo; vượt hơn thì Hành chính xin đồng ý bổ sung, phải có đồng ý của người đại diện hoặc Quản lý viện duyệt trước khi ghi đã mua, trừ thuốc, vật tư y tế mua gấp.
 
 ---
