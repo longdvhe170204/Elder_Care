@@ -236,7 +236,14 @@ class HandoverIT extends MySqlIntegrationTestBase {
         // Chủ dự án 2026-11-28: bấm lập bàn giao được bất cứ lúc nào trong ca, không chờ mốc CFG-M09-04
         clock.setTo(starts.plusSeconds(3600));
         assertThat(service.canCreate(shift)).isTrue();
-        assertThat(service.record(draft()).status()).isEqualTo("DRAFT");
+        long id = draft();
+        assertThat(service.record(id).status()).isEqualTo("DRAFT");
+        // Hoàn tất sớm: bàn giao Đã lập, ca chưa đóng (còn ghi mục phát sinh sau khi lập tới hết ca)
+        assessment(id);
+        service.complete(id);
+        assertThat(service.record(id).status()).isEqualTo("PREPARED");
+        assertThat(jdbc.queryForObject("SELECT status FROM work_shift WHERE id=?", String.class, shift))
+                .isEqualTo("IN_PROGRESS");
     }
 
     @Test
