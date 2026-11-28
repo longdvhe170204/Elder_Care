@@ -71,7 +71,7 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **Q-380 (sửa theo Q-385)**: phí chấm dứt sớm là khoản nhập tay có lý do của FR-021 vào bảng kỳ cuối, Quản lý viện duyệt từng khoản; không thêm loại khoản, tham số hay cách tính.
 - **Q-385**: 017 không còn đối soát chuyển khoản; không ảnh hưởng 010.
 
-### Cập nhật 2026-11-28 (spec mục "Cập nhật 2026-11-28": Q-462)
+### Cập nhật 2026-11-28 (spec mục "Cập nhật 2026-11-28": Q-463)
 
 - **Tháng chứa mốc dừng (dài hạn)**: `ResidencyMonthFee` giữ một nguồn `MONTH` mỗi tháng; nguồn mang số ngày tính tiền (từ ngày phát sinh tới mốc dừng `ResidencyDayApi.billingStopDate`, chỉ khi mốc dừng nằm trong tháng). `SourceCostPricing` tính giá tháng / số ngày của tháng × số ngày, làm tròn `HALF_UP` tới đồng. Đổi mốc dừng: `FinalPeriodService.cancelFutureDays` vẫn hủy khoản sau mốc mới; khoản tháng chứa mốc cũ và mốc mới (ngày phát sinh không sau mốc) được tính lại qua `CostRecalculationService.sourceChanged`.
 - **Gói ngắn ngày giá tháng**: nguồn đơn vị `PACKAGE`, mã `<người>:P:<ngày bắt đầu gói>`, gói k = [bắt đầu hợp đồng + k tháng, bắt đầu + (k + 1) tháng − 1 ngày]; tạo trong `CostSourceLookup` cùng chỗ gộp nguồn tháng. Qua đời trong gói thì số tiền = giá tháng / số ngày của gói × số ngày tới ngày qua đời. Ngày ngắn ngày ngoài thời hạn hợp đồng (quá hạn) vẫn là nguồn ngày `DAY` như cũ. Không đổi data-model (đơn vị tính phí là chuỗi, `unique_key` đã gồm đơn vị).

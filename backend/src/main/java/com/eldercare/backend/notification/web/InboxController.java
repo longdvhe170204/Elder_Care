@@ -56,11 +56,12 @@ public class InboxController {
     InboxBody list(
             @RequestParam(required = false) NotificationLevel level,
             @RequestParam(required = false) Boolean unread,
+            @RequestParam(required = false) Boolean open,
             @RequestParam(required = false) String eventType,
             @RequestParam(required = false) Long residentId,
             @RequestParam(required = false) String cursor) {
         return InboxBody.of(
-                inbox.list(new InboxFilter(level, unread, eventType, residentId), cursor),
+                inbox.list(new InboxFilter(level, unread, eventType, residentId, open), cursor),
                 takeCharge::available,
                 this::canOpenSource);
     }

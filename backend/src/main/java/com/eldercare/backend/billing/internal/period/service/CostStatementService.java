@@ -103,7 +103,10 @@ public class CostStatementService {
                 && all.stream()
                         .filter(i -> !i.status().equals("CANCELLED"))
                         .allMatch(i -> i.flags().contains("AFFECTS_TERMINATION"));
-        if (s.finalPeriod() || terminationSupplement) {
+        // Góp ý demo BF-10 (2026-11-27, chủ dự án duyệt): mọi bảng do Hành chính chốt khi gửi chốt, Quản lý viện chỉ
+        // được
+        // báo; khoản nhập tay, mua hộ, điều chỉnh vẫn phải Quản lý viện duyệt riêng trước (BR-M11-04)
+        {
             if (!items.hasCheckedItemsAwaitingManager(id)) {
                 finalizeLocked(s, all);
                 notifications.staff(
@@ -113,7 +116,10 @@ public class CostStatementService {
                         "M11:OFFICE_FINALIZED:" + id,
                         s.finalPeriod()
                                 ? "Bảng chi phí kỳ cuối đã được Hành chính chốt"
-                                : "Bảng chi phí bổ sung khi kết thúc lưu trú đã được Hành chính chốt",
+                                : terminationSupplement
+                                        ? "Bảng chi phí bổ sung khi kết thúc lưu trú đã được Hành chính chốt"
+                                        : "Bảng chi phí tháng " + s.month().getMonthValue() + "/"
+                                                + s.month().getYear() + " đã được Hành chính chốt",
                         Role.NURSING_HOME_MANAGER,
                         time.now(),
                         access.user().accountId());
@@ -219,6 +225,19 @@ public class CostStatementService {
     private void finalizeLocked(CostStatementRecord s, List<CostItemRecord> all) {
         long id = s.id();
         var at = time.now();
+        // Góp ý demo BF-10: bảng chốt thì nhắc, gửi chốt, mốc kỳ cuối của bảng đã xử lý
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                "M11.COST_STATEMENT",
+                String.valueOf(id),
+                java.util.Set.of(
+                        "COST_STATEMENT_SUBMITTED",
+                        "COST_STATEMENT_RETURNED",
+                        "COST_FINALIZATION_DUE",
+                        "COST_STATEMENT_MISSING",
+                        "FINAL_PERIOD_CHANGED",
+                        "FINAL_PERIOD_CONDITION_UNMET",
+                        "FINAL_PERIOD_OVERDUE"),
+                at));
         var totals = totals(all, false);
         for (var item : all)
             if (Set.of("APPROVED", "CHECKED").contains(item.status())) {

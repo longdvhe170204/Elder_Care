@@ -346,6 +346,11 @@ public class ApprovalRequestService implements ApprovalRequestApi {
         ApprovalRequestView returned = store.find(id).orElseThrow();
         handler.onReturnToDraft(returned, reason);
         events.publishEvent(new RequestReturnedToDraft(returned, reason, time.now()));
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                ApprovalActions.ENTITY,
+                String.valueOf(returned.id()),
+                java.util.Set.of("REQUEST_SUBMITTED", "REQUEST_REMINDER", "REQUEST_ESCALATION"),
+                time.now()));
         return returned;
     }
 
@@ -395,6 +400,11 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                 opinion,
                 self ? Map.of("selfApproved", true) : null);
         events.publishEvent(new RequestDecided(decided, ApprovalStatus.APPROVED));
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                ApprovalActions.ENTITY,
+                String.valueOf(decided.id()),
+                java.util.Set.of("REQUEST_SUBMITTED", "REQUEST_REMINDER", "REQUEST_ESCALATION"),
+                time.now()));
         if (!actual.isAfter(today)) {
             // Áp dụng ngay ở transaction riêng sau khi quyết định đã commit; lỗi thì giữ Đã duyệt (FR-037, FR-037b)
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -433,6 +443,11 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                 null);
         ApprovalRequestView rejected = store.find(id).orElseThrow();
         events.publishEvent(new RequestDecided(rejected, ApprovalStatus.REJECTED));
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                ApprovalActions.ENTITY,
+                String.valueOf(rejected.id()),
+                java.util.Set.of("REQUEST_SUBMITTED", "REQUEST_REMINDER", "REQUEST_ESCALATION"),
+                time.now()));
         return rejected;
     }
 
@@ -461,6 +476,11 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                 null);
         ApprovalRequestView cancelled = store.find(id).orElseThrow();
         events.publishEvent(new RequestCancelled(cancelled));
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                ApprovalActions.ENTITY,
+                String.valueOf(cancelled.id()),
+                java.util.Set.of("REQUEST_SUBMITTED", "REQUEST_REMINDER", "REQUEST_ESCALATION"),
+                time.now()));
         return cancelled;
     }
 

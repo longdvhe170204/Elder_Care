@@ -150,7 +150,8 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
 
     @Test
     void FR_015_returningAStatementDoesNotAcceptItemsFromAnotherStatement() {
-        long id = item("EVENT_BASED", 300L, "");
+        // khoản nhập tay đã kiểm chưa được Quản lý viện duyệt giữ bảng ở Chờ chốt (BR-M11-04)
+        long id = item("MANUAL", 300L, "");
         items.check(selection(id));
         statements.submit(statement);
         current.set(manager.user());
@@ -164,10 +165,12 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     @Test
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     void FR_033_aConcurrentDraftCannotBeHiddenByAnOlderTransactionSnapshot() throws Exception {
-        long id = item("EVENT_BASED", 300L, "");
-        approve(id);
+        // khoản nhập tay đã kiểm, chưa duyệt: gửi chốt dừng ở Chờ chốt, Quản lý viện duyệt rồi chốt
+        long id = item("MANUAL", 300L, "");
+        items.check(selection(id));
         statements.submit(statement);
         current.set(manager.user());
+        assertThat(items.approve(selection(id), null).succeededIds()).containsExactly(id);
         int version = statements.read(statement).version();
         var inserted = new java.util.concurrent.CountDownLatch(1);
         var oldSnapshot = new java.util.concurrent.CountDownLatch(1);
@@ -364,11 +367,12 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void regularStatement_submitStillWaitsForManager() {
+    // Góp ý demo BF-10 (2026-11-27, chủ dự án duyệt): bảng thường cũng do Hành chính chốt khi gửi chốt
+    void regularStatement_submitFinalizesDirectly() {
         long id = item("EVENT_BASED", 300L, "");
         items.check(selection(id));
         statements.submit(statement);
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
     }
 
     private void await(java.util.concurrent.CountDownLatch latch) {
