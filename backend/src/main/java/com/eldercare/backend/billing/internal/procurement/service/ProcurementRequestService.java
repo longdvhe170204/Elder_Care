@@ -265,21 +265,8 @@ public class ProcurementRequestService {
         if (receipts.isEmpty() || receipts.stream().anyMatch(Objects::isNull))
             throw conflict("RECEIPT_REQUIRED", "Ghi đã mua cần chứng từ (ảnh hóa đơn hoặc phiếu bán hàng)");
         var percent = parameters.read(ParameterCode.CFG_M11_07).asPercent();
-        if (!ApprovedAmountCheck.withinLimit(row.approvedAmount(), input.actualAmount(), percent)) {
-            long maximum = ApprovedAmountCheck.maximum(row.approvedAmount(), percent);
-            String text = "Số thực tế vượt số được duyệt quá "
-                    + percent.stripTrailingZeros().toPlainString() + "% (tối đa " + maximum
-                    + " đồng); lập yêu cầu bổ sung cho phần vượt, tham chiếu yêu cầu gốc";
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "APPROVED_AMOUNT_EXCEEDED",
-                    text,
-                    Map.of(
-                            "unmetConditions",
-                            List.of(new UnmetCondition("APPROVED_AMOUNT_EXCEEDED", text, "BR-M11-18", "M11", false)),
-                            "originalRequestId",
-                            id));
-        }
+        boolean excess = !ApprovedAmountCheck.withinLimit(row.approvedAmount(), input.actualAmount(), percent);
+        String excessReason = excess ? new Reason(input.reason()).value() : null;
         for (long file : receipts) files.attach(file, RECEIPT, id);
         var columns = new LinkedHashMap<String, Object>();
         columns.put("actual_amount", input.actualAmount());
@@ -288,7 +275,18 @@ public class ProcurementRequestService {
         columns.put("receipt_file_ids", receipts);
         columns.put("purchase_recorded_by_staff_id", staff());
         columns.put("purchase_recorded_at", time.now());
-        move(row, PENDING_RECONCILIATION, "record-purchased", null, columns, List.of(ProcurementNotices.accountant()));
+        columns.put("excess_reason", excessReason);
+        columns.put("excess_approved_at", null);
+        columns.put("excess_approved_by_staff_id", null);
+        move(
+                row,
+                PENDING_RECONCILIATION,
+                "record-purchased",
+                excessReason,
+                columns,
+                excess
+                        ? List.of(ProcurementNotices.accountant(), ProcurementNotices.manager())
+                        : List.of(ProcurementNotices.accountant()));
     }
 
     // ---- Đối chiếu -----------------------------------------------------------------------------------------------
@@ -304,6 +302,8 @@ public class ProcurementRequestService {
         if (!ReceiptMatch.matches(row.type(), row.actualAmount(), row.linkedSourceTotal()))
             throw conflict(
                     "RECEIPT_MISMATCH",
+        if (row.excessAwaitingApproval())
+            throw conflict("EXCESS_NOT_APPROVED", "Phần vượt số được duyệt chưa được Quản lý viện chấp nhận");
                     "Tổng nguyên giá tài sản gắn (" + row.linkedSourceTotal() + ") khác số tiền thực tế ("
                             + row.actualAmount() + ")");
         var columns = new LinkedHashMap<String, Object>();
@@ -328,7 +328,10 @@ public class ProcurementRequestService {
                 "supplier",
                 "receipt_file_ids",
                 "purchase_recorded_by_staff_id",
-                "purchase_recorded_at")) columns.put(column, null);
+                "purchase_recorded_at",
+                "excess_reason",
+                "excess_approved_at",
+                "excess_approved_by_staff_id")) columns.put(column, null);
         move(
                 row,
                 APPROVED,
@@ -369,7 +372,58 @@ public class ProcurementRequestService {
         columns.put("discrepancy_resolution", input.resolution());
         var recipients = new ArrayList<RecipientGroup>(List.of(ProcurementNotices.creator(row.createdByStaffId())));
         if (row.reconciledByStaffId() != null) recipients.add(ProcurementNotices.reconciler(row.reconciledByStaffId()));
-        move(row, RECONCILED, "resolve-discrepancy", reason.value(), columns, recipients);
+        move(
+                row,
+                "REQUEST_REFUND".equals(input.resolution()) ? DISCREPANCY : RECONCILED,
+                "resolve-discrepancy",
+                reason.value(),
+                columns,
+                recipients);
+    }
+
+    /** Quản lý viện chấp nhận phần vượt số được duyệt (BR-M11-18, Q-463); Kế toán đối chiếu được sau lệnh này. */
+    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.APPROVE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional
+    public void approveExcess(Target target, long id, ProcurementCommandInput input) {
+        var row = locked(id);
+        requireStatus(row, PENDING_RECONCILIATION);
+        if (!row.excessAwaitingApproval())
+            throw conflict("STATE_CHANGED", "Yêu cầu không có phần vượt đang chờ chấp nhận");
+        var reason = new Reason(input.reason());
+        var columns = new LinkedHashMap<String, Object>();
+        columns.put("excess_approved_at", time.now());
+        columns.put("excess_approved_by_staff_id", staff());
+        move(
+                row,
+                PENDING_RECONCILIATION,
+                "approve-excess",
+                reason.value(),
+                columns,
+                List.of(ProcurementNotices.accountant(), ProcurementNotices.creator(row.createdByStaffId())));
+    }
+
+    /** Kế toán xác nhận bộ phận đã hoàn tiền theo yêu cầu của Quản lý viện; yêu cầu mới đóng (BR-M11-19, Q-463). */
+    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional
+    public void confirmRefund(Target target, long id) {
+        var row = locked(id);
+        requireStatus(row, DISCREPANCY);
+        if (!"REQUEST_REFUND".equals(row.discrepancyResolution()))
+            throw conflict("STATE_CHANGED", "Yêu cầu không ở trạng thái chờ hoàn tiền");
+        if (!user.roles().contains(Role.ACCOUNTANT))
+            throw new PermissionDeniedException("PERMISSION_DENIED", "Chỉ Kế toán xác nhận đã hoàn tiền", Map.of());
+        var columns = new LinkedHashMap<String, Object>();
+        columns.put("refund_confirmed_at", time.now());
+        columns.put("refund_confirmed_by_staff_id", staff());
+        move(
+                row,
+                RECONCILED,
+                "confirm-refund",
+                null,
+                columns,
+                List.of(ProcurementNotices.creator(row.createdByStaffId())));
     }
 
     // ---- Đọc -----------------------------------------------------------------------------------------------------
@@ -437,8 +491,11 @@ public class ProcurementRequestService {
                 if (update && lead) commands.addAll(List.of("record-purchased", "cancel"));
             }
             case PENDING_RECONCILIATION -> {
-                if (update && reconciler)
-                    commands.addAll(List.of("confirm-match", "return-for-reconciliation", "record-discrepancy"));
+                if (approve && row.excessAwaitingApproval()) commands.add("approve-excess");
+                if (update && reconciler) {
+                    if (!row.excessAwaitingApproval()) commands.add("confirm-match");
+                    commands.addAll(List.of("return-for-reconciliation", "record-discrepancy"));
+                }
             }
             case DISCREPANCY -> {
                 if (approve) commands.add("resolve-discrepancy");
@@ -645,7 +702,11 @@ public class ProcurementRequestService {
         publish(row.id(), row.departmentId(), row.type(), row.status(), to, command, notifications);
     }
 
-    private static String title(ProcurementStatus to) {
+    private static String title(ProcurementStatus to, String command) {
+        if ("resolve-discrepancy".equals(command) && to == DISCREPANCY)
+            return "Quản lý viện yêu cầu bộ phận hoàn tiền, Kế toán xác nhận khi đã hoàn";
+        if ("approve-excess".equals(command))
+            return "phần vượt số được duyệt đã được chấp nhận, chờ đối chiếu chứng từ";
         return switch (to) {
             case DRAFT -> "đã rút lại về Nháp";
             case PENDING_APPROVAL -> "chờ duyệt chi phí";
