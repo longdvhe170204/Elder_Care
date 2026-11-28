@@ -642,10 +642,11 @@ Khởi phát: một bộ phận cần mua nguyên liệu, tài sản, thuốc do
 | 3 | Quản lý viện | Duyệt về chi phí (được giảm số tiền, có lý do) hoặc từ chối có lý do. Yêu cầu loại "thuốc" mức Gấp chờ duyệt quá [24 giờ]: báo Quản lý viện mức Trung bình; Phụ trách bộ phận không duyệt (BR-M11-22, Q-435) | Chờ duyệt → Đã duyệt / Từ chối | 15.10 |
 | 4 | Bộ phận (Phụ trách bộ phận, nhân viên bộ phận) | Tự mua ngoài hệ thống; lưu chứng từ | — | 15.10 |
 | 5 | Phụ trách bộ phận | Ghi vào hệ thống, gắn yêu cầu: ghi tăng tài sản, ghi kết quả bảo trì thuê ngoài. Nguyên liệu không nhập kho (Q-392) | Tài sản Sẵn sàng | BR-M11-17; 7.7 |
-| 6 | Phụ trách bộ phận | Ghi đã mua: số tiền thực tế, ngày, nhà cung cấp, ảnh chứng từ. Vượt số được duyệt quá [10%] (CFG-M11-07) thì bị chặn, phải lập yêu cầu bổ sung | Đã duyệt → Chờ đối chiếu | BR-M11-18, UC-95 |
-| 6a | Điều dưỡng | Loại "thuốc": ghi lần tiếp nhận thuốc cung ứng (BF-07 bước 12) | Lần tiếp nhận: Đạt / Không đạt | BR-M07-24, BR-M11-17 |
-| 7 | Kế toán | Đối chiếu chứng từ với số đã ghi (loại tài sản: với tổng nguyên giá tài sản đã ghi tăng): xác nhận khớp, trả lại (thiếu chứng từ) hoặc ghi lệch | Chờ đối chiếu → Đã đối chiếu / Đã duyệt / Lệch | BR-M11-19 |
-| 8 | Quản lý viện | Xử lý yêu cầu Lệch: chấp nhận hoặc yêu cầu bộ phận hoàn tiền, có lý do | Lệch → Đã đối chiếu | 15.10 |
+| 6 | Phụ trách bộ phận | Ghi đã mua: số tiền thực tế, ngày, nhà cung cấp, ảnh chứng từ. Vượt số được duyệt quá [10%] (CFG-M11-07) vẫn ghi được nhưng bắt buộc lý do; yêu cầu mang dấu "vượt" và Quản lý viện được báo (bước 7a) | Đã duyệt → Chờ đối chiếu | BR-M11-18, UC-95, Q-463 |
+| 7 | Kế toán | Đối chiếu chứng từ với số đã ghi (loại tài sản: với tổng nguyên giá tài sản đã ghi tăng): xác nhận khớp (yêu cầu có phần vượt phải được Quản lý viện chấp nhận trước, bước 7a), trả lại (thiếu chứng từ) hoặc ghi lệch | Chờ đối chiếu → Đã đối chiếu / Đã duyệt / Lệch | BR-M11-19 |
+| 7a | Quản lý viện | Chấp nhận phần vượt số được duyệt của yêu cầu đã ghi vượt, bắt buộc lý do | Chờ đối chiếu (Kế toán xác nhận khớp được) | BR-M11-18, Q-463 |
+| 8 | Quản lý viện | Xử lý yêu cầu Lệch: chấp nhận lệch (đóng) hoặc yêu cầu bộ phận hoàn tiền (yêu cầu ở lại Lệch), có lý do | Lệch → Đã đối chiếu, hoặc Lệch (chờ hoàn tiền) | 15.10, Q-463 |
+| 8a | Kế toán | Xác nhận bộ phận đã hoàn tiền (việc hoàn tiền làm ngoài hệ thống) | Lệch (chờ hoàn tiền) → Đã đối chiếu | BR-M11-19, Q-463 |
 | 9 | Bộ lập lịch | Đã duyệt quá [30 ngày] chưa ghi đã mua: nhắc Phụ trách bộ phận; Chờ đối chiếu quá [7 ngày]: nhắc Kế toán | — | BR-M11-20 |
 
 **Điểm đã làm rõ**
@@ -657,3 +658,5 @@ Khởi phát: một bộ phận cần mua nguyên liệu, tài sản, thuốc do
 - Kế toán không lập, không duyệt yêu cầu và không được giao nhiệm vụ Phụ trách bộ phận; Phụ trách bộ phận Hành chính – Kế toán là Hành chính (Q-293). Người ghi đã mua không tự đối chiếu.
 - Mỗi bộ phận luôn có một Phụ trách bộ phận; không ai làm thay, kể cả Quản lý viện. Bộ phận chưa có Phụ trách bộ phận thì bước 2, 5, 6 bị chặn và Quản lý viện được nhắc chỉ định (Q-292).
 - Với yêu cầu loại tài sản, Kế toán đối chiếu chứng từ với tổng nguyên giá các tài sản gắn yêu cầu; nguyên giá bắt buộc khi ghi tăng tài sản mua mới (Q-294).
+- Hóa đơn thực tế vượt quá mức cho phép không còn bị chặn (Q-463): bộ phận ghi kèm lý do, Quản lý viện chấp nhận phần vượt, nên một hóa đơn không phải tách thành hai yêu cầu như trước. Quản lý viện không chấp nhận thì Kế toán trả lại, bộ phận ghi đã mua lại.
+- Yêu cầu hoàn tiền không đóng ngay: yêu cầu ở lại Lệch (hiện "chờ hoàn tiền") cho tới khi Kế toán xác nhận bộ phận đã hoàn, để không đóng yêu cầu khi tiền chưa về.
