@@ -371,6 +371,8 @@ public class ProcurementRequestService {
         var columns = new LinkedHashMap<String, Object>();
         columns.put("discrepancy_resolution", input.resolution());
         var recipients = new ArrayList<RecipientGroup>(List.of(ProcurementNotices.creator(row.createdByStaffId())));
+        if (row.discrepancyResolution() != null)
+            throw conflict("STATE_CHANGED", "Yêu cầu đã có cách xử lý lệch: " + row.discrepancyResolution());
         if (row.reconciledByStaffId() != null) recipients.add(ProcurementNotices.reconciler(row.reconciledByStaffId()));
         move(
                 row,
@@ -498,7 +500,10 @@ public class ProcurementRequestService {
                 }
             }
             case DISCREPANCY -> {
-                if (approve) commands.add("resolve-discrepancy");
+                if (row.discrepancyResolution() == null) {
+                    if (approve) commands.add("resolve-discrepancy");
+                } else if ("REQUEST_REFUND".equals(row.discrepancyResolution())
+                        && user.roles().contains(Role.ACCOUNTANT)) commands.add("confirm-refund");
             }
             default -> {}
         }
@@ -697,7 +702,7 @@ public class ProcurementRequestService {
                 "PROCUREMENT_REQUEST_" + to.name(),
                 row.id(),
                 Integer.toString(row.version() + 1),
-                "Yêu cầu mua sắm #" + row.id() + ": " + title(to),
+                "Yêu cầu mua sắm #" + row.id() + ": " + title(to, command),
                 recipients);
         publish(row.id(), row.departmentId(), row.type(), row.status(), to, command, notifications);
     }
