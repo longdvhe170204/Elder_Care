@@ -118,3 +118,17 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (không có v�
 | P2 | Hợp đồng của B có quy định phí chấm dứt sớm; Hành chính lập khoản nhập tay "phí chấm dứt sớm" có lý do vào bảng kỳ cuối; Quản lý viện duyệt | Khoản theo luồng FR-021 như mọi khoản nhập tay; không có tính tự động số ngày báo trước | Q-380 |
 
 Test: `BangDaChotPortIT` (P1); P2 nằm trong `BR_M11_04_NhapTayIT` hiện có (thêm một ca).
+
+## Kịch bản bổ sung 2026-11-28 (Q-462)
+
+| # | Thao tác | Kết quả mong đợi | Spec |
+| --- | --- | --- | --- |
+| R1 | A nội trú dài hạn, giá tháng 9.000.000 đồng, hợp đồng hết hạn 07/12; lập hồ sơ kết thúc, ngày kết thúc dự kiến 23/11; gom phí lưu trú tháng 11, 12 | Tháng 11 một khoản 6.900.000 đồng (9.000.000 / 30 × 23); tháng 12 không lập được khoản (ngoài thời gian tính phí) | FR-009 |
+| R2 | Như R1 nhưng ngày kết thúc dự kiến 07/12 | Tháng 11 một khoản 9.000.000 đồng; tháng 12 một khoản 2.032.258 đồng (9.000.000 / 31 × 7) | FR-009 |
+| R3 | B dài hạn, bắt đầu 05/11, qua đời 20/11 | Tháng 11 một khoản 9.000.000 / 30 × 16 = 4.800.000 đồng | FR-009, FR-036 |
+| R4 | Từ R2, đổi ngày kết thúc dự kiến sang 05/12, rồi sang 23/11 | Lần 1: khoản tháng 12 tính lại 1.451.613 đồng; lần 2: khoản tháng 12 bị hủy, khoản tháng 11 tính lại 6.900.000 đồng | FR-009, FR-034 |
+| R5 | C nội trú ngắn ngày giá tháng 6.000.000 đồng, 15/11 → 14/12; gom phí lưu trú | Một khoản `PACKAGE` 6.000.000 đồng, ngày phát sinh 15/11, thuộc kỳ tháng 11; tháng 12 không có khoản lưu trú | FR-009 |
+| R6 | C lập hồ sơ kết thúc ngày 25/11 | Khoản gói giữ 6.000.000 đồng | FR-009 |
+| R7 | D ngắn ngày giá tháng 01/11 → 30/11 (gói 30 ngày), qua đời 10/11 | Khoản gói 6.000.000 / 30 × 10 = 2.000.000 đồng | FR-009 |
+| R8 | A ở R1 có số dư cọc 10.000.000 đồng; Hành chính lập khoản nhập tay "Phạt vi phạm hợp đồng", `depositPercent` 30, lý do | Khoản Nháp số lượng 1, đơn giá 3.000.000 đồng, căn cứ ghi 30% và 10.000.000; cần Quản lý viện duyệt | FR-021b |
+| R9 | Lập khoản có `depositPercent` cho người không có hồ sơ kết thúc; hoặc gửi cả `unitPrice`; hoặc `depositPercent` 120; hoặc số dư cọc 0 | Bị từ chối, không có khoản | FR-021b |

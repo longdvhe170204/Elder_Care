@@ -71,6 +71,13 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **Q-380 (sửa theo Q-385)**: phí chấm dứt sớm là khoản nhập tay có lý do của FR-021 vào bảng kỳ cuối, Quản lý viện duyệt từng khoản; không thêm loại khoản, tham số hay cách tính.
 - **Q-385**: 017 không còn đối soát chuyển khoản; không ảnh hưởng 010.
 
+### Cập nhật 2026-11-28 (spec mục "Cập nhật 2026-11-28": Q-462)
+
+- **Tháng chứa mốc dừng (dài hạn)**: `ResidencyMonthFee` giữ một nguồn `MONTH` mỗi tháng; nguồn mang số ngày tính tiền (từ ngày phát sinh tới mốc dừng `ResidencyDayApi.billingStopDate`, chỉ khi mốc dừng nằm trong tháng). `SourceCostPricing` tính giá tháng / số ngày của tháng × số ngày, làm tròn `HALF_UP` tới đồng. Đổi mốc dừng: `FinalPeriodService.cancelFutureDays` vẫn hủy khoản sau mốc mới; khoản tháng chứa mốc cũ và mốc mới (ngày phát sinh không sau mốc) được tính lại qua `CostRecalculationService.sourceChanged`.
+- **Gói ngắn ngày giá tháng**: nguồn đơn vị `PACKAGE`, mã `<người>:P:<ngày bắt đầu gói>`, gói k = [bắt đầu hợp đồng + k tháng, bắt đầu + (k + 1) tháng − 1 ngày]; tạo trong `CostSourceLookup` cùng chỗ gộp nguồn tháng. Qua đời trong gói thì số tiền = giá tháng / số ngày của gói × số ngày tới ngày qua đời. Ngày ngắn ngày ngoài thời hạn hợp đồng (quá hạn) vẫn là nguồn ngày `DAY` như cũ. Không đổi data-model (đơn vị tính phí là chuỗi, `unique_key` đã gồm đơn vị).
+- **Phạt theo % tiền cọc** (FR-021b): `ManualCostItem.depositPercent` (hợp đồng API thêm trường, bỏ `unitPrice` khỏi `required`); dịch vụ nhập tay đọc số dư cọc ở sổ số dư cùng module (`BalanceView.depositBalance`), kiểm hồ sơ kết thúc Đang chuẩn bị hoặc danh sách việc sau qua đời đang mở như cấn trừ cọc; lưu `{depositPercent, depositBalance}` ở `unit_price_basis`. Không đổi data-model.
+- Phụ thuộc 004 (ràng buộc giá, thời hạn hợp đồng ngắn ngày) ghi ở team-plan mục 8; 010 không chặn hợp đồng sai ràng buộc, chỉ tính theo quy tắc trên.
+
 ## Technical Context
 
 **Language/Version**: Java 25; JavaScript (JSX); Dart 3.x với Flutter stable 3.x (000 R-01).

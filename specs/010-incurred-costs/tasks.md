@@ -239,6 +239,14 @@ description: "Danh sách task triển khai feature 010 – Chi phí phát sinh"
   *(10/11/2026, A, nhánh `impl/010-finish`)* Cổng `bangDaChot` kiểm ở `CostProvisionIT.FR_042_*` (chỉ khoản Đã chốt, tổng đã lưu, không tên thuốc); ca phí chấm dứt sớm ngoài danh mục ở `PurchaseAssistanceIT.FR_021_manualItemOutsideCatalog_*`. Thêm `CostForBalance.baseDailyFee` đủ bốn trường hợp 017 FR-016, Q-223 (`CostForBalanceDailyFeeTest` 5, đỏ rồi xanh).
 - [x] T037 [US7] Thêm `bangDaChot` vào `ChiPhiChoSoDuPort` (`BE/billing/cungcap/port/`) và cài trong `BE/billing/cungcap/internal/` (research P-12); cập nhật bản giả cho test của 017 (luật "Đổi api")
 
+### Bổ sung 2026-11-28 (Q-462; spec "Cập nhật 2026-11-28", FR-009, FR-021b, SC-002)
+
+- [ ] T039 [US2] Test (đỏ trước) `ResidencyMonthFeeTest`, `SourceCostPricingTest`: hợp đồng dài hạn hết hạn 07/12, giá 9.000.000 đồng; kết thúc dự kiến 23/11 → tháng 11 = 9.000.000 / 30 × 23, tháng 12 không có khoản; kết thúc 07/12 → tháng 11 đủ giá, tháng 12 = 9.000.000 / 31 × 7; vào và ra cùng tháng; qua đời giữa tháng (quickstart R1 → R3)
+- [ ] T040 [US2] Cài tháng chứa mốc dừng ở `ResidencyMonthFee`, `CostSourceLookup`, `SourceCostPricing`; đổi ngày kết thúc dự kiến trong cùng tháng hoặc sang tháng khác thì khoản tháng chứa mốc được tính lại (`FinalPeriodService`, `CostRecalculationService`); test IT ở `FinalPeriodIT` (quickstart R4)
+- [ ] T041 [US2] Test (đỏ trước) rồi cài gói ngắn ngày giá tháng: một khoản `PACKAGE` mỗi gói, về sớm không trừ, qua đời chia theo ngày, ngày quá hạn hợp đồng theo ngày (quickstart R5 → R7)
+- [ ] T042 [US6] Test (đỏ trước) rồi cài FR-021b: `depositPercent` ở `POST /costs/items/manual`, kiểm điều kiện kỳ cuối, số dư cọc > 0, không gửi cùng `unitPrice`; `ApiContractIT` với hợp đồng mới (quickstart R8, R9)
+- [ ] T043 [US6] Kho web: chạy `npm run gen:api`; màn lập khoản nhập tay ở bảng kỳ cuối có lựa chọn "Phạt theo % tiền cọc" (ô phần trăm, hiện số dư cọc và số tiền tính được); test Vitest
+
 ## Phase 10: Polish & Cross-Cutting
 
 **Triển khai 08/11/2026:** cập nhật pending Contract 010, nối `referencing(M01.RESIDENT)` và phân trang ứng viên. SPI 000 T112 đã có nên không còn chờ A mở rộng SPI cho tham chiếu hồ sơ → bảng/khoản; phần dọn chỉ mục nguồn và nghiệm thu chuỗi thật vẫn giữ mở ở T033. Ngày 09/11 đã chạy clean verify: unit/arch 1.242 ca xanh; IT 3.057 ca có 27 failure, 26 error, 2 skip; còn lỗi định dạng ở test bổ sung giữa lượt chạy. Phần 010 đã sửa và kiểm lại riêng; không đánh hoàn tất toàn phase khi các gate liên module chưa xanh.
