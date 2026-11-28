@@ -34,7 +34,8 @@ public class ProcurementRequestStore {
             + " related_file_ids, `lines`, estimated_total, reason, needed_on, reference, original_request_id,"
             + " approved_amount, reduction_reason, decided_by_staff_id, approved_at, actual_amount, purchased_on,"
             + " supplier, receipt_file_ids, purchase_recorded_by_staff_id, purchase_recorded_at, reconciliation_result,"
-            + " discrepancy_amount, discrepancy_resolution, reconciled_by_staff_id, linked_sources, status,"
+            + " discrepancy_amount, discrepancy_resolution, reconciled_by_staff_id, excess_reason, excess_approved_at,"
+            + " excess_approved_by_staff_id, refund_confirmed_at, refund_confirmed_by_staff_id, linked_sources, status,"
             + " status_reason, created_at, locked_at, version";
     private static final Set<String> TRANSITION_COLUMNS = Set.of(
             "approved_amount",
@@ -51,6 +52,11 @@ public class ProcurementRequestStore {
             "discrepancy_amount",
             "discrepancy_resolution",
             "reconciled_by_staff_id",
+            "excess_reason",
+            "excess_approved_at",
+            "excess_approved_by_staff_id",
+            "refund_confirmed_at",
+            "refund_confirmed_by_staff_id",
             "submitted_at");
     private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
     private static final TypeReference<List<LinkedSource>> SOURCES = new TypeReference<>() {};
@@ -328,6 +334,11 @@ public class ProcurementRequestStore {
                 rs.getObject("discrepancy_amount", Long.class),
                 rs.getString("discrepancy_resolution"),
                 rs.getObject("reconciled_by_staff_id", Long.class),
+                rs.getString("excess_reason"),
+                instant(rs, "excess_approved_at"),
+                rs.getObject("excess_approved_by_staff_id", Long.class),
+                instant(rs, "refund_confirmed_at"),
+                rs.getObject("refund_confirmed_by_staff_id", Long.class),
                 read(rs.getString("linked_sources"), SOURCES),
                 ProcurementStatus.valueOf(rs.getString("status")),
                 rs.getString("status_reason"),

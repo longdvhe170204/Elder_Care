@@ -38,6 +38,11 @@ public record ProcurementRequestRow(
         Long discrepancyAmount,
         String discrepancyResolution,
         Long reconciledByStaffId,
+        String excessReason,
+        Instant excessApprovedAt,
+        Long excessApprovedByStaffId,
+        Instant refundConfirmedAt,
+        Long refundConfirmedByStaffId,
         List<LinkedSource> linkedSources,
         ProcurementStatus status,
         String statusReason,
@@ -60,6 +65,11 @@ public record ProcurementRequestRow(
 
     /** Nguồn gắn (mua_sam_gan_nguon; DBR-36): tài sản mua mới hoặc lần bảo trì thuê ngoài. */
     public record LinkedSource(ProcurementSourceType sourceType, long sourceId, long amount, Instant linkedAt) {}
+
+    /** BR-M11-18: đã ghi vượt quá CFG-M11-07 và Quản lý viện chưa chấp nhận phần vượt. */
+    public boolean excessAwaitingApproval() {
+        return excessReason != null && excessApprovedAt == null;
+    }
 
     public long linkedSourceTotal() {
         return linkedSources.stream().mapToLong(LinkedSource::amount).sum();
