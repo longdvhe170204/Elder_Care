@@ -1,7 +1,9 @@
 package com.eldercare.backend.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.notification.HasNotificationRequests;
 import com.eldercare.backend.common.notification.RecipientGroup;
 import com.eldercare.backend.common.notification.Substitution;
@@ -62,5 +64,46 @@ class BR_64_ReminderIT extends ProcurementTestBase {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM procurement_request", Integer.class))
                 .as("Q-306: job không tạo yêu cầu")
                 .isEqualTo(requestsBefore);
+    }
+
+    @Test
+    void Q463_excessAwaitingApprovalRemindsManagerNotAccountant() throws Exception {
+        long id = approved(1_800_000);
+        as(kitchenLead);
+        command(
+                        id,
+                        "record-purchased",
+                        purchase(2_100_000, kitchenLead).replaceFirst("\\{", "{\"reason\":\"Giá tăng\","))
+                .andExpect(status().isOk());
+        shift(id, "purchase_recorded_at", 7);
+
+        job().runNow();
+        job().runNow();
+
+        assertThat(reminders(id, "PROCUREMENT_RECONCILIATION_OVERDUE"))
+                .containsExactly(new RecipientGroup.FacilityRole(Role.NURSING_HOME_MANAGER));
+    }
+
+    @Test
+    void Q463_refundRequestedPastSevenDaysRemindsAccountantOnce() throws Exception {
+        long due = purchased(1_800_000, 1_950_000);
+        long early = purchased(1_800_000, 1_950_000);
+        for (long id : new long[] {due, early}) {
+            as(accountant);
+            command(id, "record-discrepancy", "{\"reason\":\"Chứng từ 1.900.000\",\"discrepancyAmount\":50000}")
+                    .andExpect(status().isOk());
+            as(manager);
+            command(id, "resolve-discrepancy", "{\"reason\":\"Hoàn\",\"resolution\":\"REQUEST_REFUND\"}")
+                    .andExpect(status().isOk());
+        }
+        shift(due, "refund_requested_at", 7);
+        shift(early, "refund_requested_at", 6);
+
+        job().runNow();
+        job().runNow();
+
+        assertThat(reminders(due, "PROCUREMENT_REFUND_OVERDUE"))
+                .containsExactly(new RecipientGroup.FacilityRole(Role.ACCOUNTANT));
+        assertThat(reminders(early, "PROCUREMENT_REFUND_OVERDUE")).isEmpty();
     }
 }
