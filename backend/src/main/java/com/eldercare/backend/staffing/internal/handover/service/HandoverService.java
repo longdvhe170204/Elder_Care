@@ -189,7 +189,6 @@ public class HandoverService {
         return s.handoverRequired()
                 && !Set.of("DRAFT", "CANCELLED").contains(s.status())
                 && store.forShift(shift).isEmpty()
-                && !time.now().isBefore(preparationStarts(s))
                 && sender(s);
     }
 
@@ -198,8 +197,7 @@ public class HandoverService {
         var s = shifts.shift(shift, true);
         if (!s.handoverRequired() || Set.of("DRAFT", "CANCELLED").contains(s.status()))
             throw invalid("CONDITION_NOT_MET", "Ca không yêu cầu bàn giao hoặc chưa công bố");
-        if (time.now().isBefore(preparationStarts(s)))
-            throw invalid("BEFORE_HANDOVER_PREPARATION_WINDOW", "Chưa tới mốc lập bàn giao");
+        // Chủ dự án 2026-11-28: lập bàn giao bất cứ lúc nào trong ca; CFG-M09-04 chỉ còn là mốc nhắc
         require(sender(s));
         if (store.forShift(shift).isPresent()) throw invalid("HANDOVER_ALREADY_EXISTS", "Ca đã có bàn giao");
         var next = next(s);

@@ -232,6 +232,14 @@ class HandoverIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void createHandoverAnyTimeDuringShift() {
+        // Chủ dự án 2026-11-28: bấm lập bàn giao được bất cứ lúc nào trong ca, không chờ mốc CFG-M09-04
+        clock.setTo(starts.plusSeconds(3600));
+        assertThat(service.canCreate(shift)).isTrue();
+        assertThat(service.record(draft()).status()).isEqualTo("DRAFT");
+    }
+
+    @Test
     void FR_042_simultaneousConfirmAndCommentOnlyOneTransitionWins() throws Exception {
         long id = draft();
         assessment(id);
