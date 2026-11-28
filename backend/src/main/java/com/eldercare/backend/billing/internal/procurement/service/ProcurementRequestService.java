@@ -378,6 +378,7 @@ public class ProcurementRequestService {
                 row,
                 "REQUEST_REFUND".equals(input.resolution()) ? DISCREPANCY : RECONCILED,
                 "resolve-discrepancy",
+        if ("REQUEST_REFUND".equals(input.resolution())) columns.put("refund_requested_at", time.now());
                 reason.value(),
                 columns,
                 recipients);
