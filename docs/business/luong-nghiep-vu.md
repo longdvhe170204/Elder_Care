@@ -327,8 +327,8 @@ Khởi phát: người đại diện đề nghị thay đổi, Bác sĩ đánh g
 | 3 | Hệ thống; Hành chính | Hủy khoản Nháp: hệ thống hủy khi bản ghi nguồn bị hủy hoặc khoản nằm ngoài thời gian tính phí; Hành chính hủy khoản do chính mình lập | Nháp → Đã hủy | spec 010 bảng trạng thái khoản, BR-M11-05 |
 | 4 | Hành chính | Kiểm tra (được Bỏ kiểm tra khi bảng còn Đang mở) | Nháp → Đã kiểm tra | 15.6, UC-61 |
 | 5 | Quản lý viện | Duyệt từng khoản hoặc hàng loạt. Khoản nhập tay, mua hộ, điều chỉnh phải duyệt từng khoản; khoản theo sự kiện được duyệt hàng loạt | Đã kiểm tra → Đã duyệt | 15.6 |
-| 6 | Hành chính | Gửi chốt bảng chi phí của từng người cao tuổi | Bảng: Đang mở → Chờ chốt | Q-131 |
-| 7 | Quản lý viện | Chốt hoặc trả lại. Bảng còn khoản Nháp hoặc chưa duyệt thì không chốt được | Bảng: Chờ chốt → Đã chốt. Khoản: Đã chốt | BR-M11-06, UC-62 |
+| 6 | Hành chính | Gửi chốt bảng chi phí của từng người cao tuổi | Bảng: Đang mở → Chờ chốt. Bảng thường kỳ này so với kỳ liền trước: tổng tăng quá CFG-M11-03 thì Hành chính được cảnh báo kèm ba loại tăng nhiều nhất | Q-131, BR-M11-07 |
+| 7 | Quản lý viện | Chốt hoặc trả lại (chọn từng khoản trả về Nháp, bảng về Đang mở). Bảng còn khoản Nháp hoặc chưa duyệt thì không chốt được. Bảng kỳ cuối và bảng bổ sung khi kết thúc lưu trú: Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã kiểm tra được duyệt cùng lệnh; khoản nhập tay, mua hộ, điều chỉnh vẫn phải duyệt riêng trước | Bảng: Chờ chốt → Đã chốt. Khoản: Đã chốt | BR-M11-06, BR-M11-08, UC-62, Q-462 |
 | 8 | Hệ thống | Mọi bảng của kỳ đã chốt | Kỳ của viện: Đã chốt. Hạn chốt là CFG-M11-01 | 15.6, Q-132 |
 | 9 | Kế toán | Tải file Excel/CSV cho kế toán: toàn bộ bảng đã chốt của kỳ, hoặc chỉ bảng chưa từng xuất | Lần xuất được ghi | UC-64, 23, spec 010 FR-039 |
 | 10 | Hệ thống; Hành chính | Sai sót sau chốt: hệ thống báo Hành chính; Hành chính lập khoản điều chỉnh ở bảng chưa chốt hoặc bảng bổ sung, đi lại vòng đời từ bước 4 | — | BR-M11-05, Q-306 |
