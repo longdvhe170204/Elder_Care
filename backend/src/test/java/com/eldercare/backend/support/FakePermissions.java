@@ -263,6 +263,13 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
         sideEffects.add("recheckFamilyMember:" + familyMemberId);
     }
 
+    /** Bản giả không chặn số trùng (Q-462); IT của 002 kiểm bản thật. */
+    @Override
+    public void requireStaffPhoneAvailable(long staffId, String phoneNumber) {}
+
+    @Override
+    public void requireFamilyPhoneAvailable(long familyMemberId, String phoneNumber) {}
+
     @Override
     public void lockResidentOnFinalStatus(long residentId, Basis basis) {
         sideEffects.add("lockResidentOnFinalStatus:" + residentId);

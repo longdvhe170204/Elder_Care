@@ -1,5 +1,6 @@
 package com.eldercare.backend.administration.account.internal.auth.service;
 
+import com.eldercare.backend.administration.account.api.AccountApi;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.spi.PasswordResetSmsPort;
@@ -39,13 +40,16 @@ public class MyContactService {
     private final StaffProfileApi staffProfiles;
     private final ObjectProvider<PasswordResetSmsPort> sms;
     private final BusinessTime time;
+    private final AccountApi accounts;
 
     MyContactService(
             AccountStore store,
             PasswordEncoder passwords,
             StaffProfileApi staffProfiles,
             ObjectProvider<PasswordResetSmsPort> sms,
-            BusinessTime time) {
+            BusinessTime time,
+            AccountApi accounts) {
+        this.accounts = accounts;
         this.store = store;
         this.passwords = passwords;
         this.staffProfiles = staffProfiles;
@@ -81,6 +85,10 @@ public class MyContactService {
                     Map.of("unmetConditions", unmet));
         }
 
+        if (phone != null) {
+            // Một số chỉ thuộc một tài khoản (Q-462)
+            accounts.requireStaffPhoneAvailable(staffId, phone);
+        }
         String oldPhone = staffProfiles.phoneNumber(staffId).orElse(null);
         staffProfiles.updateContact(staffId, phone, mail);
         if (oldPhone != null && !Objects.equals(digits(oldPhone), phone)) notifyOldNumber(oldPhone);

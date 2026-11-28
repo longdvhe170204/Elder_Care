@@ -10,6 +10,8 @@ import java.util.List;
  * (T047a). {@code phoneNumber}, {@code email}: liên hệ trên hồ sơ nhân viên của tài khoản, chỉ {@code GET /me} và
  * {@code PUT /me/contact} trả (bổ sung 2026-11-09, chủ dự án duyệt). {@code staffId}: hồ sơ nhân viên liên kết, chỉ
  * {@code GET /me} trả, để người ghi đón, Cho tạm vắng tự chọn mình làm người bàn giao (bổ sung 2026-11-24, test BF-12).
+ * {@code portals}: cổng tài khoản dùng được; {@code portal}: cổng của phiên, null khi tài khoản có hai cổng mà chưa
+ * chọn; {@code type}, {@code roles}, {@code staffId} theo cổng đang chọn (Q-462).
  */
 @Schema(name = "UserInfo")
 public record UserInfo(
@@ -25,4 +27,7 @@ public record UserInfo(
         @Schema(
                 types = {"integer", "null"},
                 format = "int64")
-        Long staffId) {}
+        Long staffId,
+
+        @Schema(types = {"string", "null"}) AccountType portal,
+        List<AccountType> portals) {}

@@ -10,6 +10,7 @@ import com.eldercare.backend.administration.account.internal.auth.domain.Account
 import com.eldercare.backend.administration.account.internal.auth.domain.ActiveSession;
 import com.eldercare.backend.administration.account.internal.auth.domain.LoginRules;
 import com.eldercare.backend.administration.account.internal.auth.domain.LoginRules.Decision;
+import com.eldercare.backend.administration.account.internal.auth.domain.Portals;
 import com.eldercare.backend.administration.account.internal.auth.domain.QrCode;
 import com.eldercare.backend.administration.account.internal.auth.persistence.DeviceBindings;
 import com.eldercare.backend.administration.account.internal.domain.Account;
@@ -88,14 +89,19 @@ public class LoginService {
     public sealed interface Result {}
 
     /** {@code token} giao cho client (cookie với web, thân phản hồi với app). */
-    /** Đăng nhập thành công: token và thông tin người dùng cho phản hồi (loại, vai trò đang gán). */
+    /**
+     * Đăng nhập thành công: token và thông tin người dùng cho phản hồi (loại, vai trò của cổng). {@code portals}: cổng
+     * dùng được; {@code portal} rỗng khi tài khoản có hai cổng, người dùng chọn sau đăng nhập (Q-462).
+     */
     public record Success(
             String token,
             String deviceToken,
             long accountId,
             AccountType type,
             Set<Role> roles,
-            boolean mustChangePassword)
+            boolean mustChangePassword,
+            List<AccountType> portals,
+            Optional<AccountType> portal)
             implements Result {}
 
     public record Refused(String errorCode, int httpStatus, Instant unlocksAt) implements Result {}
@@ -214,14 +220,23 @@ public class LoginService {
             Long qrCodeId,
             Map<String, Object> details) {
         String token = SessionTokens.generate();
+        Set<Role> roles = store.roles(account.id());
+        List<AccountType> portals = Portals.available(
+                account.type(),
+                Optional.ofNullable(account.staffId()),
+                Optional.ofNullable(account.familyMemberId()),
+                roles);
+        Optional<AccountType> portal = Portals.current(portals, Optional.empty());
+        AccessChannel sessionChannel =
+                portal.map(p -> Portals.channel(channel, p)).orElse(channel);
         ActiveSession session = new ActiveSession(
                 account.id(),
                 account.type(),
                 Optional.ofNullable(account.staffId()),
                 Optional.ofNullable(account.familyMemberId()),
-                store.roles(account.id()),
+                roles,
                 deviceId,
-                channel,
+                sessionChannel,
                 Optional.ofNullable(account.residentId()));
         String[] deviceToken = new String[1];
         runAs(session, () -> {
@@ -235,14 +250,23 @@ public class LoginService {
                     .build());
         });
         store.recordLogin(account.id());
-        store.openSession(SessionTokens.hash(token), account.id(), deviceId, channel.name());
+        store.openSession(
+                SessionTokens.hash(token),
+                account.id(),
+                deviceId,
+                sessionChannel.name(),
+                portal.filter(p -> p != AccountType.RESIDENT)
+                        .map(AccountType::name)
+                        .orElse(null));
         return new Success(
                 token,
                 deviceToken[0],
                 account.id(),
-                account.type(),
-                store.roles(account.id()),
-                store.mustChangePassword(account.id()));
+                portal.orElse(account.type()),
+                Portals.roles(portal, roles),
+                store.mustChangePassword(account.id()),
+                portals,
+                portal);
     }
 
     private static BusinessException invalidQrCode() {

@@ -121,7 +121,8 @@ public class RoleAssignmentService {
         if (!before.contains(role)) {
             throw new ConditionNotMetException(List.of(new UnmetCondition("FR-003", "Tài khoản không có vai trò này")));
         }
-        if (before.size() == 1) {
+        // Vai trò Người thân của tài khoản gộp không tính (Q-462)
+        if (before.stream().filter(r -> r != Role.FAMILY_MEMBER).count() == 1) {
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("FR-004", "Tài khoản nhân viên phải còn ít nhất một vai trò")));
         }

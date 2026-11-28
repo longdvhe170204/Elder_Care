@@ -72,6 +72,13 @@ public class StaffEmploymentEffects implements M09TimedTask {
         return accounts.byStaff(id);
     }
 
+    /** Một số điện thoại chỉ thuộc một tài khoản (Q-462): 002 từ chối số trùng số của tài khoản khác. */
+    public void requirePhoneAvailable(long id, String phoneNumber) {
+        if (phoneNumber != null && !phoneNumber.isBlank()) {
+            accounts.requireStaffPhoneAvailable(id, phoneNumber);
+        }
+    }
+
     public Cadence cadence() {
         return Cadence.MINUTE;
     }

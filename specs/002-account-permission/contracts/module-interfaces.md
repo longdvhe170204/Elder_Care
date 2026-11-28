@@ -29,6 +29,8 @@ interface NguoiDungHienTai {
 
 Bộ lập lịch có `NguoiDungHienTai` riêng, `laBoLapLich() = true`, được đặt khi job chạy (000 FR-045).
 
+*(Bổ sung 2026-11-29, Q-462)* Tài khoản liên kết cả hồ sơ nhân viên và hồ sơ người thân: `loai()`, `vaiTro()`, `nhanVienId()`, `nguoiThanId()` theo **cổng đang chọn** của phiên (`phien_dang_nhap.cong`). Cổng người thân: `loai() = NGUOI_THAN`, chỉ AC-10, `nhanVienId()` rỗng; cổng nhân viên: `loai() = NHAN_VIEN`, mọi vai trò trừ AC-10, `nguoiThanId()` rỗng. Quyền của `QuyenApi` cũng chỉ tính vai trò của cổng. Module khác không phải đổi cách đọc người dùng hiện tại.
+
 ### 1.2. `QuyenApi`: ba lớp BR-M15-01
 
 ```java
@@ -92,6 +94,11 @@ Duyệt danh sách tài khoản Hoạt động có quyền vai trò, nhiệm v�
 ```java
 void khoaDoNghiViec(long nhanVienId, CanCu canCu);         // gọi trong transaction lệnh Cho nghỉ việc của 008 (FR-009, BR-M09-04)
 void xetLaiNguoiThan(long nguoiThanId, CanCu canCu);       // gọi trong transaction lệnh chấm dứt quan hệ của 012 (FR-049, BR-M15-14)
+// Bổ sung 2026-11-29 (Q-462, FR-003): một số điện thoại chỉ thuộc một tài khoản; hồ sơ đã có tài khoản mà số mới trùng
+// số của tài khoản khác thì 409 PHONE_IN_USE; hồ sơ chưa có tài khoản thì không kiểm. 008, 012 gọi trước khi lưu số.
+// Tài khoản gộp (cả hai hồ sơ): khoaDoNghiViec, xetLaiNguoiThan chỉ bỏ phần tương ứng khi còn phần kia.
+void kiemSoNhanVien(long nhanVienId, String soDienThoai);    // requireStaffPhoneAvailable
+void kiemSoNguoiThan(long nguoiThanId, String soDienThoai);  // requireFamilyPhoneAvailable
 List<TaiKhoanView> dangHoatDongCoVaiTro(VaiTro vaiTro); // bổ sung 2026-10-22: 009 nhóm (b); Hoạt động hoặc Khóa tạm (009 FR-008)
 Optional<TaiKhoanView> theoId(long taiKhoanId);           // bổ sung 2026-10-22: 000 báo người yêu cầu khi áp dụng không thành (000 FR-038);
                                                           // TaiKhoanView thêm nhanVienId (null với người thân, người cao tuổi)

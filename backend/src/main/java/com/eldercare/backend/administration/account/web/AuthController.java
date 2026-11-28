@@ -239,7 +239,9 @@ class AuthController {
                 null,
                 null,
                 null,
-                null);
+                null,
+                success.portal().orElse(null),
+                success.portals());
     }
 
     /** Thông báo cho người dùng; không nói tên đăng nhập có tồn tại hay không (FR-014). */
@@ -253,7 +255,7 @@ class AuthController {
     }
 
     /** Token của yêu cầu: Bearer trước, cookie sau (như bộ lọc phiên). */
-    private static String token(HttpServletRequest request) {
+    static String token(HttpServletRequest request) {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith("Bearer ")) {
             return header.substring("Bearer ".length()).strip();

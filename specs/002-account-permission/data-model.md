@@ -139,7 +139,9 @@ Mô tả dưới đây thay mô tả của các bảng đã gộp (mô tả cũ 
 | `tao_luc`, `tao_boi` | | | |
 
 Ràng buộc:
-- `CHECK` mỗi loại có đúng một liên kết: `NHAN_VIEN` → `nhan_vien_id`; `NGUOI_THAN` → `nguoi_than_id`; `NGUOI_CAO_TUOI` → `nguoi_cao_tuoi_id`; hai cột còn lại `NULL` (FR-002, FR-003, FR-067).
+- `CHECK` liên kết theo loại *(sửa 2026-11-29, Q-462)*: `NHAN_VIEN` → có `nhan_vien_id`, MAY có thêm `nguoi_than_id` (người vừa là nhân viên vừa là người thân, một tài khoản), `nguoi_cao_tuoi_id` `NULL`; `NGUOI_THAN` → có `nguoi_than_id` (trừ tài khoản đã gộp, `nguyen_nhan_khoa = DA_GOP`), hai cột còn lại `NULL`; `NGUOI_CAO_TUOI` → chỉ `nguoi_cao_tuoi_id` (FR-002, FR-003, FR-067). Tài khoản người thân nhận thêm hồ sơ nhân viên thì chuyển loại `NHAN_VIEN` (Quản lý viện quản lý).
+- *(Bổ sung 2026-11-29, Q-462)* `gop_vao_tai_khoan_id BIGINT NULL`: tài khoản nhận hồ sơ khi gộp; có đúng khi `nguyen_nhan_khoa = DA_GOP` (`CHECK`). `nguyen_nhan_khoa` thêm `DA_GOP`. Migration nâng cấp tự gộp cặp tài khoản nhân viên + người thân có số điện thoại cùng khóa so số (FR-052a), chỉ cặp một-một: tài khoản người thân cũ Đã khóa `DA_GOP`, bỏ `nguoi_than_id`, kết thúc phiên và vai trò; tài khoản nhân viên nhận `nguoi_than_id` và vai trò AC-10 (khi tài khoản cũ chưa Đã khóa).
+- *(Bổ sung 2026-11-29, Q-462)* Một số điện thoại chỉ thuộc hồ sơ của một tài khoản: kiểm ở backend khi tạo tài khoản và khi 008, 012 sửa số trên hồ sơ đã có tài khoản (`TaiKhoanApi.kiemSoNhanVien`, `kiemSoNguoiThan`), so khóa số của FR-052a trên `staff_profile.normalized_phone` và `family_member.phone_number`; hồ sơ chưa có tài khoản không kiểm.
 - Không có quyền `DELETE` cho `eldercare_app` và có trigger chặn xóa (FR-005), theo mẫu 1.4 của 000.
 - Hồ sơ nhân viên không ở Nghỉ việc, có chức danh ứng với vai trò hệ thống (FR-004, FR-004a); hồ sơ người thân có ít nhất một quan hệ với người cao tuổi chưa ở trạng thái cuối (FR-050): kiểm ở backend qua API của 008, 012 khi tạo.
 - *(Bổ sung 2026-10-18)* Tài khoản người cao tuổi: người cao tuổi Đang lưu trú qua `NguoiCaoTuoiApi.trangThai` (001); lệnh có `xacNhan` của chính người cao tuổi (A-15).
@@ -178,6 +180,7 @@ Lệnh không chuyển trạng thái nhưng có nhật ký: `POST …/cap-lai-ma
 | `tai_khoan_id` | |
 | `ma_thiet_bi` | `CHAR(36)`; chỉ mục `(ma_thiet_bi, ket_thuc_luc)` |
 | `kenh` | `ENUM('WEB','APP_NHAN_VIEN','APP_NGUOI_THAN','APP_NGUOI_CAO_TUOI')` (Q-305; kênh cuối bổ sung 2026-10-18, Q-370) |
+| `cong` | `ENUM('NHAN_VIEN','NGUOI_THAN') NULL` *(bổ sung 2026-11-29, Q-462)*: cổng đang chọn; `NULL` khi tài khoản có hai cổng mà chưa chọn (chỉ gọi được `GET /me`, `PUT /me/portal`, đổi mật khẩu, đăng xuất). Quyền của yêu cầu chỉ từ vai trò của cổng: `NGUOI_THAN` chỉ AC-10, `NHAN_VIEN` mọi vai trò trừ AC-10. Chọn cổng ở app đổi `kenh` theo cổng (CFG-M15-10) |
 | `bat_dau_luc`, `hoat_dong_cuoi_luc`, `ket_thuc_luc NULL`, `ly_do_ket_thuc` | `ly_do_ket_thuc`: `DANG_XUAT`, `TAI_KHOAN_ROI_HOAT_DONG`, `THIET_BI_DANG_NHAP_KHAC`, `HET_THOI_GIAN` (quá CFG-M15-10 của kênh, FR-013a); *(bổ sung 2026-10-18)* `GO_THIET_BI`, `DOI_MAT_KHAU`; kênh `APP_NGUOI_CAO_TUOI` không có `HET_THOI_GIAN` (FR-013a) |
 
 - Đăng nhập: trong một transaction, đặt `ket_thuc_luc` cho mọi phiên đang mở có cùng `ma_thiet_bi` (BR-M15-15), rồi thêm phiên mới.

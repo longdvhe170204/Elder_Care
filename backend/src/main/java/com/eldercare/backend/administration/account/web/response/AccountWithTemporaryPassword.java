@@ -8,7 +8,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 
-// Hợp đồng ghi allOf(Account, {temporaryPassword}); JSON vẫn là một object phẳng
+// Hợp đồng ghi allOf(Account, {temporaryPassword, linkedToExistingAccount}); JSON vẫn là một object phẳng.
+// linkedToExistingAccount: hồ sơ được gắn vào tài khoản có sẵn của cùng người, không có mật khẩu tạm (Q-462)
 @Schema(
         name = "AccountWithTemporaryPassword",
         allOf = {AccountBody.class, TemporaryPassword.class})
@@ -27,7 +28,8 @@ public record AccountWithTemporaryPassword(
         Instant lastLoginAt,
         List<String> roles,
         List<String> allowedCommands,
-        String temporaryPassword)
+        String temporaryPassword,
+        boolean linkedToExistingAccount)
         implements SecretResponse {
 
     public static AccountWithTemporaryPassword of(AccountService.Created created, String fullName) {
@@ -47,6 +49,7 @@ public record AccountWithTemporaryPassword(
                 a.lastLoginAt(),
                 a.roles(),
                 a.allowedCommands(),
-                created.temporaryPassword());
+                created.temporaryPassword(),
+                created.linkedToExistingAccount());
     }
 }
