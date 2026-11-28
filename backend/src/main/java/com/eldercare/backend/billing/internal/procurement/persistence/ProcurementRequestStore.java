@@ -35,7 +35,7 @@ public class ProcurementRequestStore {
             + " approved_amount, reduction_reason, decided_by_staff_id, approved_at, actual_amount, purchased_on,"
             + " supplier, receipt_file_ids, purchase_recorded_by_staff_id, purchase_recorded_at, reconciliation_result,"
             + " discrepancy_amount, discrepancy_resolution, reconciled_by_staff_id, excess_reason, excess_approved_at,"
-            + " excess_approved_by_staff_id, refund_confirmed_at, refund_confirmed_by_staff_id, linked_sources, status,"
+            + " excess_approved_by_staff_id, refund_confirmed_at, refund_confirmed_by_staff_id, refund_requested_at, linked_sources, status,"
             + " status_reason, created_at, locked_at, version";
     private static final Set<String> TRANSITION_COLUMNS = Set.of(
             "approved_amount",
@@ -57,6 +57,7 @@ public class ProcurementRequestStore {
             "excess_approved_by_staff_id",
             "refund_confirmed_at",
             "refund_confirmed_by_staff_id",
+            "refund_requested_at",
             "submitted_at");
     private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
     private static final TypeReference<List<LinkedSource>> SOURCES = new TypeReference<>() {};
@@ -150,24 +151,16 @@ public class ProcurementRequestStore {
     }
 
     /**
-     * BR-M11-20: yêu cầu đang ở {@code status} có mốc {@code since} (approved_at hoặc purchase_recorded_at) trước
-     * {@code cutoff}.
+     * BR-M11-20: yêu cầu đang ở {@code status} có mốc {@code since} (approved_at, purchase_recorded_at hoặc
+     * refund_requested_at) trước {@code cutoff}.
      */
     public List<ProcurementRequestRow> waitingSince(ProcurementStatus status, String since, Instant cutoff) {
-        if (!Set.of("approved_at", "purchase_recorded_at").contains(since)) throw new IllegalArgumentException(since);
+        if (!Set.of("approved_at", "purchase_recorded_at", "refund_requested_at")
+                .contains(since)) throw new IllegalArgumentException(since);
         return jdbc.query(
                 "SELECT " + COLUMNS + " FROM procurement_request WHERE status = ? AND " + since + " < ? ORDER BY id",
                 this::row,
                 status.name(),
-                local(cutoff));
-    }
-
-    /** BR-M11-22: yêu cầu thuốc mức Gấp chờ duyệt, gửi duyệt trước {@code cutoff}. */
-    public List<ProcurementRequestRow> urgentMedicationWaitingApproval(Instant cutoff) {
-        return jdbc.query(
-                "SELECT " + COLUMNS + " FROM procurement_request WHERE status = 'PENDING_APPROVAL'"
-                        + " AND type = 'MEDICATION' AND priority = 'URGENT' AND submitted_at < ? ORDER BY id",
-                this::row,
                 local(cutoff));
     }
 
@@ -339,6 +332,7 @@ public class ProcurementRequestStore {
                 rs.getObject("excess_approved_by_staff_id", Long.class),
                 instant(rs, "refund_confirmed_at"),
                 rs.getObject("refund_confirmed_by_staff_id", Long.class),
+                instant(rs, "refund_requested_at"),
                 read(rs.getString("linked_sources"), SOURCES),
                 ProcurementStatus.valueOf(rs.getString("status")),
                 rs.getString("status_reason"),

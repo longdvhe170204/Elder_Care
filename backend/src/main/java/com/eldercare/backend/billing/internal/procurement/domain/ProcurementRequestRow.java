@@ -43,6 +43,7 @@ public record ProcurementRequestRow(
         Long excessApprovedByStaffId,
         Instant refundConfirmedAt,
         Long refundConfirmedByStaffId,
+        Instant refundRequestedAt,
         List<LinkedSource> linkedSources,
         ProcurementStatus status,
         String statusReason,
