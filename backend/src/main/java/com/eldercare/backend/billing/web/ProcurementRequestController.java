@@ -104,7 +104,9 @@ public class ProcurementRequestController {
                                                 "confirm-match",
                                                 "return-for-reconciliation",
                                                 "record-discrepancy",
-                                                "resolve-discrepancy"
+                                                "resolve-discrepancy",
+                                                "approve-excess",
+                                                "confirm-refund"
                                             }))
                     String command,
             @RequestHeader("Idempotency-Key") String key,
@@ -122,6 +124,8 @@ public class ProcurementRequestController {
             case "return-for-reconciliation" -> requests.returnForReconciliation(target, id, input);
             case "record-discrepancy" -> requests.recordDiscrepancy(target, id, input);
             case "resolve-discrepancy" -> requests.resolveDiscrepancy(target, id, input);
+            case "approve-excess" -> requests.approveExcess(target, id, input);
+            case "confirm-refund" -> requests.confirmRefund(target, id);
             default -> throw new NotFoundException();
         }
     }
