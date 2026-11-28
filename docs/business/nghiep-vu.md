@@ -2022,20 +2022,23 @@ Bộ phận cần chi tiền (mua nguyên liệu, mua tài sản, thuê sửa ch
 | Chờ duyệt | Duyệt, có thể giảm số tiền được duyệt (bắt buộc lý do khi giảm) | Đã duyệt | Quản lý viện |
 | Chờ duyệt | Từ chối, bắt buộc lý do | Từ chối | Quản lý viện |
 | Chờ duyệt | Rút lại | Nháp | Người lập |
-| Đã duyệt | Ghi đã mua: số tiền thực tế, ngày mua, nhà cung cấp, chứng từ (BR-M11-18) | Chờ đối chiếu | Phụ trách bộ phận |
+| Đã duyệt | Ghi đã mua: số tiền thực tế, ngày mua, nhà cung cấp, chứng từ; vượt số được duyệt quá CFG-M11-07 thì kèm lý do (BR-M11-18, Q-463) | Chờ đối chiếu | Phụ trách bộ phận |
 | Đã duyệt | Hủy (không mua nữa), bắt buộc lý do; chỉ khi chưa có tài sản hoặc kết quả bảo trì nào gắn với yêu cầu | Đã hủy | Phụ trách bộ phận |
-| Chờ đối chiếu | Xác nhận khớp (BR-M11-19) | Đã đối chiếu | Kế toán |
+| Chờ đối chiếu | Chấp nhận phần vượt số được duyệt, bắt buộc lý do (chỉ khi đã ghi vượt, BR-M11-18, Q-463) | Chờ đối chiếu | Quản lý viện |
+| Chờ đối chiếu | Xác nhận khớp (BR-M11-19); yêu cầu có phần vượt chưa được chấp nhận thì chưa xác nhận được | Đã đối chiếu | Kế toán |
 | Chờ đối chiếu | Trả lại, bắt buộc lý do (thiếu hoặc sai chứng từ) | Đã duyệt | Kế toán |
 | Chờ đối chiếu | Ghi lệch, bắt buộc lý do và số tiền lệch | Lệch | Kế toán |
-| Lệch | Quản lý viện xử lý: chấp nhận lệch hoặc yêu cầu bộ phận hoàn tiền, bắt buộc lý do | Đã đối chiếu | Quản lý viện |
+| Lệch | Quản lý viện chấp nhận lệch, bắt buộc lý do | Đã đối chiếu | Quản lý viện |
+| Lệch | Quản lý viện yêu cầu bộ phận hoàn tiền, bắt buộc lý do; yêu cầu ở lại Lệch (chờ hoàn tiền, Q-463) | Lệch | Quản lý viện |
+| Lệch (chờ hoàn tiền) | Xác nhận bộ phận đã hoàn tiền (Q-463) | Đã đối chiếu | Kế toán |
 
 Đã đối chiếu, Từ chối, Đã hủy là trạng thái cuối. Yêu cầu đã gửi không sửa nội dung; muốn đổi thì Rút lại về Nháp.
 
 **Quy tắc nghiệp vụ:**
 
-- **BR-M11-17:** Không ghi tăng được tài sản mua mới (7.7) khi chưa có yêu cầu mua sắm Đã duyệt của đúng bộ phận đó, trừ hàng được tặng hoặc chuyển từ nơi khác (ghi nguồn). Ghi tăng tài sản, ghi kết quả bảo trì thuê ngoài có chi phí phải gắn yêu cầu mua sắm. Lần tiếp nhận thuốc cung ứng (11.7) chỉ ghi được trên yêu cầu loại "thuốc" đã ghi đã mua (Chờ đối chiếu, Đã đối chiếu hoặc Lệch), Q-337.
-- **BR-M11-18:** "Ghi đã mua" bắt buộc có chứng từ (ảnh hóa đơn hoặc phiếu bán hàng). Số tiền thực tế vượt số được duyệt không quá \[10%\] (CFG-M11-07) thì được ghi; vượt hơn thì bị chặn, và bộ phận phải lập yêu cầu bổ sung cho phần vượt, Quản lý viện duyệt như yêu cầu mới, có tham chiếu yêu cầu gốc.
-- **BR-M11-19:** Kế toán xác nhận khớp khi số tiền trên chứng từ bằng số tiền thực tế đã ghi, và, với loại tài sản, bằng tổng nguyên giá các tài sản gắn với yêu cầu; loại nguyên liệu chỉ so chứng từ với số tiền thực tế (Q-392). Nguyên giá bắt buộc khi tài sản gắn yêu cầu mua sắm (7.7). Kế toán không lập, không duyệt yêu cầu mua sắm; người ghi đã mua không tự đối chiếu.
+- **BR-M11-17:** Không ghi tăng được tài sản mua mới (7.7) khi chưa có yêu cầu mua sắm Đã duyệt của đúng bộ phận đó, trừ hàng được tặng hoặc chuyển từ nơi khác (ghi nguồn). Ghi tăng tài sản, ghi kết quả bảo trì thuê ngoài có chi phí phải gắn yêu cầu mua sắm.
+- **BR-M11-18:** "Ghi đã mua" bắt buộc có chứng từ (ảnh hóa đơn hoặc phiếu bán hàng). Số tiền thực tế vượt số được duyệt không quá \[10%\] (CFG-M11-07) thì ghi bình thường; vượt hơn vẫn ghi được nhưng bắt buộc nhập lý do (giống mua hộ, BR-M11-07), yêu cầu mang dấu "vượt số được duyệt" và Quản lý viện, Kế toán được báo. Quản lý viện chấp nhận phần vượt (bắt buộc lý do) thì Kế toán mới xác nhận khớp được; không còn phải lập yêu cầu bổ sung (Q-463, sửa quy định chặn cũ).
+- **BR-M11-19:** Kế toán xác nhận khớp khi số tiền trên chứng từ bằng số tiền thực tế đã ghi, và, với loại tài sản, bằng tổng nguyên giá các tài sản gắn với yêu cầu; loại nguyên liệu chỉ so chứng từ với số tiền thực tế (Q-392). Nguyên giá bắt buộc khi tài sản gắn yêu cầu mua sắm (7.7). Kế toán không lập, không duyệt yêu cầu mua sắm; người ghi đã mua không tự đối chiếu. Yêu cầu Lệch mà Quản lý viện yêu cầu hoàn tiền chỉ đóng khi Kế toán xác nhận bộ phận đã hoàn (Q-463); hệ thống không ghi giao dịch tiền cho việc hoàn này, việc hoàn tiền thực tế làm ngoài hệ thống (Q-385).
 - **BR-M11-20:** Yêu cầu Đã duyệt quá \[30 ngày\] (CFG-M11-08) mà chưa ghi đã mua thì hệ thống nhắc Phụ trách bộ phận. Yêu cầu Chờ đối chiếu quá \[7 ngày\] (CFG-M11-09) thì nhắc Kế toán. Báo cáo chi phí (18.4) có tổng chi mua sắm theo bộ phận, theo trạng thái.
 - **BR-M11-22 (Q-435):** Yêu cầu mua sắm loại "thuốc" mức Gấp (11.7) vẫn do Quản lý viện duyệt; Phụ trách bộ phận không duyệt (Q-284). Chờ duyệt quá \[24 giờ\] (CFG-M11-12) thì hệ thống báo Quản lý viện mức Trung bình.
 
@@ -2887,6 +2890,7 @@ Các quyết định dưới đây đã được chốt và phản ánh vào cá
 
 ### 24.4. Điểm cần đối chiếu trước khi triển khai
 
+| Q-463 | Mua sắm của bộ phận: hóa đơn thực tế vượt quá 10% số được duyệt; hoàn tiền khi ghi lệch | Vượt quá CFG-M11-07 vẫn ghi đã mua được nhưng bắt buộc lý do; Quản lý viện chấp nhận phần vượt (bắt buộc lý do) rồi Kế toán mới xác nhận khớp được; không còn chặn và lập yêu cầu bổ sung (sửa BR-M11-18). Quản lý viện yêu cầu bộ phận hoàn tiền thì yêu cầu ở lại Lệch cho tới khi Kế toán xác nhận đã hoàn, rồi mới Đã đối chiếu; chấp nhận lệch thì đóng ngay (sửa 15.10, BR-M11-19). Dọn Q-461: mã BR-M11-22 cũ (mức Gấp) bỏ, CFG-M11-12 không dùng | BR-M11-18, BR-M11-19, 15.10 | 019 |
 Các quyết định dưới đây đã chốt để viết spec, nhưng dựa trên lập luận của nhóm phân tích. Trước khi đưa hệ thống vào vận hành tại một viện cụ thể, mỗi dòng cần được người nêu ở cột "Người đối chiếu" xác nhận. Đây không phải quyết định còn mở: spec không chờ các dòng này.
 
 **Phạm vi đồ án (Q-304):** đồ án không có viện và người vận hành thật, nên mọi dòng dưới đây được chấp nhận là giả định của đồ án và chỉ đối chiếu khi triển khai thật. Riêng Q-63 là giả định có rủi ro pháp lý: nếu viện thuộc diện áp dụng Thông tư 27/2024/TT-BYT thì phải bổ sung sổ nhập, xuất, tồn thuốc gây nghiện, hướng thần. Văn bản pháp lý của các dòng nhóm "Pháp lý" nằm ở Phụ lục 29.
