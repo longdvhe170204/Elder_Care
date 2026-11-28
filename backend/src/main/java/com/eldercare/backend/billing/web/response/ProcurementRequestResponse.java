@@ -32,6 +32,16 @@ public record ProcurementRequestResponse(
         Long estimatedTotal,
         Long approvedAmount,
         Long actualAmount,
+
+        @Schema(description = "Lý do vượt số được duyệt quá CFG-M11-07 (BR-M11-18); có khi Phụ trách bộ phận ghi vượt")
+        String excessReason,
+
+        @Schema(description = "Quản lý viện đã chấp nhận phần vượt")
+        Boolean excessApproved,
+
+        @Schema(allowableValues = {"ACCEPT_DISCREPANCY", "REQUEST_REFUND"})
+        String discrepancyResolution,
+
         ProcurementStatus status,
         Long linkedSourceTotal,
         @Schema(accessMode = Schema.AccessMode.READ_ONLY) Boolean received,
@@ -64,6 +74,9 @@ public record ProcurementRequestResponse(
                 row.estimatedTotal(),
                 row.approvedAmount(),
                 row.actualAmount(),
+                row.excessReason(),
+                row.excessReason() == null ? null : row.excessApprovedAt() != null,
+                row.discrepancyResolution(),
                 row.status(),
                 row.linkedSourceTotal(),
                 received,
