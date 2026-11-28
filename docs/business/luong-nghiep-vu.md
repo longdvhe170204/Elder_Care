@@ -647,7 +647,7 @@ Khởi phát: một bộ phận cần mua nguyên liệu, tài sản, thuốc do
 | 7a | Quản lý viện | Chấp nhận phần vượt số được duyệt của yêu cầu đã ghi vượt, bắt buộc lý do | Chờ đối chiếu (Kế toán xác nhận khớp được) | BR-M11-18, Q-463 |
 | 8 | Quản lý viện | Xử lý yêu cầu Lệch: chấp nhận lệch (đóng) hoặc yêu cầu bộ phận hoàn tiền (yêu cầu ở lại Lệch), có lý do | Lệch → Đã đối chiếu, hoặc Lệch (chờ hoàn tiền) | 15.10, Q-463 |
 | 8a | Kế toán | Xác nhận bộ phận đã hoàn tiền (việc hoàn tiền làm ngoài hệ thống) | Lệch (chờ hoàn tiền) → Đã đối chiếu | BR-M11-19, Q-463 |
-| 9 | Bộ lập lịch | Đã duyệt quá [30 ngày] chưa ghi đã mua: nhắc Phụ trách bộ phận; Chờ đối chiếu quá [7 ngày]: nhắc Kế toán | — | BR-M11-20 |
+| 9 | Bộ lập lịch | Đã duyệt quá [30 ngày] chưa ghi đã mua: nhắc Phụ trách bộ phận; Chờ đối chiếu quá [7 ngày]: nhắc Kế toán (nhắc Quản lý viện nếu còn phần vượt chờ chấp nhận); Lệch chờ hoàn tiền quá [7 ngày]: nhắc Kế toán | — | BR-M11-20, Q-463 |
 
 **Điểm đã làm rõ**
 
