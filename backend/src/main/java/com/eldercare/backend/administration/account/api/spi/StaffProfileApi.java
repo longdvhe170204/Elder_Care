@@ -2,6 +2,7 @@ package com.eldercare.backend.administration.account.api.spi;
 
 import com.eldercare.backend.common.Role;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,6 +30,12 @@ public interface StaffProfileApi {
      * 2026-10-23); rỗng khi hồ sơ không có số.
      */
     Optional<String> phoneNumber(long staffId);
+
+    /**
+     * Id hồ sơ nhân viên có số điện thoại cùng khóa {@link PhoneNumbers#key} với {@code phoneKey}, cho tự đặt lại mật
+     * khẩu bằng số (FR-052a; bổ sung 2026-11-29, chủ dự án chốt).
+     */
+    List<Long> staffIdsWithPhone(String phoneKey);
 
     /** Email trên hồ sơ nhân viên, cho trang Tài khoản của tôi ({@code GET /me}; bổ sung 2026-11-09, chủ dự án duyệt). */
     Optional<String> email(long staffId);

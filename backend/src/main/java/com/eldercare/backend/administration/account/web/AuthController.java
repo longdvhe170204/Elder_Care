@@ -195,7 +195,7 @@ class AuthController {
                                 schema = @Schema(implementation = ProblemBody.class)))
     })
     void requestPasswordReset(@Valid @RequestBody PasswordResetRequestBody body) {
-        resets.request(body.username());
+        resets.request(body.phoneNumber());
     }
 
     /** Đặt mật khẩu mới bằng mã (FR-052a, BR-M15-25); lỗi trả sau khi transaction lưu bộ đếm sai. */
@@ -213,7 +213,7 @@ class AuthController {
                                 schema = @Schema(implementation = ProblemBody.class)))
     })
     void confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmBody body) {
-        switch (resets.confirm(body.username(), body.code(), body.newPassword())) {
+        switch (resets.confirm(body.phoneNumber(), body.code(), body.newPassword())) {
             case PasswordResetService.Done done -> {}
             case PasswordResetService.InvalidCode invalid ->
                 throw new BusinessException(

@@ -105,7 +105,7 @@ paths:
       tags: [auth]
       summary: Xin mã đặt lại mật khẩu qua tin nhắn (bổ sung 2026-11-03, Q-399)
       description: |
-        Luôn trả 202 với cùng thân rỗng, dù tên đăng nhập có tồn tại, tài khoản có số điện thoại, đúng trạng thái hay đã quá CFG-M15-14 (FR-052a); chỉ gửi mã khi tài khoản là nhân viên hoặc người thân, Hoạt động hoặc Khóa tạm, hồ sơ có số hợp lệ và chưa quá giới hạn. Mã gửi tới số trong hồ sơ, hết hạn sau CFG-M15-12. Kênh tin nhắn chưa cấu hình: 404.
+        Người dùng nhập số điện thoại đã đăng ký trong hồ sơ (sửa 2026-11-29, thay cho tên đăng nhập). Luôn trả 202 với cùng thân rỗng, dù số có khớp tài khoản nào, khớp nhiều tài khoản, đúng trạng thái hay đã quá CFG-M15-14 (FR-052a); chỉ gửi mã 6 chữ số khi số khớp số trong hồ sơ của đúng một tài khoản đủ điều kiện (so sau khi bỏ ký tự không phải chữ số, đầu 84 coi như 0): nhân viên hoặc người thân, Hoạt động hoặc Khóa tạm, hồ sơ có số hợp lệ và chưa quá giới hạn. Mã gửi tới số trong hồ sơ, hết hạn sau CFG-M15-12. Kênh tin nhắn chưa cấu hình: 404.
       x-fr: [FR-052a]
       x-br: [BR-M15-25]
       security: []
@@ -115,9 +115,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username]
+              required: [phoneNumber]
               properties:
-                username: { type: string }
+                phoneNumber: { type: string }
       responses:
         '202': { description: Đã nhận yêu cầu }
         '404': { description: Kênh tin nhắn chưa cấu hình, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
@@ -126,7 +126,7 @@ paths:
       tags: [auth]
       summary: Đặt mật khẩu mới bằng mã đã nhận (bổ sung 2026-11-03, Q-399)
       description: |
-        Mã sai, hết hạn, đã hủy (sai quá CFG-M15-13 lần) hoặc tài khoản không hợp lệ đều trả cùng mã RESET_CODE_INVALID. Thành công: kết thúc mọi phiên, bộ đếm đăng nhập sai về 0 (Khóa tạm trở về Hoạt động), không gắn cờ buộc đổi, báo chủ tài khoản; Quản lý viện thì báo thêm các Quản lý viện khác (BR-M15-25).
+        phoneNumber là số đã dùng để xin mã. Mã sai, hết hạn, đã hủy (sai quá CFG-M15-13 lần), số không khớp đúng một tài khoản hoặc tài khoản không hợp lệ đều trả cùng mã RESET_CODE_INVALID. Thành công: kết thúc mọi phiên, bộ đếm đăng nhập sai về 0 (Khóa tạm trở về Hoạt động), không gắn cờ buộc đổi, báo chủ tài khoản; Quản lý viện thì báo thêm các Quản lý viện khác (BR-M15-25).
       x-fr: [FR-052a]
       x-br: [BR-M15-25]
       security: []
@@ -136,9 +136,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username, code, newPassword]
+              required: [phoneNumber, code, newPassword]
               properties:
-                username: { type: string }
+                phoneNumber: { type: string }
                 code: { type: string }
                 newPassword: { type: string, format: password }
       responses:
