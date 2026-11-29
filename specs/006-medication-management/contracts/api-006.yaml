@@ -319,7 +319,7 @@ paths:
     post:
       tags: [dose]
       summary: Nhận thuốc của liều trước khi cho uống (BR-M07-26, Q-463)
-      description: 'Liều Đến giờ hoặc Trễ (kể cả có dấu Hoãn), người được xác nhận liều (FR-026). Lưu người nhận, giờ nhận, không đổi trạng thái liều. Chính người nhận gọi lại thì giữ giờ nhận đầu. Người khác đã nhận thì 409 DOSE_RECEIVED_BY_OTHER (receivedBy, receivedAt). Đã dùng, Từ chối khi chưa nhận trả 409 DOSE_NOT_RECEIVED; Đã dùng có administeredAt trước phút nhận trả 422 ADMINISTERED_BEFORE_RECEIPT.'
+      description: 'Liều Đến giờ hoặc Trễ (kể cả có dấu Hoãn), người được xác nhận liều (FR-026). Lưu người nhận, giờ nhận, không đổi trạng thái liều. Chính người nhận gọi lại thì giữ giờ nhận đầu. Người khác đã nhận thì 409 DOSE_RECEIVED_BY_OTHER (receivedBy, receivedAt). Đã dùng, Từ chối khi chưa nhận trả 409 DOSE_NOT_RECEIVED; Đã dùng có administeredAt trước phút nhận trả 409 CONDITION_NOT_MET, điều kiện ADMINISTERED_BEFORE_RECEIPT.'
       parameters: [ { $ref: '#/components/parameters/DoseKey' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses:
         '200': { description: Đã nhận thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
