@@ -70,7 +70,7 @@ paths:
       x-implementation-phase: 3
       operationId: createCarePlan
       tags: [ke-hoach]
-      summary: Lập phiên bản Nháp (Điều dưỡng)
+      summary: Lập phiên bản Nháp (Bác sĩ; V002_96, BF-01 bước 16, sửa 2026-11-29)
       description: 'Q-456: "Lập kế hoạch" / "Sửa kế hoạch". Nội dung khởi đầu luôn là bản sao phiên bản Chờ hiệu lực, không có thì phiên bản Hiệu lực, không có thì trống; copyCurrent giữ cho client cũ, bị bỏ qua. Đã có phiên bản Nháp/Chờ duyệt thì 409 OPEN_REVISION_EXISTS. Không có đường tạo tự động từ đánh giá (Q-280).'
       x-fr: [FR-001, FR-003, FR-004]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -388,7 +388,7 @@ paths:
       operationId: listCareTaskHistory
       tags: [cong-viec]
       summary: Lịch sử công việc đã lập, không theo ca, ngày (màn Lập công việc ca)
-      description: 'Việc lập gần nhất trước (id giảm dần), phân trang; lọc theo tầng, người cao tuổi, loại công việc, người làm. Chỉ trong phạm vi quyền xem lập công việc của người gọi; lọc tầng ngoài phạm vi thì 403. size tối đa 100. Thêm 2026-11-23, chờ chủ dự án duyệt.'
+      description: 'Việc lập gần nhất trước (id giảm dần), phân trang; lọc theo tầng, người cao tuổi, loại công việc, người làm. Chỉ trong phạm vi quyền xem lập công việc của người gọi; lọc tầng ngoài phạm vi thì 403. size tối đa 100. Thêm 2026-11-23, chủ dự án duyệt 2026-11-28.'
       x-fr: [FR-017]
       parameters:
         - { name: floorAreaId, in: query, schema: { type: integer, format: int64 } }
@@ -1452,7 +1452,7 @@ components:
           type: integer
           format: int64
           readOnly: true
-          description: Ca của công việc, để mở đúng việc từ cảnh báo quá hạn, sự cố (007 FR-045b). Đổi api 2026-11-23, chờ chủ dự án duyệt.
+          description: Ca của công việc, để mở đúng việc từ cảnh báo quá hạn, sự cố (007 FR-045b). Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28.
         carryover:
           type: string
           enum:
@@ -1623,7 +1623,7 @@ components:
         - AD_HOC
         - AD_HOC_RECORDING
         - REWORK
-        # Đổi api 2026-11-23, chờ chủ dự án duyệt: việc tiếp theo của sự cố đang mở (007 FR-045b)
+        # Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28: việc tiếp theo của sự cố đang mở (007 FR-045b)
         - INCIDENT_FOLLOW_UP
     CareMonthRequest:
       type: object

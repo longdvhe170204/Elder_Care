@@ -1,6 +1,7 @@
 package com.eldercare.backend.billing.internal.provision.service;
 
 import com.eldercare.backend.admission.api.*;
+import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ServiceType;
 import com.eldercare.backend.billing.api.dto.CostTypeTotal;
 import com.eldercare.backend.billing.internal.period.persistence.CostStatementStore;
@@ -8,6 +9,7 @@ import com.eldercare.backend.billing.internal.pricing.domain.DongRounding;
 import com.eldercare.backend.billing.internal.pricing.domain.ResidencyDayFee;
 import com.eldercare.backend.billing.internal.provision.domain.*;
 import com.eldercare.backend.billing.internal.provision.persistence.CostProvisionStore;
+import com.eldercare.backend.billing.internal.source.domain.ContractServiceFees;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -48,24 +50,42 @@ public class CostForBalance implements CostForBalancePort {
 
     /**
      * 017 FR-016, Q-223: hợp đồng tháng: phí ngày cơ sở; hợp đồng ngày: đơn giá ngày; bán trú giá tháng: giá ÷ số ngày của
-     * tháng; bán trú giá buổi: giá × số buổi có lịch trong 7 ngày tới ÷ 7. Làm tròn tới đồng; chưa có giá thì rỗng.
+     * tháng; bán trú giá buổi: giá × số buổi có lịch trong 7 ngày tới ÷ 7. Làm tròn tới đồng; chưa có giá thì rỗng. Q-464:
+     * cộng phí chăm sóc theo mức, phụ phí chăm sóc của hợp đồng (giá tháng ÷ số ngày của tháng).
      */
     public Optional<Long> baseDailyFee(long resident, LocalDate date) {
         return contracts.contentAtDate(resident, date).flatMap(c -> {
-            String period = c.content().path("residencyFeeBillingPeriod").asString();
-            if ("DAY_CARE".equals(c.content().path("residenceType").asString()))
-                return dayCare(resident, date, c, period);
-            if (!c.content().path("roomTypeId").isNumber()) return Optional.empty();
-            var price = prices.residencyFeeServiceOf(
-                            c.content().path("roomTypeId").asLong())
-                    .flatMap(service ->
-                            Optional.ofNullable(c.recordedUnitPrices().get(service.id())));
-            return switch (period) {
-                case "MONTH" -> price.map(p -> ResidencyDayFee.monthly(p, date).longValueExact());
-                case "DAY" -> price.map(p -> DongRounding.round(p).longValueExact());
-                default -> Optional.empty();
-            };
+            long care = careDailyFee(c, date);
+            return residencyDailyFee(resident, date, c).map(fee -> Math.addExact(fee, care));
         });
+    }
+
+    /** Q-464: phí một ngày của các dòng phí chăm sóc theo mức, phụ phí chăm sóc; dòng chưa có đơn giá ghi thì bỏ qua. */
+    private long careDailyFee(com.eldercare.backend.admission.api.dto.ContractContentView c, LocalDate date) {
+        long total = 0;
+        for (var line : ContractServiceFees.lines(c, prices::service)) {
+            var price = c.recordedUnitPrices().get(line.id());
+            if (price != null)
+                total += DongRounding.round(
+                                price.divide(BigDecimal.valueOf(date.lengthOfMonth()), 6, RoundingMode.HALF_UP))
+                        .longValueExact();
+        }
+        return total;
+    }
+
+    private Optional<Long> residencyDailyFee(
+            long resident, LocalDate date, com.eldercare.backend.admission.api.dto.ContractContentView c) {
+        String period = c.content().path("residencyFeeBillingPeriod").asString();
+        if ("DAY_CARE".equals(c.content().path("residenceType").asString())) return dayCare(resident, date, c, period);
+        if (!c.content().path("roomTypeId").isNumber()) return Optional.empty();
+        if (!"MONTH".equals(period) && !"DAY".equals(period)) return Optional.empty();
+        var price = prices.residencyFeeServiceOf(c.content().path("roomTypeId").asLong(), BillingPeriod.valueOf(period))
+                .flatMap(service -> Optional.ofNullable(c.recordedUnitPrices().get(service.id())));
+        return switch (period) {
+            case "MONTH" -> price.map(p -> ResidencyDayFee.monthly(p, date).longValueExact());
+            case "DAY" -> price.map(p -> DongRounding.round(p).longValueExact());
+            default -> Optional.empty();
+        };
     }
 
     private Optional<Long> dayCare(

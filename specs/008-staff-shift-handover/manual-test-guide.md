@@ -110,6 +110,8 @@ Vào **Lịch ca → Giao Trưởng tầng**, dùng Quản lý viện. Cần tà
 | TT01 | Giao người TT cho tầng thứ nhất trong khoảng ngày kiểm thử                     | Lưu được; tài khoản TT thấy phạm vi tầng được giao                            |
 | TT02 | Giao thêm người khác cùng tầng với khoảng chồng                                | Bị chặn, không sinh hai người giữ nhiệm vụ tại cùng mốc                       |
 | TT03 | Kết thúc/rút ngắn lần giao, có lý do; giao người thay trong khoảng không chồng | Lịch sử còn nguyên, phạm vi đổi đúng mốc; người TT không tự thấy tầng thứ hai |
+| TT04 | Đăng nhập Trưởng tầng, mở Giao Trưởng tầng, thử giao hoặc kết thúc giao (BF-13 bước 1a, UC-104, Q-465) | Chỉ xem được giao của mình; không có nút giao/kết thúc, gọi API thì bị từ chối |
+| TT05 | Rút ngắn giao của tầng để tầng trống vài ngày trong tháng, rồi xem trước công bố lịch tháng đó  | Bị chặn "tầng chưa có Trưởng tầng được giao cho cả tháng" (BF-13 bước 4, Q-86) |
 
 ## 7. Mẫu ca, lịch Nháp và công bố
 
@@ -149,6 +151,7 @@ Từ **Lịch ca**, chọn một ca → **Phân công**. Trước khi lưu bấm
 | PC06 | Xóa phân công Nháp; hủy phân công Tương lai; kết thúc phân công Hiệu lực có lý do                        | Đúng lệnh theo trạng thái. Kết thúc cắt phạm vi đúng mốc; việc/liều được xử lý qua nguồn thật tương ứng, thiếu nguồn thì chưa nghiệm thu luồng này |
 | PC07 | Mở ca đích cùng phạm vi → Sao chép phân công, nhập ID ca nguồn                                           | Chép các dòng còn hợp lệ; dòng không hợp lệ trả rõ lý do, không chép âm thầm                                                                       |
 | PC08 | Đăng nhập nhân viên sau khi phân công hoạt động rồi sau khi kết thúc                                     | Chỉ đọc được phạm vi đang có hiệu lực; lịch sử trước mốc kết thúc vẫn đúng khi kiểm bằng API/test lịch sử                                          |
+| PC09 | Đăng nhập Người phụ trách ca (không phải Trưởng tầng), đang có mặt trong giờ ca: kết thúc một phân công Hiệu lực có lý do; thử lập mới, hủy phân công Tương lai, kết thúc phân công của ca khác (BF-13 bước 9a, Q-465) | Kết thúc được, bắt buộc lý do, công việc chưa đóng thành việc chung; lập, hủy, kết thúc ở ca khác đều không có nút hoặc bị từ chối |
 
 ## 9. Điều chỉnh ca đã công bố
 

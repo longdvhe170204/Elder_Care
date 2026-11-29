@@ -93,7 +93,7 @@ public class SourceServiceMetadata {
             case ACTIVITY -> CostType.ACTIVITY;
             case RESIDENCY_FEE -> CostType.RESIDENCY_FEE;
             case DAY_CARE_SESSION -> CostType.DAY_CARE_SESSION_FEE;
-            case CARE, REHABILITATION, MEDICAL_ESCORT, INJECTION, OTHER -> CostType.SERVICE;
+            case CARE, CARE_SUPPLEMENT, REHABILITATION, MEDICAL_ESCORT, INJECTION, OTHER -> CostType.SERVICE;
         };
     }
 }

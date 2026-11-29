@@ -129,7 +129,7 @@ void nguonBiHuy(LoaiCanCu loai, long canCuId, long nctId, LyDo lyDo);   // như 
 void nguonDaDoi(LoaiCanCu loai, long canCuId);              // FR-022: chỉ báo Người phụ trách ca, Trưởng tầng; không hủy
 ```
 
-### 1.6a. `SourceTaskReadApi` (007; đọc; đề xuất 2026-11-23, chờ chủ dự án duyệt)
+### 1.6a. `SourceTaskReadApi` (007; đọc; đề xuất 2026-11-23, chủ dự án duyệt 2026-11-28)
 
 ```java
 List<SourceTaskView> bySource(Set<SourceType> types, long sourceId);       // công việc chưa hủy của một căn cứ, theo thời điểm dự kiến

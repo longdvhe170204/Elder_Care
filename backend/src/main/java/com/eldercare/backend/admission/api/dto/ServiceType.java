@@ -8,6 +8,7 @@ public enum ServiceType {
     REHABILITATION,
     ACTIVITY,
     MEDICAL_ESCORT,
+    /** Chỉ còn ở dữ liệu cũ: viện không khám chữa bệnh, không tạo mới (Q-461, Q-464). */
     INJECTION,
     FAMILY_STAY,
     MEAL,
@@ -16,5 +17,7 @@ public enum ServiceType {
     CONSUMABLE,
     /** Vật tư y tế (Q-269: được mua gấp vượt số đã đồng ý). */
     MEDICAL_SUPPLY,
-    OTHER;
+    OTHER,
+    /** Phụ phí chăm sóc theo tháng cho người yếu: sonde, thay băng, mở khí quản, oxy (Q-464). */
+    CARE_SUPPLEMENT;
 }

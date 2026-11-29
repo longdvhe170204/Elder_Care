@@ -240,7 +240,7 @@ Trưởng tầng phân công nhân viên trong ca: nhân viên chính và nhân 
 
 Quản lý viện lập hồ sơ nhân viên (họ tên, chức danh, chuyên môn, trạng thái làm việc) và ghi giấy phép hành nghề, phạm vi hành nghề, các đào tạo (kể cả đào tạo sơ cứu) cùng ngày hết hạn. Hệ thống cảnh báo trước khi giấy phép hoặc đào tạo bắt buộc hết hạn; gia hạn bằng cách ghi bản mới, lịch sử được giữ. Khi nhân viên nghỉ việc, tài khoản bị khóa ngay và công việc, ca, phân công tương lai của họ được giải phóng.
 
-**Why this priority**: Hồ sơ và chứng chỉ là dữ liệu đầu vào của BR-M09-01 và BR-M06-05; nhưng có thể nhập ban đầu một lần trước khi vận hành, nên xếp sau ba luồng vận hành hằng ngày.
+**Why this priority**: Hồ sơ và chứng chỉ là dữ liệu đầu vào của BR-M09-01 và feature 002 FR-037 (BR-M06-05 bỏ theo Q-461); nhưng có thể nhập ban đầu một lần trước khi vận hành, nên xếp sau ba luồng vận hành hằng ngày.
 
 **Independent Test**: Tạo hồ sơ điều dưỡng D với giấy phép hết hạn sau 59 ngày và đào tạo sơ cứu hết hạn sau 61 ngày; kiểm tra cảnh báo giấy phép (feature 002) có mặt và cảnh báo đào tạo xuất hiện sau một ngày; gia hạn đào tạo và kiểm tra bản cũ vẫn xem được; cho D nghỉ việc và kiểm tra tài khoản, ca, phân công.
 
@@ -409,7 +409,7 @@ Mọi yêu cầu dưới đây kế thừa feature 000: nhóm dữ liệu (mục
 | Hiệu lực | Kết thúc phân công | Đã kết thúc | Trưởng tầng, Người phụ trách ca (trong ca), Quản lý viện, Hệ thống (FR-004, FR-009, FR-020) | Lý do | Công việc, liều chưa đóng được gán lại theo phân công còn lại hoặc thành chung (feature 005, 006) |
 | Hiệu lực | Tới thời điểm kết thúc | Đã kết thúc | Hệ thống | — | — |
 
-  Đổi nhân viên của một phân công MUST được thực hiện bằng kết thúc phân công cũ và lập phân công mới. *(Nguồn: 13.4, 1.5)*
+  Đổi nhân viên của một phân công MUST được thực hiện bằng kết thúc phân công cũ và lập phân công mới. Người phụ trách ca ở hàng "Kết thúc phân công" chỉ là người phụ trách của chính ca đó, đang có mặt, trong giờ ca (chủ dự án chốt 2026-11-29, Q-465; ghi lại hành vi đã có, không đổi). *(Nguồn: 13.4, 1.5, Q-465)*
 
 - **FR-028**: Với mỗi người cao tuổi, mỗi vai trò và mỗi thời điểm trong ca, MUST có tối đa một nhân viên chính được xác định như sau: phân công theo người cao tuổi thắng theo phòng, theo phòng thắng theo tầng/khu vực; cùng mức đối tượng, phân công có giới hạn loại công việc thắng phân công không giới hạn đối với loại công việc đó. Hệ thống MUST từ chối lập hai phân công chính cùng mức đối tượng, cùng vai trò, cùng loại công việc giới hạn cho cùng một đối tượng có khoảng thời gian chồng nhau. Phân công hỗ trợ không giới hạn số lượng. Khi hai lệnh lập phân công vi phạm quy tắc này được gửi gần như đồng thời, lệnh được ghi nhận sau MUST bị từ chối. Kết quả xác định này là căn cứ cho người thực hiện công việc (feature 005 FR-024) và Điều dưỡng phụ trách (2.4). *(Nguồn: 13.4, 8.4, 2.4)*
 - **FR-028a** *(bổ sung 2026-09-28, Q-214, Q-221)*: Điều dưỡng MAY được lập phân công làm việc của Nhân viên chăm sóc (loại công việc có vai trò yêu cầu là Nhân viên chăm sóc, feature 005 FR-038), kể cả là nhân viên chính của vai trò Nhân viên chăm sóc cho một người cao tuổi ở FR-028; chiều ngược lại MUST bị từ chối (Nhân viên chăm sóc không được phân công việc yêu cầu vai trò Điều dưỡng). Điều dưỡng MUST NOT được tính vào dòng phủ tối thiểu của Nhân viên chăm sóc (Q-221, feature 015); tỷ lệ phục vụ (FR-034, BR-M09-02) không đổi vì đã tính cả Điều dưỡng và Nhân viên chăm sóc. *(Nguồn: 2.4, 13.4, 19.3, Phụ lục 27 ²⁷)*
@@ -564,7 +564,7 @@ Mọi yêu cầu dưới đây kế thừa feature 000: nhóm dữ liệu (mục
 - Người cao tuổi có tối đa một nhân viên chính cho mỗi vai trò tại mỗi thời điểm (2.4 dùng số ít cho "Điều dưỡng phụ trách"; 8.4 cho phép nhiều nhân viên cùng chăm sóc qua vai trò hỗ trợ).
 - Giờ làm liên tục chỉ nối các ca tiếp giáp, không có khoảng nghỉ; không có tham số khoảng nghỉ tối thiểu.
 - Cảnh báo đào tạo sắp hết hạn gửi Quản lý viện, chính nhân viên và Trưởng tầng liên quan; nội dung gửi nhân viên chỉ gồm loại và ngày hết hạn (không cần quyền xem hồ sơ).
-- Lệnh "Ghi nhận thu hồi" giấy phép được thêm vì giấy phép có thể bị đình chỉ trước ngày hết hạn; nếu không có lệnh này, BR-M09-01 và BR-M06-05 sẽ coi giấy phép bị đình chỉ là còn hiệu lực.
+- Lệnh "Ghi nhận thu hồi" giấy phép được thêm vì giấy phép có thể bị đình chỉ trước ngày hết hạn; nếu không có lệnh này, BR-M09-01 và feature 002 FR-037 sẽ coi giấy phép bị đình chỉ là còn hiệu lực.
 - Bàn giao là bản ghi nhóm 3 từ khi Đã lập; ở Bản nháp người bàn giao thêm, sửa, bỏ được mục, ghi chú và nhận định (feature 000 cho phép module quy định bản nháp; Q-307).
 
 ## Điểm cần báo lại về tài liệu nguồn
