@@ -12,7 +12,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * FR-043k (Q-426, R21): loại thay đổi "Dịch vụ" chỉ thêm được phục hồi chức năng, hoạt động, đưa đi khám, tiêm; loại khác
+ * FR-043k (Q-426, R21; Q-464 bỏ tiêm, thêm phụ phí chăm sóc): loại thay đổi "Dịch vụ" chỉ thêm được phục hồi chức năng,
+ * hoạt động, đưa đi khám, phụ phí chăm sóc; loại khác
  * bị chặn 422 {@code SERVICE_TYPE_NOT_REGISTRABLE} kèm mô tả chỉ đúng luồng cần dùng; bớt được mọi dòng đang có trong hợp
  * đồng; yêu cầu lập trước khi có quy tắc bị chặn lại khi gửi duyệt.
  */
@@ -46,13 +47,15 @@ class FR_043k_RegistrableServiceTypeIT extends ChangeTestBase {
                 "FACILITY_SUPPLIED_MEDICATION", "đơn thuốc",
                 "MEAL", "dinh dưỡng",
                 "RESIDENCY_FEE", "Loại phòng",
-                "CARE", "Mức chăm sóc");
+                "CARE", "Mức chăm sóc",
+                "INJECTION", "không khám chữa bệnh");
         Map<String, String> names = Map.of(
                 "CONSUMABLE", "Tã người lớn",
                 "FACILITY_SUPPLIED_MEDICATION", "Paracetamol nguồn viện",
                 "MEAL", "Suất ăn",
                 "RESIDENCY_FEE", "Phí lưu trú",
-                "CARE", "Chăm sóc cơ bản");
+                "CARE", "Chăm sóc cơ bản",
+                "INJECTION", "Tiêm theo y lệnh (dữ liệu cũ)");
         for (var entry : hints.entrySet()) {
             // Mỗi mức chỉ một dịch vụ chăm sóc Hiệu lực: dùng dịch vụ mức Thường xuyên có sẵn, chưa có trong hợp đồng
             long serviceId = "CARE".equals(entry.getKey())
@@ -69,7 +72,7 @@ class FR_043k_RegistrableServiceTypeIT extends ChangeTestBase {
                 "REHABILITATION", "Phục hồi chức năng",
                 "ACTIVITY", "Hoạt động ngoài trời",
                 "MEDICAL_ESCORT", "Đưa đi khám",
-                "INJECTION", "Tiêm theo y lệnh");
+                "CARE_SUPPLEMENT", "Nuôi ăn qua sonde");
         for (var entry : allowed.entrySet()) {
             long serviceId = service(entry.getKey(), entry.getValue(), null, 200_000);
             assertThat(createChange(addService(s.contractId(), serviceId)).get("approvalRequestId"))

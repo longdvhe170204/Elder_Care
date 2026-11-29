@@ -173,6 +173,25 @@ class DayCareBillingSourcesTest {
     }
 
     @Test
+    void Q_464_scheduledSession_carriesCareFee_splitOverScheduledSessions() {
+        when(prices.service(9))
+                .thenReturn(Optional.of(new ServiceView(
+                        9, ServiceType.CARE, "Chăm sóc cơ bản", "tháng", BillingPeriod.MONTH, true, null)));
+        contract("[{\"serviceId\":7},{\"serviceId\":9}]");
+        when(days.dayCareSessions(RESIDENT, TUESDAY, TUESDAY))
+                .thenReturn(List.of(new DayCareSessionView(TUESDAY, 1, Attendance.PRESENT, 100, false)));
+
+        var all = sources.between(RESIDENT, TUESDAY, TUESDAY);
+
+        assertThat(all).extracting(c -> c.billingUnit()).containsExactly("SESSION", "SESSION:9");
+        var care = all.get(1);
+        assertThat(care.sourceId()).isEqualTo("42:2026-10-13:1");
+        assertThat(care.serviceId()).isEqualTo(9L);
+        assertThat(care.blockedCode()).isNull();
+        assertThat(care.facts()).containsEntry("billingPeriod", "MONTH").containsEntry("scheduledSessionCount", 3);
+    }
+
+    @Test
     void FR_005b_closureDay_isNotBillable() {
         contract("[{\"serviceId\":7}]");
         when(days.dayCareSessions(RESIDENT, CLOSED, CLOSED))

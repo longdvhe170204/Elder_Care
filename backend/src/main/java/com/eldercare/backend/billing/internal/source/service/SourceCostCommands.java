@@ -177,14 +177,20 @@ public class SourceCostCommands {
                     String expected = monthly ? ResidencyMonthFee.UNIT : unit;
                     // Mã tháng gửi theo danh sách sourceIds nhận đơn vị mặc định DAY: đổi sang MONTH
                     String billingUnit = monthly && r.sourceUnits() == null ? expected : key.billingUnit();
-                    if (!key.sourceId().startsWith(r.residentId() + ":") || !expected.equals(billingUnit))
+                    // Q-464: đơn vị phí dịch vụ tháng là <đơn vị nguồn>:<dịch vụ>; chọn theo mã nguồn thì lấy mọi khoản
+                    // của nguồn đó (phí lưu trú hoặc phí buổi cùng phí chăm sóc, phụ phí)
+                    if (!key.sourceId().startsWith(r.residentId() + ":")
+                            || !expected.equals(ContractServiceFees.baseUnit(billingUnit)))
                         throw new IllegalArgumentException();
                     String period = key.sourceId().split(":")[1];
                     var date = monthly ? YearMonth.parse(period).atDay(1) : LocalDate.parse(period);
                     var last = monthly ? YearMonth.parse(period).atEndOfMonth() : date;
+                    boolean wholeSource = r.sourceUnits() == null;
                     var found = lookup.find(r.residentId(), r.sourceType(), date, last).stream()
                             .filter(c -> c.sourceId().equals(key.sourceId())
-                                    && c.billingUnit().equals(expected))
+                                    && (wholeSource
+                                            ? expected.equals(ContractServiceFees.baseUnit(c.billingUnit()))
+                                            : c.billingUnit().equals(billingUnit)))
                             .toList();
                     if (found.isEmpty()) throw new IllegalArgumentException();
                     result.addAll(found);

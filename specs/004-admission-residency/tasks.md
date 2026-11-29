@@ -361,3 +361,10 @@ Căn cứ: `plan-bf08.md` (cùng thư mục), luong-nghiep-vu.md BF-08, spec FR-
 - [x] T134 *(Q-462)* Web (kho Elder_Care_Frontend): form hợp đồng cho kỳ tính theo loại lưu trú (dài hạn Tháng; ngắn ngày Tháng, Ngày; bán trú Tháng, Buổi), dòng "buổi bán trú" chọn theo kỳ; form đổi loại lưu trú có ô kỳ tính phí; `npm run lint`, `npm test`, `npm run build`
 - [x] T135 *(Q-462, chủ dự án chốt 2026-11-28)* Backend: phí lưu trú theo loại phòng và kỳ tính: `UnitPriceApi.residencyFeeServiceOf(roomTypeId, period)` (004 `ResidencyChangeRules`, `M02AllocationResidencySource`; 010 `CostSourceLookup`, `CostForBalance`); Gửi ký chặn dòng phí lưu trú khác kỳ (`CONTRACT_RESIDENCY_FEE_MISMATCH`); test `CostForBalanceDailyFeeTest`, `Q_462_BillingPeriodIT`
 - [x] T136 *(Q-462)* Web: form hợp đồng nội trú gắn phí lưu trú của loại phòng có kỳ tính trùng kỳ đã chọn; test `ContractSheet.test.jsx`
+
+## Phase 16: Phí chăm sóc theo mức, phụ phí chăm sóc, bỏ tiêm (Q-464, chủ dự án chốt 2026-11-29)
+
+- [x] T137 *(Q-464 (4))* Backend: bỏ tiêm: không tạo dịch vụ `INJECTION` (422), `RegistrableServiceTypes` bỏ `INJECTION`; migration `V004_97` chuyển dịch vụ tiêm đang có sang Ngừng hiệu lực; demo; test `FR_043k_RegistrableServiceTypeIT`
+- [x] T138 *(Q-464 (2))* Backend: loại dịch vụ `CARE_SUPPLEMENT` (phụ phí chăm sóc, kỳ tính tháng), đăng ký được trong hợp đồng và qua loại thay đổi Dịch vụ; demo `V900_23` thêm các phụ phí theo bảng giá tham khảo
+- [x] T139 *(Q-464 (3), 010)* Backend `billing`: nguồn ngày lưu trú và buổi bán trú sinh thêm khoản cho mỗi dòng `CARE`, `CARE_SUPPLEMENT` của hợp đồng (đơn vị `DAY:<id>`, `MONTH:<id>`, `SESSION:<id>`), tính như phí lưu trú; test đơn vị và IT
+- [x] T140 *(Q-464)* Web: form hợp đồng có mục "Phụ phí chăm sóc" và danh sách "Phí chăm sóc đã gồm"; bỏ tiêm khỏi nhãn, loại thêm được; nhãn nguồn phí dịch vụ tháng ở màn chi phí; `npm run lint`, `npm test`, `npm run build`

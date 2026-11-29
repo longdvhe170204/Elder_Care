@@ -10,6 +10,7 @@ import com.eldercare.backend.admission.api.dto.DayCareSessionView;
 import com.eldercare.backend.admission.api.dto.ServiceType;
 import com.eldercare.backend.billing.api.dto.CostType;
 import com.eldercare.backend.billing.internal.source.domain.BillingSourceKey;
+import com.eldercare.backend.billing.internal.source.domain.ContractServiceFees;
 import com.eldercare.backend.billing.internal.source.domain.CostSourceCandidate;
 import com.eldercare.backend.billing.internal.source.domain.IndexedSourceMatch;
 import com.eldercare.backend.billing.internal.source.persistence.BillingSourceIndexStore;
@@ -69,7 +70,37 @@ public class DayCareBillingSources {
         var result = new ArrayList<CostSourceCandidate>();
         for (var s : sessions) {
             String id = sourceId(resident, s.date(), s.sessionId());
-            result.add(scheduled(resident, s, id, existing.get(new BillingSourceKey(id, UNIT)), months));
+            var host = scheduled(resident, s, id, existing.get(new BillingSourceKey(id, UNIT)), months);
+            result.add(host);
+            // Q-464: phí chăm sóc theo mức, phụ phí chăm sóc chia theo buổi có lịch của tháng, kèm hệ số có mặt
+            String code = s.closureDay()
+                    ? "NOT_A_BILLABLE_EVENT"
+                    : s.coefficientPercent() == null ? "CONDITION_NOT_MET" : null;
+            String reason = s.closureDay()
+                    ? "Ngày khu bán trú nghỉ"
+                    : s.coefficientPercent() == null ? "Buổi chưa xác định trạng thái" : null;
+            contracts.contentAtDate(resident, s.date()).ifPresent(c -> {
+                var lines = ContractServiceFees.lines(c, prices::service);
+                if (lines.isEmpty()) return;
+                var scheduled = months.computeIfAbsent(YearMonth.from(s.date()), m -> scheduledDays(resident, m));
+                for (var line : lines) {
+                    var fee = ContractServiceFees.derive(
+                            host,
+                            UNIT,
+                            line,
+                            existing.get(new BillingSourceKey(id, ContractServiceFees.unit(UNIT, line.id()))),
+                            code,
+                            reason);
+                    fee.facts().put("scheduledSessionCount", scheduled.size());
+                    fee.facts()
+                            .put(
+                                    "lastScheduledSession",
+                                    !scheduled.isEmpty()
+                                            && scheduled.getLast().equals(s.date())
+                                            && lastOfDay(resident, s));
+                    result.add(fee);
+                }
+            });
         }
         for (var m : adHoc) result.add(adHoc(m));
         result.sort((a, b) -> a.date().equals(b.date())
