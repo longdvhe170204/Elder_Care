@@ -121,10 +121,9 @@ public class DoseAdministrationService {
                     recorderId,
                     now);
         }
-        if (!request.offlineFlag()
-                && (request.reportedByType() == null || request.reportedByType().isBlank())
+        if ((request.reportedByType() == null || request.reportedByType().isBlank())
                 && request.leaveHandoverId() == null) {
-            requireReceivedBy(dose, recorderId);
+            requireReceiptFor(dose, recorderId, request.offlineFlag());
         }
         String measurementsJson = requireMeasurements(dose.getPrescriptionId(), request.measurements());
 
@@ -253,9 +252,7 @@ public class DoseAdministrationService {
                     now);
         }
 
-        if (!request.offlineFlag()) {
-            requireReceivedBy(dose, recorderId);
-        }
+        requireReceiptFor(dose, recorderId, request.offlineFlag());
 
         dose.closeRefused(recorderId, "EMPLOYEE", floorAreaId, now);
         doseRepository.save(dose);
@@ -642,6 +639,18 @@ public class DoseAdministrationService {
             throw notReceived();
         }
         if (!dose.isReceivedBy(recorderId)) {
+            throw receivedByOther(dose);
+        }
+    }
+
+    /**
+     * Ghi sau mất kết nối (thuốc kiểm soát đặc biệt, FR-029) và đồng bộ ngoại tuyến không đòi đã nhận trực tuyến, nhưng
+     * liều người khác đã nhận vẫn bị chặn (Q-463).
+     */
+    private static void requireReceiptFor(MedicationDose dose, Long recorderId, boolean afterDisconnect) {
+        if (!afterDisconnect) {
+            requireReceivedBy(dose, recorderId);
+        } else if (dose.isReceived() && !dose.isReceivedBy(recorderId)) {
             throw receivedByOther(dose);
         }
     }

@@ -365,4 +365,21 @@ class BR_M07_26_DoseReceiptIT extends M07IntegrationTestBase {
         sync(key, DoseResultType.NOT_ADMINISTERED, null);
         assertThat(dose(key).getStatus()).isEqualTo(DoseStatus.NOT_ADMINISTERED);
     }
+
+    @Test
+    void administer_recordedAfterDisconnect_doesNotNeedReceive_butBlocksOtherReceiver() {
+        String free = dueDoseKey();
+        var afterDisconnect =
+                new AdministerDoseRequest(now, null, null, null, null, null, null, null, true, null, null);
+        administration.administerDose(free, afterDisconnect, me, null, now);
+        assertThat(dose(free).getStatus()).isEqualTo(DoseStatus.ADMINISTERED);
+
+        String taken = dueDoseKey();
+        workflow.receive(taken, TestUsers.nextId(), now);
+        conflict(() -> administration.administerDose(taken, afterDisconnect, me, null, now), "DOSE_RECEIVED_BY_OTHER");
+        conflict(
+                () -> administration.refuseDose(
+                        taken, new RefuseDoseRequest("Không uống", null, null, true), me, null, now),
+                "DOSE_RECEIVED_BY_OTHER");
+    }
 }
