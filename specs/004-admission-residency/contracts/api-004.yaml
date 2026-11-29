@@ -79,7 +79,7 @@ paths:
     post:
       tags: [applications]
       summary: Ghi ý kiến của người cao tuổi về việc vào ở (Hành chính); ý kiến Hiệu lực cũ chuyển Được thay thế (bổ sung 2026-10-18)
-      description: 'Chỉ khi lượt Đang xử lý hoặc Đang chờ. Ý kiến không là điều kiện tiếp nhận (FR-004a, Q-356).'
+      description: 'Chỉ khi lượt Đang xử lý hoặc Đang chờ. Ý kiến không là điều kiện tiếp nhận (FR-004a, Q-356). Q-467 (bổ sung 2026-11-29): nguồn RESIDENT và ý kiến AGREE, DISAGREE thì bắt buộc evidenceFileId (bản ký hoặc điểm chỉ), thiếu thì 422 OPINION_EVIDENCE_REQUIRED; nguồn khác hoặc UNABLE_TO_EXPRESS thì bắt buộc note (hoàn cảnh ghi nhận, người chứng kiến), thiếu thì 422 OPINION_NOTE_REQUIRED.'
       x-fr: [FR-001, FR-004a]
       x-br: [BR-M01-14]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -94,6 +94,7 @@ paths:
                 opinion: { type: string, enum: [AGREE, DISAGREE, UNABLE_TO_EXPRESS] }
                 source: { $ref: '#/components/schemas/OpinionSource' }
                 note: { type: string, maxLength: 2000 }
+                evidenceFileId: { type: [integer, 'null'], format: int64, description: 'Tệp đã tải lên (POST /files): bản ký hoặc điểm chỉ, biên bản (Q-467)' }
       responses: { '201': { description: Đã ghi, content: { application/json: { schema: { $ref: '#/components/schemas/AdmissionOpinion' } } } }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Problem' } }
   /admission-applications/{id}/admission-conditions:
     get:
@@ -944,6 +945,7 @@ components:
         opinion: { type: string, enum: [AGREE, DISAGREE, UNABLE_TO_EXPRESS] }
         source: { $ref: '#/components/schemas/OpinionSource' }
         note: { type: string }
+        evidenceFileId: { type: [integer, 'null'], format: int64, description: 'Tệp bằng chứng (Q-467); tải bằng GET /files/{id}' }
         recordedBy: { type: string }
         at: { type: string, format: date-time }
         status: { type: string, enum: [ACTIVE, SUPERSEDED] }

@@ -14,4 +14,7 @@ public record RecordAdmissionOpinionBody(
         @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         OpinionSourceBody source,
 
-        @Size(max = 2000) String note) {}
+        @Size(max = 2000) String note,
+
+        // Q-467: bản ký hoặc điểm chỉ, biên bản (tệp đã tải lên POST /files)
+        Long evidenceFileId) {}
