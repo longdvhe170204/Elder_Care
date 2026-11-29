@@ -43,6 +43,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -894,6 +895,23 @@ public class AccountService implements AccountApi {
                         .flatMap(p -> p.profile(a.residentId()))
                         .map(ResidentProfileView::fullName);
         });
+    }
+
+    /** Q-465: lệnh tạo tài khoản nhân viên gọi kèm lệnh tạo hồ sơ, import của 008; vai trò theo chức danh. */
+    @Override
+    @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.CREATE)
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String createStaffAccount(long staffId, String username) {
+        Role role = staffProfiles
+                .getObject()
+                .positionRole(staffId)
+                .orElseThrow(() -> conflict("POSITION_NOT_SYSTEM_USER", "Chức danh không dùng hệ thống (FR-004a)"));
+        return createStaff(staffId, username, List.of(role)).temporaryPassword();
+    }
+
+    @Override
+    public Set<String> usernamesTaken(Collection<String> usernames) {
+        return usernames.isEmpty() ? Set.of() : store.existingUsernames(usernames);
     }
 
     private AccountView view(Account account) {

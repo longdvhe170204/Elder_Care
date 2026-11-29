@@ -40,7 +40,7 @@ paths:
     post:
       tags: [staff]
       summary: Tạo hồ sơ nhân viên (Quản lý viện); trạng thái Đang làm việc; có username thì tạo luôn tài khoản (Q-465)
-      description: 'Sửa 2026-11-29 (Q-465, FR-001d): username có thì tạo tài khoản vai trò theo chức danh trong cùng lệnh; chức danh không dùng hệ thống → 409 POSITION_NOT_SYSTEM_USER; vai trò khác Quản lý viện không có departmentId → 422 DEPARTMENT_REQUIRED; tên đăng nhập đã dùng → 422; lỗi thì không tạo hồ sơ. Mật khẩu tạm chỉ trả một lần, Idempotency-Key không giữ nội dung (gửi lại → 409 IDEMPOTENCY_RESULT_NOT_KEPT).'
+      description: 'Sửa 2026-11-29 (Q-465, FR-001d): username có thì tạo tài khoản vai trò theo chức danh trong cùng lệnh; chức danh không dùng hệ thống → 409 POSITION_NOT_SYSTEM_USER; vai trò khác Quản lý viện không có departmentId → 422 DEPARTMENT_REQUIRED; Quản lý viện có departmentId → 409 INVALID_DEPARTMENT; tên đăng nhập đã dùng → 409 CONDITION_NOT_MET (FR-001 của 002); lỗi thì không tạo hồ sơ. Mật khẩu tạm chỉ trả một lần, Idempotency-Key không giữ nội dung (gửi lại → 409 IDEMPOTENCY_RESULT_NOT_KEPT).'
       x-fr: [FR-001, FR-001d, FR-003]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StaffCreateInput' } } } }

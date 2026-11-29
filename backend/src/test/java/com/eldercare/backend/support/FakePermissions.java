@@ -50,6 +50,17 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
         return Optional.empty();
     }
 
+    /** Q-465: test của 000 không tạo tài khoản kèm hồ sơ. */
+    @Override
+    public String createStaffAccount(long staffId, String username) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Set<String> usernamesTaken(java.util.Collection<String> usernames) {
+        return Set.of();
+    }
+
     private final Map<Role, Set<PermissionKey>> grants = new EnumMap<>(Role.class);
     private final Map<Role, Set<PermissionKey>> assignedGrants = new EnumMap<>(Role.class);
     private final Map<Long, CurrentUser> accounts = new LinkedHashMap<>();

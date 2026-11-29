@@ -30,6 +30,7 @@ public class StaffService {
     private final com.eldercare.backend.staffing.internal.duty.service.DepartmentDutyService departments;
     private final com.eldercare.backend.staffing.internal.staff.persistence.StaffEmploymentStore employment;
     private final StaffEmploymentEffects employmentEffects;
+    private final AccountApi accounts;
 
     public StaffService(
             StaffStore staff,
@@ -39,7 +40,8 @@ public class StaffService {
             AuditLogApi audit,
             com.eldercare.backend.staffing.internal.duty.service.DepartmentDutyService departments,
             com.eldercare.backend.staffing.internal.staff.persistence.StaffEmploymentStore employment,
-            StaffEmploymentEffects employmentEffects) {
+            StaffEmploymentEffects employmentEffects,
+            AccountApi accounts) {
         this.staff = staff;
         this.time = time;
         this.users = users;
@@ -48,6 +50,7 @@ public class StaffService {
         this.departments = departments;
         this.employment = employment;
         this.employmentEffects = employmentEffects;
+        this.accounts = accounts;
     }
 
     @BusinessCommand
@@ -138,12 +141,31 @@ public class StaffService {
 
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
     @Transactional
-    public StaffProfile create(StaffInput input) {
+    public StaffCreation create(StaffInput input, String username) {
         validateDepartment(input.departmentId());
+        boolean withAccount = username != null && !username.isBlank();
+        if (withAccount) requireAccountDepartment(input);
         long id = staff.insert(input, users.getObject().accountId(), time.now());
         var result = staff.find(id).orElseThrow();
         audit("STAFF_CREATED", null, result);
-        return result;
+        if (!withAccount) return new StaffCreation(result, null);
+        // Q-465 (FR-001d): cùng transaction; lỗi của 002 (chức danh, tên đăng nhập) rollback cả hồ sơ
+        String name = username.strip();
+        String password = accounts.createStaffAccount(id, name);
+        long accountId = accounts.byStaff(id).orElseThrow().accountId();
+        return new StaffCreation(result, new StaffCreation.Account(accountId, name, password));
+    }
+
+    /** Q-299: tài khoản vai trò khác Quản lý viện thuộc đúng một bộ phận; Quản lý viện không thuộc bộ phận nào. */
+    private static void requireAccountDepartment(StaffInput input) {
+        var role = StaffPositions.role(input.position());
+        if (role.isEmpty()) return; // 002 từ chối POSITION_NOT_SYSTEM_USER
+        boolean manager = role.get() == Role.NURSING_HOME_MANAGER;
+        if (!manager && input.departmentId() == null)
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "DEPARTMENT_REQUIRED", "Tài khoản nhân viên cần bộ phận");
+        if (manager && input.departmentId() != null)
+            throw new BusinessException(HttpStatus.CONFLICT, "INVALID_DEPARTMENT", "Quản lý viện không thuộc bộ phận");
     }
 
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.UPDATE)

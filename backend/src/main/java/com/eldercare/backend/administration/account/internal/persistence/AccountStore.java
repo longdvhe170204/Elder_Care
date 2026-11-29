@@ -20,9 +20,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -453,6 +457,21 @@ public class AccountStore {
                 .query("SELECT " + COLUMNS + " FROM account WHERE username = ? FOR UPDATE", AccountStore::row, username)
                 .stream()
                 .findFirst();
+    }
+
+    /** Q-465: tên đăng nhập trong danh sách đã có tài khoản; so không phân biệt hoa thường như collation của cột. */
+    public Set<String> existingUsernames(Collection<String> usernames) {
+        List<String> names = List.copyOf(usernames);
+        Set<String> found = new HashSet<>();
+        jdbc.queryForList(
+                        "SELECT username FROM account WHERE username IN ("
+                                + String.join(",", Collections.nCopies(names.size(), "?")) + ")",
+                        String.class,
+                        names.toArray())
+                .forEach(u -> found.add(u.toLowerCase(Locale.ROOT)));
+        Set<String> taken = new HashSet<>();
+        names.stream().filter(u -> found.contains(u.toLowerCase(Locale.ROOT))).forEach(taken::add);
+        return taken;
     }
 
     public String passwordHash(long accountId) {
