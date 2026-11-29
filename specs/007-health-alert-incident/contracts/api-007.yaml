@@ -724,7 +724,7 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" }, floorId: { type: integer, format: int64, description: "Tầng cụ chọn trong GET /sos/floors, không bắt buộc; khác tầng của giường thì báo thêm nhóm của tầng đó (Đổi api 2026-11-29, chờ chủ dự án duyệt)" }, roomId: { type: integer, format: int64, description: "Phòng cụ chọn trong danh sách phòng của tầng, không bắt buộc, phải thuộc floorId; tên tầng và phòng hiện ở placeNote của cảnh báo (Đổi api 2026-11-29, chờ chủ dự án duyệt)" } } } } }
+        content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" }, floorId: { type: integer, format: int64, description: "Tầng cụ chọn trong GET /sos/floors, không bắt buộc; khác tầng của giường thì cảnh báo chuyển sang tầng đó (như đổi tầng của nút hỗ trợ): báo nhóm tầng mới, báo tầng cũ là đã chuyển; floorName của cảnh báo kèm tòa nhà (Đổi api 2026-11-29, chờ chủ dự án duyệt)" }, roomId: { type: integer, format: int64, description: "Phòng cụ chọn trong danh sách phòng của tầng, không bắt buộc, phải thuộc floorId; tên tầng và phòng hiện ở placeNote của cảnh báo (Đổi api 2026-11-29, chờ chủ dự án duyệt)" } } } } }
       responses: { '204': { description: Đã ghi }, '409': { $ref: '#/components/responses/Problem' } }
   /sos/{id}/location:
     post:

@@ -17,6 +17,7 @@ import com.eldercare.backend.incident.api.spi.AlertStaffPort;
 import com.eldercare.backend.incident.api.spi.SosTripPort;
 import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
+import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
 import com.eldercare.backend.incident.internal.alert.domain.CreateAlertCommand;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
 import com.eldercare.backend.incident.internal.alert.domain.SosPlace;
@@ -242,12 +243,21 @@ public class SosService {
                         now,
                         press.floorAreaId(),
                         uniqueKey));
-        // Cụ ở tầng khác tầng của giường: báo thêm nhóm của tầng cụ chọn (người phụ trách ca, nhân viên đang trực tầng
-        // đó)
-        if (floorId != null && !floorId.equals(press.floorAreaId())) {
-            var alert = store.findById(alertOf(pressId)).orElseThrow();
-            var notices = AssistNotices.details(alert, floorId, null, null, now);
-            if (!notices.isEmpty()) events.publishEvent(new AlertNoticeRequested(alert.id(), notices));
+        // Cụ báo đang ở tầng khác tầng của giường: cảnh báo chuyển sang tầng đó để nhân viên ở đó xem và tiếp nhận được
+        // (như
+        // đổi tầng của nút hỗ trợ); người phụ trách của cụ và quản lý, bác sĩ vẫn thấy. Báo nhóm tầng mới và nhóm tầng
+        // cũ.
+        if (floorId != null) {
+            var alert = store.lock(alertOf(pressId)).orElseThrow();
+            boolean open = Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED, AlertStatus.IN_PROGRESS)
+                    .contains(alert.status());
+            if (open && !floorId.equals(alert.floorAreaId())) {
+                Long oldFloor = alert.floorAreaId();
+                store.changeFloor(alert.id(), floorId, alert.assigneeId(), alert.version());
+                var updated = store.findById(alert.id()).orElseThrow();
+                events.publishEvent(new AlertNoticeRequested(
+                        alert.id(), SosNotices.floorChosen(updated, oldFloor, floorText, now)));
+            }
         }
     }
 

@@ -355,7 +355,7 @@ public class AlertQueryService {
     private String floorName(long floorAreaId) {
         return structure
                 .flatMap(api -> api.floor(floorAreaId))
-                .map(floor -> floor.name())
+                .map(floor -> floor.buildingName() == null ? floor.name() : floor.name() + ", " + floor.buildingName())
                 .orElse(null);
     }
 
