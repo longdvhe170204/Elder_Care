@@ -358,3 +358,7 @@ Task: "T098 hop_duyet.dart"
 
 - [x] T114 Cho lưu giữ yêu cầu phê duyệt nhận trạng thái cuối mở rộng của handler (`RECIPIENT_DECLINED`, `EXPIRED`, `PARTIALLY_APPLIED` của 015) thay danh sách cố định bốn trạng thái ở `ApprovalRequestRetention.FINAL`, và xóa cùng yêu cầu các dòng `simple_record` có cha `M15.APPROVAL_REQUEST` (`M09.SWAP_DETAIL`, `M09.LEAVE_DETAIL`, `M09.OPEN_SHIFT_LOCK`, `M09.LEAVE_DAY`); test viết trước (team-plan mục 8, dòng A (000) của D ngày 2026-11-09) per FR-051, 015 FR-046 (partial)
   - *(2026-11-10, A)* `ApprovalRequestRetention` nhận thêm trạng thái cuối riêng của từng loại từ `RequestTypeHandler.extendedTransitions()` (đích không là nguồn của chuyển riêng nào và không phải `DRAFT`, `PENDING_APPROVAL`, `APPROVED`), chỉ áp cho đúng `type` của yêu cầu: 015 có `RECIPIENT_DECLINED`, `EXPIRED`, `PARTIALLY_APPLIED`, 004 có `SUPERSEDED`. Dòng `simple_record` của 015 đã ghi dưới đối tượng `M15.APPROVAL_REQUEST` nên `SharedRowRetention.deleteFor` xóa cùng yêu cầu, không cần provider riêng của D. Mốc tính hạn giữ công thức cũ (lập, quyết định, áp dụng): chuyển riêng không ghi thời điểm. `ExpiredDataPurgeIT.T_114_…` đỏ rồi xanh; IT lưu giữ 7 lớp, `SolidArchTest`, `LayerArchTest`, `ModuleBoundaryTest` xanh.
+
+### Bổ sung T097 — 2026-11-30
+
+- [x] T097-popup: chi tiết Yêu cầu phê duyệt mở popup riêng theo quyết định người dùng; nút đóng tiếng Việt, giữ thao tác nghiệp vụ; kiểm test màn, DetailLayout, toàn bộ web, lint và build.

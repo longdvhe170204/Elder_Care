@@ -4147,7 +4147,7 @@ Tag: `so-du → balance`, `nop-tien → payments`, `giao-dich → balance-transa
 | thân bản ký (`tepId`) | (`fileId`) |
 | `BangChoPhatHanh` (`bangChiPhiId`, `nctId`, `hoTen`, `ky`, `loaiBang`, `tong`, `chotLuc`) | `StatementPendingNotice` (`costStatementId`, `residentId`, `fullName`, `period`, `statementType`, `total`, `finalizedAt`) |
 | `PhieuBaoPhi` (`maPhieu`, `soDuTruoc`, `soDuSau`, `phatHanhBoi`, `phatHanhLuc`) | `PaymentNotice` (`noticeCode`, `balanceBefore`, `balanceAfter`, `issuedBy`, `issuedAt`) |
-| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`) |
+| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`, `bangChiPhiId`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`, `costStatementId`); mã bảng của phiếu báo phí, rỗng với quyết toán; app nối giao dịch thanh toán với phiếu đã phát hành (2026-11-30, BR-M11-21) |
 | `LanXuat` (`loai`, `dinhDang`, `tu`, `den`, `soDong`, `luc`) | `BalanceExport` (`type`, `format`, `from`, `to`, `rowCount`, `at`) |
 | thân xuất (`nctIds`, `tu`, `den`, `dinhDang`) | (`residentIds`, `from`, `to`, `format`) |
 | enum tách thành schema riêng (cùng giá trị) | `Ledger`, `TransactionStatus`, `ExportFormat`, `DocumentType`, `StatementType` |
