@@ -43,7 +43,9 @@ class ApprovalWorkItems implements WorkItemSource {
         if (user.type() != AccountType.STAFF) return List.of();
         var result = new ArrayList<WorkItem>();
         for (ApprovalRequestView request : store.query("r.status = ? ORDER BY r.id", ApprovalStatus.PENDING_APPROVAL)) {
-            if (!directory.canDecide(user, request, directory.handler(request.type()))) continue;
+            // Loại không còn đăng ký thì bỏ riêng yêu cầu đó, không để cả nguồn việc duyệt bị bỏ qua
+            var handler = directory.findHandler(request.type());
+            if (handler.isEmpty() || !directory.canDecide(user, request, handler.get())) continue;
             result.add(new WorkItem(
                     WorkFlow.APPROVAL,
                     new WorkSubject(WorkSubjectType.APPROVAL_REQUEST, request.id()),

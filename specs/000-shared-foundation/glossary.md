@@ -3448,6 +3448,7 @@ Dùng lại bản dịch đã có: người thân `familyMember` (002), loại q
 | `/nguoi-than`, `/nguoi-than/{id}` | `/family-members`, `/family-members/{id}` |
 | `/nguoi-cao-tuoi/{nctId}/quan-he`; `/quan-he/{id}/{lenh}` (`doi-lien-he-chinh`, `dat-dai-dien-dau-tien`, `doi-thu-tu`, `ket-thuc`) | `/residents/{residentId}/relationships`; `/relationships/{id}/{command}` (`change-primary-contact`, `set-first-representative`, `change-contact-order`, `end`) |
 | `/nguoi-cao-tuoi/{nctId}/lien-he-nguoi-than`; dòng Phụ lục 27 "Danh sách liên hệ người thân" (Q-448, 2026-11-26) | `/residents/{residentId}/family-contacts` (schema `FamilyContact`); `Function.FAMILY_CONTACT_LIST` |
+| Dòng Phụ lục 27 "Giao Trưởng tầng" (Q-465, 2026-11-29) | `Function.FLOOR_MANAGER_ASSIGNMENT` |
 | `/nguoi-cao-tuoi/{nctId}/phieu-dang-ky`, `…/danh-sach-don` (tham số `t`), `…/mong-muon` | `/residents/{residentId}/family-registration-forms`, `…/pickup-list` (`at`), `…/visit-pickup-wishes` |
 | `/yeu-cau-quyen`, `/yeu-cau-quyen/{id}/{lenh}` (`xac-nhan`, `duyet`, `tu-choi`, `huy`) | `/right-change-requests`, `/right-change-requests/{id}/{command}` (`confirm`, `approve`, `reject`, `cancel`) |
 | `/nguoi-cao-tuoi/{nctId}/don`, `…/ban-ghi-don`, `…/ngoai-le-don`; `/ngoai-le-don/{id}/{lenh}` | `/residents/{residentId}/pickups`, `…/pickup-records`, `…/pickup-exceptions`; `/pickup-exceptions/{id}/{command}` |
