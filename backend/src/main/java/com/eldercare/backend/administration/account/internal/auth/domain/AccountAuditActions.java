@@ -26,6 +26,9 @@ public final class AccountAuditActions {
     public static final AuditAction PASSWORD_RESET_CODE_SENT = new AuditAction("PASSWORD_RESET_CODE_SENT", false);
     public static final AuditAction PASSWORD_SELF_RESET = new AuditAction("PASSWORD_SELF_RESET", false);
 
+    // Gửi tài khoản nhân viên mới qua tin nhắn (Q-466): chỉ ghi đã gửi hay không, không ghi nội dung, mật khẩu
+    public static final AuditAction ACCOUNT_CREDENTIALS_SENT = new AuditAction("ACCOUNT_CREDENTIALS_SENT", false);
+
     // Tài khoản người cao tuổi (US8; data-model mục 2): QR_TAO, QR_DUNG, TB_GAN, TB_GO
     public static final AuditAction LOGIN_QR_CREATED = new AuditAction("LOGIN_QR_CREATED", false);
     public static final AuditAction LOGIN_QR_USED = new AuditAction("LOGIN_QR_USED", false);

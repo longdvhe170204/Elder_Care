@@ -75,7 +75,7 @@ class StaffController {
     })
     ResponseEntity<StaffCreated> create(
             @RequestHeader("Idempotency-Key") UUID idempotencyKey, @Valid @RequestBody StaffCreateInput input) {
-        var created = staff.create(input.input(), input.username());
+        var created = staff.create(input.input(), input.username(), input.sendsSms());
         return ResponseEntity.created(
                         URI.create("/api/v1/staff/" + created.profile().id()))
                 .body(StaffCreated.of(created));

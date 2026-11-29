@@ -59,4 +59,11 @@ public interface AccountApi {
 
     /** Các tên đăng nhập trong danh sách đã được dùng (Q-465: kiểm trùng ở xem trước import của 008). */
     Set<String> usernamesTaken(Collection<String> usernames);
+
+    /**
+     * Gửi tên đăng nhập và mật khẩu tạm của tài khoản nhân viên vừa tạo tới số điện thoại trong hồ sơ (Q-466; 002
+     * module-interfaces mục 1.6). Gọi sau khi lệnh tạo đã commit. {@code true} khi nhà cung cấp nhận tin; kênh chưa cấu
+     * hình, hồ sơ không có số hoặc gửi không được thì {@code false}, không ném lỗi.
+     */
+    boolean sendStaffCredentials(long accountId, String temporaryPassword);
 }

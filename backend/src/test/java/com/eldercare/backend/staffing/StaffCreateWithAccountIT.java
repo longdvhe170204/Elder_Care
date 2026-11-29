@@ -6,7 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.notification.api.spi.SmsResult;
 import com.eldercare.backend.support.*;
+import com.eldercare.backend.support.fake.notification.FakeM13Config;
+import com.eldercare.backend.support.fake.notification.FakeSmsProvider;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,11 +20,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
-/** T110 (Q-465, FR-001d): tạo hồ sơ kèm tài khoản trong một lệnh; kịch bản 15, 16 của US4. */
+/**
+ * T110 (Q-465, FR-001d): tạo hồ sơ kèm tài khoản trong một lệnh; kịch bản 15, 16 của US4. T116 (Q-466, FR-001e): gửi
+ * tài khoản qua tin nhắn sau khi lưu; kịch bản 19, 20.
+ */
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(FakeM13Config.class)
 class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    FakeSmsProvider sms;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -61,6 +71,90 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
         for (var d : departments)
             if ("Y tế".equals(d.get("name").asString())) medical = d.get("id").asLong();
         assertThat(medical).isPositive();
+        sms.reset();
+    }
+
+    private String phone() {
+        return String.format("09%08d", TestUsers.nextId() % 100_000_000L);
+    }
+
+    private List<FakeSmsProvider.SentSms> sentTo(String phone) {
+        return sms.sent().stream().filter(s -> s.phoneNumber().equals(phone)).toList();
+    }
+
+    private Map<String, Object> withSms(Map<String, Object> body, String phone, boolean send) {
+        if (phone != null) body.put("phoneNumber", phone);
+        body.put("sendSms", send);
+        return body;
+    }
+
+    @Test
+    void Q_466_sendsUsernameAndTemporaryPasswordAfterSave() throws Exception {
+        String phone = phone(), username = tag + ".sms";
+        var body = json.readTree(create(
+                        withSms(profile("Điều dưỡng", medical, username), phone, true),
+                        UUID.randomUUID().toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.smsSent").value(true))
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        String password = body.get("account").get("temporaryPassword").asString();
+        var sent = sentTo(phone);
+        assertThat(sent).hasSize(1);
+        assertThat(sent.getFirst().content()).contains(username).contains(password);
+        long accountId = body.get("account").get("accountId").asLong();
+        // nhật ký ghi đã gửi, không có mật khẩu
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM audit_log WHERE action='ACCOUNT_CREDENTIALS_SENT' AND entity_id=?",
+                        Integer.class,
+                        accountId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM audit_log WHERE CONCAT_WS('|',CAST(data_after AS CHAR),"
+                                + "CAST(details AS CHAR),CAST(data_before AS CHAR)) LIKE ?",
+                        Integer.class,
+                        "%" + password + "%"))
+                .isZero();
+    }
+
+    @Test
+    void Q_466_notChosenSendsNothing() throws Exception {
+        String phone = phone();
+        create(
+                        withSms(profile("Điều dưỡng", medical, tag + ".nosms"), phone, false),
+                        UUID.randomUUID().toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.smsSent").value(false));
+        assertThat(sentTo(phone)).isEmpty();
+    }
+
+    @Test
+    void Q_466_noPhoneOrProviderRejectStillCreatesAccount() throws Exception {
+        create(
+                        withSms(profile("Điều dưỡng", medical, tag + ".nophone"), null, true),
+                        UUID.randomUUID().toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.smsSent").value(false));
+        sms.thenReturn(SmsResult.of(SmsResult.Outcome.PERMANENT_FAILURE));
+        String phone = phone();
+        create(
+                        withSms(profile("Bác sĩ", medical, tag + ".rejected"), phone, true),
+                        UUID.randomUUID().toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.smsSent").value(false));
+        assertThat(sentTo(phone)).hasSize(1);
+        assertThat(profiles()).isEqualTo(2);
+    }
+
+    @Test
+    void Q_466_rejectedCommandSendsNothing() throws Exception {
+        String phone = phone();
+        create(
+                        withSms(profile("Điều dưỡng", null, tag + ".fail"), phone, true),
+                        UUID.randomUUID().toString())
+                .andExpect(status().isUnprocessableContent());
+        assertThat(sentTo(phone)).isEmpty();
     }
 
     private ResultActions create(Map<String, Object> body, String key) throws Exception {

@@ -15,7 +15,13 @@ public record StaffCreateInput(
         String phoneNumber,
         String email,
         Long departmentId,
-        String username) {
+        String username,
+        Boolean sendSms) {
+    /** Q-466: không gửi trường này thì coi là không gửi tin. */
+    public boolean sendsSms() {
+        return Boolean.TRUE.equals(sendSms);
+    }
+
     public StaffInput input() {
         return new StaffInput(fullName, position, specialty, startDate, phoneNumber, email, departmentId);
     }

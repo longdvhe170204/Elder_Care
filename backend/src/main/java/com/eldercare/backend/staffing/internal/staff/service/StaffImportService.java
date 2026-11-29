@@ -97,8 +97,16 @@ public class StaffImportService {
     }
 
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
-    public StaffImportData.Result confirm(String name, String mime, byte[] file) {
-        var rows = read(name, mime, file);
+    public StaffImportData.Result confirm(String name, String mime, byte[] file, boolean sendSms) {
+        var saved = save(name, read(name, mime, file));
+        if (!sendSms) return saved;
+        // Q-466 (FR-001e): lần import đã commit mới gửi tin; gửi không được không làm hỏng kết quả
+        return saved.withAccounts(saved.accounts().stream()
+                .map(a -> a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
+                .toList());
+    }
+
+    private StaffImportData.Result save(String name, List<ExcelRow> rows) {
         for (int attempt = 0; ; attempt++)
             try {
                 return tx.execute(status -> {
@@ -115,13 +123,17 @@ public class StaffImportService {
                         long id = ids.get(i);
                         if (r.departmentId() != null)
                             staff.changeDepartment(id, r.departmentId(), at, actor, "Import hồ sơ nhân viên");
-                        if (r.createsAccount())
+                        if (r.createsAccount()) {
+                            String password = accounts.createStaffAccount(id, r.username());
                             created.add(new StaffImportData.Account(
                                     r.rowNumber(),
                                     id,
+                                    accounts.byStaff(id).orElseThrow().accountId(),
                                     r.fullName(),
                                     r.username(),
-                                    accounts.createStaffAccount(id, r.username())));
+                                    password,
+                                    false));
+                        }
                     }
                     audit.write(AuditLogEntry.builder()
                             .action(new AuditAction("STAFF_IMPORTED", false))

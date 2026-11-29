@@ -62,7 +62,23 @@ public final class StaffImportData {
     public record Preview(String fileName, int rowCount, List<Row> rows, List<Error> errors, boolean canConfirm) {}
 
     /** Q-465: tài khoản vừa tạo kèm mật khẩu tạm; chỉ ở phản hồi xác nhận, không lưu. */
-    public record Account(int rowNumber, long staffId, String fullName, String username, String temporaryPassword) {}
+    public record Account(
+            int rowNumber,
+            long staffId,
+            long accountId,
+            String fullName,
+            String username,
+            String temporaryPassword,
+            boolean smsSent) {
+        /** Q-466: kết quả gửi tin tài khoản sau khi lần import đã lưu. */
+        public Account withSmsSent(boolean sent) {
+            return new Account(rowNumber, staffId, accountId, fullName, username, temporaryPassword, sent);
+        }
+    }
 
-    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts) {}
+    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts) {
+        public Result withAccounts(List<Account> next) {
+            return new Result(importBatchId, createdProfileCount, staffIds, next);
+        }
+    }
 }

@@ -61,6 +61,11 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
         return Set.of();
     }
 
+    @Override
+    public boolean sendStaffCredentials(long accountId, String temporaryPassword) {
+        return false;
+    }
+
     private final Map<Role, Set<PermissionKey>> grants = new EnumMap<>(Role.class);
     private final Map<Role, Set<PermissionKey>> assignedGrants = new EnumMap<>(Role.class);
     private final Map<Long, CurrentUser> accounts = new LinkedHashMap<>();

@@ -297,8 +297,8 @@ Spec mục "Cập nhật 2026-11-29", FR-001b (sửa), FR-001d; plan mục "Cậ
 Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nhật 2026-11-29, lượt 2". Hàm mới của 002 chờ A duyệt khi review PR.
 
 - [x] T115 Sửa `contracts/api-008.yaml`: `StaffCreateInput.sendSms`, `CreatedStaffAccount.smsSent`, phần form `sendSms` của xác nhận import, `StaffImportAccount.smsSent`; 002 `module-interfaces.md` mục 1.6 thêm `sendStaffCredentials`
-- [ ] T116 [P] Test trước (đỏ): `StaffCreateWithAccountIT` kịch bản 19, 20 của US4 (gửi sau khi lưu, tắt thì không gửi, kênh chưa cấu hình hoặc không có số thì vẫn tạo, nhật ký không có mật khẩu)
-- [ ] T117 Cài `AccountApi.sendStaffCredentials` (002), `StaffService.create` gửi sau commit per FR-001e
-- [ ] T118 [P] Test trước (đỏ): `StaffImportIT` gửi cho từng tài khoản sau khi lưu, `accounts[].smsSent`
-- [ ] T119 Cài gửi tin ở xác nhận import per FR-001e
+- [x] T116 [P] Test trước (đỏ): `StaffCreateWithAccountIT` kịch bản 19, 20 của US4 (gửi sau khi lưu, tắt thì không gửi, kênh chưa cấu hình hoặc không có số thì vẫn tạo, nhật ký không có mật khẩu)
+- [x] T117 Cài `AccountApi.sendStaffCredentials` (002), `StaffService.create` gửi sau commit per FR-001e
+- [x] T118 [P] Test trước (đỏ): `StaffImportIT` gửi cho từng tài khoản sau khi lưu, `accounts[].smsSent`
+- [x] T119 Cài gửi tin ở xác nhận import per FR-001e
 - [ ] T120 Web: form thêm nhân viên trong `Dialog` (DESIGN.md mục 0 ghi lệch mẫu chờ duyệt), chức danh là ô chọn có "Khác", ô "Gửi tài khoản qua tin nhắn" khi kênh đã cấu hình, kết quả gửi ở form và bảng mật khẩu tạm của import

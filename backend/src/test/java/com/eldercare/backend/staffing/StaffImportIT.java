@@ -7,6 +7,8 @@ import com.eldercare.backend.common.document.ExcelDocument;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.support.*;
 import com.eldercare.backend.support.SwitchableUserConfig;
+import com.eldercare.backend.support.fake.notification.FakeM13Config;
+import com.eldercare.backend.support.fake.notification.FakeSmsProvider;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -18,7 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 /** T046: đọc lại file, nguyên tử, trùng mọi trạng thái, giới hạn và hiệu năng. */
-@Import(SwitchableUserConfig.class)
+@Import({SwitchableUserConfig.class, FakeM13Config.class})
 class StaffImportIT extends MySqlIntegrationTestBase {
     static final String MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     static final List<String> HEADERS = List.of(
@@ -30,6 +32,9 @@ class StaffImportIT extends MySqlIntegrationTestBase {
             "Email",
             "Tên đăng nhập",
             "Bộ phận");
+
+    @Autowired
+    FakeSmsProvider sms;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -79,8 +84,15 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     private Map<?, ?> call(String method, byte[] file) throws Exception {
+        if (method.equals("confirm")) return confirm(file, false);
         return json.convertValue(
                 ReflectionTestUtils.invokeMethod(service(), method, "nhan-vien.xlsx", MIME, file), Map.class);
+    }
+
+    private Map<?, ?> confirm(byte[] file, boolean sendSms) throws Exception {
+        return json.convertValue(
+                ReflectionTestUtils.invokeMethod(service(), "confirm", "nhan-vien.xlsx", MIME, file, sendSms),
+                Map.class);
     }
 
     static byte[] file(List<? extends List<?>> rows) {
@@ -197,5 +209,36 @@ class StaffImportIT extends MySqlIntegrationTestBase {
         var first = ((List<Map<String, Object>>) preview.get("rows")).getFirst();
         assertThat(first.get("createsAccount")).isEqualTo(true);
         assertThat(count()).isEqualTo(before);
+    }
+
+    @Test
+    void Q_466_confirmSendsEachCreatedAccountAfterSave() throws Exception {
+        sms.reset();
+        String doctor = nextPhone(), driver = nextPhone();
+        var result =
+                confirm(file(List.of(line("Bác sĩ", doctor, null, "Y tế"), line("Lái xe", driver, null, null))), true);
+        var accounts = (List<Map<String, Object>>) result.get("accounts");
+        assertThat(accounts).hasSize(1);
+        assertThat(accounts.getFirst().get("smsSent")).isEqualTo(true);
+        var sent =
+                sms.sent().stream().filter(s -> s.phoneNumber().equals(doctor)).toList();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.getFirst().content()).contains(doctor).contains((String)
+                accounts.getFirst().get("temporaryPassword"));
+        assertThat(sms.sent().stream().filter(s -> s.phoneNumber().equals(driver)))
+                .isEmpty();
+    }
+
+    @Test
+    void Q_466_confirmWithoutSendingOrWithRowErrorsSendsNothing() throws Exception {
+        sms.reset();
+        var quiet = confirm(file(List.of(line("Điều dưỡng", nextPhone(), null, "Y tế"))), false);
+        assertThat(((List<Map<String, Object>>) quiet.get("accounts"))
+                        .getFirst()
+                        .get("smsSent"))
+                .isEqualTo(false);
+        assertThatThrownBy(() -> confirm(file(List.of(line("Điều dưỡng", nextPhone(), null, null))), true))
+                .satisfies(e -> assertThat(e.getClass().getSimpleName()).isEqualTo("StaffImportRejected"));
+        assertThat(sms.sent()).isEmpty();
     }
 }

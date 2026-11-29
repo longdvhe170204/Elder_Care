@@ -13,6 +13,7 @@ import com.eldercare.backend.administration.account.api.spi.AssignmentKind;
 import com.eldercare.backend.administration.account.api.spi.AssignmentView;
 import com.eldercare.backend.administration.account.api.spi.DutyApi;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi;
+import com.eldercare.backend.administration.account.api.spi.PasswordResetSmsPort;
 import com.eldercare.backend.administration.account.api.spi.ResidencyEndApi;
 import com.eldercare.backend.administration.account.api.spi.ResidentProfileApi;
 import com.eldercare.backend.administration.account.api.spi.ResidentProfileView;
@@ -90,6 +91,7 @@ public class AccountService implements AccountApi {
     private final AuditLogApi auditLog;
     // ObjectProvider: 008 cài; trước đó chỉ test khai bản giả
     private final ObjectProvider<StaffProfileApi> staffProfiles;
+    private final ObjectProvider<PasswordResetSmsPort> sms;
     private final ObjectProvider<DutyApi> duties;
     private final ObjectProvider<FamilyRelationshipApi> familyRelationships;
     private final ObjectProvider<AssignmentApi> assignments;
@@ -111,7 +113,9 @@ public class AccountService implements AccountApi {
             ObjectProvider<ResidencyEndApi> residencyEnds,
             ObjectProvider<ResidentProfileApi> residentProfiles,
             ParameterApi parameters,
-            ResidentDevices devices) {
+            ResidentDevices devices,
+            ObjectProvider<PasswordResetSmsPort> sms) {
+        this.sms = sms;
         this.store = store;
         this.time = time;
         this.currentUser = currentUser;
@@ -912,6 +916,40 @@ public class AccountService implements AccountApi {
     @Override
     public Set<String> usernamesTaken(Collection<String> usernames) {
         return usernames.isEmpty() ? Set.of() : store.existingUsernames(usernames);
+    }
+
+    /**
+     * Q-466: gửi tài khoản nhân viên vừa tạo qua kênh tin nhắn của mã đặt lại mật khẩu (nội dung không ghi vào nhật ký
+     * gửi); gọi sau commit nên nhật ký ghi ngoài transaction, chỉ có kết quả, không có mật khẩu.
+     */
+    @Override
+    public boolean sendStaffCredentials(long accountId, String temporaryPassword) {
+        Account account = store.find(accountId).orElseThrow(NotFoundException::new);
+        if (account.type() != AccountType.STAFF || account.staffId() == null) {
+            throw new IllegalArgumentException("Chỉ gửi tài khoản nhân viên (Q-466)");
+        }
+        PasswordResetSmsPort port = sms.getIfAvailable();
+        Optional<String> phone = Optional.ofNullable(staffProfiles.getIfAvailable())
+                .flatMap(p -> p.phoneNumber(account.staffId()))
+                .filter(p -> !p.isBlank());
+        boolean accepted = false;
+        if (port != null && port.available() && phone.isPresent()) {
+            try {
+                accepted = port.send(
+                        phone.get(),
+                        "Elder Care: tai khoan nhan vien cua ban. Ten dang nhap: " + account.username()
+                                + ". Mat khau tam: " + temporaryPassword
+                                + ". Doi mat khau khi dang nhap lan dau, khong dua cho nguoi khac.");
+            } catch (RuntimeException e) {
+                accepted = false;
+            }
+        }
+        auditLog.writeOutsideTransaction(AuditLogEntry.builder()
+                .action(AccountAuditActions.ACCOUNT_CREDENTIALS_SENT)
+                .entity(AccountAuditActions.ENTITY, accountId)
+                .details(Map.of("accepted", accepted, "hasPhone", phone.isPresent()))
+                .build());
+        return accepted;
     }
 
     private AccountView view(Account account) {

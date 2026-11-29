@@ -66,7 +66,8 @@ public final class StaffImportResponses {
     }
 
     @Schema(name = "StaffImportAccount")
-    public record Account(int rowNumber, long staffId, String fullName, String username, String temporaryPassword) {}
+    public record Account(
+            int rowNumber, long staffId, String fullName, String username, String temporaryPassword, boolean smsSent) {}
 
     /** Q-465: có mật khẩu tạm nên khóa lặp lại không giữ nội dung ({@link SecretResponse}). */
     @Schema(name = "StaffImportResult")
@@ -79,7 +80,12 @@ public final class StaffImportResponses {
                     r.staffIds(),
                     r.accounts().stream()
                             .map(a -> new Account(
-                                    a.rowNumber(), a.staffId(), a.fullName(), a.username(), a.temporaryPassword()))
+                                    a.rowNumber(),
+                                    a.staffId(),
+                                    a.fullName(),
+                                    a.username(),
+                                    a.temporaryPassword(),
+                                    a.smsSent()))
                             .toList());
         }
     }
