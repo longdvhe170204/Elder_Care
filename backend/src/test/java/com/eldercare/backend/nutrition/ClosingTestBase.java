@@ -97,6 +97,10 @@ abstract class ClosingTestBase extends MenuTestBase {
     @MockitoSpyBean
     com.eldercare.backend.administration.account.api.PermissionApi permissionApi;
 
+    /** Người có ca đang diễn ra (008): test đặt bằng spy, mặc định gọi bản thật. */
+    @MockitoSpyBean
+    com.eldercare.backend.staffing.api.ShiftApi shiftApi;
+
     /** Ngày của các bữa trong test (thứ Tư); giờ bữa: sáng 06:00, trưa 11:00, tối 17:00. */
     LocalDate day;
 
