@@ -163,7 +163,11 @@ class ResidentController {
             @RequestParam(required = false) List<ResidentStatus> status,
             @RequestParam(required = false) String cursor) {
         SearchPage page = profiles.search(q, status == null ? Set.of() : EnumSet.copyOf(status), cursor, 20);
-        return new ProfilePage(page.items().stream().map(this::body).toList(), page.nextCursor());
+        return new ProfilePage(
+                page.items().stream()
+                        .map(view -> body(view).withResidenceType(residenceType(view.id())))
+                        .toList(),
+                page.nextCursor());
     }
 
     @PostMapping
@@ -317,7 +321,7 @@ class ResidentController {
         return body(view).withDetail(active, needs, note).withResidenceType(residenceType(id));
     }
 
-    /** Loại lưu trú từ hợp đồng Hiệu lực hôm nay (004 cài {@code ContractApi}); chỉ ở chi tiết, danh sách không đọc. */
+    /** Loại lưu trú từ hợp đồng Hiệu lực hôm nay (004 cài {@code ContractApi}); dùng ở chi tiết và danh sách. */
     private String residenceType(long residentId) {
         var source = contracts.getIfAvailable();
         if (source == null) return null;

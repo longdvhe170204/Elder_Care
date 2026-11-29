@@ -445,3 +445,11 @@ Sửa thuộc E: cô lập truy vấn danh sách hồ sơ trong fixture CostWork
 - Chuỗi hồ sơ thật 001 → bảng, khoản 010 → sổ, giao dịch 017 xóa cùng nhau khi hết hạn; lỗi giữa chuỗi rollback cả chuỗi (`ResidentRetentionIT`).
 - Sửa `BalanceRetention` (017): chỉ sổ gắn vào hồ sơ (`referencing`), sổ dẫn tới giao dịch không trỏ giao dịch gốc, giao dịch dẫn tới điều chỉnh, giao dịch kia của cặp (`referencesTo`); trước đó mọi giao dịch gắn thẳng vào hồ sơ nên điều chỉnh có thể bị xóa sau giao dịch gốc (vi phạm `fk_balance_transaction_original`), đợt dừng và hồ sơ không bao giờ được xóa.
 - Chưa xử lý: cặp cấn trừ trỏ nhau hai chiều (`PendingTransactionStore.confirm` đặt `linked_transaction_id` cho bên cọc sau khi bên số dư đã trỏ) không xóa được từng dòng; cần chủ 017 chọn cách (ví dụ một chiều trỏ, hoặc retention gỡ liên kết trước khi xóa).
+
+### Phí dịch vụ tháng theo hợp đồng — Q-464 (2026-11-29, A)
+
+- Chủ dự án chốt phí chăm sóc theo mức (`CARE`) và phụ phí chăm sóc (`CARE_SUPPLEMENT`) tính như phí lưu trú. Không thêm loại nguồn mới: nguồn ngày lưu trú (`RESIDENCY_DAY`) và buổi bán trú có lịch (`DAY_CARE_SESSION`) sinh thêm một khoản cho mỗi dòng đó trong nội dung hợp đồng ngày đó, cùng mã nguồn, đơn vị `<đơn vị nguồn>:<mã dịch vụ>` (`DAY:12`, `MONTH:12`, `SESSION:12`; `ContractServiceFees`). Nhờ vậy lập khoản, tính lại, gộp tháng (Q-459), kỳ cuối dùng chung đường của phí lưu trú; khóa duy nhất `source_type:source_id:billing_unit` không đổi.
+- Gộp tháng theo từng nhóm đơn vị (`ResidencyMonthFee.select` có `monthUnit`, `label`, `coversMonth`): dòng dịch vụ chỉ gộp khi có nguồn ở mọi ngày tính phí của tháng; thêm, bớt giữa tháng thì chia theo ngày.
+- Giá: đơn giá ghi trong hợp đồng; khoản của các dòng này bỏ qua dấu "thuộc gói" (`SourceCostPricing`). Bán trú chia theo buổi có lịch như buổi bán trú giá tháng.
+- Chọn nguồn theo mã (`sourceIds`) lấy mọi khoản của nguồn (phí lưu trú hoặc phí buổi cùng các dòng dịch vụ); theo `sourceUnits` lấy đúng đơn vị. `FinalPeriodStore.covered` coi `MONTH:<id>` là khoản cả tháng.
+- Số ngày còn đủ tiền (`CostForBalance.baseDailyFee`, 017 FR-016) cộng phí một ngày của các dòng này.

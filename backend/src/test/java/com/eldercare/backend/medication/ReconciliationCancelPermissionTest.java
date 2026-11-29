@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.PermissionApi;
+import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
@@ -92,6 +93,47 @@ class ReconciliationCancelPermissionTest {
                     .isNotNull();
         }
         verifyNoInteractions(service);
+    }
+
+    // Test luồng BF-01 2026-11-29: Hành chính (Phụ lục 27 dòng "Đối chiếu thuốc" ghi "—") đọc được phiếu vì hai lệnh
+    // đọc
+    // chưa kiểm quyền; phiếu có nội dung thuốc
+    @Test
+    void appendix27_withoutView_readingTicketsIsForbidden() {
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.RESIDENCE_REGISTRATION, Operation.VIEW)));
+
+        assertThat(catchThrowableOfType(PermissionDeniedException.class, () -> controller.listByResident(7L)))
+                .isNotNull();
+        assertThat(catchThrowableOfType(PermissionDeniedException.class, () -> controller.getById(5L)))
+                .isNotNull();
+        verifyNoInteractions(service);
+    }
+
+    // FR-049: người thân chỉ xem phiếu Đã xác nhận khi có bản đồng ý, qua cổng người thân (FamilyPortalMedicationApi);
+    // lối
+    // chung trả mọi phiếu nên chặn dù khóa VIEW (AC-10, phạm vi quan hệ) có trong ma trận
+    @Test
+    void FR_049_familyMember_readingTicketsHereIsForbidden() {
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.VIEW)));
+        when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
+
+        assertThat(catchThrowableOfType(PermissionDeniedException.class, () -> controller.listByResident(7L)))
+                .isNotNull();
+        assertThat(catchThrowableOfType(PermissionDeniedException.class, () -> controller.getById(5L)))
+                .isNotNull();
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void appendix27_withView_readingTicketsReachesTheService() {
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.VIEW)));
+        when(service.listByResident(7L)).thenReturn(List.of());
+
+        assertThat(controller.listByResident(7L)).isEmpty();
+        verify(service).listByResident(7L);
     }
 
     @Test

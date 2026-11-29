@@ -268,6 +268,13 @@ public class ServiceCatalogService {
 
     /** Q-297: dịch vụ chăm sóc gắn đúng một mức; phí lưu trú gắn loại phòng, thuốc nguồn viện gắn thuốc; loại khác không gắn. */
     private static void requireConsistent(Input input) {
+        if (input.type() == ServiceType.INJECTION) {
+            throw new InvalidValueException(
+                    "Viện không khám chữa bệnh nên không tạo dịch vụ tiêm (Q-461, Q-464); loại này chỉ còn ở dữ liệu cũ");
+        }
+        if (input.type() == ServiceType.CARE_SUPPLEMENT && input.billingPeriod() != BillingPeriod.MONTH) {
+            throw new InvalidValueException("Phụ phí chăm sóc tính theo tháng (Q-464): billingPeriod phải là MONTH");
+        }
         boolean care = input.type() == ServiceType.CARE;
         if (care != (input.careLevel() != null)) {
             throw new InvalidValueException(

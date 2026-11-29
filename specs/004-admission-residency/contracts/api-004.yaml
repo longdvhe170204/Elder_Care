@@ -454,7 +454,7 @@ paths:
         reference là lần đánh giá (BR-M01-03) hoặc lệnh chuyển giường gấp (003 FR-030). Hệ thống không tự lập yêu cầu (Q-306).
         Gửi duyệt, duyệt, từ chối, hủy qua api-000; khi duyệt, kiểm FR-041, FR-046 và tạo phụ lục (FR-042).
         minorChange do hệ thống tính (FR-043): Quản lý viện duyệt mọi yêu cầu, Hành chính chỉ duyệt yêu cầu là thay đổi nhỏ; kiểm lại lúc duyệt.
-        Loại thay đổi Dịch vụ chỉ thêm được REHABILITATION, ACTIVITY, MEDICAL_ESCORT, INJECTION (FR-043k, Q-426): thêm loại khác 422 SERVICE_TYPE_NOT_REGISTRABLE, mô tả chỉ đúng luồng cần dùng; bớt được mọi dòng đang có; gửi duyệt, duyệt kiểm lại (409 cùng mã).
+        Loại thay đổi Dịch vụ chỉ thêm được REHABILITATION, ACTIVITY, MEDICAL_ESCORT, CARE_SUPPLEMENT (FR-043k, Q-426, Q-464): thêm loại khác 422 SERVICE_TYPE_NOT_REGISTRABLE, mô tả chỉ đúng luồng cần dùng; bớt được mọi dòng đang có; gửi duyệt, duyệt kiểm lại (409 cùng mã).
         Loại thay đổi BED hiển thị là "Loại phòng" (FR-043l, Q-445): giường mới cùng loại phòng với hợp đồng hiện hành thì 422 BED_CHANGE_SAME_ROOM_TYPE (dùng Chuyển giường trực tiếp, api-003); không xét khi kèm bán trú sang nội trú hoặc sau chuyển giường gấp; gửi duyệt, duyệt kiểm lại (409 cùng mã).
       x-fr: [FR-037, FR-038, FR-039, FR-040, FR-043, FR-043k, FR-043l]
       x-br: [BR-M01-03, BR-M02-16]
@@ -884,7 +884,7 @@ components:
     ApplicationStatus: { type: string, enum: [IN_PROGRESS, WAITING, ADMITTED, CANCELLED] }
     WaitingListStatus: { type: string, enum: [WAITING, CONTACTED, ADMITTED, DECLINED, WAITING_CANCELLED] }
     ContractStatus: { type: string, enum: [DRAFT, PENDING_SIGNATURE, ACTIVE, ENDED, TERMINATED, CANCELLED] }
-    ServiceType: { type: string, enum: [CARE, RESIDENCY_FEE, DAY_CARE_SESSION, REHABILITATION, ACTIVITY, MEDICAL_ESCORT, INJECTION, FAMILY_STAY, MEAL, FACILITY_SUPPLIED_MEDICATION, CONSUMABLE, MEDICAL_SUPPLY, OTHER] }
+    ServiceType: { type: string, enum: [CARE, RESIDENCY_FEE, DAY_CARE_SESSION, REHABILITATION, ACTIVITY, MEDICAL_ESCORT, INJECTION, FAMILY_STAY, MEAL, FACILITY_SUPPLIED_MEDICATION, CONSUMABLE, MEDICAL_SUPPLY, OTHER, CARE_SUPPLEMENT], description: 'INJECTION chỉ còn ở dữ liệu cũ, không tạo mới (Q-464); CARE_SUPPLEMENT là phụ phí chăm sóc theo tháng (Q-464)' }
     Problem:
       type: object
       description: RFC 9457 cùng errorCode (000 R-03), giống schema Problem của api-000. Với 403 có failedLayer, license (FR-043).
@@ -1135,7 +1135,7 @@ components:
         contractId: { type: integer, format: int64, description: 'Hợp đồng Hiệu lực; không gửi thì gửi residentId (bổ sung 2026-11-18)' }
         residentId: { type: integer, format: int64, description: 'Người cao tuổi, thay cho contractId khi người lập không xem được hợp đồng (Bác sĩ, Phụ lục 27): hệ thống lấy hợp đồng Hiệu lực của người đó, không có thì 409 CONTRACT_NOT_ACTIVE (bổ sung 2026-11-18, D, chờ B review)' }
         changeTypes: { type: array, minItems: 1, items: { type: string, enum: [RESIDENCE_TYPE, CARE_LEVEL, SERVICE, DURATION, BED, ARRIVAL_SCHEDULE] } }
-        newValue: { type: object, additionalProperties: true, description: 'Theo loại: residenceType, careLevel, services[], endDate, newBedId, arrivalSchedule[]. services[].inPackage đã bỏ (deprecated, bỏ qua): hệ thống xác định thuộc gói theo hợp đồng hiện hành (FR-043, R19). careLevel phải bằng mức của lần đánh giá gần nhất đã xác nhận (409 CARE_LEVEL_NOT_FROM_ASSESSMENT, FR-043j)' }
+        newValue: { type: object, additionalProperties: true, description: 'Theo loại: residenceType (kèm residencyFeeBillingPeriod MONTH, DAY hoặc SESSION; bắt buộc khi kỳ hiện hành không hợp loại mới, 422 BILLING_PERIOD_NOT_ALLOWED, Q-462), careLevel, services[], endDate, newBedId, arrivalSchedule[].services[].inPackage đã bỏ (deprecated, bỏ qua): hệ thống xác định thuộc gói theo hợp đồng hiện hành (FR-043, R19). careLevel phải bằng mức của lần đánh giá gần nhất đã xác nhận (409 CARE_LEVEL_NOT_FROM_ASSESSMENT, FR-043j)' }
         requestedEffectiveDate: { type: string, format: date }
         reference: { type: object, properties: { type: { type: string, enum: [ASSESSMENT, BED_TRANSFER_ORDER] }, id: { type: integer, format: int64 } } }
         reason: { $ref: '#/components/schemas/Reason' }

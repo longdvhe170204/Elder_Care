@@ -1,0 +1,28 @@
+package com.eldercare.backend.common.work;
+
+/** Bước của việc, theo thứ tự của luồng (000 FR-075). */
+public enum WorkStep {
+    CONTACTS,
+    ASSESSMENT,
+    BED,
+    CONTRACT,
+    DEPOSIT,
+    COMPLETE_ADMISSION,
+    APPROVE,
+    ACCEPT_SWAP,
+    CONFIRM_HANDOVER,
+    APPROVE_PURCHASE,
+    RECORD_PURCHASE,
+    RECONCILE_PURCHASE,
+    RESOLVE_DISCREPANCY,
+    ENDING_COSTS,
+    ENDING_BELONGINGS,
+    ENDING_MEDICATION,
+    ENDING_HANDOVER,
+    ENDING_SETTLEMENT,
+    COMPLETE_ENDING,
+    CONFIRM_FAMILY_REQUEST,
+    CONFIRM_STAY,
+    HANDLE_FEEDBACK,
+    COUNT_INVENTORY
+}
