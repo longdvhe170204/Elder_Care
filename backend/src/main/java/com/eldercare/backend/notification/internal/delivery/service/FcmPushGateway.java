@@ -1,6 +1,7 @@
 package com.eldercare.backend.notification.internal.delivery.service;
 
 import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.AndroidNotification;
 import com.google.firebase.messaging.ApnsConfig;
 import com.google.firebase.messaging.Aps;
 import com.google.firebase.messaging.FirebaseMessaging;
@@ -32,6 +33,10 @@ public class FcmPushGateway implements PushGateway {
                 .putAllData(message.data())
                 .setAndroidConfig(AndroidConfig.builder()
                         .setPriority(message.urgent() ? AndroidConfig.Priority.HIGH : AndroidConfig.Priority.NORMAL)
+                        // Kênh do app tạo (FirebasePushMessaging, kho app): Khẩn cấp hiện banner, có tiếng
+                        .setNotification(AndroidNotification.builder()
+                                .setChannelId(message.urgent() ? "urgent" : "general")
+                                .build())
                         .build())
                 .setApnsConfig(ApnsConfig.builder()
                         .putHeader("apns-priority", message.urgent() ? "10" : "5")
