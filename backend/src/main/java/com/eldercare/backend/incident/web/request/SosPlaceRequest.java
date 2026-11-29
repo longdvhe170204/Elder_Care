@@ -8,7 +8,6 @@ public record SosPlaceRequest(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SosPlace place,
 
         @Schema(
-                types = {"string", "null"},
-                maxLength = 200,
-                description = "Tầng, phòng hoặc ghi chú vị trí người cao tuổi gõ hoặc chọn; không bắt buộc")
-        String note) {}
+                types = {"integer", "null"},
+                description = "Tầng người cao tuổi chọn trong danh sách GET /sos/floors; không bắt buộc")
+        Long floorId) {}

@@ -34,7 +34,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/sos")
 public class SosController {
     static final String DEVICE_TOKEN = "X-Device-Token";
-    static final int MAX_PLACE_NOTE = 200;
     private static final String PROBLEM = "application/problem+json";
 
     private final BoundDeviceApi devices;
@@ -77,6 +76,23 @@ public class SosController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** Danh sách tầng để người cao tuổi chọn bằng nút lớn, thay cho gõ chữ. */
+    @GetMapping("/floors")
+    @ApiResponse(responseCode = "200", description = "Tầng đang hoạt động")
+    public java.util.List<SosFloor> floors(
+            @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token) {
+        device(token);
+        return sos.floors().stream()
+                .map(f -> new SosFloor(f.id(), f.name(), f.buildingName()))
+                .toList();
+    }
+
+    /** Một tầng cho màn chọn tầng của người cao tuổi. */
+    public record SosFloor(
+            long id,
+            String name,
+            @Schema(types = {"string", "null"}) String buildingName) {}
+
     @PostMapping("/{id}/place")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Đã ghi"),
@@ -90,9 +106,7 @@ public class SosController {
             @RequestBody SosPlaceRequest request) {
         ResidentDevice device = device(token);
         if (request == null || request.place() == null) throw new InvalidValueException("Chưa chọn nơi đang ở");
-        String note = request.note() == null ? null : request.note().strip();
-        if (note != null && note.length() > MAX_PLACE_NOTE) throw new InvalidValueException("Ghi chú vị trí quá dài");
-        sos.place(device.residentId(), id, request.place(), note == null || note.isEmpty() ? null : note);
+        sos.place(device.residentId(), id, request.place(), request.floorId());
         return ResponseEntity.noContent().build();
     }
 

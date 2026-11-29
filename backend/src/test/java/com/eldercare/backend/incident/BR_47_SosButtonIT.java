@@ -47,23 +47,19 @@ class BR_47_SosButtonIT extends SosTestBase {
                 .andExpect(jsonPath("$.origin").value("SOS"));
     }
 
-    /** Người cao tuổi chọn nơi kèm tầng, phòng: nhân viên thấy ở {@code placeNote}; ghi chú quá dài thì từ chối. */
+    /** Cụ chọn tầng bằng nút lớn (không gõ chữ): danh sách tầng lấy từ backend; tầng lạ bị từ chối. */
     @Test
-    void BR_47_placeWithNoteShownToStaff() throws Exception {
+    void BR_47_floorsListedAndUnknownFloorRejected() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/sos/floors").header("X-Device-Token", deviceToken))
+                .andExpect(status().isOk());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/sos/floors")).andExpect(status().is4xxClientError());
+
         String body = press("k2")
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        long alertId = ((Number) JsonPath.read(body, "$.alertId")).longValue();
         long pressId = ((Number) JsonPath.read(body, "$.pressId")).longValue();
-
-        placeWithNote(pressId, "CORRIDOR", "x".repeat(201)).andExpect(status().is4xxClientError());
-        placeWithNote(pressId, "CORRIDOR", "Tầng 2, phòng 204").andExpect(status().isNoContent());
-
-        mvc.perform(as(nurse, MockMvcRequestBuilders.get("/api/v1/alerts/{id}", alertId)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.chosenPlace").value("CORRIDOR"))
-                .andExpect(jsonPath("$.placeNote").value("Tầng 2, phòng 204"));
+        placeWithFloor(pressId, "OTHER", 987_654_321L).andExpect(status().is4xxClientError());
     }
 }

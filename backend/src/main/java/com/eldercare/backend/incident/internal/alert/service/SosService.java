@@ -9,11 +9,13 @@ import com.eldercare.backend.care.api.DayCareAttendanceApi;
 import com.eldercare.backend.care.api.dto.AttendanceStatus;
 import com.eldercare.backend.common.error.AlreadyProcessedException;
 import com.eldercare.backend.common.error.BusinessException;
+import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.dto.SosTripView;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
 import com.eldercare.backend.incident.api.spi.SosTripPort;
+import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.CreateAlertCommand;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
@@ -28,13 +30,17 @@ import com.eldercare.backend.resident.api.ResidentApi;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import com.eldercare.backend.resident.api.spi.ContractApi;
+import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
 import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
+import com.eldercare.backend.roombedallocation.api.dto.FloorView;
 import com.eldercare.backend.roombedallocation.api.dto.LocationView;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +79,8 @@ public class SosService {
     private final Optional<ResidentLocationApi> locations;
     private final Optional<AlertStaffPort> staff;
     private final Optional<SosTripPort> trips;
+    private final Optional<LocationStructureApi> structure;
+    private final ApplicationEventPublisher events;
 
     public SosService(
             AlertService alerts,
@@ -87,7 +95,9 @@ public class SosService {
             PressStatusViews views,
             @Autowired(required = false) ResidentLocationApi locations,
             @Autowired(required = false) AlertStaffPort staff,
-            @Autowired(required = false) SosTripPort trips) {
+            @Autowired(required = false) SosTripPort trips,
+            @Autowired(required = false) LocationStructureApi structure,
+            ApplicationEventPublisher events) {
         this.alerts = alerts;
         this.store = store;
         this.records = records;
@@ -101,6 +111,8 @@ public class SosService {
         this.locations = Optional.ofNullable(locations);
         this.staff = Optional.ofNullable(staff);
         this.trips = Optional.ofNullable(trips);
+        this.structure = Optional.ofNullable(structure);
+        this.events = events;
     }
 
     /**
@@ -189,19 +201,29 @@ public class SosService {
 
     /** Chọn nhanh nơi đang ở, một lần cho mỗi lần bấm (FR-047f). Lần bấm của người khác coi như không có. */
     @Transactional
-    public void place(long residentId, long pressId, SosPlace place, String note) {
+    public void place(long residentId, long pressId, SosPlace place, Long floorId) {
         RecordEvent<SosPressContent> press = records.require(PRESS, pressId);
         if (press.content().residentId() != residentId) throw new NotFoundException();
         String uniqueKey = "SOS_PLACE:" + pressId;
         if (records.findByUniqueKey(PLACE, uniqueKey).isPresent()) {
             throw new AlreadyProcessedException("Đã ghi nơi đang ở cho lần bấm này");
         }
+        FloorView floor = null;
+        if (floorId != null) {
+            floor = structure
+                    .flatMap(api -> api.floor(floorId))
+                    .filter(FloorView::active)
+                    .orElseThrow(() -> new InvalidValueException("Tầng không có hoặc đã ngừng hoạt động"));
+        }
+        String note = floor == null
+                ? null
+                : floor.buildingName() == null ? floor.name() : floor.name() + ", " + floor.buildingName();
         Instant now = time.now();
         records.add(
                 PLACE,
                 new EntityRef("M01.RESIDENT", residentId),
                 new NewRecordEvent<>(
-                        new SosPlaceContent(place, note),
+                        new SosPlaceContent(place, note, floorId),
                         null,
                         press.content().accountId(),
                         false,
@@ -210,6 +232,19 @@ public class SosService {
                         now,
                         press.floorAreaId(),
                         uniqueKey));
+        // Cụ ở tầng khác tầng của giường: báo thêm nhóm của tầng cụ chọn (người phụ trách ca, nhân viên đang trực tầng
+        // đó)
+        if (floorId != null && !floorId.equals(press.floorAreaId())) {
+            var alert = store.findById(alertOf(pressId)).orElseThrow();
+            var notices = AssistNotices.details(alert, floorId, null, null, now);
+            if (!notices.isEmpty()) events.publishEvent(new AlertNoticeRequested(alert.id(), notices));
+        }
+    }
+
+    /** Tầng đang hoạt động để người cao tuổi chọn sau khi bấm SOS (không cần gõ chữ). */
+    @Transactional(readOnly = true)
+    public List<FloorView> floors() {
+        return structure.map(LocationStructureApi::activeFloors).orElse(List.of());
     }
 
     /** Lỗi kèm số liên hệ của viện và 115 để app hiện (FR-047d, 012 FR-085). */

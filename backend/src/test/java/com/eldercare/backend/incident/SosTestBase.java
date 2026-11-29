@@ -144,11 +144,11 @@ abstract class SosTestBase extends EmergencyTestBase {
                 .content("{\"place\":\"" + place + "\"}"));
     }
 
-    ResultActions placeWithNote(long pressId, String place, String note) throws Exception {
+    ResultActions placeWithFloor(long pressId, String place, long floorId) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.post(PLACE, pressId)
                 .header("X-Device-Token", deviceToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"place\":\"" + place + "\",\"note\":\"" + note + "\"}"));
+                .content("{\"place\":\"" + place + "\",\"floorId\":" + floorId + "}"));
     }
 
     long sosAlert() {
