@@ -467,7 +467,8 @@ public class HandoverService {
         var allowedRoles =
                 Set.of(Role.NURSING_HOME_MANAGER, Role.FLOOR_MANAGER, Role.NURSING_STAFF, Role.DOCTOR, Role.CAREGIVER);
         if (Collections.disjoint(users.getObject().roles(), allowedRoles)) throw new NotFoundException();
-        boolean own = present(s) && inWindow(s);
+        // Người được xác nhận cần mở được bản bàn giao đã lập trước giờ vào ca sau.
+        boolean own = present(s) && inWindow(s) || h.finalizedAt() != null && receiver(s);
         boolean allowed = permitted(Operation.VIEW, s, own);
         if (!allowed && users.getObject().roles().contains(Role.CAREGIVER))
             allowed = store.items(h.id()).stream().anyMatch(i -> i.residentId() != null && visible(i.residentId(), h));

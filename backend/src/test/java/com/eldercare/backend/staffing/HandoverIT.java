@@ -251,9 +251,19 @@ class HandoverIT extends MySqlIntegrationTestBase {
         // Chủ dự án 2026-11-29: người phụ trách ca sau xác nhận ngay, không chờ CFG-M15-07 trước giờ vào ca sau
         clock.setTo(starts.plusSeconds(3600));
         long id = draft();
+        current.set(receiver);
+        assertThatThrownBy(() -> service.record(id)).isInstanceOf(NotFoundException.class);
+
+        current.set(giver);
         assessment(id);
         service.complete(id);
+
+        current.set(person(Role.NURSING_STAFF));
+        assertThatThrownBy(() -> service.record(id)).isInstanceOf(NotFoundException.class);
+
         current.set(receiver);
+        assertThat(service.forShift(shift).status()).isEqualTo("PREPARED");
+        assertThat(service.allowedCommands(id)).contains("confirm");
         service.confirm(id);
         assertThat(service.record(id).status()).isEqualTo("CONFIRMED");
     }
