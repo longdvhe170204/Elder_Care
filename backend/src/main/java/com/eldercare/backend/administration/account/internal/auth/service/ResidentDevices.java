@@ -77,6 +77,17 @@ public class ResidentDevices implements BoundDeviceApi {
         return active;
     }
 
+    /**
+     * Người cao tuổi tự đăng xuất trên chính thiết bị đang gắn thì gỡ thiết bị đó (FR-070, chủ dự án chốt 2026-11-29).
+     * Dùng lý do {@code MANUAL} kèm ghi chú vì cột lý do gỡ là ENUM, người gỡ là chính người cao tuổi.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void unbindOnLogout(long accountId, String deviceId) {
+        bindings.lockActiveOfDevice(deviceId)
+                .filter(b -> b.accountId() == accountId)
+                .ifPresent(b -> unbind(b, "MANUAL", accountId, "Người cao tuổi tự đăng xuất", null));
+    }
+
     public Optional<Binding> active(long accountId) {
         return bindings.activeOfAccount(accountId);
     }

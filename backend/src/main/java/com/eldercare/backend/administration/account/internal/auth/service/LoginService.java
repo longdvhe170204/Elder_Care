@@ -12,7 +12,9 @@ import com.eldercare.backend.administration.account.internal.auth.domain.LoginRu
 import com.eldercare.backend.administration.account.internal.auth.domain.LoginRules.Decision;
 import com.eldercare.backend.administration.account.internal.auth.domain.Portals;
 import com.eldercare.backend.administration.account.internal.auth.domain.QrCode;
+import com.eldercare.backend.administration.account.internal.auth.domain.SessionRow;
 import com.eldercare.backend.administration.account.internal.auth.persistence.DeviceBindings;
+import com.eldercare.backend.administration.account.internal.auth.persistence.SessionStore;
 import com.eldercare.backend.administration.account.internal.domain.Account;
 import com.eldercare.backend.administration.account.internal.persistence.AccountStore;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
@@ -61,6 +63,7 @@ public class LoginService {
     private final AuditLogApi auditLog;
     private final ResidentDevices devices;
     private final DeviceBindings bindings;
+    private final SessionStore sessions;
     private final ObjectProvider<ResidentProfileApi> residentProfiles;
 
     // Băm giả để tên không tồn tại tốn cùng thời gian kiểm như tên có thật (research A-03)
@@ -74,8 +77,10 @@ public class LoginService {
             AuditLogApi auditLog,
             ResidentDevices devices,
             DeviceBindings bindings,
+            SessionStore sessions,
             ObjectProvider<ResidentProfileApi> residentProfiles) {
         this.residentProfiles = residentProfiles;
+        this.sessions = sessions;
         this.store = store;
         this.devices = devices;
         this.bindings = bindings;
@@ -276,10 +281,17 @@ public class LoginService {
                 "Mã QR đã dùng, đã hết hạn hoặc không còn hiệu lực; nhờ nhân viên tạo mã mới");
     }
 
-    /** Kết thúc phiên hiện tại ({@code LOGOUT}, FR-013). */
+    /**
+     * Kết thúc phiên hiện tại ({@code LOGOUT}, FR-013). Người cao tuổi tự đăng xuất thì gỡ luôn thiết bị đang gắn
+     * (FR-070, chủ dự án chốt 2026-11-29): máy trở về như máy chưa gắn, ai cũng đăng nhập được.
+     */
     @Transactional
     public void logout(String token) {
-        store.endSession(SessionTokens.hash(token), "LOGOUT");
+        byte[] hash = SessionTokens.hash(token);
+        Optional<SessionRow> session = sessions.open(hash);
+        store.endSession(hash, "LOGOUT");
+        session.filter(s -> s.type() == AccountType.RESIDENT)
+                .ifPresent(s -> devices.unbindOnLogout(s.accountId(), s.deviceId()));
     }
 
     /**
