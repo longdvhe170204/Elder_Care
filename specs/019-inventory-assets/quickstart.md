@@ -38,6 +38,11 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (M03 không ph
 | Q6 | Người ghi đã mua tự đối chiếu | 409 `NGUOI_GHI_MUA_KHONG_DOI_CHIEU` | FR-008b |
 | Q7 | KT ghi lệch; QL chấp nhận lệch | Lệch → Đã đối chiếu; PB, KT được báo | FR-008 |
 | Q7a | KT ghi lệch; QL yêu cầu hoàn tiền; KT xác nhận đã hoàn (`confirm-refund`) | Lệch (chờ hoàn tiền) → Đã đối chiếu (Q-463) | FR-008 |
+| Q7b | QL lập mục "Gas bếp" (tối đa 500.000) cho bộ phận Bếp; PB Bếp lập yêu cầu dòng chọn từ mục, 450.000; `record-urgent-purchase` kèm lý do, chứng từ, thực tế 460.000 | Yêu cầu sang Chờ đối chiếu, căn cứ `URGENT_LIST`, tự ứng; QL, KT được báo; QL không duyệt hay từ chối được nữa (409 `STATE_CHANGED`) | FR-008e, Q-464 |
+| Q7c | Mua gấp theo bảng: dòng ngoài bảng; mục ngừng hiệu lực; mục bộ phận khác; vượt hạn mức; tài sản; thực tế quá dự kiến + CFG-M11-07; ngày mua trước ngày lập | 409 `URGENT_ITEM_REQUIRED`, `URGENT_ITEM_INACTIVE`, `URGENT_ITEM_OTHER_DEPARTMENT`, `URGENT_LIMIT_EXCEEDED`, `ASSET_NOT_URGENT`, `ACTUAL_ABOVE_ESTIMATE`, `PURCHASE_DATE_BEFORE_REQUEST` | FR-008e, Q-464 |
+| Q7d | Yêu cầu Đã duyệt: KT `record-advance` 1.800.000 tiền mặt; ghi lần hai; PB đánh dấu `selfAdvanced` khi ghi đã mua | Ghi được một lần (409 `ADVANCE_ALREADY_RECORDED`); đã đưa tiền thì không tự ứng được | FR-008f, Q-465 |
+| Q7e | PB ghi đã mua tự ứng; KT xác nhận khớp; KT `confirm-reimbursement` 1.700.000 ít hơn 1.800.000 | Khớp → Chờ thanh toán cho người mua (không đóng); thanh toán ít hơn thì cần lý do; xong → Đã đối chiếu; quá 7 ngày nhắc KT | FR-008f, Q-465 |
+| Q7f | Yêu cầu tự ứng ghi lệch; QL yêu cầu hoàn tiền; QL chấp nhận lệch | 409 `SELF_ADVANCED_NO_REFUND`; chấp nhận lệch → Chờ thanh toán cho người mua | FR-008f, Q-465 |
 | Q8 | PB hủy yêu cầu Đã duyệt đã có phiếu nhập gắn | 409 `DA_CO_NGUON_GAN` | Q-290 |
 | Q9 | Bộ phận Kỹ thuật (chưa có Phụ trách) lập yêu cầu | Chặn `BO_PHAN_CHUA_CO_PHU_TRACH`; QL được nhắc chỉ định | Q-292 |
 | Q10 | *(Bỏ theo Q-392, đánh dấu 2026-11-12: không chạy)* B2 xuất Gạo cho bữa trưa: danh sách lô hiện L1 trước L2; chọn L2 không lý do | L1 đứng đầu, không lô nào được chọn sẵn; 409 `THIEU_LY_DO_CHON_LO` | US2, FR-003, SC-002 |

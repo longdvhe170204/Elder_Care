@@ -62,6 +62,8 @@ Không còn bảng kho: `nguyen_lieu`, `nguyen_lieu_di_nguyen`, `lo_nguyen_lieu`
 
 `mua_sam_gan_nguon` (nhóm 3): `yeu_cau_id`, `loai_nguon` (`TAI_SAN`, `BAO_TRI`; `PHIEU_NHAP` bỏ theo Q-392), `nguon_id`, `so_tien`, `luc`; `UNIQUE (loai_nguon, nguon_id)` (một nguồn gắn đúng một yêu cầu, DBR-36). *(R-15: `mua_sam_gan_nguon` → cột `JSON` của yêu cầu mua sắm)*
 
+**Bổ sung 2026-11-29 (Q-464, Q-465; cột tiếng Anh theo glossary):** `yeu_cau_mua_sam` thêm `approval_basis` (`MANAGER`, `URGENT_LIST`; mặc định `MANAGER`), `urgent_reason NULL`, `self_advanced` (mặc định `FALSE`), `advance_amount NULL`, `advance_on NULL`, `advance_method NULL` (`CASH`, `BANK_TRANSFER`), `advance_recorded_by_staff_id NULL`, `advance_recipient_staff_id NULL`, `reimbursed_amount NULL`, `reimbursed_on NULL`, `reimbursement_method NULL`, `reimbursement_reason NULL`, `reimbursed_by_staff_id NULL`, `awaiting_reimbursement_at NULL` (mốc nhắc); trạng thái thêm `CHO_THANH_TOAN` (`AWAITING_REIMBURSEMENT`). Dòng yêu cầu (cột `JSON`) thêm `urgent_item_id NULL`. Bảng `procurement_urgent_item` (nhóm 2, lược đồ riêng cho bảng Hàng được phép mua gấp, FR-008e): `id`, `department_id`, `name`, `type` (`INGREDIENT`, `SERVICE`, `OTHER`), `max_amount`, `note NULL`, `status` (`ACTIVE`, `INACTIVE`), `version`, `created_at`, `created_by_staff_id`, `updated_at`, `updated_by_staff_id`; `UNIQUE (department_id, name)`; thay đổi ghi nhật ký kiểm. Ràng buộc: `advance_amount` chỉ có khi đã duyệt, `self_advanced` và `advance_amount` không cùng có; `approval_basis = URGENT_LIST` kéo theo `self_advanced`, `urgent_reason`.
+
 | Từ | Lệnh | Đến | Người |
 | --- | --- | --- | --- |
 | — | Lập | `NHAP` | Phụ trách bộ phận; Điều dưỡng chỉ loại `THUOC` (FR-008d) |
@@ -72,6 +74,10 @@ Không còn bảng kho: `nguyen_lieu`, `nguyen_lieu_di_nguyen`, `lo_nguyen_lieu`
 | `DA_DUYET` | Hủy (chưa có nguồn gắn) | `DA_HUY` | Phụ trách bộ phận |
 | `CHO_DOI_CHIEU` | Xác nhận khớp / Trả lại / Ghi lệch | `DA_DOI_CHIEU` / `DA_DUYET` / `LECH` | Kế toán (không phải người ghi đã mua) |
 | `LECH` | Chấp nhận lệch / yêu cầu hoàn tiền | `DA_DOI_CHIEU` | Quản lý viện |
+| `NHAP`, `CHO_DUYET` | Ghi đã mua gấp theo bảng (FR-008e) | `CHO_DOI_CHIEU` | Phụ trách bộ phận |
+| `DA_DUYET` | Ghi đã đưa tiền (FR-008f) | `DA_DUYET` | Kế toán |
+| `CHO_DOI_CHIEU`, `LECH` | Xác nhận khớp, chấp nhận lệch với yêu cầu tự ứng | `CHO_THANH_TOAN` | Kế toán, Quản lý viện |
+| `CHO_THANH_TOAN` | Xác nhận đã thanh toán cho người mua | `DA_DOI_CHIEU` | Kế toán (không phải người ghi đã mua) |
 
 ---
 
