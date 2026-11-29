@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
-/** Q-463: nội trú ngắn ngày giá tháng thu một khoản cho mỗi gói 1 tháng. */
+/** Q-472: nội trú ngắn ngày giá tháng thu một khoản cho mỗi gói 1 tháng. */
 class ResidencyPackageFeeTest {
     private static final LocalDate START = LocalDate.of(2026, 11, 15);
     private static final Term TERM = new Term(START, LocalDate.of(2026, 12, 14));

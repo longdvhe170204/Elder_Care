@@ -2,6 +2,7 @@ package com.eldercare.backend.medication.internal.family.service;
 
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.medication.api.events.FamilyMedicationBatchReceived;
 import com.eldercare.backend.medication.api.events.FamilyMedicationRunningLow;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
 import com.eldercare.backend.medication.internal.family.domain.ConfirmBatchUseBody;
@@ -105,6 +106,14 @@ public class FamilyMedicationService {
 
         batch.recordIntakeChecks(body.getLabelOk(), body.getExpiryOk(), body.getPackagingOk(), body.getNameOk());
         FamilyMedicationBatch saved = batchRepo.save(batch);
+        events.publishEvent(new FamilyMedicationBatchReceived(
+                saved.getId(),
+                saved.getResidentId(),
+                medicationName(saved),
+                saved.getCustomConcentration(),
+                saved.isHasPrescription(),
+                receiverId,
+                saved.getReceivedAt()));
         return toResponse(saved, List.of());
     }
 

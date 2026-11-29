@@ -1,7 +1,10 @@
 package com.eldercare.backend.billing.internal.pricing.service;
 
 import com.eldercare.backend.billing.internal.pricing.domain.*;
+import com.eldercare.backend.billing.internal.source.domain.ContractServiceFees;
 import com.eldercare.backend.billing.internal.source.domain.CostSourceCandidate;
+import com.eldercare.backend.billing.internal.source.domain.ResidencyMonthFee;
+import com.eldercare.backend.billing.internal.source.domain.ResidencyPackageFee;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -27,6 +30,19 @@ public class SourceCostPricing {
         var quote = adHoc
                 ? pricing.catalog(source.serviceId(), source.date(), source.quantity())
                 : pricing.event(source.residentId(), source.serviceId(), source.date(), source.quantity());
+        // Q-464: phí lưu trú, phí chăm sóc theo mức, phụ phí chăm sóc là phí cố định của hợp đồng, luôn thu; dấu "thuộc
+        // gói"
+        // của các dòng này (dòng chăm sóc gói tự gắn, dữ liệu cũ) không làm khoản bằng 0
+        boolean fixedContractFee =
+                source.sourceType().equals("RESIDENCY_DAY") || ContractServiceFees.isServiceUnit(source.billingUnit());
+        if (fixedContractFee && quote.inPackage())
+            quote = new CostPricingService.PriceQuote(
+                    quote.unitPrice(),
+                    quote.unitPrice() == null
+                            ? null
+                            : DongRounding.round(quote.unitPrice().multiply(source.quantity())),
+                    false,
+                    quote.basis());
         var flags = new LinkedHashSet<>(source.flags());
         if (quote.missingUnitPrice()) flags.add("MISSING_UNIT_PRICE");
         if (quote.inPackage()) flags.add("INCLUDED_IN_PACKAGE");
@@ -36,10 +52,13 @@ public class SourceCostPricing {
             if (!"MONTH".equals(period) && !"DAY".equals(period))
                 throw new IllegalStateException("Chưa có kỳ tính phí lưu trú hợp lệ từ hợp đồng");
             // Q-459: khoản cả tháng (đơn vị MONTH) thu đúng giá tháng; khoản ngày của giá tháng chia theo số ngày
-            // Q-463: khoản gói ngắn ngày (PACKAGE) thu đủ giá tháng; khoản tháng chứa mốc dừng, gói có ngày qua đời
+            // Q-472: khoản gói ngắn ngày (PACKAGE) thu đủ giá tháng; khoản tháng chứa mốc dừng, gói có ngày qua đời
             // mang
             // số ngày tính tiền trên số ngày của tháng hoặc của gói
-            amount = period.equals("MONTH") && "DAY".equals(source.billingUnit())
+            String base = ContractServiceFees.baseUnit(source.billingUnit());
+            amount = period.equals("MONTH")
+                            && !ResidencyMonthFee.UNIT.equals(base)
+                            && !ResidencyPackageFee.UNIT.equals(base)
                     ? ResidencyDayFee.monthly(quote.unitPrice(), source.date())
                     : source.facts().get("chargedDays") instanceof Number days
                             ? ResidencyDayFee.prorated(

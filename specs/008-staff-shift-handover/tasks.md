@@ -281,7 +281,7 @@ US2 → US3 → US1 → US4 → US5 → US6; mỗi bước chạy `./mvnw verify
 - [x] T057 Cô lập `M09JobCatchUpIT` (`FR_022_failedTickCanBeRetriedThenBecomesIdempotent`, `Q_306_minuteCatchUpRunsOncePerTickWithoutCreatingStaff`) khỏi người dùng hiện tại của test chạy trước (đỏ ở `clean verify -Dit.forkCount=3`, chạy riêng xanh) per FR-022, Q-306 (partial)
   - *(2026-11-10, A)* `M09JobCatchUpIT` chạy qua `M09MinuteJob.runNow()` (aspect đặt Bộ lập lịch làm người dùng hiện tại) thay vì gọi thẳng `M09Jobs.runDue`. `./mvnw clean verify -Dit.forkCount=3` 2026-11-10: unit 1099, IT 662 xanh (21 phút 37 giây).
 
-## Phase 11: Q-465 – Thêm nhân viên tạo luôn tài khoản (bổ sung 2026-11-29)
+## Phase 11: Q-473 – Thêm nhân viên tạo luôn tài khoản (bổ sung 2026-11-29)
 
 Spec mục "Cập nhật 2026-11-29", FR-001b (sửa), FR-001d; plan mục "Cập nhật 2026-11-29". Hàm mới của 002 chờ A duyệt khi review PR.
 
@@ -292,7 +292,7 @@ Spec mục "Cập nhật 2026-11-29", FR-001b (sửa), FR-001d; plan mục "Cậ
 - [x] T113 Cài import: `StaffPositions`, mẫu tám cột, kiểm tên đăng nhập, bộ phận, chèn `staff_department`, tạo tài khoản, `accounts[]` per FR-001b
 - [x] T114 Web (kho Elder_Care_Frontend): `npm run gen:api`; form thêm nhân viên có ô Tên đăng nhập, hộp mật khẩu tạm; màn import hiện cột mới và tải danh sách mật khẩu tạm
 
-## Phase 12: Q-466 – Gửi tài khoản nhân viên mới qua tin nhắn (bổ sung 2026-11-29)
+## Phase 12: Q-474 – Gửi tài khoản nhân viên mới qua tin nhắn (bổ sung 2026-11-29)
 
 Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nhật 2026-11-29, lượt 2". Hàm mới của 002 chờ A duyệt khi review PR.
 

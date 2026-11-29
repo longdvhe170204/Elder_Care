@@ -30,7 +30,7 @@ class StaffImportRowValidatorTest {
     }
 
     @Test
-    void Q_465_systemPositionCreatesAccountWithPhoneAsDefaultUsername() {
+    void Q_473_systemPositionCreatesAccountWithPhoneAsDefaultUsername() {
         var codes = new ArrayList<String>();
         var r = row("Điều dưỡng", null, "Y tế", codes);
         assertThat(codes).isEmpty();
@@ -41,7 +41,7 @@ class StaffImportRowValidatorTest {
     }
 
     @Test
-    void Q_465_positionWithoutSystemRoleHasNoAccountAndRejectsUsername() {
+    void Q_473_positionWithoutSystemRoleHasNoAccountAndRejectsUsername() {
         var codes = new ArrayList<String>();
         var r = row("Lái xe", null, null, codes);
         assertThat(codes).isEmpty();
@@ -52,7 +52,7 @@ class StaffImportRowValidatorTest {
     }
 
     @Test
-    void Q_465_departmentRequiredExceptManager() {
+    void Q_473_departmentRequiredExceptManager() {
         var codes = new ArrayList<String>();
         row("Điều dưỡng", null, null, codes);
         row("Quản lý viện", null, null, codes);

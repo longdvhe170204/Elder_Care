@@ -97,40 +97,6 @@ public class CostStatementService {
                 .map(i -> i.id())
                 .toList();
         if (!drafts.isEmpty()) throw invalid("DRAFT_ITEMS_REMAIN", "Bảng còn khoản nháp", drafts);
-        // Demo 2026-11-25 (E, chờ chủ dự án duyệt khi review PR): bảng kỳ cuối do Hành chính chốt luôn khi gửi chốt,
-        // Quản
-        // lý viện chỉ được báo. Khoản nhập tay, mua hộ, điều chỉnh vẫn phải được Quản lý viện duyệt riêng trước
-        // (BR-M11-04); còn khoản như vậy chưa duyệt thì bảng đi đường cũ (Chờ chốt, Quản lý viện duyệt, chốt).
-        // Demo 2026-11-26: bảng bổ sung của kết thúc lưu trú (mọi khoản mang cờ AFFECTS_TERMINATION, thường do đổi ngày
-        // kết thúc sau khi đã chốt kỳ cuối) cũng chốt luôn như bảng kỳ cuối, để không chặn quyết toán.
-        var all = items.lockItems(id);
-        boolean terminationSupplement = s.statementType().equals("SUPPLEMENTARY")
-                && all.stream()
-                        .filter(i -> !i.status().equals("CANCELLED"))
-                        .allMatch(i -> i.flags().contains("AFFECTS_TERMINATION"));
-        // Góp ý demo BF-10 (2026-11-27, chủ dự án duyệt): mọi bảng do Hành chính chốt khi gửi chốt, Quản lý viện chỉ
-        // được
-        // báo; khoản nhập tay, mua hộ, điều chỉnh vẫn phải Quản lý viện duyệt riêng trước (BR-M11-04)
-        {
-            if (!items.hasCheckedItemsAwaitingManager(id)) {
-                finalizeLocked(s, all);
-                notifications.staff(
-                        "COST_STATEMENT_FINALIZED_BY_OFFICE",
-                        id,
-                        s.residentId(),
-                        "M11:OFFICE_FINALIZED:" + id,
-                        s.finalPeriod()
-                                ? "Bảng chi phí kỳ cuối đã được Hành chính chốt"
-                                : terminationSupplement
-                                        ? "Bảng chi phí bổ sung khi kết thúc lưu trú đã được Hành chính chốt"
-                                        : "Bảng chi phí tháng " + s.month().getMonthValue() + "/"
-                                                + s.month().getYear() + " đã được Hành chính chốt",
-                        Role.NURSING_HOME_MANAGER,
-                        time.now(),
-                        access.user().accountId());
-                return Optional.empty();
-            }
-        }
         var warning = warning(s);
         store.submit(id, access.user().accountId(), time.now(), warning.orElse(null));
         log("COST_STATEMENT_SUBMITTED", s, "AWAITING_FINALIZATION", null);
@@ -215,16 +181,30 @@ public class CostStatementService {
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Bảng chưa được gửi chốt", List.of());
         var all = items.lockItems(id);
+        // Bảng kỳ cuối, bảng bổ sung khi kết thúc lưu trú: Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã kiểm
+        // tra
+        // được duyệt cùng lệnh; khoản nhập tay, mua hộ, điều chỉnh vẫn phải duyệt riêng trước (BR-M11-04, BR-M11-08).
+        var ownApproval =
+                closesWithoutItemApproval(s, all) ? new HashSet<>(items.checkedItemsNeedingOwnApproval(id)) : null;
         var blocked = all.stream()
                 .filter(i -> !Set.of("APPROVED", "CANCELLED").contains(i.status()))
+                .filter(i -> ownApproval == null || !i.status().equals("CHECKED") || ownApproval.contains(i.id()))
                 .map(i -> i.id())
                 .toList();
         if (!blocked.isEmpty()) throw invalid("UNAPPROVED_ITEMS_REMAIN", "Bảng còn khoản chưa duyệt", blocked);
         finalizeLocked(s, all);
     }
 
+    private static boolean closesWithoutItemApproval(CostStatementRecord s, List<CostItemRecord> all) {
+        return s.finalPeriod()
+                || s.statementType().equals("SUPPLEMENTARY")
+                        && all.stream()
+                                .filter(i -> !i.status().equals("CANCELLED"))
+                                .allMatch(i -> i.flags().contains("AFFECTS_TERMINATION"));
+    }
+
     /**
-     * Chốt bảng đã khóa: khoản Đã duyệt (và, với bảng kỳ cuối Hành chính chốt, khoản theo sự kiện Đã kiểm tra) chuyển Đã
+     * Chốt bảng đã khóa: khoản Đã duyệt (và, với bảng kỳ cuối, khoản theo sự kiện Đã kiểm tra) chuyển Đã
      * chốt; lưu tổng; chốt kỳ nếu đủ; báo người thân có quyền xem chi phí; phát sự kiện cho 017, 004.
      */
     private void finalizeLocked(CostStatementRecord s, List<CostItemRecord> all) {

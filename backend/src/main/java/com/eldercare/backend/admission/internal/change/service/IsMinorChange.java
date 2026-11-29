@@ -7,8 +7,8 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
 /**
- * "Thay đổi nhỏ" (FR-043, Q-338; research T-06), hàm thuần: yêu cầu chỉ thuộc loại đổi dịch vụ, mọi dịch vụ được thêm hoặc
- * bớt đều thuộc gói của hợp đồng và ảnh hưởng chi phí bằng 0 ở mọi khoản. Dấu thuộc gói do hệ thống xác định theo hợp đồng
+ * "Thay đổi nhỏ" (FR-043, Q-338; research T-06), hàm thuần: yêu cầu chỉ thuộc loại đổi dịch vụ, mọi dịch vụ đều là bớt dịch
+ * vụ thuộc gói của hợp đồng (thêm dịch vụ luôn là thay đổi thường) và ảnh hưởng chi phí bằng 0 ở mọi khoản. Dấu thuộc gói do hệ thống xác định theo hợp đồng
  * hiện hành, không theo dấu người lập gửi (R19, sửa 2026-11-20): dịch vụ thuộc gói khi hợp đồng hiện hành có dòng dịch vụ
  * đó mang dấu thuộc gói; chưa có trong hợp đồng thì không thuộc gói. Tính lại ở mỗi lần đọc và lúc duyệt, không lưu.
  */
@@ -28,7 +28,8 @@ public final class IsMinorChange {
             return false;
         }
         for (ServiceChange line : change.services()) {
-            if (!inPackage(currentContent, line.serviceId())) {
+            // Sửa 2026-11-27 (Q-338): chỉ bớt dịch vụ thuộc gói; thêm dịch vụ luôn là thay đổi thường
+            if (line.action() != ServiceChange.Action.REMOVE || !inPackage(currentContent, line.serviceId())) {
                 return false;
             }
         }

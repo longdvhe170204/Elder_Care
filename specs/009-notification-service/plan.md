@@ -410,7 +410,3 @@ Còn chờ, thuộc task khác: FR-026a, dừng theo sự kiện của 007 (T017
 - Publisher hai sự cố điều khiển lượt của 007 đã có trên develop. `BR_43_RealSourceStopIT` (nền `CallReminderTestBase`): sự cố Khẩn cấp thật (bảng `incident`), lượt nhắc gọi sau CFG-M13-01, Bác sĩ hạ mức qua HTTP 007 → lượt `STOPPED`/`SOURCE_DOWNGRADED`. Đỏ khi tắt publisher.
 - Dừng lượt khi người thân hết điều kiện: thử listener `RelationshipChanged`/`FamilyRightChanged` ở `notification` → `ModuleBoundaryTest` "Cycle detected" (`family` đã phụ thuộc `notification` vì cài `FamilyNotificationPort`). Hoàn lại; cách làm chờ quyết (team-plan mục 8).
 - Chủ dự án chốt 2026-11-12: 012 gọi lệnh mới `notification.api.CallReminderCommandApi.calleeEligibilityChanged` trong lệnh đổi quan hệ/quyền, lượt dừng ngay. Cài: `CallReminderCommands` → `CallResultService.stopIfNotEligible` (người thân không còn trong `callOrder` → `STOPPED`/`CALLEE_NOT_ELIGIBLE`, báo người được nhắc, rồi `notReached`); 012 có `CallReminderEligibilityListener` đồng bộ nghe sự kiện của chính 012 nên mọi lệnh phát `RelationshipChanged`, `FamilyRightChanged` (tắt `RECEIVE_URGENT`) đều gọi. `FR_029a_CallResultIT.FR_029a_calleeNoLongerEligible_…` đỏ rồi xanh; `ModuleBoundaryTest` xanh.
-
-### Popup chi tiết — 2026-11-30
-
-Người dùng chốt đổi riêng chi tiết Thông báo sang popup giữa màn ở mọi khổ; dùng tuỳ chọn `popup` của `DetailLayout`, không đổi mặc định các màn khác. Căn cứ DESIGN.md 6.38.1 mục 0; tiếp tục T035. Kiểm test màn, test DetailLayout, lint và build web.

@@ -81,9 +81,9 @@ class FR_043_MinorChangeIT extends ChangeTestBase {
         assertThat(addendumStatus(id)).isEqualTo("PENDING_SIGNATURE");
     }
 
-    /** R19: thêm dịch vụ mà hợp đồng hiện hành có dòng thuộc gói là thay đổi nhỏ. */
+    /** Q-338 (sửa 2026-11-27): thêm dịch vụ, kể cả dịch vụ hợp đồng đã có dòng thuộc gói, là thay đổi thường. */
     @Test
-    void R19_addServiceAlreadyInPackage_isMinor() throws Exception {
+    void Q338_addServiceAlreadyInPackage_isNotMinor() throws Exception {
         // Dịch vụ thêm được theo FR-043k (hoạt động) có sẵn dòng thuộc gói trong hợp đồng
         long residentId = residentWithRepresentative();
         long activity = service("ACTIVITY", "Hoạt động thuộc gói", null, 100_000);
@@ -92,7 +92,7 @@ class FR_043_MinorChangeIT extends ChangeTestBase {
         long contractId = activeContract(residentId, body);
         JsonNode created =
                 createChange(request(contractId, "[\"SERVICE\"]", addInPackage(activity), today().plusDays(3)));
-        assertThat(created.get("minorChange").asBoolean()).isTrue();
+        assertThat(created.get("minorChange").asBoolean()).isFalse();
     }
 
     private java.util.List<Long> approversOf(long requestId) {

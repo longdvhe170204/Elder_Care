@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDate;
 
-/** Thân {@code POST /staff} (Q-465, FR-001d): hồ sơ và tên đăng nhập không bắt buộc. */
+/** Thân {@code POST /staff} (Q-473, FR-001d): hồ sơ và tên đăng nhập không bắt buộc. */
 @Schema(name = "StaffCreateInput")
 public record StaffCreateInput(
         @NotBlank String fullName,
@@ -17,7 +17,7 @@ public record StaffCreateInput(
         Long departmentId,
         String username,
         Boolean sendSms) {
-    /** Q-466: không gửi trường này thì coi là không gửi tin. */
+    /** Q-474: không gửi trường này thì coi là không gửi tin. */
     public boolean sendsSms() {
         return Boolean.TRUE.equals(sendSms);
     }

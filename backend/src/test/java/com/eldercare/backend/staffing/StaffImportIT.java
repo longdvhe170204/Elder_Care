@@ -60,7 +60,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
         current.set(u.user());
         actor = u.accountId();
         // Tài khoản giả của TestUsers có staff_id không kèm hồ sơ: đẩy AUTO_INCREMENT của hồ sơ lên trên mọi staff_id
-        // đã dùng để tài khoản tạo kèm import (Q-465) không trùng, rồi cho bộ đếm vượt qua các id import sẽ dùng.
+        // đã dùng để tài khoản tạo kèm import (Q-473) không trùng, rồi cho bộ đếm vượt qua các id import sẽ dùng.
         long reserved = 1
                 + jdbc.queryForObject(
                         "SELECT GREATEST(COALESCE((SELECT MAX(staff_id) FROM account),0),"
@@ -112,7 +112,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
 
     private static List<?> line(String position, String phone, String username, String department) {
         return Arrays.asList(
-                "[Nhân viên import Q-465]", position, phone, "25/10/2026", null, null, username, department);
+                "[Nhân viên import Q-473]", position, phone, "25/10/2026", null, null, username, department);
     }
 
     private int count() {
@@ -137,7 +137,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_confirmCreatesAccountsForSystemPositionsAndReturnsTemporaryPasswordsOnce() throws Exception {
+    void Q_473_confirmCreatesAccountsForSystemPositionsAndReturnsTemporaryPasswordsOnce() throws Exception {
         String doctor = nextPhone();
         String driver = nextPhone();
         var result = call(
@@ -177,7 +177,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_previewReportsUsernameAndDepartmentErrorsAndCreatesNothing() throws Exception {
+    void Q_473_previewReportsUsernameAndDepartmentErrorsAndCreatesNothing() throws Exception {
         String taken = jdbc.queryForObject("SELECT username FROM account WHERE id=?", String.class, actor);
         var rows = List.of(
                 line("Điều dưỡng", nextPhone(), null, null),
@@ -212,7 +212,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_466_confirmSendsEachCreatedAccountAfterSave() throws Exception {
+    void Q_474_confirmSendsEachCreatedAccountAfterSave() throws Exception {
         sms.reset();
         String doctor = nextPhone(), driver = nextPhone();
         var result =
@@ -230,7 +230,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_466_confirmWithoutSendingOrWithRowErrorsSendsNothing() throws Exception {
+    void Q_474_confirmWithoutSendingOrWithRowErrorsSendsNothing() throws Exception {
         sms.reset();
         var quiet = confirm(file(List.of(line("Điều dưỡng", nextPhone(), null, "Y tế"))), false);
         assertThat(((List<Map<String, Object>>) quiet.get("accounts"))

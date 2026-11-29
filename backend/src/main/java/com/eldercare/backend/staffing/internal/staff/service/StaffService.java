@@ -145,7 +145,7 @@ public class StaffService {
     }
 
     /**
-     * FR-001d, FR-001e: hồ sơ và tài khoản lưu trong một transaction; tin nhắn tài khoản (Q-466) chỉ gửi sau khi đã
+     * FR-001d, FR-001e: hồ sơ và tài khoản lưu trong một transaction; tin nhắn tài khoản (Q-474) chỉ gửi sau khi đã
      * commit, lệnh lỗi thì không có tin nào đi.
      */
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
@@ -164,7 +164,7 @@ public class StaffService {
         var result = staff.find(id).orElseThrow();
         audit("STAFF_CREATED", null, result);
         if (!withAccount) return new StaffCreation(result, null);
-        // Q-465 (FR-001d): cùng transaction; lỗi của 002 (chức danh, tên đăng nhập) rollback cả hồ sơ
+        // Q-473 (FR-001d): cùng transaction; lỗi của 002 (chức danh, tên đăng nhập) rollback cả hồ sơ
         String name = username.strip();
         String password = accounts.createStaffAccount(id, name);
         long accountId = accounts.byStaff(id).orElseThrow().accountId();
@@ -191,6 +191,7 @@ public class StaffService {
         if (input.departmentId() != null && !Objects.equals(input.departmentId(), before.departmentId()))
             throw new BusinessException(
                     HttpStatus.CONFLICT, "DEPARTMENT_CHANGE_REQUIRES_COMMAND", "Dùng lệnh Đổi bộ phận để thay bộ phận");
+        employmentEffects.requirePhoneAvailable(id, input.phoneNumber());
         staff.update(id, input);
         var result = staff.find(id).orElseThrow();
         audit("STAFF_UPDATED", before, result);

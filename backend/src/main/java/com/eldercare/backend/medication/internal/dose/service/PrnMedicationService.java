@@ -44,6 +44,26 @@ public class PrnMedicationService {
     private final FamilyMedicationService familyMedication;
     private final ApplicationEventPublisher events;
     private final ResidentLocationApi locations;
+    private final DoseAssigneeResolver assigneeResolver;
+
+    public PrnMedicationService(
+            PrnAdministrationRepository prnRepo,
+            PrescriptionRepository prescriptionRepo,
+            ResidentMedicationLock residentMedicationLock,
+            BusinessTime businessTime,
+            FamilyMedicationService familyMedication,
+            ApplicationEventPublisher events,
+            ResidentLocationApi locations) {
+        this(
+                prnRepo,
+                prescriptionRepo,
+                residentMedicationLock,
+                businessTime,
+                familyMedication,
+                events,
+                locations,
+                null);
+    }
 
     @Autowired
     public PrnMedicationService(
@@ -53,7 +73,8 @@ public class PrnMedicationService {
             BusinessTime businessTime,
             FamilyMedicationService familyMedication,
             ApplicationEventPublisher events,
-            ResidentLocationApi locations) {
+            ResidentLocationApi locations,
+            DoseAssigneeResolver assigneeResolver) {
         this.prnRepo = prnRepo;
         this.prescriptionRepo = prescriptionRepo;
         this.residentMedicationLock = residentMedicationLock;
@@ -61,6 +82,7 @@ public class PrnMedicationService {
         this.familyMedication = familyMedication;
         this.events = events;
         this.locations = locations;
+        this.assigneeResolver = assigneeResolver;
     }
 
     @Transactional
@@ -115,6 +137,14 @@ public class PrnMedicationService {
         Instant adminTime = body.getAdministeredAt() != null
                 ? body.getAdministeredAt()
                 : body.getOfflineDeviceTime() != null ? body.getOfflineDeviceTime() : now;
+        Long floorAreaId = locations
+                .at(prescription.getResidentId(), adminTime)
+                .map(location -> location.floorId())
+                .orElse(null);
+        // Điều dưỡng phụ trách trực tiếp (trừ ghi ngoại tuyến và ghi theo báo lại khi đang vắng)
+        if (assigneeResolver != null && !body.isRecordedAfterDisconnect() && !body.isReported()) {
+            assigneeResolver.requireAuthorizedNurse(prescription.getResidentId(), floorAreaId, currentUserId, now);
+        }
 
         // Collect all prescription IDs in the replacement chain (BR-M07-04)
         Set<Long> chainPrescriptionIds = getReplacementChainIds(prescription);
@@ -191,10 +221,7 @@ public class PrnMedicationService {
                 body.getAdverseReaction(),
                 body.getNote(),
                 body.isRecordedAfterDisconnect(),
-                locations
-                        .at(prescription.getResidentId(), adminTime)
-                        .map(location -> location.floorId())
-                        .orElse(null),
+                floorAreaId,
                 businessTime.now());
 
         PrnAdministration saved = prnRepo.save(prn);

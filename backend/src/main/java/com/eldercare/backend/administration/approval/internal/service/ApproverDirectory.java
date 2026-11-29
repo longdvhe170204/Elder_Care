@@ -43,13 +43,13 @@ class ApproverDirectory {
     }
 
     RequestTypeHandler handler(String type) {
+        return findHandler(type).orElseThrow(() -> new InvalidValueException("Không có loại yêu cầu " + type));
+    }
+
+    Optional<RequestTypeHandler> findHandler(String type) {
         Map<String, RequestTypeHandler> byType =
                 handlers.orderedStream().collect(Collectors.toMap(RequestTypeHandler::typeCode, h -> h));
-        RequestTypeHandler handler = byType.get(type);
-        if (handler == null) {
-            throw new InvalidValueException("Không có loại yêu cầu " + type);
-        }
-        return handler;
+        return Optional.ofNullable(byType.get(type));
     }
 
     /**

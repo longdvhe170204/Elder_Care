@@ -19,7 +19,7 @@ public final class StaffImportData {
             String department,
             Long departmentId,
             boolean createsAccount) {
-        /** Q-465: id bộ phận tra theo tên ở bước kiểm của service. */
+        /** Q-473: id bộ phận tra theo tên ở bước kiểm của service. */
         public Row withDepartmentId(Long id) {
             return new Row(
                     rowNumber,
@@ -61,7 +61,7 @@ public final class StaffImportData {
 
     public record Preview(String fileName, int rowCount, List<Row> rows, List<Error> errors, boolean canConfirm) {}
 
-    /** Q-465: tài khoản vừa tạo kèm mật khẩu tạm; chỉ ở phản hồi xác nhận, không lưu. */
+    /** Q-473: tài khoản vừa tạo kèm mật khẩu tạm; chỉ ở phản hồi xác nhận, không lưu. */
     public record Account(
             int rowNumber,
             long staffId,
@@ -70,7 +70,7 @@ public final class StaffImportData {
             String username,
             String temporaryPassword,
             boolean smsSent) {
-        /** Q-466: kết quả gửi tin tài khoản sau khi lần import đã lưu. */
+        /** Q-474: kết quả gửi tin tài khoản sau khi lần import đã lưu. */
         public Account withSmsSent(boolean sent) {
             return new Account(rowNumber, staffId, accountId, fullName, username, temporaryPassword, sent);
         }

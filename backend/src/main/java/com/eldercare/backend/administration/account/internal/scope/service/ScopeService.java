@@ -274,7 +274,7 @@ class ScopeService implements ScopeApi {
 
     /** Có phương án toàn viện không vướng chú thích chặn ở lớp vai trò (FR-034). */
     private boolean facilityWide(CurrentUser user, PermissionKey key) {
-        return roles.current(user.accountId()).getOrDefault(key, Set.of()).stream()
+        return roles.current(user).getOrDefault(key, Set.of()).stream()
                 .anyMatch(g -> g.scope() == PermissionScope.FACILITY
                         && !FootnoteRules.blockedAtRoleLayer(g.footnotes(), Set.of()));
     }

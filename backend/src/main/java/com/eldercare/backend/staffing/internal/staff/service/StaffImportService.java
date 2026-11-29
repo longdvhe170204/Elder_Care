@@ -100,7 +100,7 @@ public class StaffImportService {
     public StaffImportData.Result confirm(String name, String mime, byte[] file, boolean sendSms) {
         var saved = save(name, read(name, mime, file));
         if (!sendSms) return saved;
-        // Q-466 (FR-001e): lần import đã commit mới gửi tin; gửi không được không làm hỏng kết quả
+        // Q-474 (FR-001e): lần import đã commit mới gửi tin; gửi không được không làm hỏng kết quả
         return saved.withAccounts(saved.accounts().stream()
                 .map(a -> a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
                 .toList());
@@ -116,7 +116,7 @@ public class StaffImportService {
                     var at = time.now();
                     long batch = store.batch(name, p.rowCount(), actor, at);
                     var ids = store.insert(batch, p.rows(), actor, at);
-                    // Q-465: bộ phận, tài khoản trong cùng transaction; mật khẩu tạm chỉ ở kết quả, không ghi nhật ký
+                    // Q-473: bộ phận, tài khoản trong cùng transaction; mật khẩu tạm chỉ ở kết quả, không ghi nhật ký
                     var created = new ArrayList<StaffImportData.Account>();
                     for (int i = 0; i < ids.size(); i++) {
                         var r = p.rows().get(i);
@@ -200,7 +200,7 @@ public class StaffImportService {
                 name, rows.size(), rows, List.copyOf(errors), !rows.isEmpty() && errors.isEmpty());
     }
 
-    /** Q-465: bộ phận theo tên (không phân biệt hoa thường), chỉ bộ phận đang hiệu lực. */
+    /** Q-473: bộ phận theo tên (không phân biệt hoa thường), chỉ bộ phận đang hiệu lực. */
     private List<StaffImportData.Row> withDepartments(
             List<StaffImportData.Row> rows, List<StaffImportData.Error> errors) {
         if (rows.stream().allMatch(r -> r.department() == null)) return rows;
@@ -225,7 +225,7 @@ public class StaffImportService {
                 .toList();
     }
 
-    /** Q-465: tên đăng nhập không trùng dòng khác trong file, không trùng tài khoản đã có. */
+    /** Q-473: tên đăng nhập không trùng dòng khác trong file, không trùng tài khoản đã có. */
     private void checkUsernames(List<StaffImportData.Row> rows, List<StaffImportData.Error> errors) {
         var names = rows.stream()
                 .map(StaffImportData.Row::username)
@@ -321,7 +321,7 @@ public class StaffImportService {
     }
 
     /**
-     * Trang đầu tên "NhanVien", dòng tiêu đề đúng các cột của mẫu (tám cột từ Q-465); số ô và số dòng có dữ liệu không vượt giới hạn
+     * Trang đầu tên "NhanVien", dòng tiêu đề đúng các cột của mẫu (tám cột từ Q-473); số ô và số dòng có dữ liệu không vượt giới hạn
      * (CFG-M09-13).
      */
     private static void checkSheet(byte[] bytes, int limit) {

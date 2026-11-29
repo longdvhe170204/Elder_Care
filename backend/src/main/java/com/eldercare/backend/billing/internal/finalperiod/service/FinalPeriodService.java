@@ -159,7 +159,7 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
     }
 
     /**
-     * Q-463: khoản tháng của tháng chứa mốc dừng cũ, mới được tính lại theo số ngày (hoặc về trọn tháng); quét từ tháng
+     * Q-472: khoản tháng của tháng chứa mốc dừng cũ, mới được tính lại theo số ngày (hoặc về trọn tháng); quét từ tháng
      * liền trước vì khoản gói ngắn ngày chứa mốc có thể mang ngày bắt đầu gói ở tháng đó.
      */
     private void recalculateStopMonths(long resident, String cause, LocalDate... stops) {

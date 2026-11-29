@@ -39,8 +39,8 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/StaffProfile' } } } } } }
     post:
       tags: [staff]
-      summary: Tạo hồ sơ nhân viên (Quản lý viện); trạng thái Đang làm việc; có username thì tạo luôn tài khoản (Q-465)
-      description: 'Sửa 2026-11-29 (Q-465, FR-001d): username có thì tạo tài khoản vai trò theo chức danh trong cùng lệnh; chức danh không dùng hệ thống → 409 POSITION_NOT_SYSTEM_USER; vai trò khác Quản lý viện không có departmentId → 422 DEPARTMENT_REQUIRED; Quản lý viện có departmentId → 409 INVALID_DEPARTMENT; tên đăng nhập đã dùng → 409 CONDITION_NOT_MET (FR-001 của 002); lỗi thì không tạo hồ sơ. Mật khẩu tạm chỉ trả một lần, Idempotency-Key không giữ nội dung (gửi lại → 409 IDEMPOTENCY_RESULT_NOT_KEPT).'
+      summary: Tạo hồ sơ nhân viên (Quản lý viện); trạng thái Đang làm việc; có username thì tạo luôn tài khoản (Q-473)
+      description: 'Sửa 2026-11-29 (Q-473, FR-001d): username có thì tạo tài khoản vai trò theo chức danh trong cùng lệnh; chức danh không dùng hệ thống → 409 POSITION_NOT_SYSTEM_USER; vai trò khác Quản lý viện không có departmentId → 422 DEPARTMENT_REQUIRED; Quản lý viện có departmentId → 409 INVALID_DEPARTMENT; tên đăng nhập đã dùng → 409 CONDITION_NOT_MET (FR-001 của 002); lỗi thì không tạo hồ sơ. Mật khẩu tạm chỉ trả một lần, Idempotency-Key không giữ nội dung (gửi lại → 409 IDEMPOTENCY_RESULT_NOT_KEPT).'
       x-fr: [FR-001, FR-001d, FR-003]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StaffCreateInput' } } } }
@@ -73,7 +73,7 @@ paths:
       x-fr: [FR-001b, FR-001c]
       x-br: [BR-M09-18]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, sendSms: { type: boolean, description: "Q-466: gửi tài khoản vừa tạo qua tin nhắn sau khi lưu; không gửi thì false" } } } } } }
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, sendSms: { type: boolean, description: "Q-474: gửi tài khoản vừa tạo qua tin nhắn sau khi lưu; không gửi thì false" } } } } } }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/StaffImportResult' } } } }
         '403': { $ref: '#/components/responses/Problem' }
@@ -845,7 +845,7 @@ components:
         hiddenFields: { type: array, items: { type: string } }
     StaffCreateInput:
       type: object
-      description: Bổ sung 2026-11-29 (Q-465, FR-001d)
+      description: Bổ sung 2026-11-29 (Q-473, FR-001d)
       required: [fullName, position]
       properties:
         fullName: { type: string }
@@ -856,10 +856,10 @@ components:
         email: { type: string }
         departmentId: { type: integer, format: int64 }
         username: { type: string, description: Không bắt buộc; có thì tạo luôn tài khoản }
-        sendSms: { type: boolean, description: "Q-466: gửi tên đăng nhập, mật khẩu tạm qua tin nhắn sau khi lưu; không gửi thì false" }
+        sendSms: { type: boolean, description: "Q-474: gửi tên đăng nhập, mật khẩu tạm qua tin nhắn sau khi lưu; không gửi thì false" }
     StaffCreated:
       type: object
-      description: Bổ sung 2026-11-29 (Q-465); account rỗng khi không tạo tài khoản
+      description: Bổ sung 2026-11-29 (Q-473); account rỗng khi không tạo tài khoản
       properties:
         id: { type: integer, format: int64 }
         account: { $ref: '#/components/schemas/CreatedStaffAccount' }
@@ -869,7 +869,7 @@ components:
         accountId: { type: integer, format: int64 }
         username: { type: string }
         temporaryPassword: { type: string }
-        smsSent: { type: boolean, description: "Q-466: nhà cung cấp đã nhận tin; false khi không chọn gửi hoặc gửi không được" }
+        smsSent: { type: boolean, description: "Q-474: nhà cung cấp đã nhận tin; false khi không chọn gửi hoặc gửi không được" }
     StaffImportRow:
       type: object
       properties:
@@ -880,7 +880,7 @@ components:
         startDate: { type: string, format: date }
         specialty: { type: string }
         email: { type: string }
-        username: { type: string, description: 'Bổ sung 2026-11-29 (Q-465): tên đăng nhập sẽ dùng (ô trống thì số điện thoại); rỗng khi không tạo tài khoản' }
+        username: { type: string, description: 'Bổ sung 2026-11-29 (Q-473): tên đăng nhập sẽ dùng (ô trống thì số điện thoại); rỗng khi không tạo tài khoản' }
         department: { type: string }
         departmentId: { type: integer, format: int64 }
         createsAccount: { type: boolean }
@@ -908,7 +908,7 @@ components:
         importBatchId: { type: integer, format: int64 }
         createdProfileCount: { type: integer }
         staffIds: { type: array, items: { type: integer, format: int64 } }
-        accounts: { type: array, description: 'Bổ sung 2026-11-29 (Q-465): mật khẩu tạm chỉ ở phản hồi này, không lưu', items: { $ref: '#/components/schemas/StaffImportAccount' } }
+        accounts: { type: array, description: 'Bổ sung 2026-11-29 (Q-473): mật khẩu tạm chỉ ở phản hồi này, không lưu', items: { $ref: '#/components/schemas/StaffImportAccount' } }
     StaffImportAccount:
       type: object
       properties:
@@ -917,7 +917,7 @@ components:
         fullName: { type: string }
         username: { type: string }
         temporaryPassword: { type: string }
-        smsSent: { type: boolean, description: "Q-466" }
+        smsSent: { type: boolean, description: "Q-474" }
     Department:
       type: object
       required: [name]
@@ -1030,7 +1030,7 @@ components:
         critical: { type: boolean }
         hasItem: { type: boolean }
         dataUnavailable: { type: boolean }
-        nextStepMissing: { type: [boolean, 'null'], description: 'Sự cố đang mở chưa ghi việc tiếp theo (007 FR-045b); null với nguồn khác; Đổi api 2026-11-23, chờ chủ dự án duyệt' }
+        nextStepMissing: { type: [boolean, 'null'], description: 'Sự cố đang mở chưa ghi việc tiếp theo (007 FR-045b); null với nguồn khác; Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28' }
     HandoverItem:
       type: object
       description: 'TASK, DOSE, ALERT, INCIDENT phải chọn bản ghi nguồn; nội dung tự ghi không có nguồn dùng FOLLOW_UP_ISSUE (chủ dự án duyệt 2026-10-24).'

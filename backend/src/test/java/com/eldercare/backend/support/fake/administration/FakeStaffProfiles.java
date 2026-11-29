@@ -1,10 +1,12 @@
 package com.eldercare.backend.support.fake.administration;
 
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.administration.account.api.spi.StaffProfileApi;
 import com.eldercare.backend.administration.account.api.spi.StaffStatus;
 import com.eldercare.backend.common.Role;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -69,6 +71,17 @@ public class FakeStaffProfiles implements StaffProfileApi {
     @Override
     public Optional<String> phoneNumber(long staffId) {
         return Optional.ofNullable(phones.get(staffId));
+    }
+
+    /** Hồ sơ có số cùng khóa {@link PhoneNumbers#key}. */
+    @Override
+    public List<Long> staffIdsWithPhone(String phoneKey) {
+        return phones.entrySet().stream()
+                .filter(e ->
+                        PhoneNumbers.key(e.getValue()).filter(phoneKey::equals).isPresent())
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
     }
 
     public FakeStaffProfiles email(long staffId, String email) {

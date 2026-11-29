@@ -189,7 +189,6 @@ public class HandoverService {
         return s.handoverRequired()
                 && !Set.of("DRAFT", "CANCELLED").contains(s.status())
                 && store.forShift(shift).isEmpty()
-                && !time.now().isBefore(preparationStarts(s))
                 && sender(s);
     }
 
@@ -198,8 +197,7 @@ public class HandoverService {
         var s = shifts.shift(shift, true);
         if (!s.handoverRequired() || Set.of("DRAFT", "CANCELLED").contains(s.status()))
             throw invalid("CONDITION_NOT_MET", "Ca không yêu cầu bàn giao hoặc chưa công bố");
-        if (time.now().isBefore(preparationStarts(s)))
-            throw invalid("BEFORE_HANDOVER_PREPARATION_WINDOW", "Chưa tới mốc lập bàn giao");
+        // Chủ dự án 2026-11-28: lập bàn giao bất cứ lúc nào trong ca; CFG-M09-04 chỉ còn là mốc nhắc
         require(sender(s));
         if (store.forShift(shift).isPresent()) throw invalid("HANDOVER_ALREADY_EXISTS", "Ca đã có bàn giao");
         var next = next(s);
@@ -431,10 +429,6 @@ public class HandoverService {
                 gap);
     }
 
-    public Instant preparationStarts(WorkShift s) {
-        return access.preparationStarts(s);
-    }
-
     private boolean inWindow(WorkShift s) {
         return access.inWindow(s);
     }
@@ -473,7 +467,8 @@ public class HandoverService {
         var allowedRoles =
                 Set.of(Role.NURSING_HOME_MANAGER, Role.FLOOR_MANAGER, Role.NURSING_STAFF, Role.DOCTOR, Role.CAREGIVER);
         if (Collections.disjoint(users.getObject().roles(), allowedRoles)) throw new NotFoundException();
-        boolean own = present(s) && inWindow(s);
+        // Người được xác nhận cần mở được bản bàn giao đã lập trước giờ vào ca sau.
+        boolean own = present(s) && inWindow(s) || h.finalizedAt() != null && receiver(s);
         boolean allowed = permitted(Operation.VIEW, s, own);
         if (!allowed && users.getObject().roles().contains(Role.CAREGIVER))
             allowed = store.items(h.id()).stream().anyMatch(i -> i.residentId() != null && visible(i.residentId(), h));

@@ -105,7 +105,7 @@ class SourceCostPricingTest {
     }
 
     @Test
-    void Q_463_longTermStopMonth_monthlyPriceTimesChargedDays_overDaysInMonth() {
+    void Q_472_longTermStopMonth_monthlyPriceTimesChargedDays_overDaysInMonth() {
         var prices = mock(CostPricingService.class);
         when(prices.event(eq(42L), eq(5L), any(), eq(BigDecimal.ONE))).thenReturn(quote("9000000"));
         var pricing = new SourceCostPricing(prices);
@@ -131,7 +131,7 @@ class SourceCostPricingTest {
     }
 
     @Test
-    void Q_463_shortTermPackage_fullMonthlyPrice_orByDaysUntilDeath() {
+    void Q_472_shortTermPackage_fullMonthlyPrice_orByDaysUntilDeath() {
         var prices = mock(CostPricingService.class);
         when(prices.event(eq(42L), eq(5L), any(), eq(BigDecimal.ONE))).thenReturn(quote("6000000"));
         var pricing = new SourceCostPricing(prices);

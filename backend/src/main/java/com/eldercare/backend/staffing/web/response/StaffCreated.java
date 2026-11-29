@@ -4,7 +4,7 @@ import com.eldercare.backend.common.web.SecretResponse;
 import com.eldercare.backend.staffing.internal.staff.domain.StaffCreation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Phản hồi 201 của {@code POST /staff} (Q-465): mật khẩu tạm chỉ ở đây; khóa lặp lại không giữ nội dung. */
+/** Phản hồi 201 của {@code POST /staff} (Q-473): mật khẩu tạm chỉ ở đây; khóa lặp lại không giữ nội dung. */
 @Schema(name = "StaffCreated")
 public record StaffCreated(long id, CreatedStaffAccount account) implements SecretResponse {
 

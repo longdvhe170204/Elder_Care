@@ -44,14 +44,33 @@ class IsMinorChangeTest {
     }
 
     @Test
-    void aCostImpactWithEqualPrices_isStillMinor() {
-        // R19: dịch vụ 11 thuộc gói trong hợp đồng hiện hành (dịch vụ chưa có thì không phải thay đổi nhỏ)
+    void removingAnInPackageServiceWithEqualPrices_isMinor() {
+        // R19: dịch vụ 12 thuộc gói trong hợp đồng hiện hành
+        var change = content("[\"SERVICE\"]", """
+                {"services": [{"serviceId": 12, "action": "REMOVE"}]}""");
+        JsonNode cost = cost("""
+                [{"item": "SERVICE:12", "previousUnitPrice": 0, "newUnitPrice": 0}]""");
+
+        assertThat(IsMinorChange.test(change, cost, CURRENT)).isTrue();
+    }
+
+    @Test
+    void addingAnyService_isNotMinor_evenInPackageWithNoCost() {
+        // Q-338 (sửa 2026-11-27): thêm dịch vụ luôn là thay đổi thường
         var change = content("[\"SERVICE\"]", """
                 {"services": [{"serviceId": 11, "action": "ADD", "inPackage": true}]}""");
         JsonNode cost = cost("""
                 [{"item": "SERVICE:11", "previousUnitPrice": 0, "newUnitPrice": 0}]""");
 
-        assertThat(IsMinorChange.test(change, cost, CURRENT)).isTrue();
+        assertThat(IsMinorChange.test(change, cost, CURRENT)).isFalse();
+    }
+
+    @Test
+    void removingAServiceOutsideThePackage_isNotMinor() {
+        var change = content("[\"SERVICE\"]", """
+                {"services": [{"serviceId": 13, "action": "REMOVE"}]}""");
+
+        assertThat(IsMinorChange.test(change, NO_COST, CURRENT)).isFalse();
     }
 
     @Test

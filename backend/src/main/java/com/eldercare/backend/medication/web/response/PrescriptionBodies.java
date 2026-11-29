@@ -63,7 +63,7 @@ public final class PrescriptionBodies {
     public record PrescriberBody(
             @Schema(
                     requiredMode = RequiredMode.REQUIRED,
-                    allowableValues = {"INTERNAL", "EXTERNAL"})
+                    allowableValues = {"INTERNAL", "EXTERNAL", "FAMILY"})
             String type,
 
             String facilityName,

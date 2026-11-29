@@ -6,6 +6,8 @@ import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.account.api.spi.OfflineHandler;
+import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
+import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.offline.SyncOutcome;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -19,6 +21,7 @@ import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
 import com.eldercare.backend.medication.internal.dose.domain.DoseResult;
 import com.eldercare.backend.medication.internal.dose.domain.DoseResultType;
 import com.eldercare.backend.medication.internal.dose.domain.DoseReview;
+import com.eldercare.backend.medication.internal.dose.domain.MedicationAuditActions;
 import com.eldercare.backend.medication.internal.dose.domain.MedicationDose;
 import com.eldercare.backend.medication.internal.dose.persistence.DoseResultRepository;
 import com.eldercare.backend.medication.internal.dose.persistence.DoseReviewRepository;
@@ -27,6 +30,7 @@ import com.eldercare.backend.medication.internal.prescription.domain.Prescriptio
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -49,6 +53,7 @@ public class DoseResultOfflineHandler implements OfflineHandler<DoseResultOfflin
     private final ApplicationEventPublisher eventPublisher;
     private final BusinessTime businessTime;
     private final CurrentUser user;
+    private final AuditLogApi auditLog;
 
     public DoseResultOfflineHandler(
             DoseAdministrationService doseAdministrationService,
@@ -59,7 +64,8 @@ public class DoseResultOfflineHandler implements OfflineHandler<DoseResultOfflin
             MedicationRepository medicationRepository,
             ApplicationEventPublisher eventPublisher,
             BusinessTime businessTime,
-            CurrentUser user) {
+            CurrentUser user,
+            AuditLogApi auditLog) {
         this.doseAdministrationService = doseAdministrationService;
         this.doseRepository = doseRepository;
         this.doseResultRepository = doseResultRepository;
@@ -69,6 +75,7 @@ public class DoseResultOfflineHandler implements OfflineHandler<DoseResultOfflin
         this.eventPublisher = eventPublisher;
         this.businessTime = businessTime;
         this.user = user;
+        this.auditLog = auditLog;
     }
 
     @Override
@@ -142,6 +149,13 @@ public class DoseResultOfflineHandler implements OfflineHandler<DoseResultOfflin
             }
         }
 
+        if ((type == DoseResultType.ADMINISTERED || type == DoseResultType.REFUSED)
+                && content.leaveHandoverId() == null) {
+            recordReceipt(
+                    content,
+                    optDose.orElseGet(() -> doseAdministrationService.getOrMaterializeDose(parsed, effectiveAt, null)));
+        }
+
         // Apply normal administration, refusal, or skip
         DoseDetailView view = switch (type) {
             case ADMINISTERED ->
@@ -179,5 +193,32 @@ public class DoseResultOfflineHandler implements OfflineHandler<DoseResultOfflin
         };
 
         return "dose:" + view.doseId();
+    }
+
+    /**
+     * Nhận thuốc ghi trên thiết bị (Q-463): chưa ai nhận thì ghi lần nhận theo giờ trên thiết bị; người khác đã nhận thì
+     * từ chối (bản tới trước thắng, như BR-M07-20); không có giờ nhận thì từ chối DOSE_NOT_RECEIVED.
+     */
+    private void recordReceipt(DoseResultOfflineContent content, MedicationDose dose) {
+        Long me = user.accountId();
+        if (dose.isReceived()) {
+            if (!dose.isReceivedBy(me)) {
+                throw DoseAdministrationService.receivedByOther(dose);
+            }
+            return;
+        }
+        if (content.receivedAt() == null) {
+            throw DoseAdministrationService.notReceived();
+        }
+        dose.receive(me, content.receivedAt());
+        doseRepository.save(dose);
+        auditLog.write(AuditLogEntry.builder()
+                .action(MedicationAuditActions.DOSE_RECEIVED)
+                .entity(MedicationAuditActions.DOSE_ENTITY, dose.getId())
+                .resident(dose.getResidentId())
+                .after(Map.of(
+                        "receivedBy", me, "receivedAt", content.receivedAt().toString()))
+                .deviceTime(content.receivedAt())
+                .build());
     }
 }

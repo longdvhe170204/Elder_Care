@@ -66,7 +66,7 @@ public final class StaffImportRowValidator {
                     "email",
                     StaffImportData.ErrorCode.INVALID_EMAIL_FORMAT,
                     "Email không đúng định dạng");
-        // Q-465: chức danh ứng vai trò thì tạo tài khoản (tên đăng nhập trống lấy số điện thoại); bộ phận theo Q-299
+        // Q-473: chức danh ứng vai trò thì tạo tài khoản (tên đăng nhập trống lấy số điện thoại); bộ phận theo Q-299
         String username = row.text("Tên đăng nhập"), department = row.text("Bộ phận");
         var role = StaffPositions.role(position);
         if (role.isEmpty()) {

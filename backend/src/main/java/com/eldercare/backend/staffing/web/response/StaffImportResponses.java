@@ -69,7 +69,7 @@ public final class StaffImportResponses {
     public record Account(
             int rowNumber, long staffId, String fullName, String username, String temporaryPassword, boolean smsSent) {}
 
-    /** Q-465: có mật khẩu tạm nên khóa lặp lại không giữ nội dung ({@link SecretResponse}). */
+    /** Q-473: có mật khẩu tạm nên khóa lặp lại không giữ nội dung ({@link SecretResponse}). */
     @Schema(name = "StaffImportResult")
     public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts)
             implements SecretResponse {

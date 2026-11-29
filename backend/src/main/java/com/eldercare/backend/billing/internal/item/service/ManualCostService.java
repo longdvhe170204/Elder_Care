@@ -134,7 +134,7 @@ public class ManualCostService {
         locks.resident(residentId);
         Map<String, Object> basis = null;
         if (depositPercent != null) {
-            // FR-021b (Q-463): phạt theo phần trăm tiền cọc đang giữ, chỉ khi đang kết thúc lưu trú hoặc sau qua đời
+            // FR-021b (Q-472): phạt theo phần trăm tiền cọc đang giữ, chỉ khi đang kết thúc lưu trú hoặc sau qua đời
             if (endings.settlementInfo(residentId).isEmpty())
                 throw new BusinessException(
                         HttpStatus.CONFLICT,

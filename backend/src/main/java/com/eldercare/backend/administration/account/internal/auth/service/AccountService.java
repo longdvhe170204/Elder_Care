@@ -14,6 +14,7 @@ import com.eldercare.backend.administration.account.api.spi.AssignmentView;
 import com.eldercare.backend.administration.account.api.spi.DutyApi;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi;
 import com.eldercare.backend.administration.account.api.spi.PasswordResetSmsPort;
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.administration.account.api.spi.ResidencyEndApi;
 import com.eldercare.backend.administration.account.api.spi.ResidentProfileApi;
 import com.eldercare.backend.administration.account.api.spi.ResidentProfileView;
@@ -135,8 +136,16 @@ public class AccountService implements AccountApi {
     public record AccountDetails(
             Account account, Set<Role> roles, List<String> allowedCommands, DeviceBinding boundDevice) {}
 
-    /** Tài khoản vừa tạo và mật khẩu tạm (chỉ trả một lần). */
-    public record Created(AccountDetails details, String temporaryPassword) {}
+    /**
+     * Tài khoản vừa tạo và mật khẩu tạm (chỉ trả một lần). {@code linkedToExistingAccount}: hồ sơ được gắn vào tài khoản
+     * có sẵn của cùng người (cùng số điện thoại, Q-462), không có mật khẩu tạm, người dùng đăng nhập bằng mật khẩu cũ.
+     */
+    public record Created(AccountDetails details, String temporaryPassword, boolean linkedToExistingAccount) {
+
+        public Created(AccountDetails details, String temporaryPassword) {
+            this(details, temporaryPassword, false);
+        }
+    }
 
     public record Page(List<AccountDetails> items, String nextCursor) {}
 
@@ -169,6 +178,17 @@ public class AccountService implements AccountApi {
         }
         if (profiles.positionRole(staffId).isEmpty()) {
             throw conflict("POSITION_NOT_SYSTEM_USER", "Chức danh không dùng hệ thống (FR-004a)");
+        }
+        // Q-462: số trùng tài khoản người thân của cùng người thì gắn vào tài khoản đó; trùng tài khoản khác thì từ
+        // chối
+        List<Account> sharing =
+                profiles.phoneNumber(staffId).map(this::accountsWithPhone).orElse(List.of());
+        if (!sharing.isEmpty()) {
+            Account target = sharing.getFirst();
+            if (sharing.size() > 1 || target.staffId() != null || target.type() != AccountType.FAMILY_MEMBER) {
+                throw phoneInUse();
+            }
+            return linkStaff(target, staffId, roles, user);
         }
         String temporaryPassword = TemporaryPasswords.generate();
         long accountId;
@@ -212,7 +232,11 @@ public class AccountService implements AccountApi {
         CurrentUser user = currentUser.getObject();
         requireFamilyAccountOperator(user);
         requireVerification(familyMemberId, verificationMethod, idDocumentNumber, calledPhoneNumber);
-        if (store.byFamilyMember(familyMemberId).isPresent()) {
+        Optional<Account> existing = store.byFamilyMember(familyMemberId);
+        if (existing.isPresent()
+                && !(existing.get().staffId() != null
+                        && existing.get().status() != AccountStatus.LOCKED
+                        && !store.roles(existing.get().id()).contains(Role.FAMILY_MEMBER))) {
             throw conflict("PROFILE_ALREADY_HAS_ACCOUNT", "Hồ sơ người thân đã có tài khoản");
         }
         ResidencyEndApi ends = residencyEnds.getIfAvailable();
@@ -223,6 +247,23 @@ public class AccountService implements AccountApi {
             throw conflict(
                     "RELATIONSHIP_ENDED",
                     "Người thân không có quan hệ với người cao tuổi chưa ở trạng thái cuối (FR-050)");
+        }
+        // Q-462: tài khoản gộp đã mất phần người thân (hết quan hệ) có quan hệ mới thì lấy lại vai trò Người thân
+        if (existing.isPresent()) {
+            return linkFamily(existing.get(), familyMemberId, user, verificationMethod);
+        }
+        // Q-462: số trùng tài khoản nhân viên của cùng người thì gắn vào tài khoản đó; trùng tài khoản khác thì từ chối
+        List<Account> sharing = familyRelationships
+                .getObject()
+                .registeredPhoneNumber(familyMemberId)
+                .map(this::accountsWithPhone)
+                .orElse(List.of());
+        if (!sharing.isEmpty()) {
+            Account target = sharing.getFirst();
+            if (sharing.size() > 1 || target.type() != AccountType.STAFF || target.familyMemberId() != null) {
+                throw phoneInUse();
+            }
+            return linkFamily(target, familyMemberId, user, verificationMethod);
         }
         String temporaryPassword = TemporaryPasswords.generate();
         long accountId;
@@ -591,6 +632,127 @@ public class AccountService implements AccountApi {
         }
     }
 
+    /** Gắn hồ sơ nhân viên vào tài khoản người thân của cùng người, thêm các vai trò nhân viên (Q-462). */
+    private Created linkStaff(Account found, long staffId, List<Role> roles, CurrentUser user) {
+        Account account = store.lock(found.id()).orElseThrow();
+        reopenForNewPart(account, user.accountId());
+        store.linkStaff(account.id(), staffId);
+        for (Role role : roles) {
+            store.addRole(account.id(), role, user.accountId(), "Gắn hồ sơ nhân viên (Q-462)");
+        }
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("type", AccountType.STAFF.name());
+        after.put("staffId", staffId);
+        after.put(
+                "roles",
+                store.roles(account.id()).stream().map(Role::code).sorted().toList());
+        auditLog.write(AuditLogEntry.builder()
+                .action(AccountAuditActions.ACCOUNT_PROFILE_LINKED)
+                .entity(AccountAuditActions.ENTITY, account.id())
+                .before(Map.of("type", account.type().name()))
+                .after(after)
+                .build());
+        return new Created(details(store.find(account.id()).orElseThrow(), user), null, true);
+    }
+
+    /**
+     * Gắn hồ sơ người thân vào tài khoản nhân viên của cùng người (hoặc trả lại vai trò Người thân cho tài khoản đã có
+     * hồ sơ đó), thêm vai trò Người thân (Q-462); nhật ký ghi cách xác minh như khi tạo (FR-052).
+     */
+    private Created linkFamily(Account found, long familyMemberId, CurrentUser user, String verificationMethod) {
+        Account account = store.lock(found.id()).orElseThrow();
+        reopenForNewPart(account, user.accountId());
+        if (account.familyMemberId() == null) {
+            store.linkFamilyMember(account.id(), familyMemberId);
+        } else {
+            store.bumpPermissionVersion(account.id());
+        }
+        store.addRole(account.id(), Role.FAMILY_MEMBER, user.accountId(), "Gắn hồ sơ người thân (Q-462)");
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("familyMemberId", familyMemberId);
+        after.put(
+                "roles",
+                store.roles(account.id()).stream().map(Role::code).sorted().toList());
+        auditLog.write(AuditLogEntry.builder()
+                .action(AccountAuditActions.ACCOUNT_PROFILE_LINKED)
+                .entity(AccountAuditActions.ENTITY, account.id())
+                .after(after)
+                .details(Map.of("verificationMethod", verificationMethod))
+                .build());
+        return new Created(details(store.find(account.id()).orElseThrow(), user), null, true);
+    }
+
+    /**
+     * Tài khoản Đã khóa vì mất phần cũ (nghỉ việc, hết quan hệ) nhận phần mới thì Hoạt động lại và bỏ vai trò của phần
+     * cũ; khóa vì lý do khác thì 409 {@code ACCOUNT_LOCKED}, mở khóa trước (Q-462).
+     */
+    private void reopenForNewPart(Account account, long actorId) {
+        if (account.status() != AccountStatus.LOCKED) {
+            return;
+        }
+        switch (String.valueOf(account.lockCause())) {
+            case "RESIGNATION" -> {
+                for (Role role : store.roles(account.id())) {
+                    if (role != Role.FAMILY_MEMBER) {
+                        store.closeRole(account.id(), role);
+                    }
+                }
+            }
+            case "RELATIONSHIP_ENDED", "EXPIRED_AFTER_RESIDENCY_END" ->
+                store.closeRole(account.id(), Role.FAMILY_MEMBER);
+            default ->
+                throw conflict(
+                        "ACCOUNT_LOCKED", "Tài khoản cùng số điện thoại đang bị khóa; cần mở khóa trước (Q-462)");
+        }
+        store.changeStatus(account.id(), AccountStatus.ACTIVE, null, actorId);
+    }
+
+    /**
+     * Tài khoản (nhân viên, người thân) có hồ sơ mang số cùng khóa so số với {@code phoneNumber} ({@link PhoneNumbers};
+     * Q-462); số không hợp lệ thì rỗng. Tài khoản đã gộp không còn liên kết hồ sơ nên không có ở đây.
+     */
+    private List<Account> accountsWithPhone(String phoneNumber) {
+        Optional<String> key = PhoneNumbers.key(phoneNumber);
+        if (key.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Account> found = new LinkedHashMap<>();
+        StaffProfileApi staff = staffProfiles.getIfAvailable();
+        if (staff != null) {
+            for (long staffId : staff.staffIdsWithPhone(key.get())) {
+                store.byStaff(staffId).ifPresent(a -> found.put(a.id(), a));
+            }
+        }
+        FamilyRelationshipApi family = familyRelationships.getIfAvailable();
+        if (family != null) {
+            for (long familyMemberId : family.familyMembersWithPhone(key.get())) {
+                store.byFamilyMember(familyMemberId).ifPresent(a -> found.put(a.id(), a));
+            }
+        }
+        return List.copyOf(found.values());
+    }
+
+    private void requirePhoneFree(String phoneNumber, long ownerAccountId) {
+        if (accountsWithPhone(phoneNumber).stream().anyMatch(a -> a.id() != ownerAccountId)) {
+            throw phoneInUse();
+        }
+    }
+
+    private static BusinessException phoneInUse() {
+        return conflict(
+                "PHONE_IN_USE", "Số điện thoại đã thuộc tài khoản của người khác; một số chỉ đăng ký một tài khoản");
+    }
+
+    @Override
+    public void requireStaffPhoneAvailable(long staffId, String phoneNumber) {
+        store.byStaff(staffId).ifPresent(owner -> requirePhoneFree(phoneNumber, owner.id()));
+    }
+
+    @Override
+    public void requireFamilyPhoneAvailable(long familyMemberId, String phoneNumber) {
+        store.byFamilyMember(familyMemberId).ifPresent(owner -> requirePhoneFree(phoneNumber, owner.id()));
+    }
+
     /** Điều kiện người thân của FR-011 (CHK025), dùng chung cho kích hoạt lại, mở khóa và khóa tự động (US6). */
     private boolean stillRelated(long familyMemberId) {
         ResidencyEndApi ends = residencyEnds.getIfAvailable();
@@ -748,6 +910,13 @@ public class AccountService implements AccountApi {
         if (account.status() == AccountStatus.LOCKED && "RESIGNATION".equals(account.lockCause())) {
             return;
         }
+        // Q-462: tài khoản gộp còn phần người thân thì chỉ mất phần nhân viên
+        if (account.status() != AccountStatus.LOCKED
+                && account.familyMemberId() != null
+                && store.roles(account.id()).contains(Role.FAMILY_MEMBER)) {
+            removePart(account, AccountType.STAFF, "RESIGNATION", basis);
+            return;
+        }
         store.changeStatus(account.id(), AccountStatus.LOCKED, "RESIGNATION", null);
         store.endSessions(account.id(), "ACCOUNT_LEFT_ACTIVE");
         SchedulerUserAspect.runAsScheduler(() -> auditLog.write(AuditLogEntry.builder()
@@ -785,7 +954,7 @@ public class AccountService implements AccountApi {
     @Transactional
     public boolean lockIfResidenciesExpired(long accountId, Basis basis) {
         Account account = store.find(accountId).orElseThrow();
-        if (account.type() != AccountType.FAMILY_MEMBER
+        if (account.familyMemberId() == null
                 || familyRelationships
                         .getObject()
                         .active(account.familyMemberId())
@@ -802,6 +971,13 @@ public class AccountService implements AccountApi {
         if (account.status() == AccountStatus.LOCKED) {
             return false;
         }
+        // Q-462: tài khoản gộp còn phần nhân viên thì chỉ mất phần người thân
+        if (account.staffId() != null && store.roles(account.id()).stream().anyMatch(r -> r != Role.FAMILY_MEMBER)) {
+            if (store.roles(account.id()).contains(Role.FAMILY_MEMBER)) {
+                removePart(account, AccountType.FAMILY_MEMBER, cause, basis);
+            }
+            return false;
+        }
         store.changeStatus(accountId, AccountStatus.LOCKED, cause, null);
         store.endSessions(accountId, "ACCOUNT_LEFT_ACTIVE");
         SchedulerUserAspect.runAsScheduler(() -> auditLog.write(AuditLogEntry.builder()
@@ -812,6 +988,37 @@ public class AccountService implements AccountApi {
                 .basis(basis)
                 .build()));
         return true;
+    }
+
+    /**
+     * Tài khoản gộp mất một phần (Q-462): đóng vai trò của phần đó, kết thúc phiên ở cổng đó và phiên chưa chọn cổng;
+     * tài khoản vẫn Hoạt động với phần còn lại. Nhật ký người thực hiện Bộ lập lịch kèm căn cứ của lệnh gốc.
+     */
+    private void removePart(Account account, AccountType portal, String cause, Basis basis) {
+        Set<Role> before = store.roles(account.id());
+        for (Role role : before) {
+            if ((role == Role.FAMILY_MEMBER) == (portal == AccountType.FAMILY_MEMBER)) {
+                store.closeRole(account.id(), role);
+            }
+        }
+        store.bumpPermissionVersion(account.id());
+        store.endPortalSessions(account.id(), portal, "ACCOUNT_LEFT_ACTIVE");
+        SchedulerUserAspect.runAsScheduler(() -> auditLog.write(AuditLogEntry.builder()
+                .action(AccountAuditActions.ACCOUNT_PART_REMOVED)
+                .entity(AccountAuditActions.ENTITY, account.id())
+                .before(Map.of("roles", before.stream().map(Role::code).sorted().toList()))
+                .after(Map.of(
+                        "roles",
+                        store.roles(account.id()).stream()
+                                .map(Role::code)
+                                .sorted()
+                                .toList(),
+                        "removedPortal",
+                        portal.name(),
+                        "cause",
+                        cause))
+                .basis(basis)
+                .build()));
     }
 
     /**
@@ -901,7 +1108,7 @@ public class AccountService implements AccountApi {
         });
     }
 
-    /** Q-465: lệnh tạo tài khoản nhân viên gọi kèm lệnh tạo hồ sơ, import của 008; vai trò theo chức danh. */
+    /** Q-473: lệnh tạo tài khoản nhân viên gọi kèm lệnh tạo hồ sơ, import của 008; vai trò theo chức danh. */
     @Override
     @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.CREATE)
     @Transactional(propagation = Propagation.MANDATORY)
@@ -919,14 +1126,14 @@ public class AccountService implements AccountApi {
     }
 
     /**
-     * Q-466: gửi tài khoản nhân viên vừa tạo qua kênh tin nhắn của mã đặt lại mật khẩu (nội dung không ghi vào nhật ký
+     * Q-474: gửi tài khoản nhân viên vừa tạo qua kênh tin nhắn của mã đặt lại mật khẩu (nội dung không ghi vào nhật ký
      * gửi); gọi sau commit nên nhật ký ghi ngoài transaction, chỉ có kết quả, không có mật khẩu.
      */
     @Override
     public boolean sendStaffCredentials(long accountId, String temporaryPassword) {
         Account account = store.find(accountId).orElseThrow(NotFoundException::new);
         if (account.type() != AccountType.STAFF || account.staffId() == null) {
-            throw new IllegalArgumentException("Chỉ gửi tài khoản nhân viên (Q-466)");
+            throw new IllegalArgumentException("Chỉ gửi tài khoản nhân viên (Q-474)");
         }
         PasswordResetSmsPort port = sms.getIfAvailable();
         Optional<String> phone = Optional.ofNullable(staffProfiles.getIfAvailable())

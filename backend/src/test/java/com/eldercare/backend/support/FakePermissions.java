@@ -50,7 +50,7 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
         return Optional.empty();
     }
 
-    /** Q-465: test của 000 không tạo tài khoản kèm hồ sơ. */
+    /** Q-473: test của 000 không tạo tài khoản kèm hồ sơ. */
     @Override
     public String createStaffAccount(long staffId, String username) {
         throw new UnsupportedOperationException();
@@ -278,6 +278,13 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
     public void recheckFamilyMember(long familyMemberId, Basis basis) {
         sideEffects.add("recheckFamilyMember:" + familyMemberId);
     }
+
+    /** Bản giả không chặn số trùng (Q-462); IT của 002 kiểm bản thật. */
+    @Override
+    public void requireStaffPhoneAvailable(long staffId, String phoneNumber) {}
+
+    @Override
+    public void requireFamilyPhoneAvailable(long familyMemberId, String phoneNumber) {}
 
     @Override
     public void lockResidentOnFinalStatus(long residentId, Basis basis) {

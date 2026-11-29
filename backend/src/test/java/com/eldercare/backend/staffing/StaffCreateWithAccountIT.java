@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * T110 (Q-465, FR-001d): tạo hồ sơ kèm tài khoản trong một lệnh; kịch bản 15, 16 của US4. T116 (Q-466, FR-001e): gửi
+ * T110 (Q-473, FR-001d): tạo hồ sơ kèm tài khoản trong một lệnh; kịch bản 15, 16 của US4. T116 (Q-474, FR-001e): gửi
  * tài khoản qua tin nhắn sau khi lưu; kịch bản 19, 20.
  */
 @AutoConfigureMockMvc
@@ -89,7 +89,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_466_sendsUsernameAndTemporaryPasswordAfterSave() throws Exception {
+    void Q_474_sendsUsernameAndTemporaryPasswordAfterSave() throws Exception {
         String phone = phone(), username = tag + ".sms";
         var body = json.readTree(create(
                         withSms(profile("Điều dưỡng", medical, username), phone, true),
@@ -119,7 +119,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_466_notChosenSendsNothing() throws Exception {
+    void Q_474_notChosenSendsNothing() throws Exception {
         String phone = phone();
         create(
                         withSms(profile("Điều dưỡng", medical, tag + ".nosms"), phone, false),
@@ -130,7 +130,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_466_noPhoneOrProviderRejectStillCreatesAccount() throws Exception {
+    void Q_474_noPhoneOrProviderRejectStillCreatesAccount() throws Exception {
         create(
                         withSms(profile("Điều dưỡng", medical, tag + ".nophone"), null, true),
                         UUID.randomUUID().toString())
@@ -148,7 +148,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_466_rejectedCommandSendsNothing() throws Exception {
+    void Q_474_rejectedCommandSendsNothing() throws Exception {
         String phone = phone();
         create(
                         withSms(profile("Điều dưỡng", null, tag + ".fail"), phone, true),
@@ -180,7 +180,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_createsProfileAndAccountTogether() throws Exception {
+    void Q_473_createsProfileAndAccountTogether() throws Exception {
         String username = tag + ".dd";
         String key = UUID.randomUUID().toString();
         var body = json.readTree(create(profile("Điều dưỡng", medical, username), key)
@@ -212,7 +212,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_withoutUsernameCreatesOnlyProfile() throws Exception {
+    void Q_473_withoutUsernameCreatesOnlyProfile() throws Exception {
         var body = json.readTree(
                 create(profile("Điều dưỡng", medical, null), UUID.randomUUID().toString())
                         .andExpect(status().isCreated())
@@ -228,7 +228,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_takenUsernameRejectsWholeCommand() throws Exception {
+    void Q_473_takenUsernameRejectsWholeCommand() throws Exception {
         String username = tag + ".taken";
         create(profile("Bác sĩ", medical, username), UUID.randomUUID().toString())
                 .andExpect(status().isCreated());
@@ -238,7 +238,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_positionWithoutSystemRoleRejectsUsername() throws Exception {
+    void Q_473_positionWithoutSystemRoleRejectsUsername() throws Exception {
         create(profile("Bảo vệ", null, tag + ".bv"), UUID.randomUUID().toString())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("POSITION_NOT_SYSTEM_USER"));
@@ -246,7 +246,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_465_accountOutsideManagerNeedsDepartment() throws Exception {
+    void Q_473_accountOutsideManagerNeedsDepartment() throws Exception {
         create(profile("Điều dưỡng", null, tag + ".nodept"), UUID.randomUUID().toString())
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errorCode").value("DEPARTMENT_REQUIRED"));

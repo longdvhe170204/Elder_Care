@@ -23,7 +23,7 @@ public record ManualCostItemRequest(
         Long unitPrice,
 
         @Schema(
-                description = "Q-463, FR-021b: phạt theo % tiền cọc đang giữ, chỉ khi có hồ sơ kết thúc lưu trú"
+                description = "Q-472, FR-021b: phạt theo % tiền cọc đang giữ, chỉ khi có hồ sơ kết thúc lưu trú"
                         + " hoặc danh sách việc sau qua đời; không gửi cùng unitPrice")
         BigDecimal depositPercent,
 

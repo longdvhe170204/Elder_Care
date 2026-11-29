@@ -117,6 +117,33 @@ class LoginQrCodeIT extends MySqlIntegrationTestBase {
                 .andExpect(jsonPath("$.errorCode").value("INVALID_QR_CODE"));
     }
 
+    /** Người cao tuổi tự đăng xuất thì gỡ thiết bị đang gắn (FR-070, chủ dự án chốt 2026-11-29). */
+    @Test
+    void FR_070_residentLogout_unbindsDevice() throws Exception {
+        String device = UUID.randomUUID().toString();
+        String body = logins.login(logins.code(office, account), device)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String token = JsonPath.read(body, "$.token");
+
+        mvc.perform(post("/api/v1/auth/logout").header("Authorization", bearer(token)))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM device_credential WHERE kind = 'BOUND_DEVICE' AND account_id = ?"
+                                + " AND ended_at IS NULL",
+                        Integer.class,
+                        account))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT end_reason FROM login_session WHERE token_hash = ?",
+                        String.class,
+                        SessionTokens.hash(token)))
+                .isEqualTo("LOGOUT");
+    }
+
     private static final String CONSENT = ResidentLogins.CONSENT;
 
     private ResultActions codeForResident(String token, long resident, String body) throws Exception {

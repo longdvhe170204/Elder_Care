@@ -105,7 +105,7 @@ class PermissionService implements PermissionApi {
         if (user.isScheduler()) {
             return PermissionResult.allowed(PermissionBasis.SCHEDULER);
         }
-        return evaluate(user, key, target, time.now(), roles.current(user.accountId()));
+        return evaluate(user, key, target, time.now(), roles.current(user));
     }
 
     /** Quyền vai trò, nhiệm vụ, phạm vi tại {@code at} (FR-041a); trạng thái tài khoản tại {@code at} do người gọi kiểm. */
@@ -114,7 +114,7 @@ class PermissionService implements PermissionApi {
         if (user.isScheduler()) {
             return PermissionResult.allowed(PermissionBasis.SCHEDULER);
         }
-        return evaluate(user, key, target, at, roles.at(user.accountId(), at));
+        return evaluate(user, key, target, at, roles.at(user, at));
     }
 
     /** Khóa có ít nhất một phương án không vướng chú thích nhiệm vụ hay chú thích điều kiện chưa có bản cài (FR-042). */
@@ -129,7 +129,7 @@ class PermissionService implements PermissionApi {
             return Set.of();
         }
         Set<String> registered = registeredConditions().keySet();
-        return roles.current(user.accountId()).entrySet().stream()
+        return roles.current(user).entrySet().stream()
                 .filter(e -> e.getValue().stream()
                         .anyMatch(g -> !FootnoteRules.blockedAtRoleLayer(g.footnotes(), registered)))
                 .map(Map.Entry::getKey)

@@ -11,7 +11,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
- * Q-463 (FR-009): nội trú ngắn ngày giá tháng thu một khoản cho mỗi gói 1 tháng (đơn vị {@code PACKAGE}, mã
+ * Q-472 (FR-009): nội trú ngắn ngày giá tháng thu một khoản cho mỗi gói 1 tháng (đơn vị {@code PACKAGE}, mã
  * {@code người:P:yyyy-MM-dd}, ngày phát sinh là ngày bắt đầu gói). Gói thứ k bắt đầu ngày bắt đầu hợp đồng + k tháng.
  * Ngày quá hạn hợp đồng và gói đã có khoản theo ngày lập trước thì giữ nguồn theo ngày.
  */
@@ -25,7 +25,7 @@ public final class ResidencyPackageFee {
     /** Thời hạn hợp đồng; {@code end} rỗng khi không có ngày kết thúc. */
     public record Term(LocalDate start, LocalDate end) {}
 
-    /** Khoản gói hiện hành và việc gói đã có khoản theo ngày lập trước Q-463. */
+    /** Khoản gói hiện hành và việc gói đã có khoản theo ngày lập trước Q-472. */
     public record Package(Long itemId, boolean hasDailyItems) {}
 
     public static LocalDate packageStart(LocalDate contractStart, LocalDate day) {

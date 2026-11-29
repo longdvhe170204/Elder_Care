@@ -24,6 +24,8 @@ description: "Danh sách task triển khai feature 006 – Quản lý thuốc"
 
 **Cập nhật 2026-10-18** (plan mục "Cập nhật 2026-10-18"; 009 FR-001a): sửa T004. Mã task cũ giữ nguyên.
 
+**Cập nhật 2026-11-28 (Q-461, chủ dự án)**: viện không kê đơn nội bộ và không cấp thuốc. Giữ nguyên mã task đã xong; ý nghĩa mới: (1) T014, T016 (nhập đơn): đơn nội bộ và nguồn viện bị chặn 409 (`INTERNAL_PRESCRIBING_DISABLED`, `FACILITY_SUPPLY_DISABLED`), thêm loại kê `FAMILY` (hướng dẫn của người đại diện, chỉ PRN, thuốc không kê đơn; migration `V099_13`); (2) US9, T061 → T065 (tiếp nhận thuốc cung ứng) và T057 phần 019: lệnh ghi bị chặn 409 `FACILITY_SUPPLY_DISABLED`, dữ liệu cũ chỉ để xem; web bỏ màn Tiếp nhận thuốc, app bỏ màn tiếp nhận thuốc cung ứng; (3) T025, BR-M07-14 (tính phí theo liều) chỉ còn áp cho đơn nguồn viện có từ trước. Cờ danh mục `allowInternalPrescribe` nay là "thuốc không kê đơn" (chưa đổi tên). Căn cứ: nghiep-vu.md 11.1, 11.4, 11.6 (BR-M07-05, 24, 33), 11.7, Q-461; spec 006 FR-005, FR-006, FR-054, FR-055.
+
 ## Phase 1: Setup
 
 - [x] T001 Tạo khung gói `BE/medication/{api,danhmuc,donthuoc,lichthuoc,lieu,prn,doichieu,thuocgui,mangtheo,tiepnhanthuoc,trangthai,lich}/` với `package-info.java` (research D-01)
@@ -359,3 +361,14 @@ US1 → US2 → US3 → US4 → US5 → US6 → US7 → US8 → US9; mỗi bư�
 
 - [x] T114 Lệnh Hủy phiếu đối chiếu `POST /medication-reconciliations/{id}/cancel` (FR-035 dòng "Hủy phiếu", Q-447): người có quyền `MEDICATION_RECONCILIATION` UPDATE; phiếu Mở hoặc Chờ xác nhận, bắt buộc lý do → Đã hủy, lưu `cancel_reason`; không đổi đơn, không đổi hạn (`ReconciliationDueStore` giữ nguyên); `allowedCommands` thêm `HUY`. Web `ReconciliationPanel` thêm nút Hủy phiếu kèm lý do. Test đơn vị, IT và Vitest viết trước.
   - *(2026-11-26, A)* `MedicationReconciliationService.cancel`, mã lệnh `HUY`, endpoint kiểm `MEDICATION_RECONCILIATION` UPDATE qua `PermissionApi`; web nút Hủy phiếu kèm lý do. `MedicationReconciliationTest` (13), `ReconciliationCancelPermissionTest` (2) đỏ rồi xanh; `FR_034a_AdmissionMedicationContinueIT`, `ApiContractIT` xanh; Vitest `Q_447_…` xanh.
+
+## Bổ sung 2026-11-29 (Q-463, Nhận thuốc bắt buộc trước khi cho uống)
+
+Thiết kế: [design-q463-nhan-thuoc.md](design-q463-nhan-thuoc.md); kế hoạch: [plan-q463.md](plan-q463.md).
+
+- [x] T115 Nghiệp vụ, spec, data-model, hợp đồng api-006, glossary theo Q-463 (BR-M07-26, BF-07 bước 3a, 4, FR-026b).
+- [x] T116 Backend: migration `V006_100` (người nhận, giờ nhận), `POST /medication-doses/{doseKey}/receive`, `/return`; Đã dùng, Từ chối chặn `DOSE_NOT_RECEIVED`, `DOSE_RECEIVED_BY_OTHER`; nhật ký `DOSE_RECEIVED`, `DOSE_RECEIPT_RETURNED`; đồng bộ `M07.DOSE_RESULT` kèm `receivedAt`. Test: `MedicationDoseReceiptTest`, `BR_M07_26_DoseReceiptIT` (18 ca).
+- [x] T117 Web (kho Elder_Care_Frontend): màn Phát thuốc nút Nhận thuốc, Nhận tất cả thuốc giờ này, Trả lại; khóa Đã dùng, Từ chối khi chưa nhận.
+- [x] T118 App nhân viên (kho Elder_Care_Mobile): khung liều và vòng phát thuốc như web; nhận khi mất mạng gửi kèm kết quả; thuốc kiểm soát đặc biệt nhận trực tuyến.
+- [x] T119 Thử trọn luồng trên bản demo (web, máy ảo Android) sau khi backend demo chạy lại để áp `V006_100`.
+  - *(2026-11-29)* Web đã thử trên demo (demo.dieuduong, 2 đơn thử 16:15 cho Nguyễn Thị An): Nhận tất cả, Trả lại thiếu lý do bị chặn, Trả lại có lý do, Đã dùng sau khi nhận; gọi Đã dùng liều chưa nhận trả 409 `DOSE_NOT_RECEIVED`. Lỗi tìm thấy: web đọc sai `accountId` của `/me` (đã sửa, kho web b15bf33). App (máy ảo Android, APK debug từ kho app 90d1062): Nhận thuốc mở khóa Đã dùng, Từ chối; Trả lại thiếu lý do bị chặn, có lý do thì liều về chưa nhận; nhận lại rồi Đã dùng lưu được; vòng thuốc hiện "Đã nhận: Bạn · HH:mm".

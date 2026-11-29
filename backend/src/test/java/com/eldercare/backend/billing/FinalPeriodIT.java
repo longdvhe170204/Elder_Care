@@ -155,7 +155,7 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_463_packageItemCoversEveryDayOfItsPackage() {
+    void Q_472_packageItemCoversEveryDayOfItsPackage() {
         end = time.today().withDayOfMonth(time.today().lengthOfMonth());
         long statement = port.createDraft(resident, end);
         var required = List.of(
@@ -173,7 +173,7 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_463_endDateChangeAndCancel_recalculateStopMonthsOldAndNew() {
+    void Q_472_endDateChangeAndCancel_recalculateStopMonthsOldAndNew() {
         var first = java.time.YearMonth.from(end);
         var later = end.plusMonths(1);
         var second = java.time.YearMonth.from(later);

@@ -138,7 +138,7 @@ class ResidencyMonthFeeTest {
     private static final YearMonth DEC = YearMonth.of(2026, 12);
 
     @Test
-    void Q_463_stopInMonth_monthItemCarriesChargedDays_untilStop() {
+    void Q_472_stopInMonth_monthItemCarriesChargedDays_untilStop() {
         var nov = days(MONTH, 1, 30, 23);
 
         assertThat(ResidencyMonthFee.select(MONTH, nov, nov, null, MONTH.atDay(23)))
@@ -150,7 +150,7 @@ class ResidencyMonthFeeTest {
     }
 
     @Test
-    void Q_463_monthAfterStop_blocked_noChargedDays() {
+    void Q_472_monthAfterStop_blocked_noChargedDays() {
         var dec = days(DEC, 1, 7, 0);
 
         assertThat(ResidencyMonthFee.select(DEC, dec, dec, null, MONTH.atDay(23)))
@@ -162,7 +162,7 @@ class ResidencyMonthFeeTest {
     }
 
     @Test
-    void Q_463_stopOnContractExpiry_previousMonthFull_stopMonthByDays() {
+    void Q_472_stopOnContractExpiry_previousMonthFull_stopMonthByDays() {
         var nov = days(MONTH, 1, 30, 30);
         var dec = days(DEC, 1, 7, 7);
 
@@ -176,7 +176,7 @@ class ResidencyMonthFeeTest {
     }
 
     @Test
-    void Q_463_startAndStopInSameMonth_countsFromFirstBillableDay() {
+    void Q_472_startAndStopInSameMonth_countsFromFirstBillableDay() {
         // Hợp đồng bắt đầu 05/11, qua đời 20/11: ngày trước 05/11 không thuộc hợp đồng nên không có trong tháng.
         var nov = days(MONTH, 5, 30, 20);
 
@@ -189,7 +189,7 @@ class ResidencyMonthFeeTest {
     }
 
     @Test
-    void Q_463_stopOnLastDayOfMonth_afterMidMonthStart_stillByDays() {
+    void Q_472_stopOnLastDayOfMonth_afterMidMonthStart_stillByDays() {
         var nov = days(MONTH, 15, 30, 30);
 
         assertThat(ResidencyMonthFee.select(MONTH, nov, nov, null, MONTH.atDay(30)))

@@ -77,7 +77,7 @@ class FR_034a_AdmissionMedicationContinueIT extends M07IntegrationTestBase {
                 """
                 {"medicationId": %d, "dosage": 1, "route": "Uống", "prescriptionType": "PERIODIC",
                  "frequency": {"type": "TIMED_SLOTS", "timedSlots": ["08:00"]},
-                 "startedAt": "%s", "medicationSource": "FACILITY",
+                 "startedAt": "%s", "medicationSource": "FAMILY_SENT",
                  "prescriber": {"type": "EXTERNAL", "facilityName": "Bệnh viện Thử", "prescriberName": "BS Thử",
                                 "prescribedAt": "%s"}}
                 """.formatted(amlodipine.getId(), Instant.now(), time.today().minusDays(10)),

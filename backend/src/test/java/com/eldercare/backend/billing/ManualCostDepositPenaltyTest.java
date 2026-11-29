@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
-/** Q-463, FR-021b: khoản phạt vi phạm hợp đồng nhập theo phần trăm tiền cọc đang giữ. */
+/** Q-472, FR-021b: khoản phạt vi phạm hợp đồng nhập theo phần trăm tiền cọc đang giữ. */
 class ManualCostDepositPenaltyTest {
     private static final long RESIDENT = 42;
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 28);

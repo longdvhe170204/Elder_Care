@@ -119,7 +119,7 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (không có v�
 
 Test: `BangDaChotPortIT` (P1); P2 nằm trong `BR_M11_04_NhapTayIT` hiện có (thêm một ca).
 
-## Kịch bản bổ sung 2026-11-28 (Q-463)
+## Kịch bản bổ sung 2026-11-28 (Q-472)
 
 | # | Thao tác | Kết quả mong đợi | Spec |
 | --- | --- | --- | --- |

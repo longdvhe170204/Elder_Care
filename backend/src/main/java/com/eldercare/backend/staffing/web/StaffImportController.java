@@ -106,7 +106,7 @@ class StaffImportController {
     ResponseEntity<?> confirm(
             @RequestHeader("Idempotency-Key") UUID key,
             @RequestPart("file") MultipartFile file,
-            // Q-466: phần form chữ "true"/"false"; không có thì không gửi tin
+            // Q-474: phần form chữ "true"/"false"; không có thì không gửi tin
             @RequestPart(value = "sendSms", required = false) @Schema(type = "boolean") String sendSms)
             throws IOException {
         try {

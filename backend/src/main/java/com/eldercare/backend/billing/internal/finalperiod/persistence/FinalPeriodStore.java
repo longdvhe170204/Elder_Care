@@ -22,7 +22,7 @@ public class FinalPeriodStore {
     }
 
     /**
-     * Ngày đã có phí lưu trú trong bảng đã chốt; khoản cả tháng (Q-459) phủ mọi ngày của tháng, khoản gói (Q-463) phủ
+     * Ngày đã có phí lưu trú trong bảng đã chốt; khoản cả tháng (Q-459) phủ mọi ngày của tháng, khoản gói (Q-472) phủ
      * mọi ngày của gói.
      */
     public Set<LocalDate> covered(long resident) {
@@ -36,7 +36,8 @@ public class FinalPeriodStore {
                 """,
                 row -> {
                     var date = row.getObject(1, LocalDate.class);
-                    if ("MONTH".equals(row.getString(2)))
+                    // Q-464: khoản cả tháng của dòng phí dịch vụ có đơn vị MONTH:<dịch vụ>
+                    if (row.getString(2).equals("MONTH") || row.getString(2).startsWith("MONTH:"))
                         date.withDayOfMonth(1)
                                 .datesUntil(date.withDayOfMonth(1).plusMonths(1))
                                 .forEach(days::add);

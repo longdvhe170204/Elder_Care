@@ -30,7 +30,10 @@ public class MedicationLinesAwaitingIntake {
     static final String INTAKE_ENTITY = "M07.SUPPLIED_MEDICATION_INTAKE";
 
     private static final List<ProcurementStatus> PURCHASED = List.of(
-            ProcurementStatus.PENDING_RECONCILIATION, ProcurementStatus.DISCREPANCY, ProcurementStatus.RECONCILED);
+            ProcurementStatus.PENDING_RECONCILIATION,
+            ProcurementStatus.DISCREPANCY,
+            ProcurementStatus.AWAITING_REIMBURSEMENT,
+            ProcurementStatus.RECONCILED);
     private static final PermissionKey RECEIVE = new PermissionKey(Function.MEDICATION_RECEIPT, Operation.CREATE);
 
     public record Line(
