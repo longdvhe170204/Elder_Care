@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eldercare.backend.administration.account.api.dto.AccountStatus;
 import com.eldercare.backend.administration.account.api.dto.AccountType;
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.administration.account.internal.auth.domain.PasswordResetRules;
 import com.eldercare.backend.support.TableRows;
 import java.time.Duration;
@@ -44,5 +45,19 @@ class FR_052a_PasswordResetRulesTest {
                 .isFalse();
         assertThat(PasswordResetRules.revokeAfter(4, 5)).isFalse();
         assertThat(PasswordResetRules.revokeAfter(5, 5)).isTrue();
+    }
+
+    @Test
+    void FR_052a_phoneKey_digitsOnly_84PrefixAsZero() {
+        TableRows.csv(
+                row -> assertThat(PhoneNumbers.key(row[0]).orElse(null)).isEqualTo(row[1]),
+                "0912 345 678,    0912345678",
+                "+84 912-345-678, 0912345678",
+                "84912345678,     0912345678",
+                "(028) 3822.1234, 02838221234",
+                "abc,",
+                "1234567890123456,");
+        assertThat(PhoneNumbers.digitForms("0912345678")).containsExactly("0912345678", "84912345678");
+        assertThat(PhoneNumbers.digitForms("02838221234")).containsExactly("02838221234");
     }
 }

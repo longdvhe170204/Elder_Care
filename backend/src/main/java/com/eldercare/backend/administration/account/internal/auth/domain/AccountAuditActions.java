@@ -32,6 +32,10 @@ public final class AccountAuditActions {
     public static final AuditAction DEVICE_BOUND = new AuditAction("DEVICE_BOUND", false);
     public static final AuditAction DEVICE_UNBOUND = new AuditAction("DEVICE_UNBOUND", false);
 
+    // Một người một tài khoản (Q-462): gắn hồ sơ vào tài khoản có sẵn, mất phần khi nghỉ việc hoặc hết quan hệ
+    public static final AuditAction ACCOUNT_PROFILE_LINKED = new AuditAction("ACCOUNT_PROFILE_LINKED", false);
+    public static final AuditAction ACCOUNT_PART_REMOVED = new AuditAction("ACCOUNT_PART_REMOVED", false);
+
     /** Đối tượng nhật ký của tài khoản. */
     public static final String ENTITY = "M15.ACCOUNT";
 

@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.eldercare.backend.common.notification.NotificationLevel;
 import com.eldercare.backend.notification.api.dto.RecipientType;
+import com.eldercare.backend.notification.internal.delivery.persistence.DeliveryStore;
 import com.eldercare.backend.notification.internal.delivery.service.DeliveryDispatcher;
 import com.eldercare.backend.notification.internal.domain.NewNotification;
 import com.eldercare.backend.notification.internal.persistence.NotificationStore;
@@ -49,6 +50,9 @@ class NFR_03_DeliveryDispatcherIT extends M13IntegrationTestBase {
 
     @Autowired
     NotificationStore notifications;
+
+    @Autowired
+    DeliveryStore deliveries;
 
     @AfterEach
     void reset() {
@@ -138,5 +142,20 @@ class NFR_03_DeliveryDispatcherIT extends M13IntegrationTestBase {
                                 Integer.class,
                                 bad)
                         == 1);
+    }
+
+    /** Máy đổi tài khoản (FR-014a): token đăng ký cho tài khoản mới thì tài khoản trước trên máy đó không còn nhận đẩy. */
+    @Test
+    void FR_016_tokenRegisteredForAnotherAccount_isNoLongerPushedToPreviousAccount() {
+        long previous = ACCOUNTS.incrementAndGet();
+        long next = ACCOUNTS.incrementAndGet();
+        String token = "tok-" + UUID.randomUUID();
+        String device = UUID.randomUUID().toString();
+
+        deliveries.registerToken(previous, device, "STAFF_APP", token, Instant.now());
+        deliveries.registerToken(next, device, "RESIDENT_APP", token, Instant.now());
+
+        assertThat(deliveries.activeTokens(previous)).isEmpty();
+        assertThat(deliveries.activeTokens(next)).containsExactly(token);
     }
 }

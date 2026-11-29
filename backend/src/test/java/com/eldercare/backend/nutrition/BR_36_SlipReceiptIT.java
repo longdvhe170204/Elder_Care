@@ -1,6 +1,10 @@
 package com.eldercare.backend.nutrition;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,5 +54,27 @@ class BR_36_SlipReceiptIT extends SlipTestBase {
                         Long.class,
                         slip))
                 .isEqualTo(floor2Staff.accountId());
+    }
+
+    /**
+     * Người nhận tại tầng không có quyền "Suất ăn đã chốt" theo vai trò: quyền nhận phiếu theo ca (FR-048), nên màn nhận
+     * phiếu chọn bữa được khi có ca đang diễn ra; không có ca thì 403 như trước.
+     */
+    @Test
+    void BR_36_staffOnShiftListsDailyMeals_offShiftDenied() throws Exception {
+        clock.setTo(at(LocalTime.of(10, 30)));
+        TestUser onShift = receiverOf(floor2);
+        TestUser offShift = receiverOf(floor3);
+        doReturn(true).when(shiftApi).onShift(eq(onShift.staffId()), any());
+        doReturn(false).when(shiftApi).onShift(eq(offShift.staffId()), any());
+
+        as(onShift);
+        send(get("/api/v1/daily-meals?date=" + day), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.dailyMealId == " + dailyMeal(lunch) + ")]")
+                        .exists());
+
+        as(offShift);
+        send(get("/api/v1/daily-meals?date=" + day), null).andExpect(status().isForbidden());
     }
 }
