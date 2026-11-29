@@ -135,7 +135,7 @@ Ngày 2026-11-22 chủ dự án chốt lại điều kiện lập và xác nhậ
 
 ### Cập nhật 2026-11-29 (đồng bộ Q-465: thêm nhân viên tạo luôn tài khoản)
 
-Chủ dự án chốt Q-465 (docs/business/nghiep-vu.md 24.2; sửa 13.1, BR-M09-18, 19.1, Q-382). Vẫn do Quản lý viện làm; Phụ lục 27 không đổi. Khi câu chữ của FR cũ (FR-001, FR-001b) khác các điểm dưới, các điểm dưới là căn cứ:
+E chốt Q-465 ngày 2026-11-29, chờ chủ dự án duyệt khi review PR (docs/business/nghiep-vu.md 24.2; sửa 13.1, BR-M09-18, 19.1, Q-382). Vẫn do Quản lý viện làm; Phụ lục 27 không đổi. Khi câu chữ của FR cũ (FR-001, FR-001b) khác các điểm dưới, các điểm dưới là căn cứ:
 
 - **Thêm từng nhân viên (FR-001d)**: lệnh tạo hồ sơ nhận thêm tên đăng nhập (không bắt buộc). Có tên đăng nhập thì hồ sơ và tài khoản (vai trò theo chức danh, feature 002) tạo trong cùng một lệnh, hoặc cả hai hoặc không; trả mật khẩu tạm một lần.
 - **Import (FR-001b)**: file thêm cột Tên đăng nhập, Bộ phận (không bắt buộc); dòng có chức danh ứng vai trò thì tạo tài khoản; danh sách mật khẩu tạm trả một lần ở kết quả xác nhận, không lưu.
