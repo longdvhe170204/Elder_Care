@@ -16,7 +16,21 @@ public record ProcurementRequestCommandWrite(
         Long discrepancyAmount,
 
         @Schema(allowableValues = {"ACCEPT_DISCREPANCY", "REQUEST_REFUND"})
-        String resolution) {
+        String resolution,
+
+        @Schema(description = "record-purchased: tự ứng tiền túi (Q-465)")
+        Boolean selfAdvanced,
+
+        Long advanceAmount,
+        LocalDate advancedOn,
+
+        @Schema(
+                allowableValues = {"CASH", "BANK_TRANSFER"},
+                description = "record-advance, confirm-reimbursement")
+        String method,
+
+        Long reimbursedAmount,
+        LocalDate reimbursedOn) {
 
     public ProcurementCommandInput input() {
         return new ProcurementCommandInput(
@@ -27,6 +41,12 @@ public record ProcurementRequestCommandWrite(
                 supplier,
                 receiptFileIds,
                 discrepancyAmount,
-                resolution);
+                resolution,
+                selfAdvanced,
+                advanceAmount,
+                advancedOn,
+                method,
+                reimbursedAmount,
+                reimbursedOn);
     }
 }

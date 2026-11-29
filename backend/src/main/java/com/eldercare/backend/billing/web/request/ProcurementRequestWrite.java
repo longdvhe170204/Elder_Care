@@ -47,7 +47,12 @@ public record ProcurementRequestWrite(
             String activeIngredient,
             String strength,
             String dosageForm,
-            String unit) {
+            String unit,
+
+            @Schema(
+                    description =
+                            "Mục của bảng Hàng được phép mua gấp (Q-464); người dùng chọn, hệ thống không tự điền")
+            Long urgentItemId) {
 
         public static Line of(Long id, ProcurementRequestRow.Line line) {
             return new Line(
@@ -60,7 +65,8 @@ public record ProcurementRequestWrite(
                     line.activeIngredient(),
                     line.strength(),
                     line.dosageForm(),
-                    line.unit());
+                    line.unit(),
+                    line.urgentItemId());
         }
     }
 
@@ -88,7 +94,8 @@ public record ProcurementRequestWrite(
                                                 l.activeIngredient(),
                                                 l.strength(),
                                                 l.dosageForm(),
-                                                l.unit()))
+                                                l.unit(),
+                                                l.urgentItemId()))
                                 .toList(),
                 0,
                 reason,

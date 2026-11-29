@@ -51,8 +51,45 @@ public record ProcurementRequestResponse(
 
         @Schema(accessMode = Schema.AccessMode.READ_ONLY) Long createdByStaffId,
 
+        @Schema(
+                allowableValues = {"MANAGER", "URGENT_LIST"},
+                description = "URGENT_LIST: mua gấp theo bảng Hàng được phép mua gấp, mặc nhiên được duyệt (Q-464)")
+        String approvalBasis,
+
+        @Schema(description = "Lý do không chờ duyệt được; chỉ khi approvalBasis = URGENT_LIST")
+        String urgentReason,
+
+        @Schema(description = "Người mua tự ứng tiền túi (Q-465)")
+        Boolean selfAdvanced,
+
+        @Schema(description = "Đã đưa tiền cho bộ phận (Q-465); chỉ có khi đã ghi")
+        AdvanceBody advance,
+
+        @Schema(description = "Đã thanh toán cho người mua (Q-465); chỉ có khi đã ghi")
+        ReimbursementBody reimbursement,
+
         @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "Chỉ để hiện nút")
         List<String> allowedCommands) {
+
+    @Schema(name = "ProcurementAdvance")
+    public record AdvanceBody(
+            Long amount,
+            LocalDate date,
+
+            @Schema(allowableValues = {"CASH", "BANK_TRANSFER"})
+            String method,
+
+            Long recipientStaffId) {}
+
+    @Schema(name = "ProcurementReimbursement")
+    public record ReimbursementBody(
+            Long amount,
+            LocalDate date,
+
+            @Schema(allowableValues = {"CASH", "BANK_TRANSFER"})
+            String method,
+
+            String reason) {}
 
     public static ProcurementRequestResponse of(
             ProcurementRequestRow row, Boolean received, List<String> allowedCommands) {
@@ -82,6 +119,23 @@ public record ProcurementRequestResponse(
                 received,
                 row.version(),
                 row.createdByStaffId(),
+                row.approvalBasis(),
+                row.urgentReason(),
+                row.selfAdvanced(),
+                row.advance() == null
+                        ? null
+                        : new AdvanceBody(
+                                row.advance().amount(),
+                                row.advance().on(),
+                                row.advance().method(),
+                                row.advance().recipientStaffId()),
+                row.reimbursement() == null
+                        ? null
+                        : new ReimbursementBody(
+                                row.reimbursement().amount(),
+                                row.reimbursement().on(),
+                                row.reimbursement().method(),
+                                row.reimbursement().reason()),
                 allowedCommands);
     }
 }

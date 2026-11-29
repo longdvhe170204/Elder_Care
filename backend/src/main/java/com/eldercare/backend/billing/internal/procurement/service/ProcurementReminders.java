@@ -97,6 +97,19 @@ public class ProcurementReminders {
                     "PROCUREMENT_REFUND_OVERDUE",
                     "Yêu cầu mua sắm #" + row.id() + " chờ xác nhận hoàn tiền quá hạn",
                     ProcurementNotices.accountant());
+        // Q-465: yêu cầu tự ứng chờ Kế toán thanh toán cho người mua quá CFG-M11-09
+        for (var row : store.waitingSince(
+                ProcurementStatus.AWAITING_REIMBURSEMENT,
+                "awaiting_reimbursement_at",
+                cutoff(
+                        today,
+                        parameters.read(ParameterCode.CFG_M11_09).asPeriod().getDays())))
+            count += remind(
+                    row,
+                    "REIMBURSEMENT:" + row.awaitingReimbursementAt(),
+                    "PROCUREMENT_REIMBURSEMENT_OVERDUE",
+                    "Yêu cầu mua sắm #" + row.id() + " chờ thanh toán cho người mua quá hạn",
+                    ProcurementNotices.accountant());
         return count;
     }
 
