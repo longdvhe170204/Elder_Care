@@ -195,6 +195,38 @@ public class DoseController {
         return view(doseWorkflow.postpone(doseKey, body.reason(), currentUser.accountId(), businessTime.now()));
     }
 
+    @PostMapping("/api/v1/medication-doses/{doseKey}/receive")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Đã nhận thuốc của liều (BR-M07-26, Q-463)"),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public DoseBody receive(
+            @PathVariable("doseKey") String doseKey,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        doseCommands.require(currentUser);
+        return view(doseWorkflow.receive(doseKey, currentUser.accountId(), businessTime.now()));
+    }
+
+    @PostMapping("/api/v1/medication-doses/{doseKey}/return")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Đã trả lại thuốc của liều (Q-463)"),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "422",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public DoseBody returnReceipt(
+            @PathVariable("doseKey") String doseKey,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody DoseResultRequest body) {
+        doseCommands.require(currentUser);
+        return view(doseWorkflow.returnReceipt(doseKey, body.reason(), currentUser.accountId(), businessTime.now()));
+    }
+
     @PostMapping("/api/v1/medication-doses/{doseKey}/hold")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Tạm giữ 1 liều"),

@@ -55,6 +55,8 @@ class BR_58_FeeEventTest {
         when(dose.getWindowTo()).thenReturn(scheduled.plusSeconds(1800));
         when(dose.getStatus()).thenReturn(DoseStatus.DUE);
         when(dose.getFloorAreaId()).thenReturn(11L);
+        when(dose.isReceived()).thenReturn(true);
+        when(dose.isReceivedBy(77L)).thenReturn(true);
 
         Prescription prescription = mock(Prescription.class);
         when(prescription.getResidentId()).thenReturn(201L);

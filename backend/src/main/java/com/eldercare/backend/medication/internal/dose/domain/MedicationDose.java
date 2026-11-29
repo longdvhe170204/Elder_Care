@@ -105,11 +105,11 @@ public class MedicationDose {
     @Column(name = "postponed_reason", length = 2000)
     private String postponedReason;
 
-    @Column(name = "claimed_by_id")
-    private Long claimedById;
+    @Column(name = "received_by_id")
+    private Long receivedById;
 
-    @Column(name = "claim_expires_at")
-    private Instant claimExpiresAt;
+    @Column(name = "received_at")
+    private Instant receivedAt;
 
     @Version
     @Column(nullable = false)
@@ -284,21 +284,26 @@ public class MedicationDose {
         this.updatedAt = now;
     }
 
-    /** Nhận liều (BR-M07-26): người khác không xác nhận được tới khi hết hạn. */
-    public void claim(Long nurseId, Instant expiresAt, Instant now) {
-        this.claimedById = nurseId;
-        this.claimExpiresAt = expiresAt;
+    /** Nhận thuốc (BR-M07-26, Q-463): lưu người nhận, giờ nhận; không đổi trạng thái, không hết hạn. */
+    public void receive(Long nurseId, Instant at) {
+        this.receivedById = nurseId;
+        this.receivedAt = at;
+        this.updatedAt = at;
+    }
+
+    /** Trả lại thuốc (Q-463): liều về chưa có người nhận; nhật ký giữ lần nhận. */
+    public void returnReceipt(Instant now) {
+        this.receivedById = null;
+        this.receivedAt = null;
         this.updatedAt = now;
     }
 
-    public void clearClaim(Instant now) {
-        this.claimedById = null;
-        this.claimExpiresAt = null;
-        this.updatedAt = now;
+    public boolean isReceived() {
+        return receivedById != null;
     }
 
-    public boolean isClaimActive(Instant now) {
-        return claimedById != null && claimExpiresAt != null && claimExpiresAt.isAfter(now);
+    public boolean isReceivedBy(Long accountId) {
+        return receivedById != null && receivedById.equals(accountId);
     }
 
     public Instant getPostponedAt() {
@@ -313,12 +318,12 @@ public class MedicationDose {
         return postponedReason;
     }
 
-    public Long getClaimedById() {
-        return claimedById;
+    public Long getReceivedById() {
+        return receivedById;
     }
 
-    public Instant getClaimExpiresAt() {
-        return claimExpiresAt;
+    public Instant getReceivedAt() {
+        return receivedAt;
     }
 
     // Getters

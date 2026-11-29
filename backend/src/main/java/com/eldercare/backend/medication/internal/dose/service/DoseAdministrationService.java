@@ -121,6 +121,11 @@ public class DoseAdministrationService {
                     recorderId,
                     now);
         }
+        if (!request.offlineFlag()
+                && (request.reportedByType() == null || request.reportedByType().isBlank())
+                && request.leaveHandoverId() == null) {
+            requireReceivedBy(dose, recorderId);
+        }
         String measurementsJson = requireMeasurements(dose.getPrescriptionId(), request.measurements());
 
         // Check offline restrictions for special control drugs (BR-M07-20)
@@ -246,6 +251,10 @@ public class DoseAdministrationService {
                     dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
                     recorderId,
                     now);
+        }
+
+        if (!request.offlineFlag()) {
+            requireReceivedBy(dose, recorderId);
         }
 
         dose.closeRefused(recorderId, "EMPLOYEE", floorAreaId, now);
@@ -622,6 +631,35 @@ public class DoseAdministrationService {
                 result != null && result.isOfflineFlag(),
                 assignee.assignedNurseId(),
                 assignee.floorShared());
+    }
+
+    /**
+     * Đã dùng, Từ chối cần chính người ghi đã Nhận thuốc (BR-M07-26, Q-463): chưa nhận thì 409 {@code DOSE_NOT_RECEIVED},
+     * người khác nhận thì 409 {@code DOSE_RECEIVED_BY_OTHER}.
+     */
+    public static void requireReceivedBy(MedicationDose dose, Long recorderId) {
+        if (!dose.isReceived()) {
+            throw notReceived();
+        }
+        if (!dose.isReceivedBy(recorderId)) {
+            throw receivedByOther(dose);
+        }
+    }
+
+    public static BusinessException notReceived() {
+        return new BusinessException(
+                HttpStatus.CONFLICT, "DOSE_NOT_RECEIVED", "Chưa nhận thuốc của liều này (BR-M07-26)");
+    }
+
+    public static BusinessException receivedByOther(MedicationDose dose) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("receivedBy", dose.getReceivedById().toString());
+        properties.put("receivedAt", dose.getReceivedAt());
+        return new BusinessException(
+                HttpStatus.CONFLICT,
+                "DOSE_RECEIVED_BY_OTHER",
+                "Liều đã có Điều dưỡng khác nhận (BR-M07-26)",
+                properties);
     }
 
     public record ParsedDoseKey(Long prescriptionId, Instant scheduledTime) {}

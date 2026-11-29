@@ -12,7 +12,7 @@ info:
     (thời điểm dự kiến, Asia/Ho_Chi_Minh). Lệnh trên liều chưa có dòng sẽ vật hóa dòng trong cùng transaction (research D-06).
     Lần xác nhận thứ hai trên liều đã đóng trả 409 DOSE_ALREADY_CLOSED kèm closedBy và rejectedContent.
     Bản ghi ngoại tuyến (xác nhận liều, lần dùng PRN của thuốc không kiểm soát đặc biệt) đi qua endpoint đồng bộ chung của api-002
-    với loại M07.DOSE_RESULT, M07.PRN_ADMINISTRATION; nội dung giống thân của lệnh trực tuyến (research D-11).
+    với loại M07.DOSE_RESULT, M07.PRN_ADMINISTRATION; nội dung giống thân của lệnh trực tuyến (research D-11); M07.DOSE_RESULT có thêm receivedAt (lúc Nhận thuốc trên thiết bị, bắt buộc với ADMINISTERED, REFUSED; Q-463).
     Các lệnh Hoàn tất tiếp nhận, Cho tạm vắng, Chuyển viện, Ghi nhận trở về, Kết thúc lưu trú, Qua đời, Hủy tiếp nhận là endpoint của api-001;
     điểm danh rời viện/về của chuyến đi thuộc 014. 006 chỉ tham gia bằng bean (module-interfaces mục 1.1).
     Đính chính đi qua khung của api-000 với loại M07.DOSE_RESULT, M07.PRN_ADMINISTRATION, M07.MEDICATION_HANDOVER, M07.MEDICATION_RETURN;
@@ -296,7 +296,7 @@ paths:
     post:
       tags: [dose]
       summary: Hoãn có chủ đích (bắt buộc lý do)
-      description: 'Chỉ liều Đến giờ hoặc Trễ. Liều giữ trạng thái, dấu postponed bật; không đổi mốc Bỏ lỡ (BR-M07-02, BR-M07-26). Liều đang có người khác nhận còn hạn thì 409 DOSE_CLAIMED.'
+      description: 'Chỉ liều Đến giờ hoặc Trễ. Liều giữ trạng thái, dấu postponed bật; không đổi mốc Bỏ lỡ (BR-M07-02, BR-M07-26). Không cần Nhận thuốc (Q-463).'
       x-fr: [FR-021, FR-026]
       x-br: [BR-M07-26]
       parameters: [ { $ref: '#/components/parameters/DoseKey' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -313,6 +313,26 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DoseResult' } } } }
       responses:
         '200': { description: Tạm giữ 1 liều, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /medication-doses/{doseKey}/receive:
+    post:
+      tags: [dose]
+      summary: Nhận thuốc của liều trước khi cho uống (BR-M07-26, Q-463)
+      description: 'Liều Đến giờ hoặc Trễ (kể cả có dấu Hoãn), người được xác nhận liều (FR-026). Lưu người nhận, giờ nhận, không đổi trạng thái liều. Chính người nhận gọi lại thì giữ giờ nhận đầu. Người khác đã nhận thì 409 DOSE_RECEIVED_BY_OTHER (receivedBy, receivedAt). Đã dùng, Từ chối khi chưa nhận trả 409 DOSE_NOT_RECEIVED.'
+      parameters: [ { $ref: '#/components/parameters/DoseKey' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses:
+        '200': { description: Đã nhận thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+  /medication-doses/{doseKey}/return:
+    post:
+      tags: [dose]
+      summary: Trả lại thuốc đã nhận (Q-463)
+      description: 'Chỉ người nhận, liều chưa có kết quả; reason bắt buộc (422 REASON_REQUIRED). Nhật ký giữ lần nhận, trả lại.'
+      parameters: [ { $ref: '#/components/parameters/DoseKey' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DoseResult' } } } }
+      responses:
+        '200': { description: Đã trả lại thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
   /floors/{floorAreaId}/temporary-nurses:
@@ -872,8 +892,9 @@ components:
         needsReview: { type: boolean, description: 'Thời điểm dùng sau thời điểm qua đời ghi trong quá khứ (Edge Case)' }
         postponed: { type: boolean, description: 'Có dấu Hoãn có chủ đích (BR-M07-26); liều vẫn ở Đến giờ hoặc Trễ' }
         postponedReason: { type: string }
-        claimedBy: { type: integer, format: int64, description: 'Điều dưỡng đang nhận liều còn hạn (BR-M07-26)' }
-        claimExpiresAt: { type: string, format: date-time }
+        receivedBy: { type: integer, format: int64, description: 'Điều dưỡng đã Nhận thuốc của liều (BR-M07-26, Q-463); không hết hạn' }
+        receivedByName: { type: string }
+        receivedAt: { type: string, format: date-time }
         timeCriticality: { type: string, enum: [NORMAL, CRITICAL] }
         requiredMeasurements: { type: array, items: { type: string }, description: 'Mã chỉ số phải đo trước khi dùng (BR-M07-26)' }
         hiddenFields: { type: array, items: { type: string } }
