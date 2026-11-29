@@ -2,6 +2,7 @@ package com.eldercare.backend.medication.web;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.PermissionApi;
+import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
@@ -66,7 +67,8 @@ public class MedicationReconciliationController {
 
     /**
      * Lệnh ghi phiếu đối chiếu chỉ cho người có quyền tương ứng ở Phụ lục 27 dòng "Đối chiếu thuốc, thuốc gia đình gửi"
-     * (Bác sĩ, Điều dưỡng): CREATE lập phiếu; UPDATE lưu dòng, gửi, hủy, đề nghị đính chính; CONFIRM trả lại, xác nhận.
+     * (Bác sĩ, Điều dưỡng): VIEW đọc phiếu (Quản lý viện, người thân chỉ xem; Hành chính không có, test luồng BF-01
+     * 2026-11-29); CREATE lập phiếu; UPDATE lưu dòng, gửi, hủy, đề nghị đính chính; CONFIRM trả lại, xác nhận.
      */
     private void requirePermission(Operation operation, String message) {
         if (!permissions
@@ -76,6 +78,21 @@ public class MedicationReconciliationController {
         }
     }
 
+    /**
+     * Hai lệnh đọc phiếu của nhân viên: cần VIEW (Hành chính, Trưởng tầng không có, test luồng BF-01 2026-11-29). Người thân
+     * xem phiếu Đã xác nhận khi có bản đồng ý qua cổng người thân ({@code FamilyPortalMedicationApi}, FR-049); lối này trả
+     * mọi phiếu nên chặn người thân dù khóa VIEW có trong ma trận.
+     */
+    private void requireStaffView() {
+        if (currentUser.type() == AccountType.FAMILY_MEMBER) {
+            throw new PermissionDeniedException(
+                    "PERMISSION_DENIED",
+                    "Người thân xem phiếu đối chiếu ở cổng người thân",
+                    Map.of("failedLayer", "ROLE"));
+        }
+        requirePermission(Operation.VIEW, "Không có quyền xem phiếu đối chiếu thuốc");
+    }
+
     private boolean isDoctor() {
         return currentUser.roles().contains(Role.DOCTOR);
     }
@@ -83,6 +100,7 @@ public class MedicationReconciliationController {
     @GetMapping("/api/v1/residents/{residentId}/medication-reconciliations")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<ReconciliationBody> listByResident(@PathVariable("residentId") Long residentId) {
+        requireStaffView();
         return reconciliationService.listByResident(residentId).stream()
                 .map(r -> ReconciliationBody.of(r, currentUser.accountId()))
                 .toList();
@@ -146,6 +164,7 @@ public class MedicationReconciliationController {
     @GetMapping("/api/v1/medication-reconciliations/{id}")
     @ApiResponse(responseCode = "200", description = "OK")
     public ResponseEntity<ReconciliationBody> getById(@PathVariable("id") Long id) {
+        requireStaffView();
         ReconciliationResponse res = reconciliationService.get(id);
         return ResponseEntity.ok()
                 .eTag(VersionEtag.of(res.getVersion()))
