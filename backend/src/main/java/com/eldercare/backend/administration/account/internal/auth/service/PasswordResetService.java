@@ -143,6 +143,20 @@ public class PasswordResetService {
     }
 
     /**
+     * Kiểm mã trước khi nhập mật khẩu mới (bước 2 của ba bước, bổ sung 2026-11-29): mã đúng thì {@link Done}, mã vẫn
+     * dùng được cho {@link #confirm}; mã sai tính một lần sai như {@link #confirm}.
+     */
+    @Transactional
+    public Result verify(String phoneNumber, String code) {
+        requireAvailable();
+        return accountWithPhone(phoneNumber, time.now())
+                .flatMap(account -> codes.lockActive(account.id()).map(current -> matches(account, current, code)))
+                .filter(Boolean::booleanValue)
+                .<Result>map(ok -> new Done())
+                .orElseGet(InvalidCode::new);
+    }
+
+    /**
      * Đặt mật khẩu mới bằng mã (FR-052a, BR-M15-25): mã đúng và mật khẩu đạt CFG-M15-09 thì đổi mật khẩu (không gắn cờ
      * buộc đổi), kết thúc mọi phiên, bộ đếm sai về 0, Khóa tạm trở về Hoạt động, báo chủ tài khoản. Mã sai thì tăng bộ
      * đếm, sai đủ CFG-M15-13 lần thì hủy mã; mật khẩu chưa đạt thì mã vẫn dùng được.
@@ -161,10 +175,7 @@ public class PasswordResetService {
             return new InvalidCode();
         }
         PasswordResetCode current = active.get();
-        if (code == null || !MessageDigest.isEqual(current.codeHash(), hash(account.id(), code.strip()))) {
-            int failures = current.failedAttempts() + 1;
-            int max = parameters.read(ParameterCode.CFG_M15_13).asInt();
-            codes.recordFailure(current.id(), PasswordResetRules.revokeAfter(failures, max));
+        if (!matches(account, current, code)) {
             return new InvalidCode();
         }
         List<UnmetCondition> unmet = logins.policyViolations(newPassword);
@@ -203,6 +214,17 @@ public class PasswordResetService {
             return smsTemplate.replace("{code}", code).replace("{minutes}", minutes);
         }
         return "Ma dat lai mat khau: " + code + " (hieu luc " + minutes + " phut). Khong dua ma cho nguoi khac.";
+    }
+
+    /** Mã đúng; sai thì tăng bộ đếm, sai đủ CFG-M15-13 lần thì hủy mã. */
+    private boolean matches(Account account, PasswordResetCode current, String code) {
+        if (code != null && MessageDigest.isEqual(current.codeHash(), hash(account.id(), code.strip()))) {
+            return true;
+        }
+        int failures = current.failedAttempts() + 1;
+        int max = parameters.read(ParameterCode.CFG_M15_13).asInt();
+        codes.recordFailure(current.id(), PasswordResetRules.revokeAfter(failures, max));
+        return false;
     }
 
     private PasswordResetSmsPort requireAvailable() {

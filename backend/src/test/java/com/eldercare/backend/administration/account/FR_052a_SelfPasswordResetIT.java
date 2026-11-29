@@ -112,6 +112,11 @@ class FR_052a_SelfPasswordResetIT extends MySqlIntegrationTestBase {
         assertThat(sms.sent())
                 .singleElement()
                 .satisfies(m -> assertThat(m.phoneNumber()).isEqualTo(familyPhone));
+        // bước 2: kiểm mã trước; sai thì 422 và tính một lần sai, đúng thì 204 và mã vẫn dùng được ở bước 3
+        verify(familyPhone, "000000".equals(code(0)) ? "111111" : "000000")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errorCode").value("RESET_CODE_INVALID"));
+        verify(familyPhone, code(0)).andExpect(status().isNoContent());
         confirm(familyPhone, code(0), NEW_PASSWORD).andExpect(status().isNoContent());
 
         assertThat(encoder.matches(NEW_PASSWORD, hash(family))).isTrue();
@@ -190,6 +195,12 @@ class FR_052a_SelfPasswordResetIT extends MySqlIntegrationTestBase {
         return mvc.perform(post("/api/v1/auth/password-reset/request")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phoneNumber\":\"" + phoneNumber + "\"}"));
+    }
+
+    private ResultActions verify(String phoneNumber, String code) throws Exception {
+        return mvc.perform(post("/api/v1/auth/password-reset/verify")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phoneNumber\":\"" + phoneNumber + "\",\"code\":\"" + code + "\"}"));
     }
 
     private ResultActions confirm(String phoneNumber, String code, String password) throws Exception {

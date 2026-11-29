@@ -9,6 +9,7 @@ import com.eldercare.backend.administration.account.web.request.ChangePasswordBo
 import com.eldercare.backend.administration.account.web.request.LoginBody;
 import com.eldercare.backend.administration.account.web.request.PasswordResetConfirmBody;
 import com.eldercare.backend.administration.account.web.request.PasswordResetRequestBody;
+import com.eldercare.backend.administration.account.web.request.PasswordResetVerifyBody;
 import com.eldercare.backend.administration.account.web.request.QrLoginBody;
 import com.eldercare.backend.administration.account.web.response.LoginResponse;
 import com.eldercare.backend.administration.account.web.response.PasswordResetAvailability;
@@ -198,6 +199,33 @@ class AuthController {
         resets.request(body.phoneNumber());
     }
 
+    /** Kiểm mã trước khi nhập mật khẩu mới (FR-052a); lỗi trả sau khi transaction lưu bộ đếm sai. */
+    @PostMapping("/password-reset/verify")
+    @SecurityRequirements
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Mã đúng"),
+        @ApiResponse(
+                responseCode = "422",
+                description = "RESET_CODE_INVALID",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "404",
+                description = "Kênh tin nhắn chưa cấu hình",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemBody.class)))
+    })
+    void verifyPasswordResetCode(@Valid @RequestBody PasswordResetVerifyBody body) {
+        if (resets.verify(body.phoneNumber(), body.code()) instanceof PasswordResetService.InvalidCode) {
+            throw invalidCode();
+        }
+    }
+
     /** Đặt mật khẩu mới bằng mã (FR-052a, BR-M15-25); lỗi trả sau khi transaction lưu bộ đếm sai. */
     @PostMapping("/password-reset/confirm")
     @SecurityRequirements
@@ -215,11 +243,7 @@ class AuthController {
     void confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmBody body) {
         switch (resets.confirm(body.phoneNumber(), body.code(), body.newPassword())) {
             case PasswordResetService.Done done -> {}
-            case PasswordResetService.InvalidCode invalid ->
-                throw new BusinessException(
-                        HttpStatus.UNPROCESSABLE_CONTENT,
-                        "RESET_CODE_INVALID",
-                        "Mã không đúng, đã hết hạn hoặc không còn hiệu lực; hãy xin mã mới");
+            case PasswordResetService.InvalidCode invalid -> throw invalidCode();
             case PasswordResetService.WeakPassword weak ->
                 throw new BusinessException(
                         HttpStatus.UNPROCESSABLE_CONTENT,
@@ -227,6 +251,13 @@ class AuthController {
                         "Mật khẩu mới chưa đạt yêu cầu",
                         Map.of("unmetConditions", weak.unmet()));
         }
+    }
+
+    private static BusinessException invalidCode() {
+        return new BusinessException(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "RESET_CODE_INVALID",
+                "Mã không đúng, đã hết hạn hoặc không còn hiệu lực; hãy xin mã mới");
     }
 
     private UserInfo user(LoginService.Success success) {

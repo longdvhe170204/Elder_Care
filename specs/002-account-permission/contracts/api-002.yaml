@@ -121,6 +121,29 @@ paths:
       responses:
         '202': { description: Đã nhận yêu cầu }
         '404': { description: Kênh tin nhắn chưa cấu hình, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /auth/password-reset/verify:
+    post:
+      tags: [auth]
+      summary: Kiểm mã đặt lại mật khẩu trước khi nhập mật khẩu mới (bổ sung 2026-11-29, chủ dự án yêu cầu)
+      description: |
+        Bước 2 của ba bước (số điện thoại → mã → mật khẩu mới). Mã đúng, còn hạn thì trả 204, mã chưa bị dùng; bước confirm kiểm lại mã. Mã sai tính một lần sai như confirm (sai đủ CFG-M15-13 lần thì mã bị hủy); mã sai, hết hạn, đã hủy, số không khớp đúng một tài khoản đều trả RESET_CODE_INVALID.
+      x-fr: [FR-052a]
+      x-br: [BR-M15-25]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phoneNumber, code]
+              properties:
+                phoneNumber: { type: string }
+                code: { type: string }
+      responses:
+        '204': { description: Mã đúng }
+        '422': { description: RESET_CODE_INVALID, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '404': { description: Kênh tin nhắn chưa cấu hình, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /auth/password-reset/confirm:
     post:
       tags: [auth]
