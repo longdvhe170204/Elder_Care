@@ -368,3 +368,5 @@ Căn cứ: `plan-bf08.md` (cùng thư mục), luong-nghiep-vu.md BF-08, spec FR-
 - [x] T138 *(Q-464 (2))* Backend: loại dịch vụ `CARE_SUPPLEMENT` (phụ phí chăm sóc, kỳ tính tháng), đăng ký được trong hợp đồng và qua loại thay đổi Dịch vụ; demo `V900_23` thêm các phụ phí theo bảng giá tham khảo
 - [x] T139 *(Q-464 (3), 010)* Backend `billing`: nguồn ngày lưu trú và buổi bán trú sinh thêm khoản cho mỗi dòng `CARE`, `CARE_SUPPLEMENT` của hợp đồng (đơn vị `DAY:<id>`, `MONTH:<id>`, `SESSION:<id>`), tính như phí lưu trú; test đơn vị và IT
 - [x] T140 *(Q-464)* Web: form hợp đồng có mục "Phụ phí chăm sóc" và danh sách "Phí chăm sóc đã gồm"; bỏ tiêm khỏi nhãn, loại thêm được; nhãn nguồn phí dịch vụ tháng ở màn chi phí; `npm run lint`, `npm test`, `npm run build`
+- [x] T141 *(Q-464, 012 FR-046)* App người thân (kho Elder_Care_Mobile): màn Hợp đồng hiện "Phí chăm sóc đã gồm" (cùng danh sách với cổng web); test `contract_test.dart`; `flutter analyze`, `flutter test`
+- [x] T142 *(Q-464 (6), 017 FR-016)* Backend `billing`: số ngày còn đủ tiền cộng phí chăm sóc theo mức, phụ phí chăm sóc (`CostForBalance.baseDailyFee`); test `CostForBalanceDailyFeeTest`

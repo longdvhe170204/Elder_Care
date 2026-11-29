@@ -55,6 +55,41 @@ class CostForBalanceDailyFeeTest {
                         Map.of(service, new BigDecimal(price)))));
     }
 
+    /** Q-464: phí một ngày cộng phí chăm sóc theo mức, phụ phí chăm sóc (giá tháng ÷ số ngày của tháng). */
+    @Test
+    void Q_464_dailyFee_includesCareAndCareSupplement() {
+        residencyService();
+        when(prices.service(12))
+                .thenReturn(Optional.of(new ServiceView(
+                        12, ServiceType.CARE, "Chăm sóc cơ bản", "tháng", BillingPeriod.MONTH, true, null)));
+        when(prices.service(13))
+                .thenReturn(Optional.of(new ServiceView(
+                        13,
+                        ServiceType.CARE_SUPPLEMENT,
+                        "Nuôi ăn qua sonde",
+                        "tháng",
+                        BillingPeriod.MONTH,
+                        true,
+                        null)));
+        when(contracts.contentAtDate(42, DAY))
+                .thenReturn(Optional.of(new ContractContentView(
+                        1,
+                        1,
+                        DAY.minusMonths(1),
+                        null,
+                        JsonMapper.builder()
+                                .build()
+                                .readTree(
+                                        "{\"residencyFeeBillingPeriod\":\"MONTH\",\"roomTypeId\":3,\"services\":[{\"serviceId\":12},{\"serviceId\":13}]}"),
+                        Map.of(
+                                9L, new BigDecimal("9000000"),
+                                12L, new BigDecimal("3000000"),
+                                13L, new BigDecimal("1500000")))));
+
+        // 9.000.000 / 30 + 3.000.000 / 30 + 1.500.000 / 30
+        assertThat(port.baseDailyFee(42, DAY)).contains(450_000L);
+    }
+
     /** Q-462: loại phòng 3 có phí lưu trú giá tháng (dịch vụ 9) và giá ngày (dịch vụ 10). */
     private void residencyService() {
         when(prices.residencyFeeServiceOf(3, BillingPeriod.MONTH))
