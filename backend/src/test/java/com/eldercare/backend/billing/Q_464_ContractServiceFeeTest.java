@@ -119,6 +119,36 @@ class Q_464_ContractServiceFeeTest {
     }
 
     @Test
+    void Q_464_residencyFee_withPackageFlag_isStillCharged() {
+        var prices = mock(CostPricingService.class);
+        when(prices.event(eq(42L), eq(5L), any(), eq(BigDecimal.ONE))).thenReturn(quote("3000000", true));
+        var day = residencyDay(LocalDate.of(2026, 11, 3), "SHORT_TERM_RESIDENTIAL");
+        var monthly = new CostSourceCandidate(
+                day.residentId(),
+                day.sourceType(),
+                day.sourceId(),
+                day.billingUnit(),
+                day.date(),
+                day.occurredAt(),
+                day.serviceId(),
+                day.costType(),
+                day.unit(),
+                day.description(),
+                day.quantity(),
+                day.factor(),
+                day.flags(),
+                null,
+                null,
+                null,
+                Map.of("residenceType", "SHORT_TERM_RESIDENTIAL", "billingPeriod", "MONTH"));
+
+        var cost = new SourceCostPricing(prices).calculate(monthly);
+
+        assertThat(cost.amount()).isEqualByComparingTo("100000");
+        assertThat(cost.flags()).doesNotContain("INCLUDED_IN_PACKAGE");
+    }
+
+    @Test
     void Q_464_monthServiceUnit_chargesFullMonthlyPrice() {
         var prices = mock(CostPricingService.class);
         when(prices.event(eq(42L), eq(9L), any(), eq(BigDecimal.ONE))).thenReturn(quote("3000000", false));

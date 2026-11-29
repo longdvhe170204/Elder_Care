@@ -29,9 +29,12 @@ public class SourceCostPricing {
         var quote = adHoc
                 ? pricing.catalog(source.serviceId(), source.date(), source.quantity())
                 : pricing.event(source.residentId(), source.serviceId(), source.date(), source.quantity());
-        // Q-464: phí chăm sóc theo mức, phụ phí chăm sóc là phí tháng của hợp đồng, luôn thu; dấu "thuộc gói" của dòng
-        // chăm sóc (dòng gói tự gắn) không làm khoản bằng 0
-        if (ContractServiceFees.isServiceUnit(source.billingUnit()) && quote.inPackage())
+        // Q-464: phí lưu trú, phí chăm sóc theo mức, phụ phí chăm sóc là phí cố định của hợp đồng, luôn thu; dấu "thuộc
+        // gói"
+        // của các dòng này (dòng chăm sóc gói tự gắn, dữ liệu cũ) không làm khoản bằng 0
+        boolean fixedContractFee =
+                source.sourceType().equals("RESIDENCY_DAY") || ContractServiceFees.isServiceUnit(source.billingUnit());
+        if (fixedContractFee && quote.inPackage())
             quote = new CostPricingService.PriceQuote(
                     quote.unitPrice(),
                     quote.unitPrice() == null
