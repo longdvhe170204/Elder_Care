@@ -290,4 +290,4 @@ Spec mục "Cập nhật 2026-11-29", FR-001b (sửa), FR-001d; plan mục "Cậ
 - [x] T111 Cài `AccountApi.createStaffAccount`, `usernamesTaken` (002, `AccountService`), `StaffService.create(input, username)`, `StaffController` trả `StaffCreated` per FR-001d
 - [x] T112 [P] Test trước (đỏ): `StaffImportRowValidatorTest`, `StaffImportIT` kịch bản 17, 18 của US4 (tám cột, mã lỗi mới, `accounts[]`, rollback cả lô khi tạo tài khoản lỗi)
 - [x] T113 Cài import: `StaffPositions`, mẫu tám cột, kiểm tên đăng nhập, bộ phận, chèn `staff_department`, tạo tài khoản, `accounts[]` per FR-001b
-- [ ] T114 Web (kho Elder_Care_Frontend): `npm run gen:api`; form thêm nhân viên có ô Tên đăng nhập, hộp mật khẩu tạm; màn import hiện cột mới và tải danh sách mật khẩu tạm
+- [x] T114 Web (kho Elder_Care_Frontend): `npm run gen:api`; form thêm nhân viên có ô Tên đăng nhập, hộp mật khẩu tạm; màn import hiện cột mới và tải danh sách mật khẩu tạm
