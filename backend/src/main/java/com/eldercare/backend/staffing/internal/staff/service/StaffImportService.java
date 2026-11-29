@@ -9,8 +9,10 @@ import com.eldercare.backend.administration.parameter.api.dto.*;
 import com.eldercare.backend.common.document.*;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.staffing.internal.duty.service.DepartmentDutyService;
 import com.eldercare.backend.staffing.internal.staff.domain.*;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffImportStore;
+import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import java.io.*;
 import java.util.*;
 import org.apache.commons.compress.archivers.zip.ZipFile;
@@ -27,14 +29,24 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class StaffImportService {
     public static final String MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    public static final List<String> HEADERS =
-            List.of("Họ tên", "Chức danh", "Số điện thoại", "Ngày bắt đầu làm việc", "Chuyên môn", "Email");
+    public static final List<String> HEADERS = List.of(
+            "Họ tên",
+            "Chức danh",
+            "Số điện thoại",
+            "Ngày bắt đầu làm việc",
+            "Chuyên môn",
+            "Email",
+            "Tên đăng nhập",
+            "Bộ phận");
     private final StaffImportStore store;
     private final ParameterApi parameters;
     private final ObjectProvider<CurrentUser> users;
     private final BusinessTime time;
     private final AuditLogApi audit;
     private final TransactionTemplate tx;
+    private final AccountApi accounts;
+    private final DepartmentDutyService departments;
+    private final StaffStore staff;
 
     public StaffImportService(
             StaffImportStore store,
@@ -42,8 +54,14 @@ public class StaffImportService {
             ObjectProvider<CurrentUser> users,
             BusinessTime time,
             AuditLogApi audit,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            AccountApi accounts,
+            DepartmentDutyService departments,
+            StaffStore staff) {
         this.store = store;
+        this.accounts = accounts;
+        this.departments = departments;
+        this.staff = staff;
         this.parameters = parameters;
         this.users = users;
         this.time = time;
@@ -64,7 +82,12 @@ public class StaffImportService {
         x.sheet("HuongDan")
                 .line(
                         "Bốn cột đầu bắt buộc. Ngày: ô ngày Excel hoặc dd/MM/yyyy. Số điện thoại: ô chữ, 10 chữ số bắt đầu bằng 0.")
-                .line("Chuyên môn và Email không bắt buộc. Không đổi thứ tự hoặc tên cột ở dòng 1.");
+                .line("Chuyên môn và Email không bắt buộc. Không đổi thứ tự hoặc tên cột ở dòng 1.")
+                .line("Chức danh có dùng hệ thống (Quản lý viện, Trưởng tầng, Bác sĩ, Điều dưỡng, Nhân viên chăm sóc,"
+                        + " Nhân viên bếp, Hành chính, Kế toán) được tạo luôn tài khoản: Tên đăng nhập trống thì lấy số"
+                        + " điện thoại; Bộ phận (tên bộ phận đang hiệu lực) bắt buộc, trừ Quản lý viện.")
+                .line("Chức danh khác (ví dụ Bảo vệ, Lái xe) không có tài khoản: để trống Tên đăng nhập; Bộ phận có"
+                        + " ghi thì được gán.");
         return x.toBytes();
     }
 
@@ -85,12 +108,35 @@ public class StaffImportService {
                     var at = time.now();
                     long batch = store.batch(name, p.rowCount(), actor, at);
                     var ids = store.insert(batch, p.rows(), actor, at);
+                    // Q-465: bộ phận, tài khoản trong cùng transaction; mật khẩu tạm chỉ ở kết quả, không ghi nhật ký
+                    var created = new ArrayList<StaffImportData.Account>();
+                    for (int i = 0; i < ids.size(); i++) {
+                        var r = p.rows().get(i);
+                        long id = ids.get(i);
+                        if (r.departmentId() != null)
+                            staff.changeDepartment(id, r.departmentId(), at, actor, "Import hồ sơ nhân viên");
+                        if (r.createsAccount())
+                            created.add(new StaffImportData.Account(
+                                    r.rowNumber(),
+                                    id,
+                                    r.fullName(),
+                                    r.username(),
+                                    accounts.createStaffAccount(id, r.username())));
+                    }
                     audit.write(AuditLogEntry.builder()
                             .action(new AuditAction("STAFF_IMPORTED", false))
                             .entity("M09.STAFF_IMPORT_BATCH", batch)
-                            .after(Map.of("fileName", name, "rowCount", p.rowCount(), "staffIds", ids))
+                            .after(Map.of(
+                                    "fileName",
+                                    name,
+                                    "rowCount",
+                                    p.rowCount(),
+                                    "staffIds",
+                                    ids,
+                                    "accountCount",
+                                    created.size()))
                             .build());
-                    return new StaffImportData.Result(batch, ids.size(), ids);
+                    return new StaffImportData.Result(batch, ids.size(), ids, List.copyOf(created));
                 });
             } catch (PessimisticLockingFailureException ex) {
                 if (attempt >= 2) throw ex;
@@ -99,9 +145,12 @@ public class StaffImportService {
 
     private StaffImportData.Preview check(String name, List<ExcelRow> raw, boolean lock) {
         var errors = new ArrayList<StaffImportData.Error>();
-        var rows = raw.stream()
-                .map(r -> StaffImportRowValidator.validate(r, errors))
-                .toList();
+        var rows = withDepartments(
+                raw.stream()
+                        .map(r -> StaffImportRowValidator.validate(r, errors))
+                        .toList(),
+                errors);
+        checkUsernames(rows, errors);
         var phones = rows.stream()
                 .map(StaffImportData.Row::phoneNumber)
                 .filter(Objects::nonNull)
@@ -135,6 +184,64 @@ public class StaffImportService {
         }
         return new StaffImportData.Preview(
                 name, rows.size(), rows, List.copyOf(errors), !rows.isEmpty() && errors.isEmpty());
+    }
+
+    /** Q-465: bộ phận theo tên (không phân biệt hoa thường), chỉ bộ phận đang hiệu lực. */
+    private List<StaffImportData.Row> withDepartments(
+            List<StaffImportData.Row> rows, List<StaffImportData.Error> errors) {
+        if (rows.stream().allMatch(r -> r.department() == null)) return rows;
+        var active = new HashMap<String, Long>();
+        departments.list().stream()
+                .filter(d -> d.active())
+                .forEach(d -> active.putIfAbsent(d.name().strip().toLowerCase(Locale.ROOT), d.id()));
+        return rows.stream()
+                .map(r -> {
+                    if (r.department() == null) return r;
+                    Long id = active.get(r.department().toLowerCase(Locale.ROOT));
+                    if (id == null)
+                        errors.add(new StaffImportData.Error(
+                                r.rowNumber(),
+                                "department",
+                                StaffImportData.ErrorCode.DEPARTMENT_NOT_FOUND,
+                                "Không có bộ phận đang hiệu lực tên này",
+                                null,
+                                null));
+                    return r.withDepartmentId(id);
+                })
+                .toList();
+    }
+
+    /** Q-465: tên đăng nhập không trùng dòng khác trong file, không trùng tài khoản đã có. */
+    private void checkUsernames(List<StaffImportData.Row> rows, List<StaffImportData.Error> errors) {
+        var names = rows.stream()
+                .map(StaffImportData.Row::username)
+                .filter(Objects::nonNull)
+                .toList();
+        if (names.isEmpty()) return;
+        var taken = new HashSet<String>();
+        accounts.usernamesTaken(names).forEach(u -> taken.add(u.toLowerCase(Locale.ROOT)));
+        var seen = new HashMap<String, Integer>();
+        for (var r : rows) {
+            if (r.username() == null) continue;
+            String key = r.username().toLowerCase(Locale.ROOT);
+            Integer first = seen.putIfAbsent(key, r.rowNumber());
+            if (first != null)
+                errors.add(new StaffImportData.Error(
+                        r.rowNumber(),
+                        "username",
+                        StaffImportData.ErrorCode.DUPLICATE_FILE_USERNAME,
+                        "Trùng tên đăng nhập với dòng " + first,
+                        null,
+                        first));
+            else if (taken.contains(key))
+                errors.add(new StaffImportData.Error(
+                        r.rowNumber(),
+                        "username",
+                        StaffImportData.ErrorCode.USERNAME_TAKEN,
+                        "Tên đăng nhập đã được dùng",
+                        null,
+                        null));
+        }
     }
 
     private List<ExcelRow> read(String name, String mime, byte[] bytes) {
@@ -200,7 +307,7 @@ public class StaffImportService {
     }
 
     /**
-     * Trang đầu tên "NhanVien", dòng tiêu đề đúng sáu cột của mẫu; số ô và số dòng có dữ liệu không vượt giới hạn
+     * Trang đầu tên "NhanVien", dòng tiêu đề đúng các cột của mẫu (tám cột từ Q-465); số ô và số dòng có dữ liệu không vượt giới hạn
      * (CFG-M09-13).
      */
     private static void checkSheet(byte[] bytes, int limit) {
@@ -210,13 +317,14 @@ public class StaffImportService {
             var it = stream.iterator();
             if (!it.hasNext()) throw invalid();
             var header = it.next();
-            if (header.getRowNum() != 1 || header.getCellCount() != 6) throw invalid();
-            for (int n = 0; n < 6; n++) if (!HEADERS.get(n).equals(header.getCellText(n))) throw invalid();
+            if (header.getRowNum() != 1 || header.getCellCount() != HEADERS.size()) throw invalid();
+            for (int n = 0; n < HEADERS.size(); n++) if (!HEADERS.get(n).equals(header.getCellText(n))) throw invalid();
             int count = 0, cells = 0;
             while (it.hasNext()) {
                 var r = it.next();
                 cells += r.getCellCount();
-                if (cells > Math.max(10000, (long) (limit + 1) * 12) || r.getCellCount() > 6) throw invalid();
+                if (cells > Math.max(10000, (long) (limit + 1) * 12) || r.getCellCount() > HEADERS.size())
+                    throw invalid();
                 if (r.stream().anyMatch(c -> c != null && !c.getText().isBlank()) && ++count > limit) throw rowLimit();
             }
         } catch (BusinessException ex) {

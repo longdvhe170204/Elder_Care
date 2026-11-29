@@ -1,5 +1,6 @@
 package com.eldercare.backend.staffing.web.response;
 
+import com.eldercare.backend.common.web.SecretResponse;
 import com.eldercare.backend.staffing.internal.staff.domain.StaffImportData;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
@@ -16,7 +17,11 @@ public final class StaffImportResponses {
             String phoneNumber,
             LocalDate startDate,
             String specialty,
-            String email) {}
+            String email,
+            String username,
+            String department,
+            Long departmentId,
+            boolean createsAccount) {}
 
     @Schema(name = "StaffImportRowError")
     public record Error(
@@ -41,7 +46,11 @@ public final class StaffImportResponses {
                                     r.phoneNumber(),
                                     r.startDate(),
                                     r.specialty(),
-                                    r.email()))
+                                    r.email(),
+                                    r.username(),
+                                    r.department(),
+                                    r.departmentId(),
+                                    r.createsAccount()))
                             .toList(),
                     p.errors().stream()
                             .map(e -> new Error(
@@ -56,10 +65,22 @@ public final class StaffImportResponses {
         }
     }
 
+    @Schema(name = "StaffImportAccount")
+    public record Account(int rowNumber, long staffId, String fullName, String username, String temporaryPassword) {}
+
+    /** Q-465: có mật khẩu tạm nên khóa lặp lại không giữ nội dung ({@link SecretResponse}). */
     @Schema(name = "StaffImportResult")
-    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds) {
+    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts)
+            implements SecretResponse {
         public static Result of(StaffImportData.Result r) {
-            return new Result(r.importBatchId(), r.createdProfileCount(), r.staffIds());
+            return new Result(
+                    r.importBatchId(),
+                    r.createdProfileCount(),
+                    r.staffIds(),
+                    r.accounts().stream()
+                            .map(a -> new Account(
+                                    a.rowNumber(), a.staffId(), a.fullName(), a.username(), a.temporaryPassword()))
+                            .toList());
         }
     }
 }
