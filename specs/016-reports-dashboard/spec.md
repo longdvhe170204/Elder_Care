@@ -85,6 +85,10 @@ Chủ dự án chốt Q-365, Q-366, Q-368 → Q-371 (docs/business/nghiep-vu.md 
 
 - **Q-390**: FR-033 xếp mỗi lần giường Chờ sẵn sàng vào khoảng theo lúc bắt đầu, tính một lần với thời gian đầy đủ; lần còn mở tính tới lúc xem; số lần vượt CFG-M03-04 đếm theo cùng mốc (FR-003, FR-006).
 
+### Cập nhật 2026-11-29 (Việc của tôi trên Tổng quan, chủ dự án duyệt)
+
+- Thẻ đầu Tổng quan là "Việc của tôi" của 000 (FR-073 → FR-076, api-000 `GET /me/work-items`): việc đang chờ người dùng theo luồng, rồi thông báo chưa xem; mục Tổng quan của menu có số việc. Các chỉ tiêu "Cần chú ý" của FR-020 giữ nguyên, hiện ở đầu thẻ "Tình hình". Không đổi chỉ tiêu, quyền hay cách tính của 016; bố cục ở DESIGN.md 6.37.0, 6.38.0 (kho web).
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 14, mục 18; UC-67):
