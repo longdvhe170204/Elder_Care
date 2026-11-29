@@ -183,10 +183,13 @@ class BR_26_DosageChangeIT extends M07IntegrationTestBase {
         freq.setTimedSlots(List.of("08:00", "20:00"));
         newBody.setFrequency(freq);
         newBody.setStartedAt(now);
-        newBody.setMedicationSource("FACILITY");
+        newBody.setMedicationSource("FAMILY_SENT");
 
         PrescriberBody prescriber = new PrescriberBody();
-        prescriber.setType("INTERNAL");
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(java.time.LocalDate.now());
         prescriber.setPrescriberId(10L);
         newBody.setPrescriber(prescriber);
 

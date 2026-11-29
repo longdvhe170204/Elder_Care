@@ -89,8 +89,8 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("FR-005, BR-M06-05: Bác sĩ chưa có giấy phép hành nghề hợp lệ không kê được đơn nội bộ (403)")
-    void doctor_without_valid_license_cannot_prescribe_internally() {
+    @DisplayName("FR-005, Q-461: viện không kê đơn nội bộ, kể cả Bác sĩ (409 INTERNAL_PRESCRIBING_DISABLED)")
+    void internal_prescribing_is_disabled() {
         user.set(new TestUsers(jdbc, time)
                 .staff(com.eldercare.backend.common.Role.DOCTOR)
                 .user());
@@ -99,7 +99,7 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
         body.setDosage(new BigDecimal("1.0"));
         body.setRoute("Uống");
         body.setPrescriptionType("REGULAR");
-        body.setMedicationSource("FACILITY");
+        body.setMedicationSource("FAMILY_SENT");
         body.setStartedAt(Instant.now());
         body.setEndedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(7));
         body.setIndication("Nhiễm khuẩn");
@@ -114,8 +114,60 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
         assertThatThrownBy(() ->
                         prescriptionService.create(PrescriptionService.target(residentId), residentId, body, 1L, true))
                 .isInstanceOf(BusinessException.class)
+                .satisfies(ex ->
+                        assertThat(((BusinessException) ex).errorCode()).isEqualTo("INTERNAL_PRESCRIBING_DISABLED"));
+    }
+
+    @Test
+    @DisplayName("FR-005, Q-461: viện không cấp thuốc, nguồn viện cung cấp bị chặn (409 FACILITY_SUPPLY_DISABLED)")
+    void facility_supply_is_disabled() {
+        CreatePrescriptionBody body = new CreatePrescriptionBody();
+        body.setMedicationId(medId);
+        body.setDosage(new BigDecimal("1.0"));
+        body.setRoute("Uống");
+        body.setPrescriptionType("REGULAR");
+        body.setMedicationSource("FACILITY");
+        body.setStartedAt(Instant.now());
+        body.setEndedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(7));
+        FrequencyBody freq = new FrequencyBody();
+        freq.setType("TIMED_SLOTS");
+        freq.setTimedSlots(List.of("08:00"));
+        body.setFrequency(freq);
+        PrescriberBody prescriber = new PrescriberBody();
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        body.setPrescriber(prescriber);
+
+        assertThatThrownBy(() ->
+                        prescriptionService.create(PrescriptionService.target(residentId), residentId, body, 1L, false))
+                .isInstanceOf(BusinessException.class)
                 .satisfies(
-                        ex -> assertThat(((BusinessException) ex).errorCode()).isEqualTo("LEGAL_CONDITION_NOT_MET"));
+                        ex -> assertThat(((BusinessException) ex).errorCode()).isEqualTo("FACILITY_SUPPLY_DISABLED"));
+    }
+
+    @Test
+    @DisplayName("FR-006, Q-461: hướng dẫn của gia đình chỉ áp cho thuốc dùng khi cần (PRN)")
+    void family_guidance_requires_prn() {
+        CreatePrescriptionBody body = new CreatePrescriptionBody();
+        body.setMedicationId(medId);
+        body.setDosage(new BigDecimal("1.0"));
+        body.setRoute("Uống");
+        body.setPrescriptionType("REGULAR");
+        body.setMedicationSource("FAMILY_SENT");
+        body.setStartedAt(Instant.now());
+        body.setEndedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(7));
+        body.setIndication("Sốt");
+        PrescriberBody prescriber = new PrescriberBody();
+        prescriber.setType("FAMILY");
+        prescriber.setPrescriberName("Người nhà A");
+        prescriber.setPrescribedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        body.setPrescriber(prescriber);
+
+        assertThatThrownBy(() ->
+                        prescriptionService.create(PrescriptionService.target(residentId), residentId, body, 1L, false))
+                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
     }
 
     @Test
@@ -127,7 +179,7 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
         body.setDosage(new BigDecimal("1.0"));
         body.setRoute("Uống");
         body.setPrescriptionType("REGULAR");
-        body.setMedicationSource("FACILITY");
+        body.setMedicationSource("FAMILY_SENT");
         body.setStartedAt(Instant.now());
         body.setEndedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(7));
         body.setIndication("Nhiễm khuẩn");
@@ -138,7 +190,10 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
         body.setFrequency(freq);
 
         PrescriberBody prescriber = new PrescriberBody();
-        prescriber.setType("INTERNAL");
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         prescriber.setPrescriberId(1L);
         body.setPrescriber(prescriber);
 
