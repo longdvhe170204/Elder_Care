@@ -4624,3 +4624,15 @@ Các tên mã trên đã có implementation; task chỉ đánh sau kiểm cuối
 | --- | --- |
 | dòng yêu cầu mua sắm, id dòng | schema `ProcurementRequestLine` (tách từ phần tử của `ProcurementRequestWrite.lines`, thêm `id` chỉ đọc; khi lập, sửa thì bỏ qua `id`); 006 gửi id này ở `requestLineId` |
 | *(thêm 2026-11-22, sửa BF-07, Q-427 → Q-437)* mức quan trọng về thời gian `THUONG`, `QUAN_TRONG`; chỉ số đo trước khi dùng; dấu hoãn có chủ đích; người nhận liều; đã dùng muộn; tiếp tục tạm; hiệu quả lần dùng PRN; kiểm tra tiếp nhận; người chứng kiến; Điều dưỡng phụ trách tạm | `timeCriticality` `NORMAL`, `CRITICAL`; `requiredMeasurements`, `measurements`; `postponed`, `postponedReason`; `claimedBy`, `claimExpiresAt`; `late`; `resume-temporarily`, `RESUME_TEMPORARILY`; `PrnEffectiveness`, `effectiveness`; `intakeChecks` (`labelOk`, `expiryOk`, `packagingOk`, `nameOk`), lỗi `INTAKE_CHECK_FAILED`; `witness`, `disposeKind` `FAMILY_REQUEST`, `EXPIRED`, lỗi `NOT_EXPIRED`; `TemporaryNurse`, bảng `temporary_floor_nurse_assignment`; lỗi `DOSE_CLAIMED`; sự kiện `CriticalDoseMissed`, `ReconciliationEscalated`, `PrnEffectivenessReminder`; tham số `CFG_M07_08` → `CFG_M07_11`, `CFG_M11_12` |
+
+## 26. Việc của tôi (000 mục F, bổ sung 2026-11-29)
+
+| Tên logic | Mã |
+| --- | --- |
+| Việc của tôi | `WorkItem`, `GET /me/work-items` |
+| Nguồn việc (module khai báo) | `WorkItemSource` |
+| Luồng; Tiếp nhận (BF-01) | `WorkFlow`; `ADMISSION` |
+| Đối tượng của việc | `WorkSubject`, `WorkSubjectType` (`ADMISSION_APPLICATION`, `RESIDENT`) |
+| Bước: người thân, đánh giá đầu vào, phân bổ giường, hợp đồng, đặt cọc, Hoàn tất tiếp nhận | `WorkStep`: `CONTACTS`, `ASSESSMENT`, `BED`, `CONTRACT`, `DEPOSIT`, `COMPLETE_ADMISSION` |
+| Thời điểm bắt đầu chờ | `since` |
+| Luồng yêu cầu phê duyệt; đối tượng yêu cầu; bước Duyệt (FR-075a) | `APPROVAL`; `APPROVAL_REQUEST`; `APPROVE` |

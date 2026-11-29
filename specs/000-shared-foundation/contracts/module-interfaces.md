@@ -303,6 +303,23 @@ Bản giả cho module khác: `support/fake/shared/` (`FakeCatalogApi`, `FakeSta
 
 ---
 
+### 1.9. `common.work.WorkItemSource` (SPI, module sở hữu luồng cài) *(bổ sung 2026-11-29, chủ dự án duyệt; FR-073 → FR-076)*
+
+Mỗi module có luồng nhiều vai trò cài một bean; `administration.account.web.WorkItemController` (`GET /me/work-items`, chỉ tài khoản nhân viên, cạnh các API `/me` của 002) gọi mọi bean, gộp, sắp theo `since`, bỏ qua bean lỗi (ghi log). `common` không phụ thuộc `administration` nên hàm không nhận người dùng: bean tự lấy `CurrentUser`, tự kiểm quyền và phạm vi bằng `PermissionApi` và luật vai trò của chính lệnh (ví dụ lệnh hợp đồng, Hoàn tất tiếp nhận chỉ Hành chính), đọc dữ liệu bằng hàm không gắn `@RequiresPermission` của chính module (người xem có thể không có quyền xem đối tượng, ví dụ Bác sĩ với lượt đăng ký). Chỉ đọc, không ghi.
+
+```java
+public interface WorkItemSource {
+    List<WorkItem> items();   // việc của người dùng hiện tại
+}
+public record WorkItem(WorkFlow flow, WorkSubject subject, Long residentId, String title, List<WorkStep> steps, Instant since) {}
+public record WorkSubject(WorkSubjectType type, long id) {}
+public enum WorkFlow { ADMISSION, APPROVAL }
+public enum WorkSubjectType { ADMISSION_APPLICATION, RESIDENT, APPROVAL_REQUEST }
+public enum WorkStep { CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE }
+```
+
+Bean: `admission` `AdmissionWorkItems` (BF-01, FR-075); `administration.approval` `ApprovalWorkItems` (yêu cầu Chờ duyệt, FR-075a). Luồng mới thêm hằng vào ba enum (đổi hợp đồng api-000 cùng lúc).
+
 ## 2. 000 cần từ module khác
 
 Đây là giao diện 000 gọi tới. 000 khai báo trước; plan của module cung cấp phải giữ đúng chữ ký hoặc ghi rõ thay đổi.

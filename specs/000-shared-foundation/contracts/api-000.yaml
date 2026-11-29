@@ -19,6 +19,8 @@ tags:
     description: Mục E
   - name: testing
     description: Chỉ có ở profile test/demo (NFR-13)
+  - name: work-items
+    description: Mục F – Việc của tôi (bổ sung 2026-11-29)
 
 paths:
   /parameters:
@@ -326,6 +328,14 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuditLogPage' } } } }
         '404': { description: 'Đối tượng ngoài phạm vi hoặc không tồn tại', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
+  /me/work-items:
+    get:
+      tags: [work-items]
+      summary: Việc đang chờ người dùng (Việc của tôi), tính tại thời điểm xem
+      x-fr: [FR-073, FR-074, FR-075, FR-075a, FR-076]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WorkItemList' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
   /testing/clock:
     get:
       tags: [testing]
@@ -497,6 +507,30 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/AuditLogEntry' } }
         nextCursor: { type: [string, 'null'] }
+    WorkItem:
+      type: object
+      required: [flow, subject, title, steps, since]
+      properties:
+        flow: { type: string, enum: [ADMISSION, APPROVAL], description: 'Luồng (BF-01 = ADMISSION; yêu cầu phê duyệt = APPROVAL, FR-075a); thêm dần theo luồng' }
+        subject:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [ADMISSION_APPLICATION, RESIDENT, APPROVAL_REQUEST] }
+            id: { type: integer, format: int64 }
+        residentId: { type: [integer, 'null'], format: int64 }
+        title: { type: string, description: 'Tên hiển thị của đối tượng, ví dụ "Trần Văn A · NCT-2026-000001"' }
+        steps:
+          type: array
+          description: 'Bước của người dùng ở đối tượng, theo thứ tự của luồng (FR-075)'
+          items: { type: string, enum: [CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE] }
+        since: { type: string, format: date-time, description: 'Thời điểm đối tượng bắt đầu chờ' }
+    WorkItemList:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WorkItem' } }
+        total: { type: integer }
     Clock:
       type: object
       properties:
