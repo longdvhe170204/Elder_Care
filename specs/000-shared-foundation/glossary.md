@@ -4431,6 +4431,10 @@ Gói `billing.balance.internal.<chức năng>.{domain, service}` (mục 23.5; ch
 | Tên logic | Mã |
 | --- | --- |
 | loại yêu cầu mua sắm `NGUYEN_LIEU`, `TAI_SAN`, `DICH_VU`, `THUOC`, `KHAC`; mức ưu tiên `THUONG`, `GAP` | `INGREDIENT`, `ASSET`, `SERVICE`, `MEDICATION`, `OTHER`; `NORMAL`, `URGENT` |
+| trạng thái yêu cầu mua sắm Chờ thanh toán cho người mua (2026-11-29, Q-465) | `AWAITING_REIMBURSEMENT` |
+| bảng Hàng được phép mua gấp (2026-11-29, Q-464); căn cứ duyệt `MANAGER`, `URGENT_LIST`; mục của bảng | `procurement_urgent_item`; `approvalBasis` `MANAGER`, `URGENT_LIST`; `urgentItemId` |
+| tự ứng tiền túi; ghi đã đưa tiền; hình thức tiền mặt, chuyển khoản (2026-11-29, Q-465) | `selfAdvanced`; lệnh `record-advance`; `CASH`, `BANK_TRANSFER` |
+| lệnh ghi đã mua gấp theo bảng; xác nhận đã thanh toán cho người mua | `record-urgent-purchase`; `confirm-reimbursement` |
 | trạng thái yêu cầu `NHAP`, `CHO_DUYET`, `DA_DUYET`, `CHO_DOI_CHIEU`, `LECH`, `DA_DOI_CHIEU`, `TU_CHOI`, `DA_HUY` | `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `PENDING_RECONCILIATION`, `DISCREPANCY`, `RECONCILED`, `REJECTED`, `CANCELLED` |
 | cách xử lý lệch `CHAP_NHAN_LECH`, `YEU_CAU_HOAN_TIEN`; loại nguồn gắn `TAI_SAN`, `BAO_TRI` | `ACCEPT_DISCREPANCY`, `REQUEST_REFUND`; `ASSET`, `MAINTENANCE` |
 | trạng thái tài sản `SAN_SANG`, `DANG_SU_DUNG`, `HONG`, `DANG_BAO_TRI`, `DA_THANH_LY` | `READY`, `IN_USE`, `DAMAGED`, `UNDER_MAINTENANCE`, `DISPOSED` |
