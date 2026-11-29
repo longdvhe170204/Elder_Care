@@ -103,9 +103,14 @@ boolean coVaiTro(long taiKhoanId, VaiTro... vaiTro);       // 008: chặn giao P
                                                           // bổ sung theo plan 007 (Q-339): 007 kiểm vai trò người giao, người được giao sự cố (FR-045a)
 Optional<String> hoTen(long taiKhoanId);                  // bổ sung 2026-10-20 (T032a): Actor.fullName của 000, UserInfo.fullName;
                                                           // đọc từ hồ sơ liên kết: nhân viên (008), người thân (012), người cao tuổi (001)
+String taoTaiKhoanNhanVien(long nhanVienId, String tenDangNhap); // bổ sung 2026-11-29 (Q-465, chờ A duyệt): 008 tạo hồ sơ,
+                                                          // import kèm tài khoản; vai trò theo chức danh; trả mật khẩu tạm
+Set<String> tenDangNhapDaDung(Collection<String> tenDangNhap); // bổ sung 2026-11-29 (Q-465): 008 kiểm trùng ở xem trước import
 ```
 
 Hai lệnh đầu dùng `Propagation.MANDATORY`. Chúng không tạo bản ghi nghiệp vụ mới ngoài chuyển trạng thái tài khoản và nhật ký, đúng FR-010a của 000.
+
+*(Bổ sung 2026-11-29, Q-465)* `taoTaiKhoanNhanVien` là chính lệnh tạo tài khoản nhân viên (FR-002 → FR-004a, chỉ Quản lý viện, nhật ký ACCOUNT_CREATED, buộc đổi mật khẩu lần đầu) với vai trò lấy từ `StaffProfileApi.positionRole`; chạy trong transaction của lệnh tạo hồ sơ, import của 008 (`Propagation.MANDATORY`), lỗi thì cả lệnh rollback. Đây là bản ghi do actor lập bằng lệnh của chính họ (Q-306), không phải hệ thống tự tạo.
 
 ### 1.7. Ngoại tuyến
 

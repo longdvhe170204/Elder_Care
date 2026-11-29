@@ -36,6 +36,13 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **Cho 007 FR-047i**: `NhanSuCanhBaoPort` thêm `dangTrongCa`, `tangTrongCa`, `tangDangCoCa` (007 module-interfaces mục 2.1); `TraCuuCaService` cài, cùng quy tắc "trong ca" với `CaTrucApi.dangTrongCa` (vai trò không xếp ca: giờ hành chính CFG-M13-06). Không thêm quy tắc.
 - Không thêm vai trò, trạng thái; một bảng mới, ba cột mới.
 
+### Cập nhật 2026-11-29 (spec mục "Cập nhật 2026-11-29": Q-465)
+
+- **Tạo hồ sơ kèm tài khoản** (FR-001d): `POST /staff` nhận thêm `username` (không bắt buộc); 201 trả `StaffCreated` (`id`, `account` gồm `accountId`, `username`, `temporaryPassword` khi có tạo tài khoản). `StaffService.create` trong một transaction: kiểm bộ phận (vai trò khác Quản lý viện cần `departmentId`, Q-299), chèn hồ sơ, gọi `AccountApi.createStaffAccount(staffId, username)` của 002. Lỗi của 002 (`POSITION_NOT_SYSTEM_USER`, tên đăng nhập đã dùng) rollback cả hồ sơ.
+- **Import** (FR-001b sửa): mẫu thêm cột "Tên đăng nhập", "Bộ phận" (tám cột; file mẫu cũ sáu cột bị từ chối `INVALID_IMPORT_TEMPLATE`, tải lại mẫu). Vai trò theo chức danh dùng chung bảng chức danh của `StaffDirectory` (chuyển thành `StaffPositions` ở `internal/staff/domain` để validator dùng). Bộ phận tra theo tên, chỉ bộ phận đang hiệu lực. Tên đăng nhập trùng tra bằng `AccountApi.usernamesTaken`. Mã lỗi mới: `USERNAME_NOT_ALLOWED`, `USERNAME_TAKEN`, `DUPLICATE_FILE_USERNAME`, `DEPARTMENT_REQUIRED`, `DEPARTMENT_NOT_FOUND`, `DEPARTMENT_NOT_ALLOWED`. Xác nhận: chèn hồ sơ, `staff_department` cho dòng có bộ phận, gọi `createStaffAccount` từng dòng tạo tài khoản; `StaffImportResult.accounts[]` (`rowNumber`, `staffId`, `fullName`, `username`, `temporaryPassword`) chỉ ở phản hồi, không lưu; nhật ký STAFF_IMPORTED không có mật khẩu (002 ghi ACCOUNT_CREATED từng tài khoản).
+- **Web**: form thêm nhân viên có ô Tên đăng nhập khi chức danh ứng vai trò, hộp hiện mật khẩu tạm; màn import có nút tải danh sách mật khẩu tạm (tạo ở trình duyệt từ phản hồi).
+- Không thêm bảng, cột, migration.
+
 ## Technical Context
 
 **Language/Version**: Java 25; JavaScript (JSX); Dart 3.x với Flutter stable 3.x (000 R-01).
