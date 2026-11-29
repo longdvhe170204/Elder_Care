@@ -54,6 +54,13 @@ class FR_021_RecordSignedIT extends ContractTestBase {
                         "/api/v1/residents/" + residentId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentResidenceType").value("LONG_TERM_RESIDENTIAL"));
+        // Danh sách cũng điền loại lưu trú (cột Loại hình của web)
+        String fullName = jdbc.queryForObject("SELECT full_name FROM resident WHERE id = ?", String.class, residentId);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/residents")
+                        .param("q", fullName))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id == " + residentId + ")].currentResidenceType")
+                        .value("LONG_TERM_RESIDENTIAL"));
         assertThat(jdbc.queryForObject("SELECT signing_representative_id FROM contract WHERE id = ?", Long.class, id))
                 .isEqualTo(representativeOf(residentId));
         assertThat(jdbc.queryForObject("SELECT scan_file_id FROM contract WHERE id = ?", Long.class, id))
