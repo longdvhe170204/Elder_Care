@@ -151,6 +151,13 @@ abstract class SosTestBase extends EmergencyTestBase {
                 .content("{\"place\":\"" + place + "\",\"floorId\":" + floorId + "}"));
     }
 
+    ResultActions placeWithRoom(long pressId, String place, Long floorId, long roomId) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.post(PLACE, pressId)
+                .header("X-Device-Token", deviceToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"place\":\"" + place + "\",\"floorId\":" + floorId + ",\"roomId\":" + roomId + "}"));
+    }
+
     long sosAlert() {
         return jdbc.queryForObject(
                 "SELECT id FROM alert WHERE resident_id = ? AND type_lock = 'SOS'", Long.class, resident);

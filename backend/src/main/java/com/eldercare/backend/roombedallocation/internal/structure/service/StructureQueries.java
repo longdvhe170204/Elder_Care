@@ -92,6 +92,15 @@ public class StructureQueries implements LocationStructureApi, RoomPolicyApi {
     }
 
     @Override
+    public java.util.List<RoomView> activeRooms(long floorId) {
+        return store.list(StructureKind.ROOM).stream()
+                .map(e -> (Room) e)
+                .filter(r -> r.isActive() && r.floorId() == floorId)
+                .map(r -> new RoomView(r.getId(), r.floorId(), r.roomTypeId(), r.code(), r.getName(), r.isActive()))
+                .toList();
+    }
+
+    @Override
     public Optional<AreaView> area(long id) {
         return find(StructureKind.AREA, id).map(e -> {
             var a = (Area) e;

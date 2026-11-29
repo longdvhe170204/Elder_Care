@@ -10,4 +10,9 @@ public record SosPlaceRequest(
         @Schema(
                 types = {"integer", "null"},
                 description = "Tầng người cao tuổi chọn trong danh sách GET /sos/floors; không bắt buộc")
-        Long floorId) {}
+        Long floorId,
+
+        @Schema(
+                types = {"integer", "null"},
+                description = "Phòng cụ chọn trong danh sách phòng của tầng (GET /sos/floors); không bắt buộc")
+        Long roomId) {}

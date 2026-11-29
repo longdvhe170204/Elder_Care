@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -61,5 +62,12 @@ class BR_47_SosButtonIT extends SosTestBase {
                 .getContentAsString();
         long pressId = ((Number) JsonPath.read(body, "$.pressId")).longValue();
         placeWithFloor(pressId, "OTHER", 987_654_321L).andExpect(status().is4xxClientError());
+        // Phòng không thuộc tầng đã chọn, hoặc chọn phòng mà không chọn tầng: từ chối
+        placeWithRoom(pressId, "ROOM", floor, 987_654_321L).andExpect(status().is4xxClientError());
+        mvc.perform(MockMvcRequestBuilders.post(PLACE, pressId)
+                        .header("X-Device-Token", deviceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"place\":\"ROOM\",\"roomId\":" + ROOM + "}"))
+                .andExpect(status().is4xxClientError());
     }
 }

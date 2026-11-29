@@ -76,22 +76,41 @@ public class SosController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    /** Danh sách tầng để người cao tuổi chọn bằng nút lớn, thay cho gõ chữ. */
+    /** Tầng và phòng để người cao tuổi chọn bằng nút lớn, thay cho gõ chữ; kèm tầng và phòng của giường cụ. */
     @GetMapping("/floors")
-    @ApiResponse(responseCode = "200", description = "Tầng đang hoạt động")
-    public java.util.List<SosFloor> floors(
+    @ApiResponse(responseCode = "200", description = "Tầng đang hoạt động kèm phòng")
+    public SosFloorsResponse floors(
             @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token) {
-        device(token);
-        return sos.floors().stream()
-                .map(f -> new SosFloor(f.id(), f.name(), f.buildingName()))
-                .toList();
+        var floors = sos.floors(device(token).residentId());
+        return new SosFloorsResponse(
+                floors.ownFloorId(),
+                floors.ownRoomId(),
+                floors.floors().stream()
+                        .map(f -> new SosFloor(
+                                f.id(),
+                                f.name(),
+                                f.buildingName(),
+                                f.rooms().stream()
+                                        .map(r -> new SosRoom(r.id(), r.name()))
+                                        .toList()))
+                        .toList());
     }
 
-    /** Một tầng cho màn chọn tầng của người cao tuổi. */
+    /** Phản hồi danh sách tầng của người cao tuổi. */
+    public record SosFloorsResponse(
+            @Schema(types = {"integer", "null"}) Long ownFloorId,
+            @Schema(types = {"integer", "null"}) Long ownRoomId,
+            java.util.List<SosFloor> floors) {}
+
+    /** Một tầng kèm phòng. */
     public record SosFloor(
             long id,
             String name,
-            @Schema(types = {"string", "null"}) String buildingName) {}
+            @Schema(types = {"string", "null"}) String buildingName,
+            java.util.List<SosRoom> rooms) {}
+
+    /** Một phòng của tầng. */
+    public record SosRoom(long id, String name) {}
 
     @PostMapping("/{id}/place")
     @ApiResponses({
@@ -106,7 +125,7 @@ public class SosController {
             @RequestBody SosPlaceRequest request) {
         ResidentDevice device = device(token);
         if (request == null || request.place() == null) throw new InvalidValueException("Chưa chọn nơi đang ở");
-        sos.place(device.residentId(), id, request.place(), request.floorId());
+        sos.place(device.residentId(), id, request.place(), request.floorId(), request.roomId());
         return ResponseEntity.noContent().build();
     }
 

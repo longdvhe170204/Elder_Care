@@ -5,4 +5,4 @@ package com.eldercare.backend.incident.internal.alert.domain;
  * {@code floorId} là tầng người cao tuổi chọn, {@code note} là tên tầng kèm tòa nhà để nhân viên đọc (không bắt buộc; bản
  * ghi cũ không có thì là null).
  */
-public record SosPlaceContent(SosPlace place, String note, Long floorId) {}
+public record SosPlaceContent(SosPlace place, String note, Long floorId, Long roomId) {}

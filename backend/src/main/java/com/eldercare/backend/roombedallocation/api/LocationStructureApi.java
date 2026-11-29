@@ -21,6 +21,9 @@ public interface LocationStructureApi {
     /** Mọi tầng đang hoạt động, theo mã tầng (người cao tuổi chọn tầng khi bấm SOS). */
     List<FloorView> activeFloors();
 
+    /** Phòng đang hoạt động của một tầng, theo mã phòng. */
+    List<RoomView> activeRooms(long floorId);
+
     Optional<AreaView> area(long areaId);
 
     boolean active(LocationRef location);

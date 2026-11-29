@@ -710,11 +710,11 @@ paths:
   /sos/floors:
     get:
       tags: [alerts]
-      summary: Tầng đang hoạt động để người cao tuổi chọn bằng nút lớn sau khi bấm (không gõ chữ)
+      summary: Tầng đang hoạt động kèm phòng, và tầng, phòng của giường cụ, để người cao tuổi chọn bằng nút lớn sau khi bấm (không gõ chữ)
       x-fr: [FR-047f]
       security: [ { deviceToken: [] } ]
       responses:
-        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string }, buildingName: { type: [string, 'null'] } } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { ownFloorId: { type: [integer, 'null'], format: int64 }, ownRoomId: { type: [integer, 'null'], format: int64 }, floors: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string }, buildingName: { type: [string, 'null'] }, rooms: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string } } } } } } } } } } } }
   /sos/{id}/place:
     post:
       tags: [alerts]
@@ -724,7 +724,7 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" }, floorId: { type: integer, format: int64, description: "Tầng cụ chọn trong GET /sos/floors, không bắt buộc; khác tầng của giường thì báo thêm nhóm của tầng đó, tên tầng hiện ở placeNote của cảnh báo (Đổi api 2026-11-29, chờ chủ dự án duyệt)" } } } } }
+        content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" }, floorId: { type: integer, format: int64, description: "Tầng cụ chọn trong GET /sos/floors, không bắt buộc; khác tầng của giường thì báo thêm nhóm của tầng đó (Đổi api 2026-11-29, chờ chủ dự án duyệt)" }, roomId: { type: integer, format: int64, description: "Phòng cụ chọn trong danh sách phòng của tầng, không bắt buộc, phải thuộc floorId; tên tầng và phòng hiện ở placeNote của cảnh báo (Đổi api 2026-11-29, chờ chủ dự án duyệt)" } } } } }
       responses: { '204': { description: Đã ghi }, '409': { $ref: '#/components/responses/Problem' } }
   /sos/{id}/location:
     post:

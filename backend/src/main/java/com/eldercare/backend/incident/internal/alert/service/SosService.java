@@ -34,6 +34,7 @@ import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
 import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
 import com.eldercare.backend.roombedallocation.api.dto.FloorView;
 import com.eldercare.backend.roombedallocation.api.dto.LocationView;
+import com.eldercare.backend.roombedallocation.api.dto.RoomView;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -201,7 +202,7 @@ public class SosService {
 
     /** Chọn nhanh nơi đang ở, một lần cho mỗi lần bấm (FR-047f). Lần bấm của người khác coi như không có. */
     @Transactional
-    public void place(long residentId, long pressId, SosPlace place, Long floorId) {
+    public void place(long residentId, long pressId, SosPlace place, Long floorId, Long roomId) {
         RecordEvent<SosPressContent> press = records.require(PRESS, pressId);
         if (press.content().residentId() != residentId) throw new NotFoundException();
         String uniqueKey = "SOS_PLACE:" + pressId;
@@ -215,15 +216,24 @@ public class SosService {
                     .filter(FloorView::active)
                     .orElseThrow(() -> new InvalidValueException("Tầng không có hoặc đã ngừng hoạt động"));
         }
-        String note = floor == null
+        RoomView room = null;
+        if (roomId != null) {
+            if (floor == null) throw new InvalidValueException("Chọn tầng trước khi chọn phòng");
+            room = structure
+                    .flatMap(api -> api.room(roomId))
+                    .filter(r -> r.active() && r.floorId() == floorId)
+                    .orElseThrow(() -> new InvalidValueException("Phòng không có trong tầng đã chọn"));
+        }
+        String floorText = floor == null
                 ? null
                 : floor.buildingName() == null ? floor.name() : floor.name() + ", " + floor.buildingName();
+        String note = room == null ? floorText : room.name() + ", " + floorText;
         Instant now = time.now();
         records.add(
                 PLACE,
                 new EntityRef("M01.RESIDENT", residentId),
                 new NewRecordEvent<>(
-                        new SosPlaceContent(place, note, floorId),
+                        new SosPlaceContent(place, note, floorId, roomId),
                         null,
                         press.content().accountId(),
                         false,
@@ -243,8 +253,20 @@ public class SosService {
 
     /** Tầng đang hoạt động để người cao tuổi chọn sau khi bấm SOS (không cần gõ chữ). */
     @Transactional(readOnly = true)
-    public List<FloorView> floors() {
-        return structure.map(LocationStructureApi::activeFloors).orElse(List.of());
+    public SosFloors floors(long residentId) {
+        var api = structure.orElse(null);
+        if (api == null) return new SosFloors(null, null, List.of());
+        var own = locations.flatMap(l -> l.current(residentId)).orElse(null);
+        var floors = api.activeFloors().stream()
+                .map(f -> new SosFloors.Floor(f.id(), f.name(), f.buildingName(), api.activeRooms(f.id())))
+                .toList();
+        return new SosFloors(own == null ? null : own.floorId(), own == null ? null : own.roomId(), floors);
+    }
+
+    /** Tầng và phòng để người cao tuổi chọn; {@code ownFloorId}, {@code ownRoomId} là tầng và phòng của giường cụ. */
+    public record SosFloors(Long ownFloorId, Long ownRoomId, List<Floor> floors) {
+        /** Một tầng kèm phòng đang hoạt động. */
+        public record Floor(long id, String name, String buildingName, List<RoomView> rooms) {}
     }
 
     /** Lỗi kèm số liên hệ của viện và 115 để app hiện (FR-047d, 012 FR-085). */
