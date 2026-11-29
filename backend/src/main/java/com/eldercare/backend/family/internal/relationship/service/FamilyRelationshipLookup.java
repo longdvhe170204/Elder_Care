@@ -3,6 +3,7 @@ package com.eldercare.backend.family.internal.relationship.service;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipType;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipView;
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.common.notification.FamilyRight;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyMember;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyRelationship;
@@ -31,6 +32,11 @@ class FamilyRelationshipLookup implements FamilyRelationshipApi {
     @Override
     public Optional<String> registeredPhoneNumber(long familyMemberId) {
         return queries.familyMember(familyMemberId).map(FamilyMember::phoneNumber);
+    }
+
+    @Override
+    public List<Long> familyMembersWithPhone(String phoneKey) {
+        return queries.familyMembersWithPhoneDigits(PhoneNumbers.digitForms(phoneKey));
     }
 
     @Override

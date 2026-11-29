@@ -3,6 +3,7 @@ package com.eldercare.backend.support.fake.administration;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipType;
 import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipView;
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.common.notification.FamilyRight;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -66,6 +67,17 @@ public class FakeFamilyRelationships implements FamilyRelationshipApi {
     @Override
     public Optional<String> registeredPhoneNumber(long familyMemberId) {
         return Optional.ofNullable(phoneNumbers.get(familyMemberId));
+    }
+
+    /** Người thân có số cùng khóa {@link PhoneNumbers#key}. */
+    @Override
+    public List<Long> familyMembersWithPhone(String phoneKey) {
+        return phoneNumbers.entrySet().stream()
+                .filter(e ->
+                        PhoneNumbers.key(e.getValue()).filter(phoneKey::equals).isPresent())
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
     }
 
     @Override

@@ -5,7 +5,10 @@ import com.eldercare.backend.administration.account.api.dto.AccountType;
 import java.time.Instant;
 import java.util.Optional;
 
-/** Một phiên tra theo token kèm phần tài khoản cần cho yêu cầu (002 research A-02); {@code open} khi chưa kết thúc. */
+/**
+ * Một phiên tra theo token kèm phần tài khoản cần cho yêu cầu (002 research A-02); {@code open} khi chưa kết thúc;
+ * {@code portal} là cổng đã chọn (Q-462), rỗng khi chưa chọn hoặc tài khoản chỉ có một cổng.
+ */
 public record SessionRow(
         long accountId,
         String deviceId,
@@ -16,4 +19,5 @@ public record SessionRow(
         Optional<Long> familyMemberId,
         boolean mustChangePassword,
         Optional<Long> residentId,
-        boolean open) {}
+        boolean open,
+        Optional<AccountType> portal) {}

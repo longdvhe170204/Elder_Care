@@ -1,5 +1,6 @@
 package com.eldercare.backend.administration.account.internal.permission.service;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.api.spi.FootnoteCondition;
 import com.eldercare.backend.administration.account.internal.permission.domain.FootnoteRules;
@@ -52,6 +53,11 @@ public class AccountPermissionsQuery {
     /** Quyền hiện hành, sắp theo chức năng rồi thao tác. */
     public List<EffectivePermission> current(long accountId) {
         return effective(roles.current(accountId));
+    }
+
+    /** Quyền hiện hành của người dùng theo cổng của phiên ({@code GET /me/permissions}; Q-462). */
+    public List<EffectivePermission> current(CurrentUser user) {
+        return effective(roles.current(user));
     }
 
     /** Phương án không vướng chú thích chặn ở lớp vai trò ({@link FootnoteRules}), sắp như {@link #current}. */

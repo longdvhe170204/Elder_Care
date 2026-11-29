@@ -10,6 +10,7 @@ import com.eldercare.backend.administration.account.internal.auth.service.Sessio
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.EffectivePermission;
 import com.eldercare.backend.administration.account.internal.permission.service.AccountPermissionsQuery;
 import com.eldercare.backend.administration.account.web.request.MyContactBody;
+import com.eldercare.backend.administration.account.web.request.PortalBody;
 import com.eldercare.backend.administration.account.web.response.UserInfo;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.web.ProblemBody;
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.Duration;
 import java.util.List;
@@ -67,9 +69,34 @@ class MeController {
 
     @GetMapping
     UserInfo me() {
-        CurrentUser user = currentUser.getObject();
+        return me(currentUser.getObject());
+    }
+
+    /**
+     * Chọn hoặc đổi cổng của phiên (Q-462): tài khoản vừa là nhân viên vừa là người thân dùng hệ thống với tư cách nhân
+     * viên của viện hoặc người thân; không cần đăng nhập lại. Trả thông tin người dùng theo cổng mới.
+     */
+    @PutMapping("/portal")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Đã chọn; trả thông tin người dùng theo cổng mới"),
+        @ApiResponse(
+                responseCode = "409",
+                description = "PORTAL_NOT_AVAILABLE (tài khoản không có cổng này)",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemBody.class)))
+    })
+    UserInfo portal(@Valid @RequestBody PortalBody body, HttpServletRequest request) {
+        String token = AuthController.token(request);
+        sessions.choosePortal(token, currentUser.getObject(), body.portal().type());
+        return me(sessions.resolve(token).orElseThrow());
+    }
+
+    private UserInfo me(CurrentUser user) {
         boolean mustChange = accountService.mustChangePassword(user.accountId());
         Optional<Long> staffId = user.staffId().filter(id -> user.type() == AccountType.STAFF);
+        SessionService.PortalInfo portal = sessions.portals(user);
         return new UserInfo(
                 user.accountId(),
                 user.type(),
@@ -79,7 +106,9 @@ class MeController {
                 sessions.idleLimit(user.channel()).map(Duration::toSeconds).orElse(null),
                 staffId.flatMap(staffProfiles::phoneNumber).orElse(null),
                 staffId.flatMap(staffProfiles::email).orElse(null),
-                staffId.orElse(null));
+                staffId.orElse(null),
+                portal.current().orElse(null),
+                portal.available());
     }
 
     /** Nhân viên tự sửa số điện thoại, email của mình (api-002, bổ sung 2026-11-09); trả thông tin người dùng mới. */
@@ -106,6 +135,6 @@ class MeController {
 
     @GetMapping("/permissions")
     List<EffectivePermission> permissions() {
-        return permissions.current(currentUser.getObject().accountId());
+        return permissions.current(currentUser.getObject());
     }
 }

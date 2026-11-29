@@ -6,4 +6,4 @@ import jakarta.validation.constraints.NotBlank;
 /** Thân {@code POST /auth/password-reset/request} (002 T105; FR-052a). */
 public record PasswordResetRequestBody(
         @NotBlank @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        String username) {}
+        String phoneNumber) {}

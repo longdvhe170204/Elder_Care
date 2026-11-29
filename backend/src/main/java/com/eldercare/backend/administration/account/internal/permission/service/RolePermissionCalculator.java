@@ -1,14 +1,18 @@
 package com.eldercare.backend.administration.account.internal.permission.service;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.internal.permission.domain.RoleGrant;
 import com.eldercare.backend.administration.account.internal.permission.domain.RolePermissionRules;
 import com.eldercare.backend.administration.account.internal.permission.persistence.PermissionReads;
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,7 +35,7 @@ public class RolePermissionCalculator {
     private final PermissionReads reads;
     private final RoleCatalog roles;
     private final BusinessTime time;
-    private final Map<Long, Cached> cache = new ConcurrentHashMap<>();
+    private final Map<CacheKey, Cached> cache = new ConcurrentHashMap<>();
 
     RolePermissionCalculator(PermissionReads reads, RoleCatalog roles, BusinessTime time) {
         this.reads = reads;
@@ -44,26 +48,64 @@ public class RolePermissionCalculator {
      * quyền của các vai trò đang gán)}: lệnh đổi quyền tăng số phiên bản nên yêu cầu kế tiếp tính lại (FR-027).
      */
     public Map<PermissionKey, Set<RoleGrant>> current(long accountId) {
+        return current(accountId, null);
+    }
+
+    /**
+     * Quyền hiện hành của người dùng, chỉ từ vai trò thuộc cổng của phiên (Q-462): cổng người thân chỉ vai trò Người
+     * thân, cổng nhân viên mọi vai trò trừ Người thân; quyền nhân viên không lọt sang cổng người thân và ngược lại.
+     */
+    public Map<PermissionKey, Set<RoleGrant>> current(CurrentUser user) {
+        return current(user.accountId(), portal(user));
+    }
+
+    /** Như {@link #at(long, Instant)}, chỉ vai trò thuộc cổng của phiên (Q-462). */
+    public Map<PermissionKey, Set<RoleGrant>> at(CurrentUser user, Instant at) {
+        return at(user.accountId(), at, portal(user));
+    }
+
+    private Map<PermissionKey, Set<RoleGrant>> current(long accountId, AccountType portal) {
         Versions versions =
                 new Versions(reads.accountPermissionVersion(accountId), roles.versionSum(reads.openRoles(accountId)));
-        Cached cached = cache.get(accountId);
+        CacheKey key = new CacheKey(accountId, portal);
+        Cached cached = cache.get(key);
         if (cached != null && cached.versions().equals(versions)) {
             return cached.permissions();
         }
-        Map<PermissionKey, Set<RoleGrant>> permissions = at(accountId, time.now());
-        cache.put(accountId, new Cached(versions, permissions));
+        Map<PermissionKey, Set<RoleGrant>> permissions = at(accountId, time.now(), portal);
+        cache.put(key, new Cached(versions, permissions));
         return permissions;
     }
 
     /** Quyền tại thời điểm {@code at}, không qua bộ đệm (FR-026a). */
     public Map<PermissionKey, Set<RoleGrant>> at(long accountId, Instant at) {
+        return at(accountId, at, null);
+    }
+
+    private Map<PermissionKey, Set<RoleGrant>> at(long accountId, Instant at, AccountType portal) {
+        Map<String, Map<PermissionKey, Set<RoleGrant>>> byRole = reads.matrixOfAssignedRoles(accountId, at);
+        if (portal != null) {
+            byRole = byRole.entrySet().stream()
+                    .filter(e -> inPortal(e.getKey(), portal))
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        }
         return RolePermissionRules.combine(
-                reads.matrixOfAssignedRoles(accountId, at),
+                byRole,
                 reads.roleRestrictionRules(accountId, at),
                 reads.accountRestrictionRules(accountId, at),
                 // Quyền gán thêm chỉ tính khi tài khoản đang có vai trò Điều dưỡng tại t (FR-024 "tài khoản Điều
-                // dưỡng")
-                Set.copyOf(reads.nurseGrants(accountId, at)));
+                // dưỡng"), nên không có ở cổng người thân
+                portal == AccountType.FAMILY_MEMBER ? Set.of() : Set.copyOf(reads.nurseGrants(accountId, at)));
+    }
+
+    /** Cổng lọc vai trò của phiên; người cao tuổi và Bộ lập lịch không lọc. */
+    private static AccountType portal(CurrentUser user) {
+        return user.isScheduler() || user.type() == AccountType.RESIDENT ? null : user.type();
+    }
+
+    private static boolean inPortal(String roleCode, AccountType portal) {
+        boolean family = Role.FAMILY_MEMBER.code().equals(roleCode);
+        return portal == AccountType.FAMILY_MEMBER ? family : !family;
     }
 
     /**
@@ -82,6 +124,8 @@ public class RolePermissionCalculator {
             Map<PermissionKey, Set<RoleGrant>> maximum, Map<PermissionKey, Set<RoleGrant>> current) {}
 
     private record Versions(long account, long roles) {}
+
+    private record CacheKey(long accountId, AccountType portal) {}
 
     private record Cached(Versions versions, Map<PermissionKey, Set<RoleGrant>> permissions) {}
 }

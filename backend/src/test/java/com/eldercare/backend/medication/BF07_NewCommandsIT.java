@@ -183,7 +183,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void administer_blocksDuplicateConfirmation_andDoesNotSetClaim() {
+    void administer_blocksDuplicateConfirmation_andKeepsReceiver() {
         Prescription p = prescription(PrescriptionType.PERIODIC, TimeCriticality.NORMAL, null, PrescriberType.INTERNAL);
         Instant scheduled = now.minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
         MedicationDose dose = openDose(p, scheduled);
@@ -191,10 +191,11 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         long nurseA = TestUsers.nextId();
         long nurseB = TestUsers.nextId();
 
+        workflow.receive(key, nurseA, now);
         administration.administerDose(key, administer(now, null), nurseA, null, now);
         MedicationDose closed = doseRepository.findById(dose.getId()).orElseThrow();
         assertThat(closed.getStatus()).isEqualTo(DoseStatus.ADMINISTERED);
-        assertThat(closed.getClaimedById()).isNull();
+        assertThat(closed.getReceivedById()).isEqualTo(nurseA);
 
         BusinessException duplicate = catchThrowableOfType(
                 BusinessException.class,
@@ -236,6 +237,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         assertThat(postponed.getPostponedAt()).isNotNull();
         assertThat(postponed.getPostponedReason()).isEqualTo("Đang ăn chưa xong");
 
+        workflow.receive(key, nurse, now);
         administration.administerDose(key, administer(now, null), nurse, null, now);
         assertThat(doseRepository.findById(dose.getId()).orElseThrow().getStatus())
                 .isEqualTo(DoseStatus.ADMINISTERED);
@@ -250,6 +252,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         String key = MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
         long nurse = TestUsers.nextId();
 
+        workflow.receive(key, nurse, now);
         assertThat(catchThrowableOfType(
                         ConditionNotMetException.class,
                         () -> administration.administerDose(key, administer(now, null), nurse, null, now)))

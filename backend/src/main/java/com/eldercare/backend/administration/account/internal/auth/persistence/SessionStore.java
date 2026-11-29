@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
 public class SessionStore {
 
     private static final String SELECT = "SELECT s.account_id, s.device_id, s.channel, s.last_active_at, a.type,"
-            + " a.staff_id, a.family_member_id, a.must_change_password, a.resident_id, s.ended_at IS NULL"
+            + " a.staff_id, a.family_member_id, a.must_change_password, a.resident_id, s.ended_at IS NULL,"
+            + " s.portal"
             + " FROM login_session s JOIN account a ON a.id = s.account_id WHERE s.token_hash = ?";
 
     private static final String DEVICE_LOCK = "M15.DEVICE:";
@@ -60,6 +61,15 @@ public class SessionStore {
         jdbc.update(
                 "UPDATE login_session SET ended_at = ?, end_reason = 'TIMED_OUT' WHERE token_hash = ? AND ended_at IS NULL",
                 utc(now),
+                tokenHash);
+    }
+
+    /** Ghi cổng đã chọn và kênh theo cổng của phiên đang mở (Q-462). */
+    public void choosePortal(byte[] tokenHash, AccountType portal, AccessChannel channel) {
+        jdbc.update(
+                "UPDATE login_session SET portal = ?, channel = ? WHERE token_hash = ? AND ended_at IS NULL",
+                portal.name(),
+                channel.name(),
                 tokenHash);
     }
 
@@ -107,7 +117,8 @@ public class SessionStore {
                 Optional.ofNullable(rs.getObject(7, Long.class)),
                 rs.getBoolean(8),
                 Optional.ofNullable(rs.getObject(9, Long.class)),
-                rs.getBoolean(10));
+                rs.getBoolean(10),
+                Optional.ofNullable(rs.getString(11)).map(AccountType::valueOf));
     }
 
     private static LocalDateTime utc(Instant instant) {

@@ -1,18 +1,25 @@
 package com.eldercare.backend.administration.account.internal.auth.service;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.dto.AccessChannel;
+import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.internal.auth.domain.ActiveSession;
+import com.eldercare.backend.administration.account.internal.auth.domain.Portals;
 import com.eldercare.backend.administration.account.internal.auth.domain.SessionRow;
 import com.eldercare.backend.administration.account.internal.auth.persistence.SessionStore;
 import com.eldercare.backend.administration.account.internal.persistence.AccountStore;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
+import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
@@ -36,8 +43,14 @@ public class SessionService {
         this.parameters = parameters;
     }
 
-    /** Phiên của yêu cầu kèm cờ buộc đổi mật khẩu của tài khoản (FR-006, research A-03), đọc cùng lần tra phiên. */
-    public record Resolved(ActiveSession session, boolean mustChangePassword) {}
+    /**
+     * Phiên của yêu cầu kèm cờ buộc đổi mật khẩu của tài khoản (FR-006, research A-03), đọc cùng lần tra phiên, và cờ
+     * phải chọn cổng (tài khoản có hai cổng mà phiên chưa chọn, Q-462).
+     */
+    public record Resolved(ActiveSession session, boolean mustChangePassword, boolean portalRequired) {}
+
+    /** Cổng dùng được của tài khoản và cổng của phiên (rỗng khi chưa chọn), cho {@code UserInfo} (Q-462). */
+    public record PortalInfo(List<AccountType> available, Optional<AccountType> current) {}
 
     /** Phiên đang mở của token; rỗng khi token không có, phiên đã kết thúc hoặc vừa hết thời gian không thao tác. */
     public Optional<ActiveSession> resolve(String token) {
@@ -93,7 +106,46 @@ public class SessionService {
             sessions.touch(hash, now);
         }
         sessions.recordConnection(open.deviceId(), now, open.accountId());
-        return Optional.of(new Resolved(session(open, now), open.mustChangePassword()));
+        ActiveSession session = session(open, now);
+        return Optional.of(new Resolved(
+                session, open.mustChangePassword(), portalOf(session).isEmpty()));
+    }
+
+    /** Cổng của người dùng hiện tại; cổng của phiên suy từ liên kết hồ sơ mà phiên mang (Q-462). */
+    public PortalInfo portals(CurrentUser user) {
+        return new PortalInfo(available(user.accountId(), time.now()), portalOf(user));
+    }
+
+    /**
+     * Chọn cổng cho phiên của token (Q-462): cổng phải dùng được với tài khoản, không thì 409 {@code PORTAL_NOT_AVAILABLE};
+     * kênh app đổi theo cổng để thời gian tự đăng xuất theo kênh giữ nguyên (CFG-M15-10).
+     */
+    public void choosePortal(String token, CurrentUser user, AccountType portal) {
+        if (!available(user.accountId(), time.now()).contains(portal)) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT, "PORTAL_NOT_AVAILABLE", "Tài khoản không dùng được cổng này");
+        }
+        sessions.choosePortal(SessionTokens.hash(token), portal, Portals.channel(user.channel(), portal));
+    }
+
+    private List<AccountType> available(long accountId, Instant now) {
+        return accounts.find(accountId)
+                .map(a -> Portals.available(
+                        a.type(),
+                        Optional.ofNullable(a.staffId()),
+                        Optional.ofNullable(a.familyMemberId()),
+                        accounts.rolesAt(accountId, now)))
+                .orElse(List.of());
+    }
+
+    private static Optional<AccountType> portalOf(CurrentUser user) {
+        if (user.type() == AccountType.RESIDENT) {
+            return Optional.of(AccountType.RESIDENT);
+        }
+        if (user.staffId().isPresent()) {
+            return Optional.of(AccountType.STAFF);
+        }
+        return user.familyMemberId().map(id -> AccountType.FAMILY_MEMBER);
     }
 
     private boolean idle(SessionRow row, Instant now) {
@@ -101,17 +153,24 @@ public class SessionService {
         return limit.isPresent() && Duration.between(row.lastActiveAt(), now).compareTo(limit.get()) > 0;
     }
 
-    /** Vai trò đang hiệu lực tại {@code now} (research A-05: {@code effective_from <= t < effective_to}). */
+    /**
+     * Vai trò đang hiệu lực tại {@code now} (research A-05: {@code effective_from <= t < effective_to}), chỉ của cổng
+     * đang chọn (Q-462).
+     */
     private ActiveSession session(SessionRow row, Instant now) {
-        return new ActiveSession(
+        Set<Role> roles = Set.copyOf(accounts.rolesAt(row.accountId(), now));
+        Optional<AccountType> portal = Portals.current(
+                Portals.available(row.type(), row.staffId(), row.familyMemberId(), roles), row.portal());
+        return Portals.session(
                 row.accountId(),
                 row.type(),
                 row.staffId(),
                 row.familyMemberId(),
-                Set.copyOf(accounts.rolesAt(row.accountId(), now)),
+                row.residentId(),
+                roles,
+                portal,
                 row.deviceId(),
-                row.channel(),
-                row.residentId());
+                row.channel());
     }
 
     /** CFG-M15-10 theo kênh: {@code {"value", "unit"}} hoặc {@code {"noLimit": true}} (kênh người cao tuổi, BR-M15-24). */

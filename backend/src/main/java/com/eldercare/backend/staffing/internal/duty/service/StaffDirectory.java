@@ -1,5 +1,6 @@
 package com.eldercare.backend.staffing.internal.duty.service;
 
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.administration.account.api.spi.StaffProfileApi;
 import com.eldercare.backend.administration.account.api.spi.StaffStatus;
 import com.eldercare.backend.administration.auditlog.api.*;
@@ -72,6 +73,10 @@ class StaffDirectory implements StaffProfileApi {
 
     public Optional<String> phoneNumber(long staffId) {
         return staff.find(staffId).map(s -> s.phoneNumber());
+    }
+
+    public List<Long> staffIdsWithPhone(String phoneKey) {
+        return staff.idsWithPhoneDigits(PhoneNumbers.digitForms(phoneKey));
     }
 
     public Optional<String> email(long staffId) {

@@ -121,6 +121,10 @@ public class DoseAdministrationService {
                     recorderId,
                     now);
         }
+        if ((request.reportedByType() == null || request.reportedByType().isBlank())
+                && request.leaveHandoverId() == null) {
+            requireReceiptFor(dose, recorderId, request.offlineFlag());
+        }
         String measurementsJson = requireMeasurements(dose.getPrescriptionId(), request.measurements());
 
         // Check offline restrictions for special control drugs (BR-M07-20)
@@ -145,6 +149,12 @@ public class DoseAdministrationService {
         if (administeredAt.isAfter(now)) {
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("ADMINISTERED_AT_IN_FUTURE", "Thời điểm dùng không được sau hiện tại")));
+        }
+        // Q-463: cho uống sau khi Nhận thuốc; so theo phút vì màn ghi nhận nhập giờ đến phút
+        if (dose.getReceivedAt() != null
+                && administeredAt.isBefore(dose.getReceivedAt().truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
+            throw new ConditionNotMetException(List.of(new UnmetCondition(
+                    "ADMINISTERED_BEFORE_RECEIPT", "Thời điểm dùng không được trước lúc Nhận thuốc (BR-M07-26)")));
         }
 
         // Determine authority basis
@@ -247,6 +257,8 @@ public class DoseAdministrationService {
                     recorderId,
                     now);
         }
+
+        requireReceiptFor(dose, recorderId, request.offlineFlag());
 
         dose.closeRefused(recorderId, "EMPLOYEE", floorAreaId, now);
         doseRepository.save(dose);
@@ -622,6 +634,47 @@ public class DoseAdministrationService {
                 result != null && result.isOfflineFlag(),
                 assignee.assignedNurseId(),
                 assignee.floorShared());
+    }
+
+    /**
+     * Đã dùng, Từ chối cần chính người ghi đã Nhận thuốc (BR-M07-26, Q-463): chưa nhận thì 409 {@code DOSE_NOT_RECEIVED},
+     * người khác nhận thì 409 {@code DOSE_RECEIVED_BY_OTHER}.
+     */
+    public static void requireReceivedBy(MedicationDose dose, Long recorderId) {
+        if (!dose.isReceived()) {
+            throw notReceived();
+        }
+        if (!dose.isReceivedBy(recorderId)) {
+            throw receivedByOther(dose);
+        }
+    }
+
+    /**
+     * Ghi sau mất kết nối (thuốc kiểm soát đặc biệt, FR-029) và đồng bộ ngoại tuyến không đòi đã nhận trực tuyến, nhưng
+     * liều người khác đã nhận vẫn bị chặn (Q-463).
+     */
+    private static void requireReceiptFor(MedicationDose dose, Long recorderId, boolean afterDisconnect) {
+        if (!afterDisconnect) {
+            requireReceivedBy(dose, recorderId);
+        } else if (dose.isReceived() && !dose.isReceivedBy(recorderId)) {
+            throw receivedByOther(dose);
+        }
+    }
+
+    public static BusinessException notReceived() {
+        return new BusinessException(
+                HttpStatus.CONFLICT, "DOSE_NOT_RECEIVED", "Chưa nhận thuốc của liều này (BR-M07-26)");
+    }
+
+    public static BusinessException receivedByOther(MedicationDose dose) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("receivedBy", dose.getReceivedById().toString());
+        properties.put("receivedAt", dose.getReceivedAt());
+        return new BusinessException(
+                HttpStatus.CONFLICT,
+                "DOSE_RECEIVED_BY_OTHER",
+                "Liều đã có Điều dưỡng khác nhận (BR-M07-26)",
+                properties);
     }
 
     public record ParsedDoseKey(Long prescriptionId, Instant scheduledTime) {}

@@ -113,13 +113,23 @@ class BR_27_TwoOfflineCopiesTest {
                 mock(MedicationRepository.class),
                 events,
                 time,
-                user);
+                user,
+                mock(com.eldercare.backend.administration.auditlog.api.AuditLogApi.class));
         return new Fixture(handler, administration, reviews, events, now);
     }
 
     private static DoseResultOfflineContent content(DoseResultType resultType) {
         return new DoseResultOfflineContent(
-                "10-202610280800", 201L, resultType, Instant.parse("2026-10-28T01:05:00Z"), null, null, null, null);
+                "10-202610280800",
+                201L,
+                resultType,
+                Instant.parse("2026-10-28T01:05:00Z"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                Instant.parse("2026-10-28T01:04:00Z"));
     }
 
     private static void setId(Object entity, long id) {

@@ -19,6 +19,15 @@ public interface AccountApi {
     void recheckFamilyMember(long familyMemberId, Basis basis);
 
     /**
+     * Một số điện thoại chỉ thuộc một tài khoản (Q-462): hồ sơ nhân viên đã có tài khoản mà số mới trùng số trong hồ sơ
+     * của tài khoản khác thì 409 {@code PHONE_IN_USE}; hồ sơ chưa có tài khoản thì không kiểm. 008 gọi trước khi lưu số.
+     */
+    void requireStaffPhoneAvailable(long staffId, String phoneNumber);
+
+    /** Như {@link #requireStaffPhoneAvailable} cho hồ sơ người thân; 012 gọi trước khi lưu số (Q-462). */
+    void requireFamilyPhoneAvailable(long familyMemberId, String phoneNumber);
+
+    /**
      * Khóa tài khoản người cao tuổi khi người đó sang trạng thái cuối (FR-072 (a), BR-M15-23; research A-16): M01 gọi từ
      * listener của sự kiện đổi trạng thái của chính nó, trong transaction của listener (002 không nghe sự kiện của M01
      * để tránh vòng M15 ↔ M01). Không có tài khoản hoặc đã khóa vì kết thúc lưu trú thì không làm gì.

@@ -40,6 +40,15 @@ public class FamilyRelationshipStore {
                 .findFirst();
     }
 
+    /** Id người thân có số (chỉ giữ chữ số) bằng một trong {@code digitForms} (002 FR-052a). */
+    public List<Long> memberIdsWithPhoneDigits(List<String> digitForms) {
+        return jdbc.queryForList(
+                "SELECT id FROM family_member WHERE REGEXP_REPLACE(phone_number, '[^0-9]', '') IN ("
+                        + String.join(", ", java.util.Collections.nCopies(digitForms.size(), "?")) + ") ORDER BY id",
+                Long.class,
+                digitForms.toArray());
+    }
+
     /** Tìm theo họ tên, số điện thoại, số giấy tờ (FR-001). */
     public List<FamilyMember> searchFamilyMembers(String q, int limit) {
         String like = "%" + q + "%";

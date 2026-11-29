@@ -154,6 +154,7 @@ public class StaffService {
         if (input.departmentId() != null && !Objects.equals(input.departmentId(), before.departmentId()))
             throw new BusinessException(
                     HttpStatus.CONFLICT, "DEPARTMENT_CHANGE_REQUIRES_COMMAND", "Dùng lệnh Đổi bộ phận để thay bộ phận");
+        employmentEffects.requirePhoneAvailable(id, input.phoneNumber());
         staff.update(id, input);
         var result = staff.find(id).orElseThrow();
         audit("STAFF_UPDATED", before, result);
