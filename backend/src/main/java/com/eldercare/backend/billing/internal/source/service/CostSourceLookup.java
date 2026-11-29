@@ -57,7 +57,10 @@ public class CostSourceLookup {
         return index.find(resident, type, from, to).stream().map(this::indexed).toList();
     }
 
-    /** Q-459: gộp nguồn ngày thành nguồn tháng cho nội trú dài hạn giá tháng; tra trọn tháng rồi mới chọn. */
+    /**
+     * Q-459: gộp nguồn ngày thành nguồn tháng cho nội trú dài hạn giá tháng; tra trọn tháng rồi mới chọn. Q-464: mỗi dòng
+     * phí dịch vụ tháng của hợp đồng là một nhóm riêng, gộp tháng khi dòng có nguồn ở mọi ngày tính phí của tháng.
+     */
     private List<CostSourceCandidate> residencyFees(long resident, LocalDate from, LocalDate to) {
         var result = new ArrayList<CostSourceCandidate>();
         var inRange = residencyDays(resident, from, to);
@@ -65,22 +68,51 @@ public class CostSourceLookup {
                 inRange.stream().map(c -> YearMonth.from(c.date())).distinct().toList()) {
             var whole = residencyDays(resident, month.atDay(1), month.atEndOfMonth());
             String monthId = resident + ":" + month;
-            Long monthItem = index.effectiveItems(resident, "RESIDENCY_DAY", List.of(monthId))
-                    .get(new BillingSourceKey(monthId, ResidencyMonthFee.UNIT));
-            result.addAll(ResidencyMonthFee.select(
-                    month,
-                    whole,
-                    inRange.stream()
-                            .filter(c -> YearMonth.from(c.date()).equals(month))
-                            .toList(),
-                    monthItem));
+            var monthItems = index.effectiveItems(resident, "RESIDENCY_DAY", List.of(monthId));
+            long residencyDayCount = whole.stream()
+                    .filter(c -> c.billingUnit().equals(ResidencyBillingSources.DAY_UNIT))
+                    .count();
+            var monthInRange = inRange.stream()
+                    .filter(c -> YearMonth.from(c.date()).equals(month))
+                    .toList();
+            for (String group : monthInRange.stream()
+                    .map(CostSourceCandidate::billingUnit)
+                    .distinct()
+                    .toList()) {
+                var groupWhole = whole.stream()
+                        .filter(c -> c.billingUnit().equals(group))
+                        .toList();
+                var groupInRange = monthInRange.stream()
+                        .filter(c -> c.billingUnit().equals(group))
+                        .toList();
+                boolean residency = group.equals(ResidencyBillingSources.DAY_UNIT);
+                String monthUnit = residency
+                        ? ResidencyMonthFee.UNIT
+                        : ResidencyMonthFee.UNIT + group.substring(group.indexOf(':'));
+                result.addAll(ResidencyMonthFee.select(
+                        month,
+                        groupWhole,
+                        groupInRange,
+                        monthItems.get(new BillingSourceKey(monthId, monthUnit)),
+                        monthUnit,
+                        residency ? "Phí lưu trú" : groupWhole.getFirst().description(),
+                        residency || groupWhole.size() == residencyDayCount));
+            }
         }
         return result;
     }
 
+    /** Ngày lưu trú: nguồn phí lưu trú (đơn vị {@code DAY}), kèm nguồn của mỗi dòng phí dịch vụ tháng (Q-464). */
     private List<CostSourceCandidate> residencyDays(long resident, LocalDate from, LocalDate to) {
-        return residential.between(resident, from, to).stream()
-                .map(s -> {
+        var sources = residential.between(resident, from, to);
+        Map<BillingSourceKey, Long> existing = sources.isEmpty()
+                ? Map.of()
+                : index.effectiveItems(
+                        resident,
+                        "RESIDENCY_DAY",
+                        sources.stream().map(s -> s.key().sourceId()).toList());
+        return sources.stream()
+                .<CostSourceCandidate>mapMulti((s, out) -> {
                     var original = s.day();
                     var d = original.outsideBillingPeriod() && window.overdueBillable(resident, original.date())
                             ? new com.eldercare.backend.admission.api.dto.ResidencyDayView(
@@ -123,11 +155,13 @@ public class CostSourceLookup {
                     String reason = d.bedReleased()
                             ? "Ngày từ khi giải phóng giường không tính phí"
                             : "Ngày ngoài thời gian tính phí";
+                    String sharedCode = code;
+                    String sharedReason = code == null ? null : reason;
                     if (code == null && service.isEmpty()) {
                         code = "CONDITION_NOT_MET";
                         reason = "Nguồn chưa cung cấp đủ dịch vụ tính phí lưu trú";
                     }
-                    return new CostSourceCandidate(
+                    var host = new CostSourceCandidate(
                             resident,
                             "RESIDENCY_DAY",
                             s.key().sourceId(),
@@ -145,6 +179,17 @@ public class CostSourceLookup {
                             code,
                             reason,
                             facts);
+                    out.accept(host);
+                    contract.ifPresent(c -> ContractServiceFees.lines(c, prices::service)
+                            .forEach(line -> out.accept(ContractServiceFees.derive(
+                                    host,
+                                    ResidencyBillingSources.DAY_UNIT,
+                                    line,
+                                    existing.get(new BillingSourceKey(
+                                            s.key().sourceId(),
+                                            ContractServiceFees.unit(ResidencyBillingSources.DAY_UNIT, line.id()))),
+                                    sharedCode,
+                                    sharedReason))));
                 })
                 .toList();
     }

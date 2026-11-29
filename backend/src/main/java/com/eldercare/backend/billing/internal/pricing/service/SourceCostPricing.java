@@ -1,7 +1,9 @@
 package com.eldercare.backend.billing.internal.pricing.service;
 
 import com.eldercare.backend.billing.internal.pricing.domain.*;
+import com.eldercare.backend.billing.internal.source.domain.ContractServiceFees;
 import com.eldercare.backend.billing.internal.source.domain.CostSourceCandidate;
+import com.eldercare.backend.billing.internal.source.domain.ResidencyMonthFee;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -27,6 +29,16 @@ public class SourceCostPricing {
         var quote = adHoc
                 ? pricing.catalog(source.serviceId(), source.date(), source.quantity())
                 : pricing.event(source.residentId(), source.serviceId(), source.date(), source.quantity());
+        // Q-464: phí chăm sóc theo mức, phụ phí chăm sóc là phí tháng của hợp đồng, luôn thu; dấu "thuộc gói" của dòng
+        // chăm sóc (dòng gói tự gắn) không làm khoản bằng 0
+        if (ContractServiceFees.isServiceUnit(source.billingUnit()) && quote.inPackage())
+            quote = new CostPricingService.PriceQuote(
+                    quote.unitPrice(),
+                    quote.unitPrice() == null
+                            ? null
+                            : DongRounding.round(quote.unitPrice().multiply(source.quantity())),
+                    false,
+                    quote.basis());
         var flags = new LinkedHashSet<>(source.flags());
         if (quote.missingUnitPrice()) flags.add("MISSING_UNIT_PRICE");
         if (quote.inPackage()) flags.add("INCLUDED_IN_PACKAGE");
@@ -36,7 +48,8 @@ public class SourceCostPricing {
             if (!"MONTH".equals(period) && !"DAY".equals(period))
                 throw new IllegalStateException("Chưa có kỳ tính phí lưu trú hợp lệ từ hợp đồng");
             // Q-459: khoản cả tháng (đơn vị MONTH) thu đúng giá tháng; khoản ngày của giá tháng chia theo số ngày
-            amount = period.equals("MONTH") && !"MONTH".equals(source.billingUnit())
+            amount = period.equals("MONTH")
+                            && !ResidencyMonthFee.UNIT.equals(ContractServiceFees.baseUnit(source.billingUnit()))
                     ? ResidencyDayFee.monthly(quote.unitPrice(), source.date())
                     : ResidencyDayFee.direct(quote.unitPrice());
         }
