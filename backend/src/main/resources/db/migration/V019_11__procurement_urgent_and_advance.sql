@@ -1,4 +1,4 @@
--- 019, BF-18 (2026-11-29, Q-464, Q-465): bảng Hàng được phép mua gấp của từng bộ phận (BR-M11-24), mua gấp theo bảng
+-- 019, BF-18 (2026-11-29, Q-469, Q-470): bảng Hàng được phép mua gấp của từng bộ phận (BR-M11-24), mua gấp theo bảng
 -- (căn cứ duyệt URGENT_LIST), hai đường chi tiền: tạm ứng (Kế toán ghi đã đưa tiền) và tự ứng (Chờ thanh toán cho người
 -- mua, BR-M11-25). Cú pháp MySQL 8.0 và 8.4. Giá trị mới của status thêm ở cuối ENUM để không đổi thứ tự các giá trị cũ.
 ALTER TABLE procurement_request

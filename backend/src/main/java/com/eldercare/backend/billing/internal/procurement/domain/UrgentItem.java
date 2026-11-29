@@ -1,7 +1,7 @@
 package com.eldercare.backend.billing.internal.procurement.domain;
 
 /**
- * Mục của bảng Hàng được phép mua gấp của một bộ phận (019 FR-008e, BR-M11-24, Q-464): tên, loại (không có tài sản),
+ * Mục của bảng Hàng được phép mua gấp của một bộ phận (019 FR-008e, BR-M11-24, Q-469): tên, loại (không có tài sản),
  * hạn mức mỗi lần mua (đồng), trạng thái Hiệu lực hoặc Ngừng hiệu lực. Bảng do Quản lý viện lập.
  */
 public record UrgentItem(

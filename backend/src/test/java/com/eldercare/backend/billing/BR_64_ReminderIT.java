@@ -67,7 +67,7 @@ class BR_64_ReminderIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q463_excessAwaitingApprovalRemindsManagerNotAccountant() throws Exception {
+    void Q468_excessAwaitingApprovalRemindsManagerNotAccountant() throws Exception {
         long id = approved(1_800_000);
         as(kitchenLead);
         command(
@@ -85,7 +85,7 @@ class BR_64_ReminderIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q463_refundRequestedPastSevenDaysRemindsAccountantOnce() throws Exception {
+    void Q468_refundRequestedPastSevenDaysRemindsAccountantOnce() throws Exception {
         long due = purchased(1_800_000, 1_950_000);
         long early = purchased(1_800_000, 1_950_000);
         for (long id : new long[] {due, early}) {

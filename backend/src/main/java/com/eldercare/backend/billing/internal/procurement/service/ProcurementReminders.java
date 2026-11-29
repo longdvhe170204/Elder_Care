@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 019 T007 (BR-M11-20, FR-021; research W-05, W-09): Đã duyệt từ ngày D, tới ngày D + CFG-M11-08 chưa ghi đã mua thì nhắc
  * Phụ trách bộ phận; Chờ đối chiếu từ ngày D, tới D + CFG-M11-09 thì nhắc Kế toán (Quản lý viện nếu còn phần vượt chờ chấp
- * nhận, Q-463); Lệch chờ hoàn tiền từ ngày D, tới D + CFG-M11-09 thì nhắc Kế toán (Q-463). Mỗi lần vào trạng thái nhắc một lần
+ * nhận, Q-468); Lệch chờ hoàn tiền từ ngày D, tới D + CFG-M11-09 thì nhắc Kế toán (Q-468). Mỗi lần vào trạng thái nhắc một lần
  * (dấu ở reminder_marker theo mốc vào trạng thái); chạy bù bắt kịp vì xét mọi yêu cầu đã quá mốc. Không tạo yêu cầu
  * (Q-306).
  */
@@ -84,7 +84,7 @@ public class ProcurementReminders {
                             "PROCUREMENT_RECONCILIATION_OVERDUE",
                             "Yêu cầu mua sắm #" + row.id() + " chờ đối chiếu quá hạn",
                             ProcurementNotices.accountant());
-        // Q-463: yêu cầu hoàn tiền khi ghi lệch chờ Kế toán xác nhận đã hoàn quá CFG-M11-09
+        // Q-468: yêu cầu hoàn tiền khi ghi lệch chờ Kế toán xác nhận đã hoàn quá CFG-M11-09
         for (var row : store.waitingSince(
                 ProcurementStatus.DISCREPANCY,
                 "refund_requested_at",
@@ -97,7 +97,7 @@ public class ProcurementReminders {
                     "PROCUREMENT_REFUND_OVERDUE",
                     "Yêu cầu mua sắm #" + row.id() + " chờ xác nhận hoàn tiền quá hạn",
                     ProcurementNotices.accountant());
-        // Q-465: yêu cầu tự ứng chờ Kế toán thanh toán cho người mua quá CFG-M11-09
+        // Q-470: yêu cầu tự ứng chờ Kế toán thanh toán cho người mua quá CFG-M11-09
         for (var row : store.waitingSince(
                 ProcurementStatus.AWAITING_REIMBURSEMENT,
                 "awaiting_reimbursement_at",

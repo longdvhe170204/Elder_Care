@@ -3,7 +3,7 @@ package com.eldercare.backend.billing.web.request;
 import com.eldercare.backend.billing.internal.procurement.service.UrgentItemService;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** 019 FR-008e: thân {@code UrgentPurchaseItemWrite} của api-019 (Q-464). */
+/** 019 FR-008e: thân {@code UrgentPurchaseItemWrite} của api-019 (Q-469). */
 @Schema(name = "UrgentPurchaseItemWrite")
 public record UrgentItemWrite(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long departmentId,

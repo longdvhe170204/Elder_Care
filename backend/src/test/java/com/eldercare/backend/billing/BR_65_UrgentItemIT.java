@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 
 /**
- * 019 FR-008e (BR-M11-24, Q-464): bảng Hàng được phép mua gấp của từng bộ phận. Chỉ Quản lý viện thêm, sửa, ngừng, bật
+ * 019 FR-008e (BR-M11-24, Q-469): bảng Hàng được phép mua gấp của từng bộ phận. Chỉ Quản lý viện thêm, sửa, ngừng, bật
  * lại; tên không trùng trong bộ phận; loại không có tài sản; hạn mức lớn hơn 0; Phụ trách bộ phận chỉ xem bảng bộ phận
  * mình, Kế toán và Quản lý viện xem tất cả.
  */

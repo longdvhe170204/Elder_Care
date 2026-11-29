@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * 019 BR-M11-20 (Q-465): yêu cầu tự ứng Chờ thanh toán cho người mua quá CFG-M11-09 (mặc định 7 ngày) thì nhắc Kế toán một
+ * 019 BR-M11-20 (Q-470): yêu cầu tự ứng Chờ thanh toán cho người mua quá CFG-M11-09 (mặc định 7 ngày) thì nhắc Kế toán một
  * lần; chạy lại không nhắc trùng.
  */
 class BR_65_ReminderIT extends UrgentTestBase {
@@ -43,7 +43,7 @@ class BR_65_ReminderIT extends UrgentTestBase {
     }
 
     @Test
-    void Q465_awaitingPaymentPastSevenDaysRemindsAccountantOnce() throws Exception {
+    void Q470_awaitingPaymentPastSevenDaysRemindsAccountantOnce() throws Exception {
         long due = awaitingPayment();
         long early = awaitingPayment();
         jdbc.update(

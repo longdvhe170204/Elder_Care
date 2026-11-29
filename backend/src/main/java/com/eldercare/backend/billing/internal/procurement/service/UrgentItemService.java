@@ -32,7 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 019 FR-008e (BR-M11-24, Q-464): bảng Hàng được phép mua gấp của từng bộ phận. Quản lý viện (khóa PURCHASE_REQUEST,
+ * 019 FR-008e (BR-M11-24, Q-469): bảng Hàng được phép mua gấp của từng bộ phận. Quản lý viện (khóa PURCHASE_REQUEST,
  * APPROVE) thêm, sửa, ngừng hiệu lực, bật lại; Phụ trách bộ phận xem bảng bộ phận mình, Kế toán và Quản lý viện xem tất
  * cả. Hệ thống không tự thêm hay chọn mục (Q-306, Q-307). Mục đã có yêu cầu tham chiếu chỉ ngừng hiệu lực, không xóa
  * (không có lệnh xóa).

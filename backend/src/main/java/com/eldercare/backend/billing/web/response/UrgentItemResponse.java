@@ -4,7 +4,7 @@ import com.eldercare.backend.billing.internal.procurement.domain.UrgentItem;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
-/** 019 FR-008e: phản hồi {@code UrgentPurchaseItem} của api-019 (Q-464). */
+/** 019 FR-008e: phản hồi {@code UrgentPurchaseItem} của api-019 (Q-469). */
 @Schema(name = "UrgentPurchaseItem")
 public record UrgentItemResponse(
         Long id,

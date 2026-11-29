@@ -18,7 +18,7 @@ public record ProcurementRequestCommandWrite(
         @Schema(allowableValues = {"ACCEPT_DISCREPANCY", "REQUEST_REFUND"})
         String resolution,
 
-        @Schema(description = "record-purchased: tự ứng tiền túi (Q-465)")
+        @Schema(description = "record-purchased: tự ứng tiền túi (Q-470)")
         Boolean selfAdvanced,
 
         Long advanceAmount,

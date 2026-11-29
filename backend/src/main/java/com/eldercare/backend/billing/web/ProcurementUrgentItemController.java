@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 019 FR-008e (api-019 tag procurement-requests; BR-M11-24, Q-464): bảng Hàng được phép mua gấp của từng bộ phận. */
+/** 019 FR-008e (api-019 tag procurement-requests; BR-M11-24, Q-469): bảng Hàng được phép mua gấp của từng bộ phận. */
 @RestController
 @RequestMapping("/api/v1/procurement-urgent-items")
 public class ProcurementUrgentItemController {

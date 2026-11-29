@@ -32,7 +32,7 @@ class BR_64_ReconciliationIT extends ProcurementTestBase {
         command(id, "resolve-discrepancy", "{\"reason\":\"Chấp nhận\"}").andExpect(status().isUnprocessableEntity());
         command(id, "resolve-discrepancy", "{\"reason\":\"Yêu cầu hoàn 50.000\",\"resolution\":\"REQUEST_REFUND\"}")
                 .andExpect(status().isOk());
-        // Q-463: yêu cầu hoàn tiền thì yêu cầu ở lại Lệch cho tới khi Kế toán xác nhận đã hoàn
+        // Q-468: yêu cầu hoàn tiền thì yêu cầu ở lại Lệch cho tới khi Kế toán xác nhận đã hoàn
         assertThat(stateOf(id)).isEqualTo("DISCREPANCY");
         assertThat(jdbc.queryForObject(
                         "SELECT discrepancy_resolution FROM procurement_request WHERE id=?", String.class, id))
@@ -52,7 +52,7 @@ class BR_64_ReconciliationIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q463_acceptingTheDiscrepancyClosesTheRequestAtOnce() throws Exception {
+    void Q468_acceptingTheDiscrepancyClosesTheRequestAtOnce() throws Exception {
         long id = purchased(1_800_000, 1_950_000);
         as(accountant);
         command(id, "record-discrepancy", "{\"reason\":\"Chứng từ 1.900.000\",\"discrepancyAmount\":50000}")

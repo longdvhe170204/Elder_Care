@@ -4431,9 +4431,9 @@ Gói `billing.balance.internal.<chức năng>.{domain, service}` (mục 23.5; ch
 | Tên logic | Mã |
 | --- | --- |
 | loại yêu cầu mua sắm `NGUYEN_LIEU`, `TAI_SAN`, `DICH_VU`, `THUOC`, `KHAC`; mức ưu tiên `THUONG`, `GAP` | `INGREDIENT`, `ASSET`, `SERVICE`, `MEDICATION`, `OTHER`; `NORMAL`, `URGENT` |
-| trạng thái yêu cầu mua sắm Chờ thanh toán cho người mua (2026-11-29, Q-465) | `AWAITING_REIMBURSEMENT` |
-| bảng Hàng được phép mua gấp (2026-11-29, Q-464); căn cứ duyệt `MANAGER`, `URGENT_LIST`; mục của bảng | `procurement_urgent_item`; `approvalBasis` `MANAGER`, `URGENT_LIST`; `urgentItemId` |
-| tự ứng tiền túi; ghi đã đưa tiền; hình thức tiền mặt, chuyển khoản (2026-11-29, Q-465) | `selfAdvanced`; lệnh `record-advance`; `CASH`, `BANK_TRANSFER` |
+| trạng thái yêu cầu mua sắm Chờ thanh toán cho người mua (2026-11-29, Q-470) | `AWAITING_REIMBURSEMENT` |
+| bảng Hàng được phép mua gấp (2026-11-29, Q-469); căn cứ duyệt `MANAGER`, `URGENT_LIST`; mục của bảng | `procurement_urgent_item`; `approvalBasis` `MANAGER`, `URGENT_LIST`; `urgentItemId` |
+| tự ứng tiền túi; ghi đã đưa tiền; hình thức tiền mặt, chuyển khoản (2026-11-29, Q-470) | `selfAdvanced`; lệnh `record-advance`; `CASH`, `BANK_TRANSFER` |
 | lệnh ghi đã mua gấp theo bảng; xác nhận đã thanh toán cho người mua | `record-urgent-purchase`; `confirm-reimbursement` |
 | trạng thái yêu cầu `NHAP`, `CHO_DUYET`, `DA_DUYET`, `CHO_DOI_CHIEU`, `LECH`, `DA_DOI_CHIEU`, `TU_CHOI`, `DA_HUY` | `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `PENDING_RECONCILIATION`, `DISCREPANCY`, `RECONCILED`, `REJECTED`, `CANCELLED` |
 | cách xử lý lệch `CHAP_NHAN_LECH`, `YEU_CAU_HOAN_TIEN`; loại nguồn gắn `TAI_SAN`, `BAO_TRI` | `ACCEPT_DISCREPANCY`, `REQUEST_REFUND`; `ASSET`, `MAINTENANCE` |
@@ -4452,7 +4452,7 @@ Gói `billing.balance.internal.<chức năng>.{domain, service}` (mục 23.5; ch
 | `TRANG_THAI_DA_DOI`, `TU_DUYET` (cùng nghĩa `KHONG_DUOC_TU_DUYET`) | `STATE_CHANGED`, `SELF_APPROVAL_NOT_ALLOWED` (dùng lại mã đã có) |
 | `BO_PHAN_CHUA_CO_PHU_TRACH`, `KHONG_PHAI_PHU_TRACH_BO_PHAN` | `DEPARTMENT_LEAD_MISSING`, `NOT_DEPARTMENT_LEAD` |
 | `THIEU_YEU_CAU_MUA_SAM`, `YEU_CAU_KHONG_HOP_LE`, `NGUON_DA_GAN`, `DA_CO_NGUON_GAN` | `PROCUREMENT_REQUEST_REQUIRED`, `PROCUREMENT_REQUEST_NOT_USABLE`, `SOURCE_ALREADY_LINKED`, `HAS_LINKED_SOURCES` |
-| `VUOT_SO_DUOC_DUYET`, `THIEU_CHUNG_TU`, `NGUOI_GHI_MUA_KHONG_DOI_CHIEU`, `CHUNG_TU_KHONG_KHOP` | `APPROVED_AMOUNT_EXCEEDED` (không còn trả từ 2026-11-29, Q-463; thiếu lý do khi vượt trả `REASON_REQUIRED`), `EXCESS_NOT_APPROVED` (phần vượt chưa được Quản lý viện chấp nhận), `RECEIPT_REQUIRED`, `PURCHASE_RECORDER_CANNOT_RECONCILE`, `RECEIPT_MISMATCH` |
+| `VUOT_SO_DUOC_DUYET`, `THIEU_CHUNG_TU`, `NGUOI_GHI_MUA_KHONG_DOI_CHIEU`, `CHUNG_TU_KHONG_KHOP` | `APPROVED_AMOUNT_EXCEEDED` (không còn trả từ 2026-11-29, Q-468; thiếu lý do khi vượt trả `REASON_REQUIRED`), `EXCESS_NOT_APPROVED` (phần vượt chưa được Quản lý viện chấp nhận), `RECEIPT_REQUIRED`, `PURCHASE_RECORDER_CANNOT_RECONCILE`, `RECEIPT_MISMATCH` |
 | `THIEU_NGUYEN_GIA`, `LOAI_GIUONG`, `GIUONG_CO_NGUOI`, `GIUONG_DA_PHAN_BO`, `THIEU_MUC_ANH_HUONG` | `ACQUISITION_COST_REQUIRED`, `BED_ASSET_TYPE_NOT_ALLOWED`, `BED_OCCUPIED`, `BED_HAS_ALLOCATION_HISTORY`, `IMPACT_LEVEL_REQUIRED` |
 | `CHONG_LICH_XE`, `XE_KHONG_SAN_SANG`, `XE_QUA_HAN_DANG_KIEM_BAO_HIEM` | `VEHICLE_SCHEDULE_OVERLAP`, `VEHICLE_NOT_AVAILABLE`, `VEHICLE_INSPECTION_OR_INSURANCE_OVERDUE` (khác `VEHICLE_ALREADY_SCHEDULED` của 014, là lỗi lệnh dời chuyến) |
 

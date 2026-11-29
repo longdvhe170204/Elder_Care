@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 019 BF-18 (BR-M11-24, BR-M11-25; Q-464, Q-465): nền chung cho bảng Hàng được phép mua gấp, mua gấp theo bảng, đưa tiền
+ * 019 BF-18 (BR-M11-24, BR-M11-25; Q-469, Q-470): nền chung cho bảng Hàng được phép mua gấp, mua gấp theo bảng, đưa tiền
  * và tự ứng. Bảng do Quản lý viện lập; Phụ trách bộ phận Bếp ghi đã mua.
  */
 abstract class UrgentTestBase extends ProcurementTestBase {

@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
-/** 019 FR-008e (Q-464): đọc, ghi {@code procurement_urgent_item}; tên không trùng trong một bộ phận do ràng buộc UNIQUE. */
+/** 019 FR-008e (Q-469): đọc, ghi {@code procurement_urgent_item}; tên không trùng trong một bộ phận do ràng buộc UNIQUE. */
 @Repository
 public class UrgentItemStore {
     private static final String COLUMNS = "id, department_id, name, type, max_amount, note, status, version";

@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Thân lệnh gửi chốt, chốt nhiều bảng chi phí (BF-09, Q-464). */
+/** Thân lệnh gửi chốt, chốt nhiều bảng chi phí (BF-09, Q-469). */
 public final class CostStatementBatchRequests {
     private CostStatementBatchRequests() {}
 

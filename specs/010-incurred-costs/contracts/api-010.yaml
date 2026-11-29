@@ -153,7 +153,7 @@ paths:
   /costs/statements/batch-submit-for-finalization:
     post:
       tags: [statements]
-      summary: Gửi chốt nhiều bảng một lệnh (Hành chính); bảng không đủ điều kiện bị bỏ qua kèm lý do, không chặn bảng khác (Q-464)
+      summary: Gửi chốt nhiều bảng một lệnh (Hành chính); bảng không đủ điều kiện bị bỏ qua kèm lý do, không chặn bảng khác (Q-469)
       x-fr: [FR-030]
       x-br: [BR-M11-06]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -162,7 +162,7 @@ paths:
   /costs/statements/batch-finalize:
     post:
       tags: [statements]
-      summary: Chốt nhiều bảng một lệnh (Quản lý viện); tổng bảng khác lúc xem thì bỏ qua STATEMENT_CHANGED (Q-464)
+      summary: Chốt nhiều bảng một lệnh (Quản lý viện); tổng bảng khác lúc xem thì bỏ qua STATEMENT_CHANGED (Q-469)
       x-fr: [FR-030]
       x-br: [BR-M11-06]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]

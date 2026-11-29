@@ -273,7 +273,7 @@ public class ProcurementRequestService {
         var row = locked(id);
         requireStatus(row, APPROVED);
         requireDepartmentLead(row.departmentId());
-        // BR-M11-25 (Q-465): tự ứng tiền túi chỉ khi chưa ghi đã đưa tiền; yêu cầu mua gấp theo bảng luôn tự ứng
+        // BR-M11-25 (Q-470): tự ứng tiền túi chỉ khi chưa ghi đã đưa tiền; yêu cầu mua gấp theo bảng luôn tự ứng
         boolean selfAdvanced = Boolean.TRUE.equals(input.selfAdvanced());
         if (selfAdvanced && row.advance() != null)
             throw conflict(
@@ -288,7 +288,7 @@ public class ProcurementRequestService {
         var receipts = input.receiptFileIds() == null ? List.<Long>of() : List.copyOf(input.receiptFileIds());
         if (receipts.isEmpty() || receipts.stream().anyMatch(Objects::isNull))
             throw conflict("RECEIPT_REQUIRED", "Ghi đã mua cần chứng từ (ảnh hóa đơn hoặc phiếu bán hàng)");
-        // BR-M11-18 (Q-463): vượt quá CFG-M11-07 vẫn ghi được, bắt buộc lý do; Quản lý viện chấp nhận phần vượt trước
+        // BR-M11-18 (Q-468): vượt quá CFG-M11-07 vẫn ghi được, bắt buộc lý do; Quản lý viện chấp nhận phần vượt trước
         // khi
         // Kế toán đối chiếu (giống mua hộ, BR-M11-07).
         var percent = parameters.read(ParameterCode.CFG_M11_07).asPercent();
@@ -401,7 +401,7 @@ public class ProcurementRequestService {
 
     /**
      * Quản lý viện chấp nhận lệch (đóng yêu cầu) hoặc yêu cầu bộ phận hoàn tiền (yêu cầu ở lại Lệch cho tới khi Kế toán xác
-     * nhận đã hoàn, Q-463).
+     * nhận đã hoàn, Q-468).
      */
     @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.APPROVE)
     @BusinessCommand(requiresReason = false)
@@ -430,7 +430,7 @@ public class ProcurementRequestService {
         move(row, next, "resolve-discrepancy", reason.value(), columns, recipients);
     }
 
-    /** Quản lý viện chấp nhận phần vượt số được duyệt (BR-M11-18, Q-463); Kế toán đối chiếu được sau lệnh này. */
+    /** Quản lý viện chấp nhận phần vượt số được duyệt (BR-M11-18, Q-468); Kế toán đối chiếu được sau lệnh này. */
     @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.APPROVE)
     @BusinessCommand(requiresReason = false)
     @Transactional
@@ -452,7 +452,7 @@ public class ProcurementRequestService {
                 List.of(ProcurementNotices.accountant(), ProcurementNotices.creator(row.createdByStaffId())));
     }
 
-    /** Kế toán xác nhận bộ phận đã hoàn tiền theo yêu cầu của Quản lý viện; yêu cầu mới đóng (BR-M11-19, Q-463). */
+    /** Kế toán xác nhận bộ phận đã hoàn tiền theo yêu cầu của Quản lý viện; yêu cầu mới đóng (BR-M11-19, Q-468). */
     @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
@@ -475,7 +475,7 @@ public class ProcurementRequestService {
                 List.of(ProcurementNotices.creator(row.createdByStaffId())));
     }
 
-    // ---- Chi tiền và mua gấp (BR-M11-24, BR-M11-25; Q-464, Q-465)
+    // ---- Chi tiền và mua gấp (BR-M11-24, BR-M11-25; Q-469, Q-470)
     // ----------------------------------------------------
 
     /**
@@ -522,7 +522,7 @@ public class ProcurementRequestService {
     }
 
     /**
-     * BR-M11-24 (Q-464): Phụ trách bộ phận ghi đã mua trước khi Quản lý viện duyệt, chỉ khi mọi dòng chọn từ bảng Hàng được
+     * BR-M11-24 (Q-469): Phụ trách bộ phận ghi đã mua trước khi Quản lý viện duyệt, chỉ khi mọi dòng chọn từ bảng Hàng được
      * phép mua gấp của đúng bộ phận (còn Hiệu lực, cùng loại, trong hạn mức), không phải tài sản, có lý do, chứng từ, số
      * thực tế không quá tổng dự kiến cộng CFG-M11-07, ngày mua không trước ngày lập, không sau hôm nay. Thỏa thì yêu cầu mặc
      * nhiên được duyệt theo bảng, là tự ứng, sang thẳng Chờ đối chiếu; Quản lý viện và Kế toán được báo.

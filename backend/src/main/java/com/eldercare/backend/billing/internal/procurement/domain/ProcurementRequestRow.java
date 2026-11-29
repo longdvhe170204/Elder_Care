@@ -74,10 +74,10 @@ public record ProcurementRequestRow(
     /** Nguồn gắn (mua_sam_gan_nguon; DBR-36): tài sản mua mới hoặc lần bảo trì thuê ngoài. */
     public record LinkedSource(ProcurementSourceType sourceType, long sourceId, long amount, Instant linkedAt) {}
 
-    /** Kế toán ghi đã đưa tiền cho bộ phận (BR-M11-25, Q-465): người nhận là Phụ trách bộ phận lúc ghi. */
+    /** Kế toán ghi đã đưa tiền cho bộ phận (BR-M11-25, Q-470): người nhận là Phụ trách bộ phận lúc ghi. */
     public record Advance(long amount, LocalDate on, String method, Long recordedByStaffId, Long recipientStaffId) {}
 
-    /** Kế toán ghi đã thanh toán cho người mua tự ứng (BR-M11-25, Q-465). */
+    /** Kế toán ghi đã thanh toán cho người mua tự ứng (BR-M11-25, Q-470). */
     public record Reimbursement(long amount, LocalDate on, String method, String reason, Long byStaffId) {}
 
     /** BR-M11-24: mua gấp theo bảng Hàng được phép mua gấp, mặc nhiên được duyệt. */

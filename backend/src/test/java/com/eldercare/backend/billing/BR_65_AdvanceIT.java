@@ -12,7 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * 019 FR-008f (BR-M11-25, Q-465): hai đường chi tiền. Tạm ứng: Kế toán ghi đã đưa tiền cho yêu cầu Đã duyệt. Tự ứng: Phụ
+ * 019 FR-008f (BR-M11-25, Q-470): hai đường chi tiền. Tạm ứng: Kế toán ghi đã đưa tiền cho yêu cầu Đã duyệt. Tự ứng: Phụ
  * trách bộ phận đánh dấu khi ghi đã mua; khớp hoặc chấp nhận lệch thì sang Chờ thanh toán cho người mua, Kế toán xác nhận
  * đã thanh toán rồi mới Đã đối chiếu; tự ứng không có nhánh hoàn tiền.
  */

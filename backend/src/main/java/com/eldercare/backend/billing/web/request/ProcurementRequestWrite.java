@@ -51,7 +51,7 @@ public record ProcurementRequestWrite(
 
             @Schema(
                     description =
-                            "Mục của bảng Hàng được phép mua gấp (Q-464); người dùng chọn, hệ thống không tự điền")
+                            "Mục của bảng Hàng được phép mua gấp (Q-469); người dùng chọn, hệ thống không tự điền")
             Long urgentItemId) {
 
         public static Line of(Long id, ProcurementRequestRow.Line line) {

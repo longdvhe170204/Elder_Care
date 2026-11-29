@@ -10,7 +10,7 @@ import com.eldercare.backend.common.notification.RecipientGroup;
 import org.junit.jupiter.api.Test;
 
 /**
- * 019 FR-008e (BR-M11-24, Q-464): mua gấp trước khi duyệt chỉ khi mọi dòng thuộc bảng Hàng được phép mua gấp của đúng bộ
+ * 019 FR-008e (BR-M11-24, Q-469): mua gấp trước khi duyệt chỉ khi mọi dòng thuộc bảng Hàng được phép mua gấp của đúng bộ
  * phận, còn Hiệu lực, trong hạn mức; có lý do, chứng từ; ngày mua không trước ngày lập, không sau hôm nay; số thực tế
  * không quá tổng dự kiến cộng CFG-M11-07. Thỏa thì mặc nhiên được duyệt theo bảng, là tự ứng, sang Chờ đối chiếu.
  */

@@ -8,7 +8,7 @@ import com.eldercare.backend.common.notification.RecipientGroup;
 import org.junit.jupiter.api.Test;
 
 /**
- * 019 T005 (US7 kịch bản 3; FR-008a, BR-M11-18, CFG-M11-07, Q-463; quickstart Q4): ghi đã mua cần chứng từ; vượt số được
+ * 019 T005 (US7 kịch bản 3; FR-008a, BR-M11-18, CFG-M11-07, Q-468; quickstart Q4): ghi đã mua cần chứng từ; vượt số được
  * duyệt quá CFG-M11-07 (mặc định 10%) vẫn ghi được nhưng bắt buộc lý do, Quản lý viện chấp nhận phần vượt rồi Kế toán mới
  * đối chiếu được.
  */
@@ -36,7 +36,7 @@ class BR_64_OverrunIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q463_overrunAboveTenPercentNeedsReasonThenManagerAcceptsBeforeAccountantMatches() throws Exception {
+    void Q468_overrunAboveTenPercentNeedsReasonThenManagerAcceptsBeforeAccountantMatches() throws Exception {
         long id = approved(1_800_000);
         as(kitchenLead);
         command(id, "record-purchased", purchase(2_100_000, kitchenLead)).andExpect(status().isUnprocessableEntity());
@@ -71,7 +71,7 @@ class BR_64_OverrunIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q463_returningForReconciliationClearsTheExcessMark() throws Exception {
+    void Q468_returningForReconciliationClearsTheExcessMark() throws Exception {
         long id = approved(1_800_000);
         as(kitchenLead);
         command(id, "record-purchased", withReason(purchase(2_100_000, kitchenLead), "Giá thịt tăng"))

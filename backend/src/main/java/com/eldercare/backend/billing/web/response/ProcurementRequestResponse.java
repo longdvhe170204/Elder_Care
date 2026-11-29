@@ -53,19 +53,19 @@ public record ProcurementRequestResponse(
 
         @Schema(
                 allowableValues = {"MANAGER", "URGENT_LIST"},
-                description = "URGENT_LIST: mua gấp theo bảng Hàng được phép mua gấp, mặc nhiên được duyệt (Q-464)")
+                description = "URGENT_LIST: mua gấp theo bảng Hàng được phép mua gấp, mặc nhiên được duyệt (Q-469)")
         String approvalBasis,
 
         @Schema(description = "Lý do không chờ duyệt được; chỉ khi approvalBasis = URGENT_LIST")
         String urgentReason,
 
-        @Schema(description = "Người mua tự ứng tiền túi (Q-465)")
+        @Schema(description = "Người mua tự ứng tiền túi (Q-470)")
         Boolean selfAdvanced,
 
-        @Schema(description = "Đã đưa tiền cho bộ phận (Q-465); chỉ có khi đã ghi")
+        @Schema(description = "Đã đưa tiền cho bộ phận (Q-470); chỉ có khi đã ghi")
         AdvanceBody advance,
 
-        @Schema(description = "Đã thanh toán cho người mua (Q-465); chỉ có khi đã ghi")
+        @Schema(description = "Đã thanh toán cho người mua (Q-470); chỉ có khi đã ghi")
         ReimbursementBody reimbursement,
 
         @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "Chỉ để hiện nút")
