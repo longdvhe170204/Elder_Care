@@ -777,7 +777,7 @@ components:
       type: object
       required: [type]
       properties:
-        type: { type: string, enum: [INTERNAL, EXTERNAL] }
+        type: { type: string, enum: [INTERNAL, EXTERNAL, FAMILY], description: "INTERNAL chỉ còn trong dữ liệu cũ, tạo mới bị chặn 409 INTERNAL_PRESCRIBING_DISABLED (Q-461); FAMILY là thuốc dùng khi cần theo hướng dẫn của người đại diện (prescriberName, prescribedAt bắt buộc, facilityName không bắt buộc)" }
         facilityName: { type: string }
         prescriberName: { type: string }
         prescribedAt: { type: string, format: date }

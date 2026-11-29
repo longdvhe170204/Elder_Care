@@ -4,14 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
+import com.eldercare.backend.administration.account.api.dto.Function;
+import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
+import com.eldercare.backend.medication.api.events.FamilyMedicationBatchReceived;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
 import com.eldercare.backend.medication.internal.family.domain.ConfirmBatchUseBody;
 import com.eldercare.backend.medication.internal.family.domain.DelivererType;
 import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatch;
 import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchStatus;
 import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationPrescription;
+import com.eldercare.backend.medication.internal.family.domain.ReceiveBatchBody;
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository;
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationPrescriptionRepository;
 import com.eldercare.backend.medication.internal.family.service.FamilyMedicationService;
@@ -22,6 +31,7 @@ import com.eldercare.backend.medication.internal.prescription.domain.Prescriptio
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
+import com.eldercare.backend.medication.web.FamilyMedicationController;
 import com.eldercare.backend.medication.web.request.*;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -34,6 +44,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 class FamilyMedicationTest {
@@ -211,5 +222,88 @@ class FamilyMedicationTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> familyMedicationService.confirmUse(10L, body, 7L))
                 .isInstanceOf(com.eldercare.backend.common.error.BusinessException.class)
                 .hasMessageContaining("khác hàm lượng");
+    }
+
+    @Test
+    void BR_M07_30_receiveBatch_notifiesDoctorsForReconciliation() {
+        when(batchRepo.save(any(FamilyMedicationBatch.class))).thenAnswer(inv -> {
+            FamilyMedicationBatch b = inv.getArgument(0);
+            setField(b, "id", 55L);
+            return b;
+        });
+        ReceiveBatchBody body = new ReceiveBatchBody();
+        body.setCustomName("Thuốc bổ");
+        body.setCustomConcentration("20mg");
+        body.setInitialQuantity(new BigDecimal("30"));
+        body.setUnit("viên");
+        body.setExpiryDate(LocalDate.now().plusMonths(3));
+        body.setPackagingCondition("Nguyên vẹn");
+        body.setHasPrescription(true);
+        body.setDelivererType("FAMILY_MEMBER");
+        body.setDelivererName("Con trai");
+        body.setLabelOk(true);
+        body.setExpiryOk(true);
+        body.setPackagingOk(true);
+        body.setNameOk(true);
+
+        familyMedicationService.receiveBatch(100L, body, 7L);
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(events).publishEvent(captor.capture());
+        assertThat(captor.getValue()).isInstanceOf(FamilyMedicationBatchReceived.class);
+        FamilyMedicationBatchReceived notice = (FamilyMedicationBatchReceived) captor.getValue();
+        assertThat(notice.batchId()).isEqualTo(55L);
+        assertThat(notice.residentId()).isEqualTo(100L);
+        assertThat(notice.hasPrescription()).isTrue();
+    }
+
+    @Test
+    void M07_11_4_controllerPermissions_doctorDecidesClinicalUse_nurseHandlesIntakeAndDisposal() {
+        FamilyMedicationService service = mock(FamilyMedicationService.class);
+        CurrentUser user = mock(CurrentUser.class);
+        PermissionApi permissionApi = mock(PermissionApi.class);
+        FamilyMedicationController controller = new FamilyMedicationController(service, user, permissionApi);
+        when(user.accountId()).thenReturn(9L);
+        when(permissionApi.permissions(user))
+                .thenReturn(Set.of(
+                        new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.CREATE),
+                        new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.UPDATE),
+                        new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.CONFIRM)));
+
+        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        var confirmReq = new FamilyMedicationRequests.ConfirmUseRequest(List.of(101L), null, true, null);
+        controller.confirmUse(1L, null, confirmReq);
+        controller.holdOnly(1L, null, new ReasonRequest("Chờ xem lại"));
+        controller.stopUse(1L, null, new ReasonRequest("Đổi phác đồ"));
+        verify(service).confirmUse(eq(1L), any(), eq(9L));
+        verify(service).holdOnly(1L, "Chờ xem lại", 9L);
+        verify(service).stopUse(1L, "Đổi phác đồ", 9L);
+
+        var receiveReq = new FamilyMedicationRequests.ReceiveFamilyMedicationRequest(
+                null,
+                "Thuốc bổ",
+                null,
+                "20mg",
+                BigDecimal.TEN,
+                "viên",
+                LocalDate.now().plusMonths(1),
+                "Nguyên vẹn",
+                true,
+                null,
+                new DoseRequests.ExternalPersonRequest(DoseRequests.PersonType.FAMILY_MEMBER, null, "Con", "Con"),
+                null,
+                Instant.now(),
+                null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.receiveBatch(100L, null, receiveReq))
+                .isInstanceOf(PermissionDeniedException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.markDepleted(1L, null))
+                .isInstanceOf(PermissionDeniedException.class);
+
+        when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
+        controller.receiveBatch(100L, null, receiveReq);
+        controller.confirmUse(1L, null, confirmReq);
+        controller.markDepleted(1L, null);
+        verify(service).receiveBatch(eq(100L), any(), eq(9L));
+        verify(service).markDepleted(1L, 9L);
     }
 }

@@ -3,6 +3,7 @@ package com.eldercare.backend.medication.web;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.medication.internal.dose.domain.RecordPrnBody;
+import com.eldercare.backend.medication.internal.dose.service.DoseCommandPermission;
 import com.eldercare.backend.medication.internal.dose.service.PrnMedicationService;
 import com.eldercare.backend.medication.internal.governance.service.ActorNames;
 import com.eldercare.backend.medication.web.request.DoseRequests.ResultBasis;
@@ -35,16 +36,19 @@ public class PrnMedicationController {
     private final com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService effectiveness;
     private final ActorNames names;
     private final CurrentUser currentUser;
+    private final DoseCommandPermission doseCommands;
 
     public PrnMedicationController(
             PrnMedicationService prnService,
             com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService effectiveness,
             ActorNames names,
-            CurrentUser currentUser) {
+            CurrentUser currentUser,
+            DoseCommandPermission doseCommands) {
         this.prnService = prnService;
         this.effectiveness = effectiveness;
         this.names = names;
         this.currentUser = currentUser;
+        this.doseCommands = doseCommands;
     }
 
     @GetMapping("/api/v1/prescriptions/{id}/prn-administrations")
@@ -78,6 +82,7 @@ public class PrnMedicationController {
             @PathVariable("prnId") Long prnId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody PrnEffectivenessRequest body) {
+        doseCommands.require(currentUser);
         effectiveness.record(prescriptionId, prnId, body.effectiveness(), currentUser.accountId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
@@ -96,6 +101,7 @@ public class PrnMedicationController {
             @PathVariable("id") Long prescriptionId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody NewPrnAdministrationRequest body) {
+        doseCommands.require(currentUser);
         RecordPrnBody command = new RecordPrnBody();
         command.setAdministeredAt(body.administeredAt());
         command.setDosage(body.dosage());

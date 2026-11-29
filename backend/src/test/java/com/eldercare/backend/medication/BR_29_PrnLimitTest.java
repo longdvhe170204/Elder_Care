@@ -2,7 +2,11 @@ package com.eldercare.backend.medication;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.eldercare.backend.common.error.BusinessException;
@@ -11,6 +15,7 @@ import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.internal.dose.domain.PrnAdministration;
 import com.eldercare.backend.medication.internal.dose.domain.RecordPrnBody;
 import com.eldercare.backend.medication.internal.dose.persistence.PrnAdministrationRepository;
+import com.eldercare.backend.medication.internal.dose.service.DoseAssigneeResolver;
 import com.eldercare.backend.medication.internal.dose.service.PrnMedicationService;
 import com.eldercare.backend.medication.internal.family.service.FamilyMedicationService;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberType;
@@ -20,6 +25,7 @@ import com.eldercare.backend.medication.internal.prescription.domain.Prescriptio
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
+import com.eldercare.backend.roombedallocation.api.dto.LocationView;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -166,5 +172,62 @@ class BR_29_PrnLimitTest {
                     assertThat(be.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
                     assertThat(be.errorCode()).isEqualTo("EXCEEDS_PRESCRIBED_DOSE");
                 });
+    }
+
+    @Test
+    void BR_M07_04_recordPrn_requiresAssignedNurseOnline_andSkipsWhenOfflineOrReported() {
+        Prescription p = createPrnPrescription(301L, 100L, 240, 4);
+        when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
+        ResidentLocationApi locations = mock(ResidentLocationApi.class);
+        when(locations.at(eq(100L), any()))
+                .thenReturn(Optional.of(new LocationView(null, null, 9L, "Tầng 9", 19L, "Phòng 19", 29L, "G29")));
+        DoseAssigneeResolver resolver = mock(DoseAssigneeResolver.class);
+        Instant now = Instant.parse("2026-10-29T02:00:00Z");
+        PrnMedicationService guarded = new PrnMedicationService(
+                prnRepo,
+                prescriptionRepo,
+                residentMedicationLock,
+                new BusinessTime(Clock.fixed(now, java.time.ZoneOffset.UTC)),
+                mock(FamilyMedicationService.class),
+                mock(ApplicationEventPublisher.class),
+                locations,
+                resolver);
+        when(prnRepo.save(any(PrnAdministration.class))).thenAnswer(inv -> {
+            PrnAdministration saved = inv.getArgument(0);
+            setId(saved, 81L);
+            return saved;
+        });
+        doThrow(new BusinessException(HttpStatus.FORBIDDEN, "NURSE_NOT_ASSIGNED", "Chưa được phân công"))
+                .when(resolver)
+                .requireAuthorizedNurse(100L, 9L, 88L, now);
+
+        RecordPrnBody online = new RecordPrnBody();
+        online.setDosage(new BigDecimal("500.0"));
+        online.setReason("Sốt 38.6");
+        online.setAdministeredAt(now);
+
+        assertThatThrownBy(() -> guarded.recordPrn(301L, online, 88L))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> {
+                    BusinessException be = (BusinessException) e;
+                    assertThat(be.status()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(be.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
+                });
+
+        RecordPrnBody offline = new RecordPrnBody();
+        offline.setDosage(new BigDecimal("500.0"));
+        offline.setReason("Sốt 38.6");
+        offline.setAdministeredAt(now);
+        offline.setRecordedAfterDisconnect(true);
+        guarded.recordPrn(301L, offline, 88L);
+
+        RecordPrnBody reported = new RecordPrnBody();
+        reported.setDosage(new BigDecimal("500.0"));
+        reported.setReason("Đau");
+        reported.setAdministeredAt(now);
+        reported.setReportedBy("Bác sĩ ngoài");
+        guarded.recordPrn(301L, reported, 88L);
+
+        verify(resolver).requireAuthorizedNurse(100L, 9L, 88L, now);
     }
 }

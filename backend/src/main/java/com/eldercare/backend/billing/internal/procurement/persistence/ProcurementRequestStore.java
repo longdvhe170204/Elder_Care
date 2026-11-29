@@ -5,8 +5,10 @@ import com.eldercare.backend.billing.api.dto.ProcurementStatus;
 import com.eldercare.backend.billing.api.dto.ProcurementTotalView;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementContent;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow;
+import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Advance;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Line;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.LinkedSource;
+import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Reimbursement;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.roombedallocation.api.dto.ProcurementSourceType;
 import com.eldercare.backend.roombedallocation.api.dto.ProcurementType;
@@ -34,8 +36,12 @@ public class ProcurementRequestStore {
             + " related_file_ids, `lines`, estimated_total, reason, needed_on, reference, original_request_id,"
             + " approved_amount, reduction_reason, decided_by_staff_id, approved_at, actual_amount, purchased_on,"
             + " supplier, receipt_file_ids, purchase_recorded_by_staff_id, purchase_recorded_at, reconciliation_result,"
-            + " discrepancy_amount, discrepancy_resolution, reconciled_by_staff_id, linked_sources, status,"
-            + " status_reason, created_at, locked_at, version";
+            + " discrepancy_amount, discrepancy_resolution, reconciled_by_staff_id, excess_reason, excess_approved_at,"
+            + " excess_approved_by_staff_id, refund_confirmed_at, refund_confirmed_by_staff_id, refund_requested_at, linked_sources, status,"
+            + " status_reason, created_at, locked_at, version, approval_basis, urgent_reason, self_advanced,"
+            + " advance_amount, advance_on, advance_method, advance_recorded_by_staff_id, advance_recipient_staff_id,"
+            + " reimbursed_amount, reimbursed_on, reimbursement_method, reimbursement_reason, reimbursed_by_staff_id,"
+            + " awaiting_reimbursement_at";
     private static final Set<String> TRANSITION_COLUMNS = Set.of(
             "approved_amount",
             "reduction_reason",
@@ -51,6 +57,26 @@ public class ProcurementRequestStore {
             "discrepancy_amount",
             "discrepancy_resolution",
             "reconciled_by_staff_id",
+            "excess_reason",
+            "excess_approved_at",
+            "excess_approved_by_staff_id",
+            "refund_confirmed_at",
+            "refund_confirmed_by_staff_id",
+            "refund_requested_at",
+            "approval_basis",
+            "urgent_reason",
+            "self_advanced",
+            "advance_amount",
+            "advance_on",
+            "advance_method",
+            "advance_recorded_by_staff_id",
+            "advance_recipient_staff_id",
+            "reimbursed_amount",
+            "reimbursed_on",
+            "reimbursement_method",
+            "reimbursement_reason",
+            "reimbursed_by_staff_id",
+            "awaiting_reimbursement_at",
             "submitted_at");
     private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
     private static final TypeReference<List<LinkedSource>> SOURCES = new TypeReference<>() {};
@@ -144,24 +170,16 @@ public class ProcurementRequestStore {
     }
 
     /**
-     * BR-M11-20: yêu cầu đang ở {@code status} có mốc {@code since} (approved_at hoặc purchase_recorded_at) trước
-     * {@code cutoff}.
+     * BR-M11-20: yêu cầu đang ở {@code status} có mốc {@code since} (approved_at, purchase_recorded_at hoặc
+     * refund_requested_at) trước {@code cutoff}.
      */
     public List<ProcurementRequestRow> waitingSince(ProcurementStatus status, String since, Instant cutoff) {
-        if (!Set.of("approved_at", "purchase_recorded_at").contains(since)) throw new IllegalArgumentException(since);
+        if (!Set.of("approved_at", "purchase_recorded_at", "refund_requested_at", "awaiting_reimbursement_at")
+                .contains(since)) throw new IllegalArgumentException(since);
         return jdbc.query(
                 "SELECT " + COLUMNS + " FROM procurement_request WHERE status = ? AND " + since + " < ? ORDER BY id",
                 this::row,
                 status.name(),
-                local(cutoff));
-    }
-
-    /** BR-M11-22: yêu cầu thuốc mức Gấp chờ duyệt, gửi duyệt trước {@code cutoff}. */
-    public List<ProcurementRequestRow> urgentMedicationWaitingApproval(Instant cutoff) {
-        return jdbc.query(
-                "SELECT " + COLUMNS + " FROM procurement_request WHERE status = 'PENDING_APPROVAL'"
-                        + " AND type = 'MEDICATION' AND priority = 'URGENT' AND submitted_at < ? ORDER BY id",
-                this::row,
                 local(cutoff));
     }
 
@@ -328,12 +346,38 @@ public class ProcurementRequestStore {
                 rs.getObject("discrepancy_amount", Long.class),
                 rs.getString("discrepancy_resolution"),
                 rs.getObject("reconciled_by_staff_id", Long.class),
+                rs.getString("excess_reason"),
+                instant(rs, "excess_approved_at"),
+                rs.getObject("excess_approved_by_staff_id", Long.class),
+                instant(rs, "refund_confirmed_at"),
+                rs.getObject("refund_confirmed_by_staff_id", Long.class),
+                instant(rs, "refund_requested_at"),
                 read(rs.getString("linked_sources"), SOURCES),
                 ProcurementStatus.valueOf(rs.getString("status")),
                 rs.getString("status_reason"),
                 instant(rs, "created_at"),
                 instant(rs, "locked_at"),
-                rs.getInt("version"));
+                rs.getInt("version"),
+                rs.getString("approval_basis"),
+                rs.getString("urgent_reason"),
+                rs.getBoolean("self_advanced"),
+                rs.getObject("advance_amount", Long.class) == null
+                        ? null
+                        : new Advance(
+                                rs.getLong("advance_amount"),
+                                rs.getObject("advance_on", LocalDate.class),
+                                rs.getString("advance_method"),
+                                rs.getObject("advance_recorded_by_staff_id", Long.class),
+                                rs.getObject("advance_recipient_staff_id", Long.class)),
+                rs.getObject("reimbursed_amount", Long.class) == null
+                        ? null
+                        : new Reimbursement(
+                                rs.getLong("reimbursed_amount"),
+                                rs.getObject("reimbursed_on", LocalDate.class),
+                                rs.getString("reimbursement_method"),
+                                rs.getString("reimbursement_reason"),
+                                rs.getObject("reimbursed_by_staff_id", Long.class)),
+                instant(rs, "awaiting_reimbursement_at"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

@@ -10,7 +10,6 @@ import com.eldercare.backend.administration.account.api.spi.AssignmentKind;
 import com.eldercare.backend.administration.account.api.spi.AssignmentView;
 import com.eldercare.backend.billing.api.ProcurementMedicationLineApi;
 import com.eldercare.backend.common.Role;
-import com.eldercare.backend.common.notification.RecipientGroup;
 import com.eldercare.backend.medication.api.PrescriptionApi;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.dto.MedicationSummary;
@@ -18,7 +17,6 @@ import com.eldercare.backend.medication.api.dto.PrescriptionView;
 import com.eldercare.backend.support.TestUsers;
 import com.eldercare.backend.support.fake.administration.FakeAssignments;
 import com.eldercare.backend.support.fake.billing.FakeProcurementIntakes;
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -136,67 +134,7 @@ class FR_008d_MedicationRequestIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q34_nurseDraftsAndSubmitsMedicationRequestForResidentInScope() throws Exception {
-        long id = created(medication(medical, residentA, facilityA, true));
-        assertThat(jdbc.queryForMap(
-                        "SELECT department_id, created_by_staff_id, priority FROM procurement_request WHERE id=?", id))
-                .containsEntry("department_id", medical)
-                .containsEntry("created_by_staff_id", nurse.staffId())
-                .containsEntry("priority", "URGENT");
-        command(id, "submit").andExpect(status().isOk());
-        assertThat(stateOf(id)).isEqualTo("PENDING_APPROVAL");
-        assertThat(recipients(id, "PENDING_APPROVAL"))
-                .containsExactly(new RecipientGroup.FacilityRole(Role.NURSING_HOME_MANAGER));
-        mvc.perform(get(URL))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id==" + id + ")].lines[0].prescriptionId")
-                        .value((int) facilityA));
-        command(id, "withdraw").andExpect(status().isOk());
-        command(id, "cancel").andExpect(status().isOk());
-        assertThat(stateOf(id)).isEqualTo("CANCELLED");
-    }
-
-    @Test
-    void T028_purchasedLineIsReadByLineIdAndReceivedFollowsIntake() throws Exception {
-        long id = created(medication(medical, residentA, facilityA, true));
-        long line = lineId(id);
-        assertThat(received(id)).isEqualTo(false);
-        command(id, "submit").andExpect(status().isOk());
-        as(manager);
-        command(id, "approve", "{\"approvedAmount\":60000}").andExpect(status().isOk());
-        assertThat(lineId(id)).as("id dòng ổn định sau Nháp").isEqualTo(line);
-        assertThat(medicationLines.lineRecordedPurchased(line))
-                .as("trước khi ghi đã mua")
-                .isEmpty();
-
-        as(doctorLead);
-        command(id, "record-purchased", purchase(60000, doctorLead)).andExpect(status().isOk());
-        // Người lập chuyển bộ phận: dòng vẫn mang bộ phận của yêu cầu
-        duties.department(nurse.staffId(), kitchen);
-        var view = medicationLines.lineRecordedPurchased(line).orElseThrow();
-        assertThat(view.procurementLineId()).isEqualTo(line);
-        assertThat(view.procurementRequestId()).isEqualTo(id);
-        assertThat(view.residentId()).isEqualTo(residentA);
-        assertThat(view.prescriptionId()).isEqualTo(facilityA);
-        assertThat(view.medicationName()).isEqualTo("Amlodipin");
-        assertThat(view.strength()).isEqualTo("5 mg");
-        assertThat(view.quantity()).isEqualByComparingTo(BigDecimal.valueOf(30));
-        assertThat(view.unit()).isEqualTo("viên");
-        assertThat(view.creatorStaffId()).isEqualTo(nurse.staffId());
-        assertThat(view.departmentId()).isEqualTo(medical);
-        assertThat(medicationLines.lineRecordedPurchased(line + 1))
-                .as("không có dòng thứ hai")
-                .isEmpty();
-
-        // "Đã nhận": mọi dòng có lần tiếp nhận Đạt (006 cài ProcurementIntakePort)
-        assertThat(received(id)).isEqualTo(false);
-        intakes.passed(id, line);
-        assertThat(received(id)).isEqualTo(true);
-        // Yêu cầu loại khác thuốc không có "Đã nhận"
-        as(kitchenLead);
-        assertThat(received(created(ingredientBody(kitchen)))).isNull();
-        // Mua thuốc theo yêu cầu không sinh khoản chi phí của người cao tuổi (Q-337)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM cost_item WHERE resident_id=?", Integer.class, residentA))
-                .isZero();
+    void Q461_medicationRequestIsRejectedBecauseFacilityDoesNotSupplyMedication() throws Exception {
+        create(medication(medical, residentA, facilityA, true)).andExpect(status().isUnprocessableEntity());
     }
 }
