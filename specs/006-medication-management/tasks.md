@@ -369,3 +369,4 @@ Thiết kế: [design-q463-nhan-thuoc.md](design-q463-nhan-thuoc.md); kế hoạ
 - [x] T117 Web (kho Elder_Care_Frontend): màn Phát thuốc nút Nhận thuốc, Nhận tất cả thuốc giờ này, Trả lại; khóa Đã dùng, Từ chối khi chưa nhận.
 - [x] T118 App nhân viên (kho Elder_Care_Mobile): khung liều và vòng phát thuốc như web; nhận khi mất mạng gửi kèm kết quả; thuốc kiểm soát đặc biệt nhận trực tuyến.
 - [ ] T119 Thử trọn luồng trên bản demo (web, máy ảo Android) sau khi backend demo chạy lại để áp `V006_100`.
+  - *(2026-11-29)* Web đã thử trên demo (demo.dieuduong, 2 đơn thử 16:15 cho Nguyễn Thị An): Nhận tất cả, Trả lại thiếu lý do bị chặn, Trả lại có lý do, Đã dùng sau khi nhận; gọi Đã dùng liều chưa nhận trả 409 `DOSE_NOT_RECEIVED`. Lỗi tìm thấy: web đọc sai `accountId` của `/me` (đã sửa, kho web b15bf33). Còn: thử trên máy ảo Android.
