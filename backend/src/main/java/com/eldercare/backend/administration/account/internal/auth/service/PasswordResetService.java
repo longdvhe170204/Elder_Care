@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ public class PasswordResetService {
     private final ObjectProvider<PasswordResetSmsPort> sms;
     private final ObjectProvider<StaffProfileApi> staffProfiles;
     private final ObjectProvider<FamilyRelationshipApi> families;
+    private final String smsTemplate;
 
     PasswordResetService(
             AccountStore store,
@@ -73,7 +75,8 @@ public class PasswordResetService {
             ApplicationEventPublisher events,
             ObjectProvider<PasswordResetSmsPort> sms,
             ObjectProvider<StaffProfileApi> staffProfiles,
-            ObjectProvider<FamilyRelationshipApi> families) {
+            ObjectProvider<FamilyRelationshipApi> families,
+            @Value("${eldercare.notification.sms.esms.password-reset-template:}") String smsTemplate) {
         this.store = store;
         this.codes = codes;
         this.logins = logins;
@@ -85,6 +88,7 @@ public class PasswordResetService {
         this.sms = sms;
         this.staffProfiles = staffProfiles;
         this.families = families;
+        this.smsTemplate = smsTemplate;
     }
 
     /** Kết quả đặt mật khẩu mới. */
@@ -130,10 +134,7 @@ public class PasswordResetService {
         Duration validity = parameters.read(ParameterCode.CFG_M15_12).asDuration();
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         codes.insert(account.id(), hash(account.id(), code), now.plus(validity));
-        boolean sent = port.send(
-                phone.orElseThrow(),
-                "Ma dat lai mat khau: " + code + " (hieu luc " + validity.toMinutes()
-                        + " phut). Khong dua ma cho nguoi khac.");
+        boolean sent = port.send(phone.orElseThrow(), content(code, validity));
         auditLog.writeAnonymous(AuditLogEntry.builder()
                 .action(AccountAuditActions.PASSWORD_RESET_CODE_SENT)
                 .entity(AccountAuditActions.ENTITY, account.id())
@@ -190,6 +191,18 @@ public class PasswordResetService {
                 store.roles(account.id()).contains(Role.NURSING_HOME_MANAGER),
                 now));
         return new Done();
+    }
+
+    /**
+     * Nội dung tin: mẫu cấu hình (ESMS_PASSWORD_RESET_TEMPLATE; {code}, {minutes} thay bằng mã, số phút) phải khớp mẫu
+     * đã đăng ký với brandname, lệch thì eSMS từ chối mã 146; trống thì dùng nội dung mặc định.
+     */
+    private String content(String code, Duration validity) {
+        String minutes = Long.toString(validity.toMinutes());
+        if (smsTemplate != null && !smsTemplate.isBlank()) {
+            return smsTemplate.replace("{code}", code).replace("{minutes}", minutes);
+        }
+        return "Ma dat lai mat khau: " + code + " (hieu luc " + minutes + " phut). Khong dua ma cho nguoi khac.";
     }
 
     private PasswordResetSmsPort requireAvailable() {

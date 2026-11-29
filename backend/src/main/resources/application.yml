@@ -72,6 +72,10 @@ eldercare:
         brandname: ${ESMS_BRANDNAME:}
         sandbox: ${ESMS_SANDBOX:false}
         base-url: ${ESMS_BASE_URL:https://rest.esms.vn}
+        # Mẫu tin mã đặt lại mật khẩu, phải khớp mẫu đã đăng ký với brandname (lệch thì eSMS lỗi 146); {code} là mã,
+        # {minutes} là số phút hiệu lực. Trống: "Ma dat lai mat khau: {code} (hieu luc {minutes} phut). Khong dua ma cho
+        # nguoi khac." Brandname thử Baotrixemay của eSMS: "{code} la ma xac minh dang ky Baotrixemay cua ban".
+        password-reset-template: ${ESMS_PASSWORD_RESET_TEMPLATE:}
   logging:
     # Thư mục file log lần chạy job jobs.log (logback-spring.xml; research R-15 mục 4, backend/docs/operations.md)
     jobs-dir: logs
