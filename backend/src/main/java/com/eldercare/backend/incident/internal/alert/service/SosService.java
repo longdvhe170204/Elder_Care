@@ -189,7 +189,7 @@ public class SosService {
 
     /** Chọn nhanh nơi đang ở, một lần cho mỗi lần bấm (FR-047f). Lần bấm của người khác coi như không có. */
     @Transactional
-    public void place(long residentId, long pressId, SosPlace place) {
+    public void place(long residentId, long pressId, SosPlace place, String note) {
         RecordEvent<SosPressContent> press = records.require(PRESS, pressId);
         if (press.content().residentId() != residentId) throw new NotFoundException();
         String uniqueKey = "SOS_PLACE:" + pressId;
@@ -201,7 +201,7 @@ public class SosService {
                 PLACE,
                 new EntityRef("M01.RESIDENT", residentId),
                 new NewRecordEvent<>(
-                        new SosPlaceContent(place),
+                        new SosPlaceContent(place, note),
                         null,
                         press.content().accountId(),
                         false,

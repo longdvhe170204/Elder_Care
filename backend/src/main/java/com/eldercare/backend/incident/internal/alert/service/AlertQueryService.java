@@ -217,13 +217,17 @@ public class AlertQueryService {
                     null);
         }
         if (SosService.ALERT_TYPE.equals(alert.type())) {
-            String place = sources.stream()
+            var chosen = sources.stream()
                     .filter(source -> SosService.PRESS_SOURCE.equals(source.sourceType()) && source.sourceId() != null)
                     .reduce((first, second) -> second)
                     .flatMap(source -> api.findByUniqueKey(SosService.PLACE, "SOS_PLACE:" + source.sourceId()))
-                    .map(row -> row.content().place().name())
-                    .orElse(null);
-            return new AlertDetails.Press(null, null, place);
+                    .map(row -> row.content());
+            return new AlertDetails.Press(
+                    null,
+                    null,
+                    chosen.map(c -> c.place().name()).orElse(null),
+                    chosen.map(c -> c.note()).orElse(null),
+                    null);
         }
         return AlertDetails.Press.NONE;
     }

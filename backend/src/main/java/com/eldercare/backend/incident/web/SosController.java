@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/sos")
 public class SosController {
     static final String DEVICE_TOKEN = "X-Device-Token";
+    static final int MAX_PLACE_NOTE = 200;
     private static final String PROBLEM = "application/problem+json";
 
     private final BoundDeviceApi devices;
@@ -89,7 +90,9 @@ public class SosController {
             @RequestBody SosPlaceRequest request) {
         ResidentDevice device = device(token);
         if (request == null || request.place() == null) throw new InvalidValueException("Chưa chọn nơi đang ở");
-        sos.place(device.residentId(), id, request.place());
+        String note = request.note() == null ? null : request.note().strip();
+        if (note != null && note.length() > MAX_PLACE_NOTE) throw new InvalidValueException("Ghi chú vị trí quá dài");
+        sos.place(device.residentId(), id, request.place(), note == null || note.isEmpty() ? null : note);
         return ResponseEntity.noContent().build();
     }
 
