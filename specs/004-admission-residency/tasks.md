@@ -370,3 +370,4 @@ Căn cứ: `plan-bf08.md` (cùng thư mục), luong-nghiep-vu.md BF-08, spec FR-
 - [x] T140 *(Q-464)* Web: form hợp đồng có mục "Phụ phí chăm sóc" và danh sách "Phí chăm sóc đã gồm"; bỏ tiêm khỏi nhãn, loại thêm được; nhãn nguồn phí dịch vụ tháng ở màn chi phí; `npm run lint`, `npm test`, `npm run build`
 - [x] T141 *(Q-464, 012 FR-046)* App người thân (kho Elder_Care_Mobile): màn Hợp đồng hiện "Phí chăm sóc đã gồm" (cùng danh sách với cổng web); test `contract_test.dart`; `flutter analyze`, `flutter test`
 - [x] T142 *(Q-464 (6), 017 FR-016)* Backend `billing`: số ngày còn đủ tiền cộng phí chăm sóc theo mức, phụ phí chăm sóc (`CostForBalance.baseDailyFee`); test `CostForBalanceDailyFeeTest`
+- [x] T143 *(Q-464 (8), 010)* Backend `billing`: phí lưu trú có dấu "thuộc gói" (dữ liệu cũ, demo `V900_17`) vẫn thu (`SourceCostPricing`); test `Q_464_ContractServiceFeeTest`
