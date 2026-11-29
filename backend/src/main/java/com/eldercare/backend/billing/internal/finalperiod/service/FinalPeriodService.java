@@ -128,7 +128,9 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                 death == null ? old.deathAt() : death,
                 old.revision() + 1);
         states.save(BillingResidentState.KIND, resident, next);
-        cancelFutureDays(resident, end, death == null ? "END_DATE_CHANGED" : "RECORD_DEATH", next.revision());
+        String cause = death == null ? "END_DATE_CHANGED" : "RECORD_DEATH";
+        cancelFutureDays(resident, end, cause, next.revision());
+        recalculateStopMonths(resident, cause, old.throughDate(), end);
         notice(resident, target.id(), next.revision(), "Kỳ cuối tính đến ngày " + end);
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction("FINAL_PERIOD_CHANGED", false))
@@ -156,6 +158,20 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                     "M11.END:" + resident + ":" + revision);
     }
 
+    /**
+     * Q-463: khoản tháng của tháng chứa mốc dừng cũ, mới được tính lại theo số ngày (hoặc về trọn tháng); quét từ tháng
+     * liền trước vì khoản gói ngắn ngày chứa mốc có thể mang ngày bắt đầu gói ở tháng đó.
+     */
+    private void recalculateStopMonths(long resident, String cause, LocalDate... stops) {
+        Arrays.stream(stops)
+                .filter(Objects::nonNull)
+                .map(YearMonth::from)
+                .distinct()
+                .sorted()
+                .forEach(m -> recalculation.calendar(
+                        resident, m.minusMonths(1).atDay(1), m.atEndOfMonth(), "RESIDENCY_DAY", cause));
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelAfter(long resident, LocalDate end, String cause, long revision) {
         locks.resident(resident);
@@ -174,6 +190,7 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
         var next =
                 new BillingResidentState(old.finalCostCompletedFrom(), null, null, old.deathAt(), old.revision() + 1);
         states.save(BillingResidentState.KIND, resident, next);
+        recalculateStopMonths(resident, "END_DATE_CHANGED", old.throughDate());
         notice(resident, s.id(), next.revision(), "Đã bỏ mốc dừng kỳ cuối; cần tra cứu nguồn để lập chi phí");
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction("FINAL_PERIOD_STOP_CANCELLED", false))
@@ -204,8 +221,21 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                         ? YearMonth.from(state.throughDate()).atDay(1)
                         : s.month().atDay(1);
         for (var d : days.daysBetween(resident, from, through)) if (!d.bedReleased()) required.add(d.date());
+        var stopMonth = YearMonth.from(state.throughDate());
         var reasons = FinalPeriodCondition.reasons(
-                s.status().equals("FINALIZED"), required, store.covered(resident), store.pendingAdjustment(resident));
+                s.status().equals("FINALIZED"),
+                required,
+                store.covered(resident),
+                store.pendingAdjustment(resident),
+                // Góp ý demo BF-10 (2026-11-29): bảng thường chưa chốt của các tháng tới mốc dừng
+                statements.list(null, resident, null).stream()
+                        .filter(o -> o.statementType().equals("REGULAR")
+                                && !o.finalPeriod()
+                                && !o.status().equals("FINALIZED")
+                                && !o.month().isAfter(stopMonth))
+                        .map(CostStatementRecord::month)
+                        .sorted()
+                        .toList());
         return new FinalPeriodConditionView(reasons.isEmpty(), reasons);
     }
 

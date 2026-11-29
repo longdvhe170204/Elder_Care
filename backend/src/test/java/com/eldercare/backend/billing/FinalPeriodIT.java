@@ -80,6 +80,9 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     @MockitoSpyBean
     com.eldercare.backend.billing.internal.finalperiod.persistence.FinalPeriodStore finalStore;
 
+    @MockitoSpyBean
+    com.eldercare.backend.billing.internal.item.service.CostRecalculationService recalculation;
+
     long resident;
     LocalDate end;
 
@@ -151,6 +154,55 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
         assertThat(conditions.finalPeriodCondition(resident).satisfied()).isTrue();
     }
 
+    @Test
+    void Q_463_packageItemCoversEveryDayOfItsPackage() {
+        end = time.today().withDayOfMonth(time.today().lengthOfMonth());
+        long statement = port.createDraft(resident, end);
+        var required = List.of(
+                new com.eldercare.backend.admission.api.dto.ResidencyDayView(
+                        end.minusDays(1), 1L, 1L, "PRESENT", null, false, false, false, false),
+                new com.eldercare.backend.admission.api.dto.ResidencyDayView(
+                        end, 1L, 1L, "PRESENT", null, false, false, false, false));
+        doReturn(required).when(days).daysBetween(eq(resident), any(), any());
+        var start = end.withDayOfMonth(1);
+        // packageEnd ghi ngay lúc chèn: khoản FINALIZED đã khóa, trigger chặn mọi UPDATE sau đó (M11_ITEM_LOCKED)
+        fee(statement, start, "FINALIZED", "", resident + ":P:" + start, "PACKAGE", "{\"packageEnd\":\"" + end + "\"}");
+        finalizeTable(statement);
+
+        assertThat(conditions.finalPeriodCondition(resident).satisfied()).isTrue();
+    }
+
+    @Test
+    void Q_463_endDateChangeAndCancel_recalculateStopMonthsOldAndNew() {
+        var first = java.time.YearMonth.from(end);
+        var later = end.plusMonths(1);
+        var second = java.time.YearMonth.from(later);
+
+        port.createDraft(resident, end);
+        verify(recalculation)
+                .calendar(
+                        resident,
+                        first.minusMonths(1).atDay(1),
+                        first.atEndOfMonth(),
+                        "RESIDENCY_DAY",
+                        "END_DATE_CHANGED");
+
+        port.recalculate(resident, later);
+        verify(recalculation, times(2))
+                .calendar(
+                        resident,
+                        first.minusMonths(1).atDay(1),
+                        first.atEndOfMonth(),
+                        "RESIDENCY_DAY",
+                        "END_DATE_CHANGED");
+        verify(recalculation)
+                .calendar(resident, first.atDay(1), second.atEndOfMonth(), "RESIDENCY_DAY", "END_DATE_CHANGED");
+
+        port.cancelStop(resident);
+        verify(recalculation, times(2))
+                .calendar(resident, first.atDay(1), second.atEndOfMonth(), "RESIDENCY_DAY", "END_DATE_CHANGED");
+    }
+
     String status(String table, long id) {
         return jdbc.queryForObject("SELECT status FROM " + table + " WHERE id=?", String.class, id);
     }
@@ -164,13 +216,24 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     long fee(long statement, LocalDate day, String status, String flags, String sourceId, String unit) {
+        return fee(statement, day, status, flags, sourceId, unit, "{}");
+    }
+
+    long fee(
+            long statement,
+            LocalDate day,
+            String status,
+            String flags,
+            String sourceId,
+            String unit,
+            String sourceValues) {
         long id = TestUsers.nextId();
         long period = statements.statement(statement).periodId();
         jdbc.update(
                 """
                 INSERT INTO cost_item(id,resident_id,statement_id,period_id,cost_type,origin,source_type,source_id,
                   billing_unit,description,incurred_on,quantity,unit,unit_price,amount,source_values,flags,unique_key,status,locked_at,created_at,created_by)
-                VALUES (?,?,?,?,'RESIDENCY_FEE','EVENT_BASED','RESIDENCY_DAY',?,?,'Phí lưu trú',?,1,'ngày',100,100,'{}',?,?,?, ?,?,?)
+                VALUES (?,?,?,?,'RESIDENCY_FEE','EVENT_BASED','RESIDENCY_DAY',?,?,'Phí lưu trú',?,1,'ngày',100,100,?,?,?,?, ?,?,?)
                 """,
                 id,
                 resident,
@@ -179,6 +242,7 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
                 sourceId,
                 unit,
                 day,
+                sourceValues,
                 flags,
                 "RESIDENCY_DAY:" + sourceId + ":" + unit,
                 status,

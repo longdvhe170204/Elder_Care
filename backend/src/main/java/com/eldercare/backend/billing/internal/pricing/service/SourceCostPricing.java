@@ -36,9 +36,21 @@ public class SourceCostPricing {
             if (!"MONTH".equals(period) && !"DAY".equals(period))
                 throw new IllegalStateException("Chưa có kỳ tính phí lưu trú hợp lệ từ hợp đồng");
             // Q-459: khoản cả tháng (đơn vị MONTH) thu đúng giá tháng; khoản ngày của giá tháng chia theo số ngày
-            amount = period.equals("MONTH") && !"MONTH".equals(source.billingUnit())
+            // Q-463: khoản gói ngắn ngày (PACKAGE) thu đủ giá tháng; khoản tháng chứa mốc dừng, gói có ngày qua đời
+            // mang
+            // số ngày tính tiền trên số ngày của tháng hoặc của gói
+            amount = period.equals("MONTH") && "DAY".equals(source.billingUnit())
                     ? ResidencyDayFee.monthly(quote.unitPrice(), source.date())
-                    : ResidencyDayFee.direct(quote.unitPrice());
+                    : source.facts().get("chargedDays") instanceof Number days
+                            ? ResidencyDayFee.prorated(
+                                    quote.unitPrice(),
+                                    days.intValue(),
+                                    ((Number) source.facts()
+                                                    .getOrDefault(
+                                                            "daysInMonth",
+                                                            source.facts().get("packageDays")))
+                                            .intValue())
+                            : ResidencyDayFee.direct(quote.unitPrice());
         }
         if (amount != null && !quote.inPackage() && source.sourceType().equals("DAY_CARE_SESSION")) {
             Object period = source.facts().get("billingPeriod");

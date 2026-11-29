@@ -39,6 +39,36 @@ class ResidencyMonthFeeTest {
                 Map.of("residenceType", type, "billingPeriod", period));
     }
 
+    private CostSourceCandidate day(YearMonth month, int day, String blocked) {
+        LocalDate date = month.atDay(day);
+        var c = longTerm(1, blocked);
+        return new CostSourceCandidate(
+                c.residentId(),
+                c.sourceType(),
+                "42:" + date,
+                c.billingUnit(),
+                date,
+                c.occurredAt(),
+                c.serviceId(),
+                c.costType(),
+                c.unit(),
+                c.description(),
+                c.quantity(),
+                c.factor(),
+                c.flags(),
+                c.existingItemId(),
+                c.blockedCode(),
+                c.blockedReason(),
+                c.facts());
+    }
+
+    /** Ngày {@code from} → {@code to} của tháng; từ ngày sau {@code lastBillable} là ngoài thời gian tính phí. */
+    private List<CostSourceCandidate> days(YearMonth month, int from, int to, int lastBillable) {
+        return java.util.stream.IntStream.rangeClosed(from, to)
+                .mapToObj(d -> day(month, d, d > lastBillable ? "OUTSIDE_BILLING_PERIOD" : null))
+                .toList();
+    }
+
     private CostSourceCandidate longTerm(int day, String blocked) {
         return day(day, "LONG_TERM_RESIDENTIAL", "MONTH", blocked, null);
     }
@@ -47,7 +77,7 @@ class ResidencyMonthFeeTest {
     void longTermMonthly_oneItemForTheMonth_datedFirstBillableDay_evenWhenRangeIsPartial() {
         var whole = List.of(longTerm(10, "OUTSIDE_BILLING_PERIOD"), longTerm(11, null), longTerm(12, null));
 
-        var selected = ResidencyMonthFee.select(MONTH, whole, whole.subList(2, 3), null);
+        var selected = ResidencyMonthFee.select(MONTH, whole, whole.subList(2, 3), null, null);
 
         assertThat(selected).singleElement().satisfies(c -> {
             assertThat(c.sourceId()).isEqualTo("42:2026-11");
@@ -63,7 +93,7 @@ class ResidencyMonthFeeTest {
     @Test
     void bedReleasedPartway_monthStillCharged_wholeMonthReleased_blocked() {
         var partly = List.of(longTerm(1, null), longTerm(2, "NOT_A_BILLABLE_EVENT"));
-        assertThat(ResidencyMonthFee.select(MONTH, partly, partly, 9L))
+        assertThat(ResidencyMonthFee.select(MONTH, partly, partly, 9L, null))
                 .singleElement()
                 .satisfies(c -> {
                     assertThat(c.blockedCode()).isNull();
@@ -71,88 +101,99 @@ class ResidencyMonthFeeTest {
                 });
 
         var all = List.of(longTerm(1, "NOT_A_BILLABLE_EVENT"), longTerm(2, "NOT_A_BILLABLE_EVENT"));
-        assertThat(ResidencyMonthFee.select(MONTH, all, all, null))
+        assertThat(ResidencyMonthFee.select(MONTH, all, all, null, null))
                 .singleElement()
                 .satisfies(c -> assertThat(c.blockedCode()).isEqualTo("NOT_A_BILLABLE_EVENT"));
-    }
-
-    private CostSourceCandidate ending(int day, String blocked, String contractEnd, boolean afterDeath) {
-        LocalDate date = MONTH.atDay(day);
-        var facts = new java.util.HashMap<String, Object>(Map.of(
-                "residenceType", "LONG_TERM_RESIDENTIAL", "billingPeriod", "MONTH", "contractEndDate", contractEnd));
-        if (afterDeath) facts.put("afterDeath", true);
-        return new CostSourceCandidate(
-                42,
-                "RESIDENCY_DAY",
-                "42:" + date,
-                "DAY",
-                date,
-                null,
-                5L,
-                CostType.RESIDENCY_FEE,
-                "ngày",
-                "Phí lưu trú",
-                BigDecimal.ONE,
-                new BigDecimal("100"),
-                Set.of(),
-                null,
-                blocked,
-                blocked == null ? null : "lý do",
-                facts);
-    }
-
-    // Q-459 sửa 2026-11-27: tháng cuối khi kết thúc đúng hạn, sau hạn hoặc qua đời tính theo ngày
-    @Test
-    void lastMonth_endingOnOrAfterContractEnd_isDaily() {
-        var whole = List.of(
-                ending(9, null, "2026-11-10", false),
-                ending(10, null, "2026-11-10", false),
-                ending(11, "OUTSIDE_BILLING_PERIOD", "2026-11-10", false));
-        assertThat(ResidencyMonthFee.select(MONTH, whole, whole, null)).isEqualTo(whole);
-    }
-
-    @Test
-    void lastMonth_death_isDaily_evenBeforeContractEnd() {
-        var whole =
-                List.of(ending(9, null, "2027-06-30", false), ending(10, "OUTSIDE_BILLING_PERIOD", "2027-06-30", true));
-        assertThat(ResidencyMonthFee.select(MONTH, whole, whole, null)).isEqualTo(whole);
-    }
-
-    @Test
-    void lastMonth_terminatedEarly_staysFullMonth() {
-        var whole = List.of(
-                ending(9, null, "2027-06-30", false), ending(10, "OUTSIDE_BILLING_PERIOD", "2027-06-30", false));
-        assertThat(ResidencyMonthFee.select(MONTH, whole, whole, null))
-                .singleElement()
-                .satisfies(c -> assertThat(c.billingUnit()).isEqualTo("MONTH"));
     }
 
     @Test
     void shortTermAnyDay_orDayPrice_staysDaily() {
         var mixed = List.of(day(1, "SHORT_TERM_RESIDENTIAL", "MONTH", null, null), longTerm(2, null));
-        assertThat(ResidencyMonthFee.select(MONTH, mixed, mixed, null)).isEqualTo(mixed);
+        assertThat(ResidencyMonthFee.select(MONTH, mixed, mixed, null, null)).isEqualTo(mixed);
 
         var daily = List.of(day(1, "LONG_TERM_RESIDENTIAL", "DAY", null, null));
-        assertThat(ResidencyMonthFee.select(MONTH, daily, daily, null)).isEqualTo(daily);
+        assertThat(ResidencyMonthFee.select(MONTH, daily, daily, null, null)).isEqualTo(daily);
     }
 
     @Test
     void monthWithExistingDailyItems_staysDaily() {
         var whole = List.of(day(1, "LONG_TERM_RESIDENTIAL", "MONTH", null, 7L), longTerm(2, null));
 
-        assertThat(ResidencyMonthFee.select(MONTH, whole, whole, null)).isEqualTo(whole);
+        assertThat(ResidencyMonthFee.select(MONTH, whole, whole, null, null)).isEqualTo(whole);
     }
 
     @Test
     void monthSwitchedToDaily_afterMonthItem_cancelsMonthSourceAndHoldsDailyOnes() {
         var mixed = List.of(longTerm(1, null), day(2, "SHORT_TERM_RESIDENTIAL", "MONTH", null, null));
 
-        var selected = ResidencyMonthFee.select(MONTH, mixed, mixed, 9L);
+        var selected = ResidencyMonthFee.select(MONTH, mixed, mixed, 9L, null);
 
         assertThat(selected).hasSize(3);
         assertThat(selected.getFirst().billingUnit()).isEqualTo("MONTH");
         assertThat(selected.getFirst().blockedCode()).isEqualTo("NOT_A_BILLABLE_EVENT");
         assertThat(selected.subList(1, 3))
                 .allSatisfy(c -> assertThat(c.blockedCode()).isEqualTo("COST_ITEM_ALREADY_EXISTS"));
+    }
+
+    private static final YearMonth DEC = YearMonth.of(2026, 12);
+
+    @Test
+    void Q_463_stopInMonth_monthItemCarriesChargedDays_untilStop() {
+        var nov = days(MONTH, 1, 30, 23);
+
+        assertThat(ResidencyMonthFee.select(MONTH, nov, nov, null, MONTH.atDay(23)))
+                .singleElement()
+                .satisfies(c -> {
+                    assertThat(c.blockedCode()).isNull();
+                    assertThat(c.facts()).containsEntry("chargedDays", 23).containsEntry("daysInMonth", 30);
+                });
+    }
+
+    @Test
+    void Q_463_monthAfterStop_blocked_noChargedDays() {
+        var dec = days(DEC, 1, 7, 0);
+
+        assertThat(ResidencyMonthFee.select(DEC, dec, dec, null, MONTH.atDay(23)))
+                .singleElement()
+                .satisfies(c -> {
+                    assertThat(c.blockedCode()).isEqualTo("OUTSIDE_BILLING_PERIOD");
+                    assertThat(c.facts()).doesNotContainKey("chargedDays");
+                });
+    }
+
+    @Test
+    void Q_463_stopOnContractExpiry_previousMonthFull_stopMonthByDays() {
+        var nov = days(MONTH, 1, 30, 30);
+        var dec = days(DEC, 1, 7, 7);
+
+        assertThat(ResidencyMonthFee.select(MONTH, nov, nov, null, DEC.atDay(7)))
+                .singleElement()
+                .satisfies(c -> assertThat(c.facts()).doesNotContainKey("chargedDays"));
+        assertThat(ResidencyMonthFee.select(DEC, dec, dec, null, DEC.atDay(7)))
+                .singleElement()
+                .satisfies(c ->
+                        assertThat(c.facts()).containsEntry("chargedDays", 7).containsEntry("daysInMonth", 31));
+    }
+
+    @Test
+    void Q_463_startAndStopInSameMonth_countsFromFirstBillableDay() {
+        // Hợp đồng bắt đầu 05/11, qua đời 20/11: ngày trước 05/11 không thuộc hợp đồng nên không có trong tháng.
+        var nov = days(MONTH, 5, 30, 20);
+
+        assertThat(ResidencyMonthFee.select(MONTH, nov, nov, null, MONTH.atDay(20)))
+                .singleElement()
+                .satisfies(c -> {
+                    assertThat(c.date()).isEqualTo(MONTH.atDay(5));
+                    assertThat(c.facts()).containsEntry("chargedDays", 16).containsEntry("daysInMonth", 30);
+                });
+    }
+
+    @Test
+    void Q_463_stopOnLastDayOfMonth_afterMidMonthStart_stillByDays() {
+        var nov = days(MONTH, 15, 30, 30);
+
+        assertThat(ResidencyMonthFee.select(MONTH, nov, nov, null, MONTH.atDay(30)))
+                .singleElement()
+                .satisfies(c -> assertThat(c.facts()).containsEntry("chargedDays", 16));
     }
 }

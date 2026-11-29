@@ -51,6 +51,7 @@ class ManualCostController {
                 body.quantity(),
                 body.unit(),
                 body.unitPrice(),
+                body.depositPercent(),
                 body.reason(),
                 body.fileIds());
         return ResponseEntity.status(201).build();

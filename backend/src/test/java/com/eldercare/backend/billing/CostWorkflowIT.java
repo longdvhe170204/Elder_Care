@@ -75,6 +75,9 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.eldercare.backend.resident.api.ResidentApi residentApi;
 
+    @Autowired
+    com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states;
+
     TestUsers.TestUser office, manager;
     long period, statement, resident;
     YearMonth billedMonth;
@@ -337,6 +340,64 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
 
     // Demo 2026-11-26 (E): bảng kỳ cuối chốt thì Kế toán được báo việc cần làm (hoàn tiền hoặc ghi nộp, rồi xác nhận
     // quyết
+    // Góp ý demo BF-10 (2026-11-29): còn bảng thường tháng trước chưa chốt thì Kế toán chưa được báo; chốt hết thì báo
+    @Test
+    void finalPeriod_earlierMonthOpen_accountantToldOnlyAfterAllFinalized() {
+        var earlier = billedMonth.minusMonths(1);
+        var found = jdbc.queryForList(
+                "SELECT id FROM cost_statement WHERE kind='PERIOD' AND period_month=?", Long.class, earlier.toString());
+        long earlierPeriod = found.isEmpty() ? TestUsers.nextId() : found.getFirst();
+        var at = Timestamp.from(time.now());
+        if (found.isEmpty()) {
+            jdbc.update(
+                    "INSERT INTO cost_statement(id,kind,period_month,period_starts_on,period_ends_on,status,unique_key,"
+                            + "created_at) VALUES (?,'PERIOD',?,?,?,'AWAITING_FINALIZATION',?,?)",
+                    earlierPeriod,
+                    earlier.toString(),
+                    earlier.atDay(1),
+                    earlier.atEndOfMonth(),
+                    "PERIOD:" + earlier,
+                    at);
+        }
+        long earlierStatement = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO cost_statement(id,kind,period_id,resident_id,statement_type,unique_key,created_at)"
+                        + " VALUES (?,'STATEMENT',?,?,'REGULAR',?,?)",
+                earlierStatement,
+                earlierPeriod,
+                resident,
+                "STATEMENT:" + earlierPeriod + ":" + resident + ":REGULAR",
+                at);
+        finalPeriod();
+        // Trạng thái kỳ cuối như lệnh lập hồ sơ kết thúc của 004 ghi
+        new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .executeWithoutResult(tx -> states.save(
+                        com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND,
+                        resident,
+                        new com.eldercare.backend.billing.internal.period.domain.BillingResidentState(
+                                null, statement, billedMonth.atEndOfMonth(), null, 1)));
+        long id = item("EVENT_BASED", 2_083_325L, "");
+        items.check(selection(id));
+
+        statements.submit(statement);
+        assertThat(accountantRequests()).isEmpty();
+
+        statements.submit(earlierStatement);
+        assertThat(accountantRequests())
+                .singleElement()
+                .satisfies(r -> assertThat(r.content().getFirst().content())
+                        .contains("bảng kỳ cuối")
+                        .contains("2.083.325 đ"));
+    }
+
+    private java.util.List<com.eldercare.backend.common.notification.NotificationRequest> accountantRequests() {
+        return events.stream(com.eldercare.backend.common.notification.HasNotificationRequests.class)
+                .flatMap(e -> e.notificationRequests().stream())
+                .filter(r -> r.eventType().equals("COST_FINAL_STATEMENT_FOR_ACCOUNTANT"))
+                .filter(r -> r.residentId().orElse(0L) == resident)
+                .toList();
+    }
+
     // toán); nguồn là số dư của người cao tuổi để nút Xử lý ở web mở thẳng số dư
     @Test
     void finalPeriod_finalized_accountantToldWhatToDoNext_sourceIsTheBalance() {

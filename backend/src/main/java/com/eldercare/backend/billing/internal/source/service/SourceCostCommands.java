@@ -174,12 +174,15 @@ public class SourceCostCommands {
                     // Q-459: phí lưu trú cả tháng có mã residentId:yyyy-MM, đơn vị MONTH
                     boolean monthly = r.sourceType().equals("RESIDENCY_DAY")
                             && key.sourceId().matches("\\d+:\\d{4}-\\d{2}");
-                    String expected = monthly ? ResidencyMonthFee.UNIT : unit;
-                    // Mã tháng gửi theo danh sách sourceIds nhận đơn vị mặc định DAY: đổi sang MONTH
-                    String billingUnit = monthly && r.sourceUnits() == null ? expected : key.billingUnit();
+                    // Q-463: phí gói ngắn ngày có mã residentId:P:yyyy-MM-dd, đơn vị PACKAGE
+                    boolean pack = r.sourceType().equals("RESIDENCY_DAY")
+                            && key.sourceId().matches("\\d+:P:\\d{4}-\\d{2}-\\d{2}");
+                    String expected = monthly ? ResidencyMonthFee.UNIT : pack ? ResidencyPackageFee.UNIT : unit;
+                    // Mã tháng, mã gói gửi theo danh sách sourceIds nhận đơn vị mặc định DAY: đổi sang MONTH, PACKAGE
+                    String billingUnit = (monthly || pack) && r.sourceUnits() == null ? expected : key.billingUnit();
                     if (!key.sourceId().startsWith(r.residentId() + ":") || !expected.equals(billingUnit))
                         throw new IllegalArgumentException();
-                    String period = key.sourceId().split(":")[1];
+                    String period = key.sourceId().split(":")[pack ? 2 : 1];
                     var date = monthly ? YearMonth.parse(period).atDay(1) : LocalDate.parse(period);
                     var last = monthly ? YearMonth.parse(period).atEndOfMonth() : date;
                     var found = lookup.find(r.residentId(), r.sourceType(), date, last).stream()

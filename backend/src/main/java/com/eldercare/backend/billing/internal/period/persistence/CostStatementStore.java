@@ -50,6 +50,16 @@ public class CostStatementStore {
                 status);
     }
 
+    /** Bảng thường của người cao tuổi đã chốt từ {@code since} (thông báo Kế toán khi chốt hết chi phí kết thúc lưu trú). */
+    public List<CostStatementRecord> regularFinalizedSince(long resident, Instant since) {
+        return jdbc.query(
+                SELECT + " AND s.resident_id=? AND s.statement_type='REGULAR' AND s.status='FINALIZED'"
+                        + " AND s.finalized_at>=? ORDER BY p.period_month,s.id",
+                this::map,
+                resident,
+                Timestamp.from(since));
+    }
+
     public Optional<CostStatementRecord> previous(CostStatementRecord statement) {
         return jdbc
                 .query(

@@ -1,8 +1,10 @@
 package com.eldercare.backend.billing.internal.source.domain;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,50 +25,59 @@ public final class ResidencyMonthFee {
      * @param whole nguồn theo ngày của cả tháng, theo thứ tự ngày, không rỗng
      * @param inRange phần của {@code whole} trong khoảng đang tra
      * @param monthItemId khoản cả tháng hiện hành, {@code null} khi chưa lập
+     * @param stop mốc dừng tính phí (Q-463), {@code null} khi chưa có
      */
     public static List<CostSourceCandidate> select(
-            YearMonth month, List<CostSourceCandidate> whole, List<CostSourceCandidate> inRange, Long monthItemId) {
+            YearMonth month,
+            List<CostSourceCandidate> whole,
+            List<CostSourceCandidate> inRange,
+            Long monthItemId,
+            LocalDate stop) {
         boolean longTerm = whole.stream()
                 .allMatch(c -> "LONG_TERM_RESIDENTIAL".equals(c.facts().get("residenceType"))
                         && "MONTH".equals(c.facts().get("billingPeriod")));
         boolean hasDailyItems = whole.stream().anyMatch(c -> c.existingItemId() != null);
-        if (endsOnTermsOrByDeath(whole)) longTerm = false;
         var first =
                 whole.stream().filter(c -> c.blockedCode() == null).findFirst().orElse(whole.getFirst());
         if (longTerm && !hasDailyItems)
-            return List.of(monthSource(month, first, monthItemId, first.blockedCode(), first.blockedReason()));
+            return List.of(monthSource(
+                    month,
+                    first,
+                    monthItemId,
+                    first.blockedCode(),
+                    first.blockedReason(),
+                    first.blockedCode() == null ? chargedDays(month, whole, first, stop) : null));
         if (monthItemId == null) return inRange;
         // Khoản cả tháng đã lập mà tháng chuyển sang theo ngày: nguồn tháng hết tính phí (tính lại sẽ hủy khoản);
         // chưa hủy thì chưa lập khoản ngày để không thu hai lần.
         var result = new ArrayList<CostSourceCandidate>();
-        result.add(
-                monthSource(month, first, monthItemId, "NOT_A_BILLABLE_EVENT", "Tháng chuyển sang tính phí theo ngày"));
+        result.add(monthSource(
+                month, first, monthItemId, "NOT_A_BILLABLE_EVENT", "Tháng chuyển sang tính phí theo ngày", null));
         inRange.forEach(c -> result.add(held(c)));
         return result;
     }
 
     /**
-     * Q-459 (sửa 2026-11-27): tháng có mốc dừng tính phí (ngày sau ngày tính phí cuối nằm ngoài thời gian tính phí) tính
-     * theo ngày khi người cao tuổi qua đời hoặc ngày cuối không sớm hơn ngày kết thúc hợp đồng; chấm dứt trước hạn vẫn
-     * thu trọn tháng.
+     * Q-463 (thay phần sửa Q-459 ngày 2026-11-27): tháng chứa mốc dừng, kể cả chấm dứt trước hạn (hoặc tháng sau mốc còn
+     * ngày quá ngày dự kiến được tính, FR-035) thu theo số ngày từ ngày tính phí đầu tiên tới ngày cuối còn trong thời
+     * gian tính phí; tháng khác {@code null} (trọn tháng).
      */
-    static boolean endsOnTermsOrByDeath(List<CostSourceCandidate> whole) {
-        int last = -1;
-        for (int i = 0; i < whole.size(); i++) if (whole.get(i).blockedCode() == null) last = i;
-        if (last < 0 || last == whole.size() - 1) return false;
-        var after = whole.get(last + 1);
-        if (!"OUTSIDE_BILLING_PERIOD".equals(after.blockedCode())) return false;
-        if (Boolean.TRUE.equals(after.facts().get("afterDeath"))) return true;
-        Object end = whole.get(last).facts().get("contractEndDate");
-        return end instanceof String s
-                && !s.isBlank()
-                && !whole.get(last).date().isBefore(java.time.LocalDate.parse(s));
+    private static Integer chargedDays(
+            YearMonth month, List<CostSourceCandidate> whole, CostSourceCandidate first, LocalDate stop) {
+        if (stop == null || stop.isAfter(month.atEndOfMonth())) return null;
+        LocalDate last = first.date();
+        for (var c : whole) if (!"OUTSIDE_BILLING_PERIOD".equals(c.blockedCode())) last = c.date();
+        return (int) ChronoUnit.DAYS.between(first.date(), last) + 1;
     }
 
     private static CostSourceCandidate monthSource(
-            YearMonth month, CostSourceCandidate first, Long itemId, String code, String reason) {
+            YearMonth month, CostSourceCandidate first, Long itemId, String code, String reason, Integer chargedDays) {
         var facts = new LinkedHashMap<>(first.facts());
         facts.put("month", month.toString());
+        if (chargedDays != null) {
+            facts.put("chargedDays", chargedDays);
+            facts.put("daysInMonth", month.lengthOfMonth());
+        }
         return new CostSourceCandidate(
                 first.residentId(),
                 first.sourceType(),

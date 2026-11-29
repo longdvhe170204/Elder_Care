@@ -20,6 +20,13 @@ public final class ResidencyDayFee {
         return direct(base(monthlyPrice, date));
     }
 
+    /** Q-463: giá tháng chia đều cho {@code totalDays}, nhân {@code days}, làm tròn tới đồng. */
+    public static BigDecimal prorated(BigDecimal monthlyPrice, int days, int totalDays) {
+        return monthlyPrice
+                .multiply(BigDecimal.valueOf(days))
+                .divide(BigDecimal.valueOf(totalDays), 0, RoundingMode.HALF_UP);
+    }
+
     public static BigDecimal direct(BigDecimal dailyPrice) {
         return DongRounding.round(dailyPrice);
     }

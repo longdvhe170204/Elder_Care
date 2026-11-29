@@ -18,6 +18,14 @@ public record ManualCostItemRequest(
         @NotNull LocalDate incurredOn,
         @NotNull @Positive BigDecimal quantity,
         @NotBlank String unit,
-        @NotNull @PositiveOrZero Long unitPrice,
+
+        @Schema(description = "Bắt buộc khi không có depositPercent") @PositiveOrZero
+        Long unitPrice,
+
+        @Schema(
+                description = "Q-463, FR-021b: phạt theo % tiền cọc đang giữ, chỉ khi có hồ sơ kết thúc lưu trú"
+                        + " hoặc danh sách việc sau qua đời; không gửi cùng unitPrice")
+        BigDecimal depositPercent,
+
         @NotNull @Valid Reason reason,
         List<@NotNull @Positive Long> fileIds) {}

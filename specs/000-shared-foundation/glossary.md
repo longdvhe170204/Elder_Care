@@ -3253,6 +3253,15 @@ Chưa nghiệm thu; phần thiếu nguồn và phương án tại specs/010-incu
 | Xuất kế toán | CostAccountingExport, CostExportStore, CostExportFile; billing.internal.export; COST_ACCOUNTING_EXPORT, COST_STATEMENT_EXPORTED |
 | Màn xuất / chi phí người thân | AccountingExport, FamilyCosts trong frontend/src/features/charges; FamilyCostsScreen trong mobile/lib/family/charges |
 
+### 16.19. Phí lưu trú và chốt kỳ cuối — Q-463, góp ý BF-10
+
+| Tiếng Việt | Tên tiếng Anh / vị trí |
+| --- | --- |
+| Nguồn phí lưu trú theo tháng, gói một tháng | `ResidencyMonthFee`, `ResidencyPackageFee`; `billing.internal.source.domain`; đơn vị nguồn `PACKAGE`, mã `<residentId>:P:<yyyy-MM-dd>` |
+| Phần trăm tiền cọc dùng tính khoản phạt | `ManualCostItem.depositPercent`; FR-021b; không gửi cùng `unitPrice` |
+| Số ngày thu phí của tháng hoặc gói | `chargedDays`, `daysInMonth`, `packageDays`; dữ kiện nguồn dùng cho `SourceCostPricing` |
+| Điều kiện thời điểm gửi chốt bảng | `StatementSubmitWindow`; `billing.internal.period.domain`; thời gian từ `BusinessTime` |
+
 ## 17. Feature 011 (`011-nutrition-management`, D)
 
 *Bản dịch `contracts/api-011.yaml` và `module-interfaces.md` (bổ sung 2026-11-06, D; chờ chủ dự án duyệt trước khi viết mã). Không thêm bớt endpoint, trường. Gói chức năng trong `nutrition.internal`: danh mục `catalog`, bản gán `assignment`, đối chiếu `conflict`, thực đơn `menu`, chốt suất `closing`, phiếu `slip`, phục vụ `serving`, đồ ăn gia đình `familyfood`, xem lại `review`, lưu mẫu `sample`; job ở `nutrition.scheduling`.*
