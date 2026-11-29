@@ -43,6 +43,13 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **Web**: form thêm nhân viên có ô Tên đăng nhập khi chức danh ứng vai trò, hộp hiện mật khẩu tạm; màn import có nút tải danh sách mật khẩu tạm (tạo ở trình duyệt từ phản hồi).
 - Không thêm bảng, cột, migration.
 
+### Cập nhật 2026-11-29, lượt 2 (spec mục "Cập nhật 2026-11-29, lượt 2": Q-466)
+
+- **Gửi tài khoản qua tin nhắn** (FR-001e): `StaffCreateInput.sendSms` (boolean, không gửi thì coi là `false`); xác nhận import nhận phần form `sendSms` (`true`/`false`). Kết quả: `CreatedStaffAccount.smsSent`, `StaffImportAccount.smsSent`.
+- **Gửi sau khi lưu**: `StaffService.create` bỏ `@Transactional`, ghi hồ sơ và tài khoản trong `TransactionTemplate`, commit xong mới gửi; import gửi sau khi `tx.execute` trả về. Lệnh lỗi thì không có tin nào đi.
+- **002** thêm `AccountApi.sendStaffCredentials(accountId, temporaryPassword)`: tra hồ sơ nhân viên của tài khoản, số điện thoại qua `StaffProfileApi.phoneNumber`, gửi qua `PasswordResetSmsPort` (009 cài, không ghi nội dung); ghi nhật ký `ACCOUNT_CREDENTIALS_SENT` kèm `accepted`, không có mật khẩu; trả `true` khi nhà cung cấp nhận tin. Kênh chưa cấu hình, không có số thì trả `false`, không ném lỗi.
+- **Web**: ô "Gửi tài khoản qua tin nhắn" (bật sẵn) chỉ hiện khi `GET /auth/password-reset/availability` báo kênh đã cấu hình; form thêm nhân viên mở trong `Dialog` giữa màn (lệch mẫu, ghi ở DESIGN.md mục 0, chờ chủ dự án duyệt); chức danh là ô chọn (8 chức danh dùng hệ thống, Bảo vệ, Lái xe, Nhân viên vệ sinh, "Khác" để gõ tay).
+
 ## Technical Context
 
 **Language/Version**: Java 25; JavaScript (JSX); Dart 3.x với Flutter stable 3.x (000 R-01).

@@ -106,11 +106,15 @@ Optional<String> hoTen(long taiKhoanId);                  // bổ sung 2026-10-2
 String taoTaiKhoanNhanVien(long nhanVienId, String tenDangNhap); // bổ sung 2026-11-29 (Q-465, chờ A duyệt): 008 tạo hồ sơ,
                                                           // import kèm tài khoản; vai trò theo chức danh; trả mật khẩu tạm
 Set<String> tenDangNhapDaDung(Collection<String> tenDangNhap); // bổ sung 2026-11-29 (Q-465): 008 kiểm trùng ở xem trước import
+boolean guiTaiKhoanNhanVien(long taiKhoanId, String matKhauTam); // bổ sung 2026-11-29 (Q-466, chờ A duyệt): 008 gọi sau khi
+                                                          // lệnh tạo hồ sơ, import đã lưu; gửi tin tới số trong hồ sơ
 ```
 
 Hai lệnh đầu dùng `Propagation.MANDATORY`. Chúng không tạo bản ghi nghiệp vụ mới ngoài chuyển trạng thái tài khoản và nhật ký, đúng FR-010a của 000.
 
 *(Bổ sung 2026-11-29, Q-465)* `taoTaiKhoanNhanVien` là chính lệnh tạo tài khoản nhân viên (FR-002 → FR-004a, chỉ Quản lý viện, nhật ký ACCOUNT_CREATED, buộc đổi mật khẩu lần đầu) với vai trò lấy từ `StaffProfileApi.positionRole`; chạy trong transaction của lệnh tạo hồ sơ, import của 008 (`Propagation.MANDATORY`), lỗi thì cả lệnh rollback. Đây là bản ghi do actor lập bằng lệnh của chính họ (Q-306), không phải hệ thống tự tạo.
+
+*(Bổ sung 2026-11-29, Q-466)* `guiTaiKhoanNhanVien` gọi ngoài transaction, sau khi lệnh của 008 đã commit: tài khoản nhân viên, số điện thoại lấy từ `StaffProfileApi.phoneNumber`, gửi tên đăng nhập và mật khẩu tạm qua `PasswordResetSmsPort` (009 cài, không ghi nội dung tin), ghi nhật ký `ACCOUNT_CREDENTIALS_SENT` chỉ có `accepted`; trả `true` khi nhà cung cấp nhận tin. Kênh chưa cấu hình hoặc hồ sơ không có số thì trả `false`, không ném lỗi.
 
 ### 1.7. Ngoại tuyến
 

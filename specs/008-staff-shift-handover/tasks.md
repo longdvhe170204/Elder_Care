@@ -291,3 +291,14 @@ Spec mục "Cập nhật 2026-11-29", FR-001b (sửa), FR-001d; plan mục "Cậ
 - [x] T112 [P] Test trước (đỏ): `StaffImportRowValidatorTest`, `StaffImportIT` kịch bản 17, 18 của US4 (tám cột, mã lỗi mới, `accounts[]`, rollback cả lô khi tạo tài khoản lỗi)
 - [x] T113 Cài import: `StaffPositions`, mẫu tám cột, kiểm tên đăng nhập, bộ phận, chèn `staff_department`, tạo tài khoản, `accounts[]` per FR-001b
 - [x] T114 Web (kho Elder_Care_Frontend): `npm run gen:api`; form thêm nhân viên có ô Tên đăng nhập, hộp mật khẩu tạm; màn import hiện cột mới và tải danh sách mật khẩu tạm
+
+## Phase 12: Q-466 – Gửi tài khoản nhân viên mới qua tin nhắn (bổ sung 2026-11-29)
+
+Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nhật 2026-11-29, lượt 2". Hàm mới của 002 chờ A duyệt khi review PR.
+
+- [x] T115 Sửa `contracts/api-008.yaml`: `StaffCreateInput.sendSms`, `CreatedStaffAccount.smsSent`, phần form `sendSms` của xác nhận import, `StaffImportAccount.smsSent`; 002 `module-interfaces.md` mục 1.6 thêm `sendStaffCredentials`
+- [ ] T116 [P] Test trước (đỏ): `StaffCreateWithAccountIT` kịch bản 19, 20 của US4 (gửi sau khi lưu, tắt thì không gửi, kênh chưa cấu hình hoặc không có số thì vẫn tạo, nhật ký không có mật khẩu)
+- [ ] T117 Cài `AccountApi.sendStaffCredentials` (002), `StaffService.create` gửi sau commit per FR-001e
+- [ ] T118 [P] Test trước (đỏ): `StaffImportIT` gửi cho từng tài khoản sau khi lưu, `accounts[].smsSent`
+- [ ] T119 Cài gửi tin ở xác nhận import per FR-001e
+- [ ] T120 Web: form thêm nhân viên trong `Dialog` (DESIGN.md mục 0 ghi lệch mẫu chờ duyệt), chức danh là ô chọn có "Khác", ô "Gửi tài khoản qua tin nhắn" khi kênh đã cấu hình, kết quả gửi ở form và bảng mật khẩu tạm của import

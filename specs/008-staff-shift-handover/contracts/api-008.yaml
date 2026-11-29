@@ -73,7 +73,7 @@ paths:
       x-fr: [FR-001b, FR-001c]
       x-br: [BR-M09-18]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } } } } }
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, sendSms: { type: boolean, description: "Q-466: gửi tài khoản vừa tạo qua tin nhắn sau khi lưu; không gửi thì false" } } } } } }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/StaffImportResult' } } } }
         '403': { $ref: '#/components/responses/Problem' }
@@ -856,6 +856,7 @@ components:
         email: { type: string }
         departmentId: { type: integer, format: int64 }
         username: { type: string, description: Không bắt buộc; có thì tạo luôn tài khoản }
+        sendSms: { type: boolean, description: "Q-466: gửi tên đăng nhập, mật khẩu tạm qua tin nhắn sau khi lưu; không gửi thì false" }
     StaffCreated:
       type: object
       description: Bổ sung 2026-11-29 (Q-465); account rỗng khi không tạo tài khoản
@@ -868,6 +869,7 @@ components:
         accountId: { type: integer, format: int64 }
         username: { type: string }
         temporaryPassword: { type: string }
+        smsSent: { type: boolean, description: "Q-466: nhà cung cấp đã nhận tin; false khi không chọn gửi hoặc gửi không được" }
     StaffImportRow:
       type: object
       properties:
@@ -915,6 +917,7 @@ components:
         fullName: { type: string }
         username: { type: string }
         temporaryPassword: { type: string }
+        smsSent: { type: boolean, description: "Q-466" }
     Department:
       type: object
       required: [name]
