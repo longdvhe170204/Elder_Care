@@ -49,8 +49,9 @@ class ServiceController {
 
     @GetMapping("/services")
     List<ServiceBody> list(@RequestParam(name = "type", required = false) ServiceType type) {
+        var prices = services.currentPrices(ServiceCatalogService.target(null));
         return services.list(ServiceCatalogService.target(null), type).stream()
-                .map(ServiceBody::of)
+                .map(service -> ServiceBody.of(service, prices.get(service.id())))
                 .toList();
     }
 
