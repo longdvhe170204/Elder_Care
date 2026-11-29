@@ -55,6 +55,9 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     CostStatementService statements;
 
     @Autowired
+    com.eldercare.backend.billing.internal.period.service.CostStatementBatch batch;
+
+    @Autowired
     ApplicationEvents events;
 
     @Autowired
@@ -384,6 +387,63 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         long id = item("EVENT_BASED", 300L, "");
         items.check(selection(id));
         statements.submit(statement);
+        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+    }
+
+    // Q-464: gửi chốt nhiều bảng một lệnh, bảng còn khoản nháp bị bỏ qua kèm lý do, không chặn bảng khác
+    @Test
+    void batchSubmit_submitsEligibleStatementsAndSkipsTheOthersWithReason() {
+        long ok = item("EVENT_BASED", 300L, "");
+        items.check(selection(ok));
+        long other = supplementary();
+        lateAddition(other, true);
+
+        var result = batch.submit(List.of(statement, other, statement));
+
+        assertThat(result.succeededIds()).containsExactly(statement);
+        assertThat(result.skipped()).hasSize(1);
+        assertThat(result.skipped().getFirst().statementId()).isEqualTo(other);
+        assertThat(result.skipped().getFirst().errorCode()).isEqualTo("DRAFT_ITEMS_REMAIN");
+        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+        assertThat(status("cost_statement", other)).isEqualTo("OPEN");
+    }
+
+    // Q-464: chốt nhiều bảng một lệnh, tổng khác lúc người dùng xem thì bỏ qua (STATEMENT_CHANGED)
+    @Test
+    void batchFinalize_finalizesMatchingTotalsAndSkipsChangedOnes() {
+        long first = item("EVENT_BASED", 300L, "");
+        approve(first);
+        statements.submit(statement);
+        long other = supplementary();
+        long second = lateAddition(other, true);
+        approve(second);
+        statements.submit(other);
+        current.set(manager.user());
+
+        var wrongTotal = batch.finalizeAll(java.util.Map.of(other, 1L));
+        assertThat(wrongTotal.succeededIds()).isEmpty();
+        assertThat(wrongTotal.skipped().getFirst().errorCode()).isEqualTo("STATEMENT_CHANGED");
+        assertThat(status("cost_statement", other)).isEqualTo("AWAITING_FINALIZATION");
+
+        var expected = new java.util.LinkedHashMap<Long, Long>();
+        expected.put(statement, 300L);
+        expected.put(other, 83333L);
+        var result = batch.finalizeAll(expected);
+        assertThat(result.succeededIds()).containsExactly(statement, other);
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
+        assertThat(status("cost_statement", other)).isEqualTo("FINALIZED");
+    }
+
+    @Test
+    void batchFinalize_officeStaffCannotFinalize_everyStatementSkippedWithPermissionDenied() {
+        long first = item("EVENT_BASED", 300L, "");
+        approve(first);
+        statements.submit(statement);
+
+        var result = batch.finalizeAll(java.util.Map.of(statement, 300L));
+
+        assertThat(result.succeededIds()).isEmpty();
+        assertThat(result.skipped().getFirst().errorCode()).isEqualTo("PERMISSION_DENIED");
         assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
     }
 

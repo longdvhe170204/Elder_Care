@@ -1,9 +1,12 @@
 package com.eldercare.backend.billing.web;
 
 import com.eldercare.backend.billing.internal.item.service.CostQueries;
+import com.eldercare.backend.billing.internal.period.service.CostStatementBatch;
 import com.eldercare.backend.billing.internal.period.service.CostStatementService;
+import com.eldercare.backend.billing.web.request.CostStatementBatchRequests;
 import com.eldercare.backend.billing.web.request.CostWorkflowRequests.ReturnStatement;
 import com.eldercare.backend.billing.web.response.CostProblemBody;
+import com.eldercare.backend.billing.web.response.CostStatementBatchBody;
 import com.eldercare.backend.billing.web.response.CostStatementBody;
 import com.eldercare.backend.billing.web.response.CostSubmissionBody;
 import com.eldercare.backend.common.web.VersionEtag;
@@ -19,10 +22,12 @@ import org.springframework.web.bind.annotation.*;
 class CostStatementController {
     private final CostQueries queries;
     private final CostStatementService commands;
+    private final CostStatementBatch batch;
 
-    CostStatementController(CostQueries queries, CostStatementService commands) {
+    CostStatementController(CostQueries queries, CostStatementService commands, CostStatementBatch batch) {
         this.queries = queries;
         this.commands = commands;
+        this.batch = batch;
     }
 
     @GetMapping
@@ -72,6 +77,30 @@ class CostStatementController {
     CostSubmissionBody submit(@PathVariable long id, @RequestHeader("Idempotency-Key") UUID key) {
         var warning = commands.submit(id);
         return CostSubmissionBody.of(warning.orElse(null));
+    }
+
+    @PostMapping("/batch-submit-for-finalization")
+    @ApiResponse(
+            responseCode = "200",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CostStatementBatchBody.class)))
+    CostStatementBatchBody submitBatch(
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody CostStatementBatchRequests.Submit body) {
+        return CostStatementBatchBody.of(batch.submit(body.statementIds()));
+    }
+
+    @PostMapping("/batch-finalize")
+    @ApiResponse(
+            responseCode = "200",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CostStatementBatchBody.class)))
+    CostStatementBatchBody finalizeBatch(
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody CostStatementBatchRequests.Finalize body) {
+        return CostStatementBatchBody.of(batch.finalizeAll(body.expectedTotals()));
     }
 
     @PostMapping("/{id}/return")

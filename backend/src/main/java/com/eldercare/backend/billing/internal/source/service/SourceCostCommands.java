@@ -16,6 +16,7 @@ import com.eldercare.backend.billing.internal.source.domain.*;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.error.InvalidValueException;
+import com.eldercare.backend.common.scheduling.SchedulerRuns;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.*;
 import java.util.*;
@@ -26,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class SourceCostCommands {
+    /** Người tạo của khoản do hệ thống lập (cột created_by không khóa ngoại tới tài khoản). */
+    public static final long SYSTEM_ACTOR = 0L;
+
     private final CostSourceLookup lookup;
     private final BillingSourceSelection selection;
     private final CostAccess access;
@@ -80,6 +84,19 @@ public class SourceCostCommands {
                 "M01.RESIDENT",
                 request.residentId(),
                 request.residentId());
+        return createFor(request, actor);
+    }
+
+    /**
+     * Q-306 (sửa 2026-11-29): job cuối ngày tự lập khoản Nháp từ nguồn đã kết thúc; người tạo là hệ thống, các bước kiểm
+     * tra, duyệt, chốt vẫn do Hành chính, Quản lý viện làm.
+     */
+    public SourceCostResult createBySystem(SourceCostSelection request) {
+        validate(request);
+        return createFor(request, SYSTEM_ACTOR);
+    }
+
+    private SourceCostResult createFor(SourceCostSelection request, long actor) {
         locks.resident(request.residentId());
         var skipped = new ArrayList<SourceCostResult.Skipped>();
         var sources = selected(request, skipped);
@@ -140,6 +157,10 @@ public class SourceCostCommands {
                     .entity("M11.COST_ITEM", id)
                     .resident(source.residentId())
                     .after(Map.of("source", key, "calculation", cost))
+                    .basis(
+                            actor == SYSTEM_ACTOR
+                                    ? new Basis("010.FR-005", null, null, org.slf4j.MDC.get(SchedulerRuns.MDC_KEY))
+                                    : null)
                     .build());
             if (flags.contains("MISSING_UNIT_PRICE"))
                 notifications.staff(
