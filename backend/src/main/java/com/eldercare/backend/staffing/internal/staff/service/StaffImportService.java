@@ -182,6 +182,8 @@ public class StaffImportService {
                         existing,
                         null));
         }
+        // lỗi kiểm ô, trùng, tên đăng nhập, bộ phận được ghép ở các bước khác nhau: trả theo thứ tự dòng của file
+        errors.sort(Comparator.comparingInt(StaffImportData.Error::rowNumber));
         return new StaffImportData.Preview(
                 name, rows.size(), rows, List.copyOf(errors), !rows.isEmpty() && errors.isEmpty());
     }

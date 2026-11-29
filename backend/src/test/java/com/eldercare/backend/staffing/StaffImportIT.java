@@ -190,6 +190,10 @@ class StaffImportIT extends MySqlIntegrationTestBase {
                         "6:username:DUPLICATE_FILE_USERNAME",
                         "7:username:USERNAME_TAKEN",
                         "8:department:DEPARTMENT_NOT_ALLOWED");
+        // màn "Các lỗi cần sửa" đọc theo thứ tự dòng của file
+        var rowNumbers = ((List<Map<String, Object>>) preview.get("errors"))
+                .stream().map(e -> ((Number) e.get("rowNumber")).intValue()).toList();
+        assertThat(rowNumbers).isSorted();
         var first = ((List<Map<String, Object>>) preview.get("rows")).getFirst();
         assertThat(first.get("createsAccount")).isEqualTo(true);
         assertThat(count()).isEqualTo(before);
