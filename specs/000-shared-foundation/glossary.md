@@ -4636,3 +4636,5 @@ Các tên mã trên đã có implementation; task chỉ đánh sau kiểm cuối
 | Bước: người thân, đánh giá đầu vào, phân bổ giường, hợp đồng, đặt cọc, Hoàn tất tiếp nhận | `WorkStep`: `CONTACTS`, `ASSESSMENT`, `BED`, `CONTRACT`, `DEPOSIT`, `COMPLETE_ADMISSION` |
 | Thời điểm bắt đầu chờ | `since` |
 | Luồng yêu cầu phê duyệt; đối tượng yêu cầu; bước Duyệt (FR-075a) | `APPROVAL`; `APPROVAL_REQUEST`; `APPROVE` |
+| Luồng, đối tượng có nguồn việc riêng (FR-075b): đổi ca, bàn giao ca, mua sắm, kết thúc lưu trú, yêu cầu đổi quyền người thân, lượt ở lại, phản hồi, phiếu kiểm kê | `WorkFlow`: SHIFT_SWAP, HANDOVER, PROCUREMENT, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK; `WorkSubjectType`: SHIFT_SWAP, HANDOVER, PROCUREMENT_REQUEST, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK |
+| Bước của FR-075b | `WorkStep`: ACCEPT_SWAP, CONFIRM_HANDOVER, APPROVE_PURCHASE, RECORD_PURCHASE, RECONCILE_PURCHASE, RESOLVE_DISCREPANCY, ENDING_COSTS, ENDING_BELONGINGS, ENDING_MEDICATION, ENDING_HANDOVER, ENDING_SETTLEMENT, COMPLETE_ENDING, CONFIRM_FAMILY_REQUEST, CONFIRM_STAY, HANDLE_FEEDBACK, COUNT_INVENTORY |

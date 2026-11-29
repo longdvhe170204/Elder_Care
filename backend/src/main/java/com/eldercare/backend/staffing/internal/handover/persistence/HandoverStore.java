@@ -92,6 +92,11 @@ public class HandoverStore {
                 .orElseThrow(NotFoundException::new);
     }
 
+    /** Bàn giao Đã lập, chờ người nhận ca sau xác nhận (000 FR-075b, Việc của tôi). */
+    public List<HandoverRecord> prepared() {
+        return jdbc.query("SELECT * FROM shift_handover WHERE status='PREPARED' ORDER BY id", PARENT);
+    }
+
     public Optional<HandoverRecord> forShift(long id) {
         return jdbc.query("SELECT * FROM shift_handover WHERE shift_id=?", PARENT, id).stream()
                 .findFirst();

@@ -58,6 +58,7 @@ public class AdmissionApplicationService {
     private final AuditLogApi auditLog;
     private final BusinessTime time;
     private final ObjectProvider<CurrentUser> currentUser;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     AdmissionApplicationService(
             AdmissionApplicationStore store,
@@ -65,7 +66,9 @@ public class AdmissionApplicationService {
             ResidentApi residents,
             AuditLogApi auditLog,
             BusinessTime time,
-            ObjectProvider<CurrentUser> currentUser) {
+            ObjectProvider<CurrentUser> currentUser,
+            org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.store = store;
         this.residencyLock = residencyLock;
         this.residents = residents;
@@ -121,6 +124,14 @@ public class AdmissionApplicationService {
                 .resident(residentId)
                 .after(snapshot(created))
                 .build());
+        // Q-466 bước 1: báo Bác sĩ trực hồ sơ mới cần đánh giá đầu vào
+        var identity = residents.identity(residentId);
+        events.publishEvent(new com.eldercare.backend.admission.api.events.AdmissionHandoffNotice(
+                com.eldercare.backend.admission.api.events.AdmissionHandoffNotice.Kind.ASSESSMENT_NEEDED,
+                residentId,
+                id,
+                identity.fullName() + " · " + identity.profileCode(),
+                time.now()));
         return created;
     }
 

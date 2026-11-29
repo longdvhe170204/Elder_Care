@@ -4,5 +4,14 @@ package com.eldercare.backend.common.work;
 public enum WorkFlow {
     ADMISSION,
     /** Yêu cầu phê duyệt đang chờ người dùng duyệt (000 FR-075a), mọi luồng dùng vòng đời chung */
-    APPROVAL
+    APPROVAL,
+    /** Luồng có nguồn việc riêng (000 FR-075b) */
+    SHIFT_SWAP,
+    HANDOVER,
+    PROCUREMENT,
+    RESIDENCY_ENDING,
+    FAMILY_RIGHT_REQUEST,
+    FAMILY_STAY,
+    FEEDBACK,
+    INVENTORY_CHECK
 }

@@ -313,12 +313,13 @@ public interface WorkItemSource {
 }
 public record WorkItem(WorkFlow flow, WorkSubject subject, Long residentId, String title, List<WorkStep> steps, Instant since) {}
 public record WorkSubject(WorkSubjectType type, long id) {}
-public enum WorkFlow { ADMISSION, APPROVAL }
-public enum WorkSubjectType { ADMISSION_APPLICATION, RESIDENT, APPROVAL_REQUEST }
-public enum WorkStep { CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE }
+public enum WorkFlow { ADMISSION, APPROVAL, SHIFT_SWAP, HANDOVER, PROCUREMENT, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK }
+public enum WorkSubjectType { ADMISSION_APPLICATION, RESIDENT, APPROVAL_REQUEST, SHIFT_SWAP, HANDOVER, PROCUREMENT_REQUEST, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK }
+public enum WorkStep { CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE,
+                       ACCEPT_SWAP, CONFIRM_HANDOVER, APPROVE_PURCHASE, RECORD_PURCHASE, RECONCILE_PURCHASE, RESOLVE_DISCREPANCY, ENDING_COSTS, ENDING_BELONGINGS, ENDING_MEDICATION, ENDING_HANDOVER, ENDING_SETTLEMENT, COMPLETE_ENDING, CONFIRM_FAMILY_REQUEST, CONFIRM_STAY, HANDLE_FEEDBACK, COUNT_INVENTORY }
 ```
 
-Bean: `admission` `AdmissionWorkItems` (BF-01, FR-075); `administration.approval` `ApprovalWorkItems` (yêu cầu Chờ duyệt, FR-075a). Luồng mới thêm hằng vào ba enum (đổi hợp đồng api-000 cùng lúc).
+Bean: `admission` `AdmissionWorkItems` (BF-01, FR-075); `administration.approval` `ApprovalWorkItems` (yêu cầu Chờ duyệt, FR-075a); FR-075b: `staffing` `SwapWorkItems`, `HandoverWorkItems`; `billing` `ProcurementWorkItems`; `admission` `EndingWorkItems`; `family` `RightRequestWorkItems`, `StayWorkItems`, `FeedbackWorkItems`; `belongings` `InventoryWorkItems`. Luồng mới thêm hằng vào ba enum (đổi hợp đồng api-000 cùng lúc).
 
 ## 2. 000 cần từ module khác
 

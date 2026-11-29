@@ -170,6 +170,10 @@ Ngày 2026-10-18 chủ dự án ủy quyền chốt các điểm báo lại củ
 - **Bổ sung 2026-11-26 (web)**: bảng điều kiện ẩn (f) hợp đồng, (g) giường (tự động) và đưa (e) bàn giao xuống cuối; hồ sơ hiện người đại diện kèm số điện thoại, phòng và giường (api-012, api-003 có sẵn); nút Xử lý của (h) mở thẳng số dư của người đó.
 - **Bổ sung 2026-11-26 (FR-062; yêu cầu kết thúc lưu trú của người thân)**: người đại diện hiện tại gửi được trên app yêu cầu kết thúc lưu trú gồm trường hợp (hết hạn hoặc chấm dứt hợp đồng), ngày mong muốn (không trước hôm nay) và lý do, khi người cao tuổi còn Đang lưu trú, Tạm vắng hoặc Điều trị tại bệnh viện, chưa có hồ sơ kết thúc Đang chuẩn bị; mỗi người tối đa một yêu cầu Chờ xử lý. Người đại diện hủy được khi còn Chờ xử lý. Hành chính được báo khi gửi và khi hủy; Hành chính từ chối kèm lý do hoặc lập hồ sơ từ yêu cầu (form điền sẵn). Yêu cầu chuyển Đã xử lý khi hồ sơ được lập, kể cả khi lập trực tiếp không đi từ yêu cầu (chốt 2026-11-27). Người đại diện được báo khi bị từ chối và khi yêu cầu đã xử lý. Yêu cầu không thay hồ sơ kết thúc: mọi điều kiện và lệnh Kết thúc lưu trú giữ nguyên.
 
+### Cập nhật 2026-11-29 (Q-466, thông báo tới lượt của BF-01)
+
+- **FR-004c**: Hệ thống MUST gửi thông báo tới lượt cho bốn bước bàn giao của BF-01 theo Q-466: lập lượt đăng ký thì báo Bác sĩ trực (nguồn là hồ sơ người cao tuổi); hợp đồng chuyển Chờ ký có yêu cầu đặt cọc thì báo Kế toán; đánh giá đầu vào được xác nhận, đặt cọc chuyển Đã đáp ứng thì báo Hành chính (nguồn là lượt đăng ký). Chỉ khi người cao tuổi còn Đang tiếp nhận và có lượt đăng ký mở; mức Thông thường, không leo thang, không nhắc lại; nội dung chỉ họ tên, mã hồ sơ. Việc vẫn hiện ở "Việc của tôi" của 000 tới khi làm xong.
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 02, mục 6; UC-08 phần điều kiện, UC-09 → UC-18):

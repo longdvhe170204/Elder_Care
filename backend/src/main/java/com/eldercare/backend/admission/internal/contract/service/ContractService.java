@@ -340,6 +340,13 @@ public class ContractService {
                 sentContent.noDepositRequired() || sentContent.depositAmount() == null
                         ? BigDecimal.ZERO
                         : sentContent.depositAmount()));
+        // Q-466 bước 2: báo Kế toán khi hợp đồng có yêu cầu cọc (bộ nghe chỉ báo với lượt tiếp nhận đang mở)
+        events.publishEvent(new com.eldercare.backend.admission.api.events.ContractSentForSignature(
+                contractId,
+                contract.residentId(),
+                !sentContent.noDepositRequired()
+                        && sentContent.depositAmount() != null
+                        && sentContent.depositAmount().signum() > 0));
         Contract sent = store.find(contractId).orElseThrow();
         return new Result(sent, warnings(sent));
     }

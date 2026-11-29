@@ -502,14 +502,32 @@ public class FamilyStayService {
      */
     private void requireConfirmer(CurrentUser user, long residentId) {
         authorize(user, Operation.VIEW, residentTarget(residentId));
-        Optional<Long> floorManager =
-                Optional.ofNullable(floorOf(residentId, time.now())).flatMap(scopes::assignedFloorManager);
-        boolean allowed = floorManager
-                .map(account -> user.roles().contains(Role.FLOOR_MANAGER) && account == user.accountId())
-                .orElseGet(() -> user.roles().contains(Role.NURSING_HOME_MANAGER));
-        if (!allowed) {
+        if (!isConfirmer(user, residentId)) {
             throw denied();
         }
+    }
+
+    private boolean isConfirmer(CurrentUser user, long residentId) {
+        Optional<Long> floorManager =
+                Optional.ofNullable(floorOf(residentId, time.now())).flatMap(scopes::assignedFloorManager);
+        return floorManager
+                .map(account -> user.roles().contains(Role.FLOOR_MANAGER) && account == user.accountId())
+                .orElseGet(() -> user.roles().contains(Role.NURSING_HOME_MANAGER));
+    }
+
+    /** Lượt Chờ xác nhận mà người dùng hiện tại là người xác nhận (000 FR-075b, Việc của tôi); chỉ đọc. */
+    @Transactional(readOnly = true)
+    public List<SimpleRecord<FamilyStay>> awaitingMyConfirmation() {
+        CurrentUser user = currentUser.getObject();
+        return records.listByStatus(FamilyStay.KIND, Set.of(Status.PENDING_CONFIRMATION.name())).stream()
+                .filter(s -> permissions
+                        .hasPermission(
+                                user,
+                                new PermissionKey(Function.FAMILY_STAY, Operation.VIEW),
+                                residentTarget(s.residentId()))
+                        .allowed())
+                .filter(s -> isConfirmer(user, s.residentId()))
+                .toList();
     }
 
     private SimpleRecord<FamilyStay> change(
