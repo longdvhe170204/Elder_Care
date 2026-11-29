@@ -150,6 +150,12 @@ public class DoseAdministrationService {
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("ADMINISTERED_AT_IN_FUTURE", "Thời điểm dùng không được sau hiện tại")));
         }
+        // Q-463: cho uống sau khi Nhận thuốc; so theo phút vì màn ghi nhận nhập giờ đến phút
+        if (dose.getReceivedAt() != null
+                && administeredAt.isBefore(dose.getReceivedAt().truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
+            throw new ConditionNotMetException(List.of(new UnmetCondition(
+                    "ADMINISTERED_BEFORE_RECEIPT", "Thời điểm dùng không được trước lúc Nhận thuốc (BR-M07-26)")));
+        }
 
         // Determine authority basis
         DoseAuthorityBasis basis =

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.common.error.BusinessException;
+import com.eldercare.backend.common.error.ConditionNotMetException;
 import com.eldercare.backend.medication.api.dto.AdministerDoseRequest;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.dto.RefuseDoseRequest;
@@ -381,5 +382,42 @@ class BR_M07_26_DoseReceiptIT extends M07IntegrationTestBase {
                 () -> administration.refuseDose(
                         taken, new RefuseDoseRequest("Không uống", null, null, true), me, null, now),
                 "DOSE_RECEIVED_BY_OTHER");
+    }
+
+    @Test
+    void administer_beforeReceivedMinute_is422_sameMinuteIsAccepted() {
+        String early = dueDoseKey();
+        workflow.receive(early, me, now);
+        ConditionNotMetException e = catchThrowableOfType(
+                ConditionNotMetException.class,
+                () -> administration.administerDose(
+                        early, administered(now.minus(2, ChronoUnit.MINUTES)), me, null, now));
+        assertThat(e).isNotNull();
+        assertThat(e.unmetConditions()).extracting(c -> c.code()).contains("ADMINISTERED_BEFORE_RECEIPT");
+        assertThat(dose(early).getStatus()).isEqualTo(DoseStatus.DUE);
+
+        administration.administerDose(early, administered(now.truncatedTo(ChronoUnit.MINUTES)), me, null, now);
+        assertThat(dose(early).getStatus()).isEqualTo(DoseStatus.ADMINISTERED);
+    }
+
+    @Test
+    void offlineAdministered_beforeReceivedAt_isRejected() {
+        String key = dueDoseKey();
+        var content = new DoseResultOfflineContent(
+                key,
+                residentId,
+                DoseResultType.ADMINISTERED,
+                now.minus(5, ChronoUnit.MINUTES),
+                null,
+                null,
+                null,
+                null,
+                null,
+                now.minus(1, ChronoUnit.MINUTES));
+        ConditionNotMetException e = catchThrowableOfType(
+                ConditionNotMetException.class,
+                () -> new TransactionTemplate(transactions).execute(status -> offline.apply(content, null, now)));
+        assertThat(e).isNotNull();
+        assertThat(dose(key).getStatus()).isEqualTo(DoseStatus.DUE);
     }
 }
