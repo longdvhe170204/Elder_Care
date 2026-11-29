@@ -24,6 +24,8 @@ description: "Danh sách task triển khai feature 006 – Quản lý thuốc"
 
 **Cập nhật 2026-10-18** (plan mục "Cập nhật 2026-10-18"; 009 FR-001a): sửa T004. Mã task cũ giữ nguyên.
 
+**Cập nhật 2026-11-28 (Q-461, chủ dự án)**: viện không kê đơn nội bộ và không cấp thuốc. Giữ nguyên mã task đã xong; ý nghĩa mới: (1) T014, T016 (nhập đơn): đơn nội bộ và nguồn viện bị chặn 409 (`INTERNAL_PRESCRIBING_DISABLED`, `FACILITY_SUPPLY_DISABLED`), thêm loại kê `FAMILY` (hướng dẫn của người đại diện, chỉ PRN, thuốc không kê đơn; migration `V099_13`); (2) US9, T061 → T065 (tiếp nhận thuốc cung ứng) và T057 phần 019: lệnh ghi bị chặn 409 `FACILITY_SUPPLY_DISABLED`, dữ liệu cũ chỉ để xem; web bỏ màn Tiếp nhận thuốc, app bỏ màn tiếp nhận thuốc cung ứng; (3) T025, BR-M07-14 (tính phí theo liều) chỉ còn áp cho đơn nguồn viện có từ trước. Cờ danh mục `allowInternalPrescribe` nay là "thuốc không kê đơn" (chưa đổi tên). Căn cứ: nghiep-vu.md 11.1, 11.4, 11.6 (BR-M07-05, 24, 33), 11.7, Q-461; spec 006 FR-005, FR-006, FR-054, FR-055.
+
 ## Phase 1: Setup
 
 - [x] T001 Tạo khung gói `BE/medication/{api,danhmuc,donthuoc,lichthuoc,lieu,prn,doichieu,thuocgui,mangtheo,tiepnhanthuoc,trangthai,lich}/` với `package-info.java` (research D-01)
