@@ -247,6 +247,35 @@ class HandoverIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void receiverConfirmsWellBeforeNextShift() {
+        // Chủ dự án 2026-11-29: người phụ trách ca sau xác nhận ngay, không chờ CFG-M15-07 trước giờ vào ca sau
+        clock.setTo(starts.plusSeconds(3600));
+        long id = draft();
+        assessment(id);
+        service.complete(id);
+        current.set(receiver);
+        service.confirm(id);
+        assertThat(service.record(id).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void remindsToPrepareOnlyAtShiftEndWhenWorkOutstanding() {
+        // Chủ dự án 2026-11-29: không nhắc ở mốc CFG-M09-04; hết ca còn việc tồn mà chưa có bàn giao thì nhắc
+        clock.setTo(ends.minusSeconds(1800));
+        job.runNow();
+        assertThat(notPrepared()).isZero();
+        clock.setTo(ends);
+        job.runNow();
+        assertThat(notPrepared()).isEqualTo(1);
+    }
+
+    private long notPrepared() {
+        return events.stream(com.eldercare.backend.staffing.api.events.HandoverNotPrepared.class)
+                .filter(e -> e.shiftId() == shift)
+                .count();
+    }
+
+    @Test
     void FR_042_simultaneousConfirmAndCommentOnlyOneTransitionWins() throws Exception {
         long id = draft();
         assessment(id);

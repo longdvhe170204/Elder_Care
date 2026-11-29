@@ -61,12 +61,16 @@ public class HandoverAccess {
     }
 
     public boolean lead(WorkShift shift, CurrentUser user) {
+        return named(shift, user) && inWindow(shift);
+    }
+
+    /** Người phụ trách có tên và còn trong ca, không xét khung CFG-M15-07. */
+    private boolean named(WorkShift shift, CurrentUser user) {
         return !shift.missingLead()
                 && user.staffId()
                         .filter(id -> Objects.equals(id, shift.leadStaffId()))
                         .isPresent()
-                && present(shift, user)
-                && inWindow(shift);
+                && present(shift, user);
     }
 
     private boolean floor(WorkShift shift, CurrentUser user) {
@@ -117,10 +121,13 @@ public class HandoverAccess {
 
     /**
      * Q-441: người phụ trách ca sau xác nhận; ca sau đã bắt đầu mà người đó vắng, hoặc đã quá CFG-M09-05, thì
-     * Trưởng tầng của phạm vi xác nhận thay, không cần có tên trong ca sau.
+     * Trưởng tầng của phạm vi xác nhận thay, không cần có tên trong ca sau. Chủ dự án 2026-11-29: người phụ trách ca
+     * sau xác nhận được ngay khi bàn giao đã lập, không chờ CFG-M15-07 trước giờ vào ca sau.
      */
     public boolean receiver(WorkShift receivingShift, CurrentUser user) {
-        boolean lead = lead(receivingShift, user);
+        var margin = parameters.read(ParameterCode.CFG_M15_07).asDuration();
+        boolean lead = named(receivingShift, user)
+                && !time.now().isAfter(receivingShift.endsAt().plus(margin));
         boolean substitute = substitute(receivingShift, user);
         return (lead || substitute) && permitted(Operation.CONFIRM, receivingShift, lead || substitute, user);
     }

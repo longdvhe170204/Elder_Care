@@ -70,15 +70,7 @@ public class HandoverReminders implements M09TimedTask {
                             "unconfirmed_handover_reminded_at")) store.claimReminder(id, milestone, now);
                 continue;
             }
-            if (handover.isEmpty()
-                    && !now.isBefore(service.preparationStarts(s))
-                    && store.claimReminder(id, "prepare_handover_reminded_at", now)) {
-                var request = notifications.reminder(
-                        "HANDOVER_NOT_PREPARED", id, "M09.SHIFT", s, now, "Đã tới mốc lập bàn giao ca", true);
-                events.publishEvent(new HandoverNotPrepared(id, now, request));
-                log(id, "PREPARATION", now);
-                handled = true;
-            }
+            // Chủ dự án 2026-11-29: bỏ nhắc ở mốc CFG-M09-04; chỉ nhắc khi hết ca mà còn việc tồn (khối dưới)
             boolean unfinished = handover.isEmpty()
                     || Set.of("DRAFT", "HAS_COMMENTS").contains(handover.get().status());
             if (unfinished && !now.isBefore(s.endsAt()) && store.claimReminder(id, "shift_end_reminded_at", now)) {

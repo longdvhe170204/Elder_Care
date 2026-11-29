@@ -429,10 +429,6 @@ public class HandoverService {
                 gap);
     }
 
-    public Instant preparationStarts(WorkShift s) {
-        return access.preparationStarts(s);
-    }
-
     private boolean inWindow(WorkShift s) {
         return access.inWindow(s);
     }
