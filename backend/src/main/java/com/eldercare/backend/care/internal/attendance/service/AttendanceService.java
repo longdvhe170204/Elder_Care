@@ -5,6 +5,7 @@ import com.eldercare.backend.administration.account.api.dto.*;
 import com.eldercare.backend.administration.auditlog.api.*;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.administration.shared.api.dto.*;
 import com.eldercare.backend.care.api.dto.*;
 import com.eldercare.backend.care.api.events.*;
@@ -20,9 +21,11 @@ import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.error.*;
 import com.eldercare.backend.common.notification.*;
+import com.eldercare.backend.common.scheduling.SchedulerRuns;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.*;
 import java.util.*;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -287,6 +290,12 @@ public class AttendanceService {
                 .resident(after.residentId())
                 .before(changedBefore)
                 .after(changedAfter)
+                // Chạy thử BF-10 (2026-12-01): việc đầu ngày của Bộ lập lịch ghi kèm căn cứ (FR-045), thiếu thì nhật ký
+                // từ chối và lần chạy lúc khởi động làm backend dừng
+                .basis(
+                        user.isScheduler()
+                                ? new Basis("FR-012", null, after.id(), MDC.get(SchedulerRuns.MDC_KEY))
+                                : null)
                 .build());
         var context = context(after, command + ":" + after.version(), at, List.of());
         if (before == null)
