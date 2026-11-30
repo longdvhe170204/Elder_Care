@@ -23,7 +23,7 @@
 | Chống lặp | Một bản ghi và một lần báo mỗi phút cho mỗi cụ |
 | Vị trí sai (ngoài miền, ở tương lai hơn 5 phút) | Bỏ vị trí, vẫn báo người nhà |
 
-Cụ **đang lưu trú** bấm SOS: giữ nguyên như cũ (chỉ báo nhân viên, không báo người nhà, không thêm nút gọi). Thêm một việc nhỏ: sau **3 phút** mà chưa ai tiếp nhận, màn "Đã gửi" hiện thêm "Chưa có ai tới? Gọi viện".
+Cụ **đang lưu trú** bấm SOS: giữ nguyên như cũ (chỉ báo nhân viên, không báo người nhà, không thêm nút gọi).
 
 ### 2.2 Đóng SOS là "báo nhầm" (đã duyệt trước, ghi lại cho đủ)
 
