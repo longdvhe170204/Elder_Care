@@ -71,7 +71,17 @@ class PressStatusViews {
         return new BusinessException(status, code, detail, Map.of("contacts", contacts()));
     }
 
-    private Map<String, Object> contacts() {
+    /** Lỗi kèm người liên hệ chính của người cao tuổi (khi không ở viện, cụ gọi người nhà trước). */
+    BusinessException refused(HttpStatus status, String code, String detail, String familyName, String familyPhone) {
+        var contacts = contacts();
+        if (familyPhone != null) {
+            contacts.put("familyPhone", familyPhone);
+            if (familyName != null) contacts.put("familyName", familyName);
+        }
+        return new BusinessException(status, code, detail, Map.of("contacts", contacts));
+    }
+
+    private HashMap<String, Object> contacts() {
         var contacts = new HashMap<String, Object>();
         contacts.put("facilityPhone", facilityContact.current().phoneNumber());
         contacts.put("emergencyNumber", "115");

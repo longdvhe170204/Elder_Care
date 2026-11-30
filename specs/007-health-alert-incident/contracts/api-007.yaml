@@ -689,15 +689,29 @@ paths:
       summary: Người cao tuổi bấm nút SOS; tạo hoặc gộp cảnh báo Khẩn cấp
       description: |
         Không cần phiên đăng nhập; xác định người cao tuổi bằng token thiết bị (research S-23).
-        Từ chối khi Tạm vắng, Điều trị tại bệnh viện, trạng thái cuối, hoặc người bán trú không Có mặt; lỗi kèm contacts.
+        Từ chối khi Tạm vắng, Điều trị tại bệnh viện, trạng thái cuối, hoặc người bán trú không Có mặt; lỗi kèm contacts (kèm familyName, familyPhone của người liên hệ chính khi Tạm vắng, Điều trị tại bệnh viện). Thân yêu cầu không bắt buộc: LocationReport lúc bấm; Tạm vắng, Điều trị tại bệnh viện thì hệ thống báo người liên hệ chính (kèm vị trí) và báo để biết bác sĩ, trưởng tầng, không tạo cảnh báo.
       x-fr: [FR-026, FR-047d, FR-047e]
       x-br: [BR-M05-27]
       security: [ { deviceToken: [] } ]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/LocationReport' } } } }
       responses:
         '201': { description: Đã gửi, content: { application/json: { schema: { $ref: '#/components/schemas/SosStatus' } } } }
         '401': { description: 'INVALID_DEVICE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/SosProblem' } } } }
         '409': { description: 'NOT_AT_FACILITY, NOT_PRESENT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/SosProblem' } } } }
+  /family-portal/sos-outside/{id}:
+    get:
+      tags: [family-portal]
+      summary: Người liên hệ chính xem vị trí lúc người cao tuổi bấm SOS khi không ở viện (mở từ thông báo)
+      description: |
+        Chỉ tài khoản người thân là người liên hệ chính hiện tại của người cao tuổi đó; người khác 403.
+        Tọa độ rỗng khi máy của người cao tuổi không gửi được vị trí. Đề xuất 2026-11-30, cần chủ dự án duyệt
+        (FR-047h trước đây không đưa vị trí cho người thân).
+      x-fr: [FR-047d, FR-047h]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: integer, format: int64 }, residentId: { type: integer, format: int64 }, residentStatus: { type: string }, latitude: { type: [number, 'null'] }, longitude: { type: [number, 'null'] }, accuracyMeters: { type: [number, 'null'] }, measuredAt: { type: [string, 'null'], format: date-time }, pressedAt: { type: string, format: date-time } } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
   /sos/current:
     get:
       tags: [alerts]

@@ -58,9 +58,15 @@ public class SosController {
     })
     public ResponseEntity<SosStatusResponse> press(
             @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody(required = false) LocationReportRequest location) {
         ResidentDevice device = device(token);
-        var status = sos.press(device.residentId(), device.accountId(), device.deviceId(), idempotencyKey);
+        var status = sos.press(
+                device.residentId(),
+                device.accountId(),
+                device.deviceId(),
+                idempotencyKey,
+                location == null ? null : location.toReport());
         return ResponseEntity.status(HttpStatus.CREATED).body(SosStatusResponse.of(status));
     }
 

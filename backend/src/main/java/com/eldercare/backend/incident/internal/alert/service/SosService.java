@@ -15,6 +15,7 @@ import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.dto.SosTripView;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
 import com.eldercare.backend.incident.api.spi.SosTripPort;
+import com.eldercare.backend.incident.internal.alert.domain.AlertLocationReport;
 import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
@@ -110,6 +111,8 @@ public class SosService {
     private final Optional<SosTripPort> trips;
     private final Optional<LocationStructureApi> structure;
     private final ApplicationEventPublisher events;
+    private final SosOutsideService outside;
+    private final AlertLocationService locationService;
 
     public SosService(
             AlertService alerts,
@@ -126,7 +129,11 @@ public class SosService {
             @Autowired(required = false) AlertStaffPort staff,
             @Autowired(required = false) SosTripPort trips,
             @Autowired(required = false) LocationStructureApi structure,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            SosOutsideService outside,
+            AlertLocationService locationService) {
+        this.outside = outside;
+        this.locationService = locationService;
         this.alerts = alerts;
         this.store = store;
         this.records = records;
@@ -150,6 +157,21 @@ public class SosService {
      */
     @Transactional
     public SosStatusView press(long residentId, long accountId, String deviceId, String idempotencyKey) {
+        return press(residentId, accountId, deviceId, idempotencyKey, null);
+    }
+
+    /**
+     * Như {@link #press(long, long, String, String)}, kèm vị trí máy đo lúc bấm (không bắt buộc). Cụ tạm vắng hoặc nằm
+     * bệnh viện: không tạo cảnh báo, vẫn báo người liên hệ chính kèm vị trí và báo để biết cho bác sĩ, trưởng tầng, rồi trả
+     * 409 kèm số người nhà để cụ gọi.
+     */
+    @Transactional
+    public SosStatusView press(
+            long residentId,
+            long accountId,
+            String deviceId,
+            String idempotencyKey,
+            AlertLocationReport pressLocation) {
         monitoringLock.lock(residentId);
         String uniqueKey = idempotencyKey == null || idempotencyKey.isBlank()
                 ? null
@@ -164,7 +186,31 @@ public class SosService {
         Instant now = time.now();
         ResidentStatus residentStatus = residents.status(residentId);
         if (NOT_AT_FACILITY.contains(residentStatus)) {
-            throw refused(HttpStatus.CONFLICT, "NOT_AT_FACILITY", "Người cao tuổi không ở viện, hãy gọi số liên hệ");
+            var contact = Optional.<com.eldercare.backend.incident.api.dto.EmergencyFamilyContactView>empty();
+            if (residentStatus == ResidentStatus.TEMPORARILY_ABSENT || residentStatus == ResidentStatus.HOSPITALIZED) {
+                // Vị trí sai thì bỏ vị trí, vẫn báo người nhà: SOS không được hỏng vì GPS
+                AlertLocationReport place = pressLocation;
+                try {
+                    locationService.validate(place);
+                } catch (RuntimeException e) {
+                    place = null;
+                }
+                outside.notifyOutside(
+                        residentId,
+                        accountId,
+                        responsibility.floorOf(residentId, now).orElse(null),
+                        residentStatus,
+                        place,
+                        staff.map(port -> port.onDutyDoctors(now).isEmpty()).orElse(true),
+                        now);
+                contact = outside.primaryContact(residentId);
+            }
+            throw views.refused(
+                    HttpStatus.CONFLICT,
+                    "NOT_AT_FACILITY",
+                    "Người cao tuổi không ở viện, hãy gọi người nhà hoặc số liên hệ",
+                    contact.map(c -> c.fullName()).orElse(null),
+                    contact.flatMap(c -> c.phoneNumber()).orElse(null));
         }
         if (contracts.currentResidenceType(residentId, time.today()).orElse(null) == ResidenceType.DAY_CARE
                 && attendance

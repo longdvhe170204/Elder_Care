@@ -146,7 +146,7 @@ public class AlertLocationService {
                         null));
     }
 
-    private void validate(AlertLocationReport report) {
+    void validate(AlertLocationReport report) {
         if (report == null
                 || report.latitude() == null
                 || report.longitude() == null

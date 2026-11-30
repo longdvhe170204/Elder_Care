@@ -414,9 +414,6 @@ public class IncidentStore {
                 Timestamp.from(now.minus(java.time.Duration.ofDays(2))));
     }
 
-    public record FamilyNoticeCandidate(
-            long id, long residentId, Long floorAreaId, IncidentLevel level, Instant createdAt) {}
-
     /** BF-06 "Ghi nhận sau" kèm đóng luôn: Mới → Đã đóng ngay khi ghi, kết quả bắt buộc, dừng leo thang. */
     public void closeRecordedLater(long id, String resolution, long closedBy, Instant at) {
         int changed = jdbc.update("""

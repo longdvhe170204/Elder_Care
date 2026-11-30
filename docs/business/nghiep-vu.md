@@ -1127,7 +1127,7 @@ Cảnh báo đã ở cấp 2 mà vẫn chưa tiếp nhận thì không leo thang
 | Mới | Quá hạn tiếp nhận | Mới (cấp leo thang tăng) | Bộ lập lịch |
 | Đang xử lý | Chuyển theo dõi; có ít nhất một diễn biến đánh giá và một diễn biến xử lý | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ |
 | Đang theo dõi | Mở lại xử lý (bắt buộc lý do) | Đang xử lý | Điều dưỡng, Trưởng tầng, Bác sĩ |
-| Đang xử lý, Đang theo dõi | Đóng sự cố (bắt buộc kết quả, BR-M05-09) | Đã đóng | Mức Nhẹ: Điều dưỡng, Trưởng tầng, Bác sĩ; mức Trung bình, Khẩn cấp: Điều dưỡng hoặc Bác sĩ |
+| Đang xử lý, Đang theo dõi | Đóng sự cố (bắt buộc kết quả, BR-M05-09) | Đã đóng | Mức Nhẹ: Điều dưỡng, Trưởng tầng, Bác sĩ; mức Trung bình: Điều dưỡng hoặc Bác sĩ; mức Khẩn cấp: Bác sĩ (không có Bác sĩ trực thì Điều dưỡng) |
 | Mới, Đang xử lý, Đang theo dõi, Đã đóng | Đính chính "Hủy ghi nhận"; nguồn đồ gửi bị hủy ghi nhận | Đã hủy | Người được đính chính (1.5); Hệ thống |
 
 Ghi diễn biến, nâng/hạ mức, chuyển viện và đính chính đổi loại không đổi trạng thái. Đã đóng và Đã hủy là trạng thái cuối (trừ đính chính). Sự cố lây nhiễm không đóng được khi vùng khoanh vùng liên quan còn hiệu lực. Quản lý viện không xử lý, không đóng sự cố (Q-71).
@@ -1200,7 +1200,7 @@ Các quy tắc chi tiết của mục này mang mã BR-M05-17 → BR-M05-26 (9.7
 - **BR-M05-06:** Sự cố khẩn cấp tạo từ bất kỳ nguồn nào đều kích hoạt thông báo đồng thời cho bác sĩ trực, trưởng tầng, quản lý và người liên hệ chính (BR-M13-01).
 - **BR-M05-07:** Khi sự cố ngã được ghi, hệ thống báo bác sĩ cần đánh giá lại (BR-M01-02) và báo Người phụ trách ca để lập công việc theo dõi sau ngã (đo sinh hiệu mỗi \[4 giờ\] trong \[72 giờ\], BR-M04-01).
 - **BR-M05-08:** Bản ghi sự cố khẩn cấp không được sửa hoặc xóa. Bổ sung hay sửa sai bằng bản ghi đính chính kèm lý do.
-- **BR-M05-09:** Sự cố chỉ được đóng khi có kết quả xử lý và, với mức trung bình trở lên, có xác nhận của điều dưỡng hoặc bác sĩ.
+- **BR-M05-09:** Sự cố chỉ được đóng khi có kết quả xử lý và, với mức trung bình, có xác nhận của điều dưỡng hoặc bác sĩ; với mức khẩn cấp, do bác sĩ đóng (không có bác sĩ trực thì điều dưỡng được đóng).
 
 **Lây nhiễm**
 
