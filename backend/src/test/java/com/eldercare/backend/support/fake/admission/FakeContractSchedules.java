@@ -5,6 +5,7 @@ import com.eldercare.backend.admission.api.dto.AttendanceScheduleView;
 import com.eldercare.backend.admission.api.dto.ContractContentView;
 import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositAmountView;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ public class FakeContractSchedules implements ContractReadApi {
     private final Map<Long, List<AttendanceScheduleView>> schedules = new HashMap<>();
     private final Map<Long, ContractView> contracts = new HashMap<>();
     private final Map<Long, DepositAmountView> deposits = new HashMap<>();
+    private final Map<Long, BigDecimal> advances = new HashMap<>();
     private boolean available = true;
 
     public FakeContractSchedules contract(ContractView value) {
@@ -29,6 +31,12 @@ public class FakeContractSchedules implements ContractReadApi {
 
     public FakeContractSchedules deposit(DepositAmountView value) {
         deposits.put(value.contractId(), value);
+        return this;
+    }
+
+    /** Ứng trước tháng đầu của hợp đồng (Q-484, Q-485). */
+    public FakeContractSchedules advance(long contractId, BigDecimal value) {
+        advances.put(contractId, value);
         return this;
     }
 
@@ -46,6 +54,7 @@ public class FakeContractSchedules implements ContractReadApi {
         schedules.clear();
         contracts.clear();
         deposits.clear();
+        advances.clear();
         available = true;
         return this;
     }
@@ -78,5 +87,10 @@ public class FakeContractSchedules implements ContractReadApi {
     @Override
     public Optional<DepositAmountView> depositAmount(long contractId) {
         return Optional.ofNullable(deposits.get(contractId));
+    }
+
+    @Override
+    public Optional<BigDecimal> advanceAmount(long contractId) {
+        return Optional.ofNullable(advances.get(contractId));
     }
 }

@@ -109,14 +109,6 @@ public class WishDraftStore {
                 .findFirst();
     }
 
-    /** Có Nháp đang mở của loại nào cho người cao tuổi (cảnh báo, nhắc FR-023r). */
-    public List<String> openDraftKinds(long residentId) {
-        return jdbc.queryForList(
-                "SELECT kind FROM wish WHERE resident_id = ? AND status = 'DRAFT' ORDER BY kind",
-                String.class,
-                residentId);
-    }
-
     /** Người lập Nháp đang mở có id {@code wishId} (quyền tải tệp gắn vào Nháp). */
     public Optional<Long> draftWriterOf(long wishId) {
         return jdbc
@@ -125,20 +117,17 @@ public class WishDraftStore {
                 .findFirst();
     }
 
+    /**
+     * Thêm dòng Nháp như bản Nháp tự khai lập trước Q-476 (2026-11-30). Dịch vụ không còn lập Nháp mới; test dùng hàm này
+     * để dựng bản Nháp cũ cho lệnh kiểm chứng, Hủy nháp.
+     */
     public long insertEndOfLife(long residentId, EndOfLifeDraftContent content, long recordedBy, Instant recordedAt) {
         return insert(END_OF_LIFE, residentId, endOfLifeColumns(content), recordedBy, recordedAt);
     }
 
-    public void updateEndOfLife(long id, EndOfLifeDraftContent content) {
-        update(id, endOfLifeColumns(content));
-    }
-
+    /** Như {@link #insertEndOfLife}, cho phiếu nguyện vọng khi điều trị. */
     public long insertTreatment(long residentId, TreatmentDraftContent content, long recordedBy, Instant recordedAt) {
         return insert(TREATMENT, residentId, treatmentColumns(content), recordedBy, recordedAt);
-    }
-
-    public void updateTreatment(long id, TreatmentDraftContent content) {
-        update(id, treatmentColumns(content));
     }
 
     /** Nháp → Đã hủy; trả số dòng đổi (0 khi không còn Nháp). */
@@ -178,20 +167,6 @@ public class WishDraftStore {
                 },
                 keys);
         return keys.getKey().longValue();
-    }
-
-    private void update(long id, Map<String, Object> columns) {
-        List<String> names = new ArrayList<>(columns.keySet());
-        List<Object> values = new ArrayList<>();
-        for (String name : names) {
-            values.add(columns.get(name));
-        }
-        values.add(id);
-        jdbc.update(
-                "UPDATE wish SET "
-                        + names.stream().map(n -> n + " = " + placeholder(n)).collect(Collectors.joining(", "))
-                        + " WHERE id = ? AND status = 'DRAFT'",
-                values.toArray());
     }
 
     private static String placeholder(String column) {

@@ -63,6 +63,8 @@ public class ServiceCatalogService {
     private static final VersionedTable PRICE_VERSIONS =
             new VersionedTable("catalog_item", "price_version", "service_id");
 
+    static final int MAX_INCLUDED_TASKS = 2000;
+
     /** Nội dung dịch vụ khi tạo, sửa (contracts/api-004.yaml, {@code ServiceInput}). */
     public record Input(
             ServiceType type,
@@ -71,7 +73,8 @@ public class ServiceCatalogService {
             BillingPeriod billingPeriod,
             CareLevel careLevel,
             Long roomTypeId,
-            Long medicationId) {}
+            Long medicationId,
+            String includedTasks) {}
 
     private final ServiceCatalogStore store;
     private final EffectiveVersioning versioning;
@@ -130,6 +133,7 @@ public class ServiceCatalogService {
                     input.careLevel(),
                     input.roomTypeId(),
                     input.medicationId(),
+                    blankToNull(input.includedTasks()),
                     true,
                     0));
         } catch (DuplicateKeyException e) {
@@ -157,7 +161,12 @@ public class ServiceCatalogService {
         requireUnchanged(current, input);
         try {
             store.update(
-                    id, current.version(), input.name().strip(), input.unit().strip(), input.billingPeriod());
+                    id,
+                    current.version(),
+                    input.name().strip(),
+                    input.unit().strip(),
+                    input.billingPeriod(),
+                    blankToNull(input.includedTasks()));
         } catch (DuplicateKeyException e) {
             throw duplicate(current.type(), current.careLevel());
         }
@@ -296,6 +305,15 @@ public class ServiceCatalogService {
                             ? "Phí lưu trú phải gắn loại phòng (roomTypeId)"
                             : "Chỉ phí lưu trú mới có loại phòng (roomTypeId)");
         }
+        if (input.includedTasks() != null && !input.includedTasks().isBlank()) {
+            if (!care) {
+                throw new InvalidValueException(
+                        "Chỉ dịch vụ chăm sóc theo mức mới có danh sách việc (includedTasks, Q-477)");
+            }
+            if (input.includedTasks().strip().length() > MAX_INCLUDED_TASKS) {
+                throw new InvalidValueException("Danh sách việc tối đa " + MAX_INCLUDED_TASKS + " ký tự");
+            }
+        }
         boolean medication = input.type() == ServiceType.FACILITY_SUPPLIED_MEDICATION;
         if (medication != (input.medicationId() != null)) {
             throw new InvalidValueException(
@@ -318,6 +336,10 @@ public class ServiceCatalogService {
         if (current.billingPeriod() != input.billingPeriod() && store.hasReferencedVersion(current.id())) {
             throw conflict("SERVICE_FIELD_LOCKED", "Kỳ tính không đổi khi đơn giá của dịch vụ đã được tham chiếu");
         }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static BusinessException duplicate(ServiceType type, CareLevel level) {
@@ -343,6 +365,7 @@ public class ServiceCatalogService {
                 service.careLevel() == null ? null : service.careLevel().name());
         map.put("roomTypeId", service.roomTypeId());
         map.put("medicationId", service.medicationId());
+        map.put("includedTasks", service.includedTasks());
         map.put("status", service.active() ? "ACTIVE" : "INACTIVE");
         return map;
     }

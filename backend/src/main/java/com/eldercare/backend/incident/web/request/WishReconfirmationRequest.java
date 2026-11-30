@@ -4,7 +4,6 @@ import com.eldercare.backend.resident.api.dto.CourtDecisionRef;
 import com.eldercare.backend.resident.api.dto.OpinionSource;
 import com.eldercare.backend.resident.api.dto.RecordEndOfLifeWish;
 import com.eldercare.backend.resident.api.dto.RepresentativeSelection;
-import com.eldercare.backend.resident.api.dto.SelfDeterminationAssessment;
 import com.eldercare.backend.resident.api.dto.WishChoice;
 import com.eldercare.backend.resident.api.dto.WishOpinion;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
@@ -37,7 +36,7 @@ public record WishReconfirmationRequest(
 
     public record ContactedPerson(Long familyMemberId, String fullName) {}
 
-    /** Thân lệnh nguyện vọng của api-001 sau cập nhật 2026-10-18 (FR-023b, FR-023c, FR-023g). */
+    /** Thân lệnh nguyện vọng của api-001 (FR-023b, FR-023c, FR-023g); Q-476 (2026-11-30) bỏ nhận định tự quyết. */
     public record NewWish(
             WishChoice choice,
             String firstContact,
@@ -45,8 +44,6 @@ public record WishReconfirmationRequest(
             WishSignerType respondentType,
             Long respondentFamilyMemberId,
             String relationship,
-            Long assessingDoctorId,
-            Assessment selfDeterminationAssessment,
             WishSignerType signerType,
             Long signerFamilyMemberId,
             RepresentativeSelection representativeSelection,
@@ -64,13 +61,6 @@ public record WishReconfirmationRequest(
                     respondentType,
                     respondentFamilyMemberId,
                     relationship,
-                    assessingDoctorId,
-                    selfDeterminationAssessment == null
-                            ? null
-                            : new SelfDeterminationAssessment(
-                                    selfDeterminationAssessment.canSelfDetermine(),
-                                    selfDeterminationAssessment.supportMethod(),
-                                    selfDeterminationAssessment.reviewDate()),
                     signerType,
                     signerFamilyMemberId,
                     representativeSelection,
@@ -90,8 +80,6 @@ public record WishReconfirmationRequest(
                     signedCopyFileId);
         }
     }
-
-    public record Assessment(boolean canSelfDetermine, String supportMethod, LocalDate reviewDate) {}
 
     public record CourtDecision(String number, LocalDate date, String court, Long fileId) {}
 

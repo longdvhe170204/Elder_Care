@@ -14,7 +14,27 @@ public final class StaffImportData {
             String phoneNumber,
             LocalDate startDate,
             String specialty,
-            String email) {}
+            String email,
+            String username,
+            String department,
+            Long departmentId,
+            boolean createsAccount) {
+        /** Q-473: id bộ phận tra theo tên ở bước kiểm của service. */
+        public Row withDepartmentId(Long id) {
+            return new Row(
+                    rowNumber,
+                    fullName,
+                    position,
+                    phoneNumber,
+                    startDate,
+                    specialty,
+                    email,
+                    username,
+                    department,
+                    id,
+                    createsAccount);
+        }
+    }
 
     public enum ErrorCode {
         REQUIRED_CELL_MISSING,
@@ -22,7 +42,13 @@ public final class StaffImportData {
         INVALID_PHONE_NUMBER_FORMAT,
         INVALID_EMAIL_FORMAT,
         DUPLICATE_STAFF_PROFILE,
-        DUPLICATE_FILE_ROW
+        DUPLICATE_FILE_ROW,
+        USERNAME_NOT_ALLOWED,
+        USERNAME_TAKEN,
+        DUPLICATE_FILE_USERNAME,
+        DEPARTMENT_REQUIRED,
+        DEPARTMENT_NOT_FOUND,
+        DEPARTMENT_NOT_ALLOWED
     }
 
     public record Error(
@@ -35,5 +61,24 @@ public final class StaffImportData {
 
     public record Preview(String fileName, int rowCount, List<Row> rows, List<Error> errors, boolean canConfirm) {}
 
-    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds) {}
+    /** Q-473: tài khoản vừa tạo kèm mật khẩu tạm; chỉ ở phản hồi xác nhận, không lưu. */
+    public record Account(
+            int rowNumber,
+            long staffId,
+            long accountId,
+            String fullName,
+            String username,
+            String temporaryPassword,
+            boolean smsSent) {
+        /** Q-474: kết quả gửi tin tài khoản sau khi lần import đã lưu. */
+        public Account withSmsSent(boolean sent) {
+            return new Account(rowNumber, staffId, accountId, fullName, username, temporaryPassword, sent);
+        }
+    }
+
+    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts) {
+        public Result withAccounts(List<Account> next) {
+            return new Result(importBatchId, createdProfileCount, staffIds, next);
+        }
+    }
 }

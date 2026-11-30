@@ -10,6 +10,7 @@ import java.util.Map;
 public class FakeDepositStatuses implements DepositStatusPort {
 
     private final Map<Long, DepositStatusView> statuses = new HashMap<>();
+    private final Map<Long, Long> balances = new HashMap<>();
 
     public FakeDepositStatuses status(long contractId, DepositStatus status) {
         statuses.put(contractId, new DepositStatusView(status, null, null, null));
@@ -21,13 +22,25 @@ public class FakeDepositStatuses implements DepositStatusPort {
         return this;
     }
 
+    /** Số dư của người cao tuổi; mặc định đủ mọi khoản ứng trước (Q-484). */
+    public FakeDepositStatuses balance(long residentId, long balance) {
+        balances.put(residentId, balance);
+        return this;
+    }
+
     public FakeDepositStatuses reset() {
         statuses.clear();
+        balances.clear();
         return this;
     }
 
     @Override
     public DepositStatusView status(long contractId) {
         return statuses.getOrDefault(contractId, new DepositStatusView(DepositStatus.NOT_REQUIRED, null, null, null));
+    }
+
+    @Override
+    public long balance(long residentId) {
+        return balances.getOrDefault(residentId, Long.MAX_VALUE);
     }
 }

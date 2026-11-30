@@ -30,7 +30,7 @@ public class InboxStore {
     private static final String COLUMNS = "SELECT n.id, n.request_id, n.recipient_type, n.recipient_id, n.level,"
             + " r.event_type, r.title, n.visible_parts, n.identity_only, n.status, n.sent_at, n.viewed_at,"
             + " n.acknowledged_at, n.acknowledgement_method, n.hidden, r.resident_id, r.floor_area_id,"
-            + " r.source_record_type, r.source_record_id"
+            + " r.source_record_type, r.source_record_id, n.handled_at"
             + " FROM notification n JOIN notification_request r ON r.id = n.request_id";
 
     /** Cột sinh {@code IF(level = 'URGENT' AND acknowledged_at IS NULL, 1, 0)} (009 T044, chỉ mục hộp thông báo). */
@@ -52,7 +52,10 @@ public class InboxStore {
             args.add(filter.level().name());
         }
         if (Boolean.TRUE.equals(filter.unread())) {
-            sql.append(" AND n.viewed_at IS NULL");
+            sql.append(" AND n.viewed_at IS NULL AND n.handled_at IS NULL");
+        }
+        if (Boolean.TRUE.equals(filter.open())) {
+            sql.append(" AND n.handled_at IS NULL");
         }
         if (filter.eventType() != null) {
             sql.append(" AND r.event_type = ?");
@@ -87,7 +90,7 @@ public class InboxStore {
     /** Số chưa xem và số Khẩn cấp chưa xác nhận trong hộp (không tính thông báo đã ẩn). */
     public int[] counts(String recipientKey) {
         return jdbc.queryForObject(
-                "SELECT COALESCE(SUM(n.viewed_at IS NULL), 0), COALESCE(SUM(n.level = 'URGENT' AND n.acknowledged_at IS NULL), 0)"
+                "SELECT COALESCE(SUM(n.viewed_at IS NULL AND n.handled_at IS NULL), 0), COALESCE(SUM(n.level = 'URGENT' AND n.acknowledged_at IS NULL), 0)"
                         + " FROM notification n WHERE n.recipient_key = ? AND n.hidden = FALSE"
                         + " AND n.sent_at IS NOT NULL",
                 (rs, i) -> new int[] {rs.getInt(1), rs.getInt(2)},
@@ -126,7 +129,21 @@ public class InboxStore {
                 rs.getObject("resident_id", Long.class),
                 rs.getObject("floor_area_id", Long.class),
                 rs.getString("source_record_type"),
-                rs.getString("source_record_id"));
+                rs.getString("source_record_id"),
+                instant(rs, "handled_at"));
+    }
+
+    /** Đánh dấu đã xử lý các thông báo cùng nguồn thuộc các loại sự kiện; trả số dòng đổi. */
+    public int markHandled(String sourceType, String sourceId, java.util.Set<String> eventTypes, Instant at) {
+        if (eventTypes.isEmpty()) return 0;
+        String marks = String.join(",", java.util.Collections.nCopies(eventTypes.size(), "?"));
+        List<Object> args = new ArrayList<>(List.of(utc(at), sourceType, sourceId));
+        args.addAll(eventTypes);
+        return jdbc.update(
+                "UPDATE notification n JOIN notification_request r ON r.id = n.request_id SET n.handled_at = ?"
+                        + " WHERE r.source_record_type = ? AND r.source_record_id = ? AND n.handled_at IS NULL"
+                        + " AND r.event_type IN (" + marks + ")",
+                args.toArray());
     }
 
     private static Set<InformationType> parts(String set) {

@@ -18,7 +18,7 @@ class PaymentReceiptIT extends BalanceTestBase {
 
     @Test
     void confirmedPayment_receiptForAccountantAndFamilyWithCosts_othersRefused() throws Exception {
-        long resident = sentForSignature(TestUsers.nextId(), null);
+        long resident = signedContract(TestUsers.nextId(), null);
         var created = postAs(
                         accountant,
                         "/api/v1/residents/" + resident + "/cash-payments",
@@ -92,14 +92,14 @@ class PaymentReceiptIT extends BalanceTestBase {
                 .contains("Chứng từ này không thay thế hóa đơn");
         getAs(office, summary).andExpect(status().isForbidden());
         getAs(accountant, summary + "&id=" + other).andExpect(status().isUnprocessableEntity());
-        long someoneElse = sentForSignature(TestUsers.nextId(), null);
+        long someoneElse = signedContract(TestUsers.nextId(), null);
         getAs(accountant, "/api/v1/residents/" + someoneElse + "/balance-transactions/summary?id=" + transaction)
                 .andExpect(status().isUnprocessableEntity());
     }
 
     @Test
     void confirmedRefund_hasRefundReceiptWithRecipient() throws Exception {
-        long resident = sentForSignature(TestUsers.nextId(), null);
+        long resident = signedContract(TestUsers.nextId(), null);
         long id = TestUsers.nextId();
         jdbc.update(
                 "INSERT INTO balance_transaction (id, resident_id, ledger, type, amount, occurred_at, method, recipient,"

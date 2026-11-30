@@ -29,15 +29,14 @@ class US1_BalanceIT extends BalanceTestBase {
     @Test
     void Q1_Q1a_Q2_oneLedgerPerProfile_paymentInstructionsFromCfg_andVisibilityByRole() throws Exception {
         long contract = TestUsers.nextId();
-        long a = sentForSignature(contract, null);
+        long a = signedContract(contract, null);
         String code = paymentCode(a);
-        changeContract(contract, a, ContractStatus.PENDING_SIGNATURE, ContractStatus.DRAFT);
-        changeContract(contract, a, ContractStatus.DRAFT, ContractStatus.PENDING_SIGNATURE);
-        changeContract(contract, a, ContractStatus.DRAFT, ContractStatus.PENDING_SIGNATURE);
+        changeContract(contract, a, ContractStatus.DRAFT, ContractStatus.ACTIVE);
+        changeContract(contract, a, ContractStatus.DRAFT, ContractStatus.ACTIVE);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM resident_balance WHERE resident_id = ?", Integer.class, a))
                 .isOne();
         assertThat(paymentCode(a)).isEqualTo(code).matches("NCT[0-9A-HJKMNP-TV-Z]{6}[0-9A-HJKMNP-Z]");
-        long b = sentForSignature(TestUsers.nextId(), 10_000_000L);
+        long b = signedContract(TestUsers.nextId(), 10_000_000L);
         assertThat(paymentCode(b)).isNotEqualTo(code);
 
         String url = "/api/v1/residents/" + a + "/balance";

@@ -19,8 +19,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Mở sổ khi hợp đồng đầu tiên của hồ sơ chuyển Chờ ký (FR-001, research E-04): tác động kèm lệnh gửi ký của 004, nghe
- * trong transaction của lệnh đó. Một sổ, một mã mỗi hồ sơ: sự kiện lặp, trả về nháp rồi gửi ký lại, gia hạn không mở thêm.
+ * Mở sổ khi hợp đồng đầu tiên của hồ sơ chuyển Hiệu lực (FR-001, research E-04, Q-482): tác động kèm lệnh Ghi nhận đã ký của 004, nghe
+ * trong transaction của lệnh đó. Một sổ, một mã mỗi hồ sơ: sự kiện lặp, gia hạn, hợp đồng sau không mở thêm (sổ mở trước Q-482 khi hợp đồng Chờ ký được giữ).
  * Hồ sơ mới của người quay lại là mã người cao tuổi mới nên có sổ mới.
  */
 @Service
@@ -47,7 +47,7 @@ class LedgerOpening {
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     public void on(ContractStatusChanged event) {
-        if (event.to() != ContractStatus.PENDING_SIGNATURE) return;
+        if (event.to() != ContractStatus.ACTIVE) return;
         long resident = event.residentId();
         locks.lock(BalanceTypes.LEDGER + ":" + resident);
         if (ledgers.find(resident).isPresent()) return;

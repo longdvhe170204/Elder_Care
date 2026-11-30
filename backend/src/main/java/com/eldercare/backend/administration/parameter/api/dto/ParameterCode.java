@@ -42,6 +42,8 @@ public enum ParameterCode {
     CFG_M02_17,
     /** Báo Quản lý viện khi phụ lục chưa ký sau ngày duyệt (mặc định: 7 ngày; Q-420) */
     CFG_M02_18,
+    /** Số tháng phí cố định của khoản cần đặt cọc (mặc định: 1; Q-479) */
+    CFG_M02_19,
     /** Sức chứa khu nghỉ bán trú mỗi buổi (mặc định: Theo cơ sở) */
     CFG_M03_01,
     /** Chu kỳ nhắc chuyển giường khi phòng không còn phù hợp mức chăm sóc (mặc định: 1 ngày) */

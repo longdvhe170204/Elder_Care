@@ -570,6 +570,7 @@ Bảng, cột, lớp của 002 bổ sung vào mục này cùng thay đổi với
 | dịch vụ, quy tắc, mã còn dùng được | `internal.auth.service.PasswordResetService`, `internal.auth.domain.PasswordResetRules`, `internal.auth.domain.PasswordResetCode`, `internal.auth.persistence.PasswordResetCodes` |
 | `ma_dat_lai_mat_khau` (bảng kỹ thuật) | `password_reset_code` (`code_hash`, `requested_at`, `expires_at`, `failed_attempts`, `used_at`, `revoked_at`; `V002_18`) |
 | hành động nhật ký gửi mã, tự đặt lại | `PASSWORD_RESET_CODE_SENT`, `PASSWORD_SELF_RESET` |
+| hành động nhật ký gửi tài khoản nhân viên mới qua tin nhắn (Q-474) | `ACCOUNT_CREDENTIALS_SENT` |
 | `KENH_TIN_NHAN_CHUA_CAU_HINH` (404 của `/auth/password-reset/request`, `/confirm`) | `PASSWORD_RESET_UNAVAILABLE` |
 | thân, phản hồi HTTP | `web.request.PasswordResetRequestBody`, `web.request.PasswordResetConfirmBody`, `web.response.PasswordResetAvailability` |
 | màn quên mật khẩu | web `features/auth/ForgotPassword.jsx` (trên `LoginPage`); app `lib/common/auth/forgot_password_screen.dart` (trên `LoginScreen`) |
@@ -640,7 +641,7 @@ Thuật ngữ: người cao tuổi = `resident` (mã `nct` trong tên cũ = `res
 | `NhanDinhTuQuyet` (`tuQuyetDuoc`, `thoiDiem`, `cachHoTroHieu`, `ngayXemLai`) | `SelfDeterminationAssessment` (`canSelfDetermine`, `at`, `supportMethod`, `reviewDate`) |
 | `NguonYKien` (`loai`, `nguoiThanId`) | `OpinionSource` (`type`, `familyMemberId`) |
 | `DanhGia` (`loai`, `canCu`, `nguoiLap`, `nhanXet`, `luuYChamSoc`, `mucChamSoc`, `nhuCauChamSoc`, `loaiLuuTruDeXuat`, `trangThai`, `nguoiXacNhan`, `thoiDiemXacNhan`, `daDinhChinh`); thân sửa nháp: `nhuCauChamSocIds` | `Assessment` (`type`, `basis`, `createdBy`, `comment`, `careNote`, `careLevel`, `careNeeds`, `proposedResidenceType`, `status`, `confirmedBy`, `confirmedAt`, `corrected`); `careNeedIds` |
-| `DanhGiaChiTiet` (`thamKhao`: `hoSoSucKhoeBanDau`, `mucSucKhoeHieuLuc`, `chiSoGanNhat`) | `AssessmentDetail` (`reference`: `initialHealthRecord`, `activeHealthItems`, `latestVitalSigns`) |
+| `DanhGiaChiTiet` (`thamKhao`: `hoSoSucKhoeBanDau`, `mucSucKhoeHieuLuc`, `chiSoGanNhat`, `mucGiaDinhChon`) | `AssessmentDetail` (`reference`: `initialHealthRecord`, `activeHealthItems`, `latestVitalSigns`, `familyChosenCareLevel`; Q-476, Q-477) |
 | `KetQuaXacNhanDanhGia` (`danhGia`, `tacDong`: `mucHienHanhDaDoi`, `yeuCauDuocThayThe`, `daBaoHanhChinhLapYeuCau`, `daBaoXemXetKeHoach`) | `ConfirmAssessmentResult` (`assessment`, `effects`: `currentCareLevelChanged`, `supersededRequestIds`, `administratorNotified`, `carePlanReviewNotified`) |
 | `TrangThaiDanhGiaLai` (`nguoiCaoTuoiId`, `trangThai`, `hanLuc`, `quaHanTu`, `canCu` (`canCu`, `nguon`, `thoiDiemBao`)) | `ReassessmentStatus` (`residentId`, `status`, `dueAt`, `overdueSince`, `basis` (`basis`, `source`, `notifiedAt`)) |
 | `MucDanhMuc` (`ten`, `nhom`, `thuTu`, `trangThai`) | `CatalogItem` (`name`, `group`, `order`, `status`) |
@@ -1115,14 +1116,14 @@ Thuật ngữ: lượt đăng ký tiếp nhận = `admission application` (khôn
 | --- | --- |
 | gói chức năng `dangky`, `danhsachcho`, `hopdong`, `dichvu`, `thaydoi`, `vang`, `ketthuc`, `quadoi`, `tinhphi`, `trangthai`; `lich` | `internal.application`, `internal.waitinglist`, `internal.contract`, `internal.servicecatalog` (tránh trùng tầng `service`), `internal.change`, `internal.absence`, `internal.ending`, `internal.death`, `internal.residencyday`, `internal.transition`; `scheduling` |
 | `admission.api` (`api/sukien`); `@NamedInterface` | `admission.api` (`dto`, `spi`, `events`); `admission`, `admission-dto`, `admission-spi`, `admission-events` |
-| `HopDongDocApi` (`noiDungTaiNgay`, `hopDong`, `cuaNguoiCaoTuoi`, `khoanDatCoc`, `lichDenTaiNgay`) | `ContractReadApi` (`contentAtDate`, `contract`, `ofResident`, `depositAmount`, `arrivalScheduleAtDate`); `ContractContentView`, `ContractView`, `DepositAmountView`, `ArrivalScheduleView` |
+| `HopDongDocApi` (`noiDungTaiNgay`, `hopDong`, `cuaNguoiCaoTuoi`, `khoanDatCoc`, `ungTruocThangDau`, `lichDenTaiNgay`) | `ContractReadApi` (`contentAtDate`, `contract`, `ofResident`, `depositAmount`, `advanceAmount`, `arrivalScheduleAtDate`); `ContractContentView`, `ContractView`, `DepositAmountView`, `ArrivalScheduleView` |
 | `DonGiaApi` (`donGiaTaiNgay`, `donGiaHopDong`, `dichVuChamSoc`, `phiLuuTruTheoLoaiPhong`, `thuocNguonVien`, `dichVu`, `dichVuHieuLucTheoLoai`, `dichVuTheoTen`; `danhDauThamChieu`) | `UnitPriceApi` (`unitPriceAt`, `contractUnitPrice`, `careServiceOf`, `residencyFeeServiceOf`, `facilityMedicationServiceOf`, `service`, `activeServicesOf`, `servicesNamed` (thêm 2026-11-10); `markReferenced`); `UnitPriceView`, `ServiceView` (thêm `active`, `medicationId`) |
 | `NgayLuuTruApi` (`theoKhoang`, `buoiBanTru`, `mocDungTinhPhi`); `NgayLuuTruView`, `BuoiBanTruView` | `ResidencyDayApi` (`daysBetween`, `dayCareSessions`, `billingStopDate`); `ResidencyDayView`, `DayCareSessionView` |
 | `DieuKienTiepNhanApi` (`dieuKienTiepNhan`, `tienTrinh`, `dieuKienKetThuc`) | `AdmissionConditionApi` (`admissionConditions`, `progress`, `endingConditions`) |
 | `HoSoKetThucDocApi` (`dangChuanBi`, `thongTinQuyetToan`, `coNgoaiLeQuyetToanDaDuyet`) | `ResidencyEndingReadApi` (`preparing`, `settlementInfo`, `hasApprovedSettlementException`) |
 | `LuuTruThongKeApi` (`loaiLuuTruTaiNgay`, `danhSachCho`; *(2026-11-11, 016 T014)* `doiLoaiLuuTru`, `LanDoiLoaiLuuTruView`) | `ResidencyStatisticsApi` (`residenceTypeAtDate`, `waitingList`, `residenceTypeChanges`, `ResidenceTypeChangeView`) |
 | `DanhSachViecSauQuaDoiApi` (`capNhat`, `xem`) | `PostDeathTaskApi` (`refresh`, `view`) |
-| SPI 004 khai báo: `NguoiDaiDienPort` (`laNguoiDaiDienHieuLuc`, `coNguoiDaiDien`, `nguoiDaiDienHieuLuc` → `activeRepresentative`, bổ sung 2026-11-10), `BanGhiDonPort` (`banGhiDonHopLe`, `daDung`), `TrangThaiDatCocPort` (`trangThai`), `KyCuoiPort` (`taoKyCuoiNhap`, `tinhLai`, `huyMocDung`), `TrangThaiCoMatBanTruPort` (`trangThai`), `MucViecSauQuaDoiPort` (`ma`, `trangThai`) | `RepresentativePort` (`isActiveRepresentative`, `hasRepresentative`), `PickupRecordPort` (`validPickupRecord`, `markUsed`), `DepositStatusPort` (`status`), `FinalPeriodPort` (`createDraft`, `recalculate`, `cancelStop`), `DayCareAttendancePort` (`status`), `PostDeathItemPort` (`code`, `status`) |
+| SPI 004 khai báo: `NguoiDaiDienPort` (`laNguoiDaiDienHieuLuc`, `coNguoiDaiDien`, `nguoiDaiDienHieuLuc` → `activeRepresentative`, bổ sung 2026-11-10; `activeRepresentatives` → `RepresentativeDetails`, bổ sung 2026-11-30, Q-482), `BanGhiDonPort` (`banGhiDonHopLe`, `daDung`), `TrangThaiDatCocPort` (`trangThai`), `KyCuoiPort` (`taoKyCuoiNhap`, `tinhLai`, `huyMocDung`), `TrangThaiCoMatBanTruPort` (`trangThai`), `MucViecSauQuaDoiPort` (`ma`, `trangThai`) | `RepresentativePort` (`isActiveRepresentative`, `hasRepresentative`), `PickupRecordPort` (`validPickupRecord`, `markUsed`), `DepositStatusPort` (`status`), `FinalPeriodPort` (`createDraft`, `recalculate`, `cancelStop`), `DayCareAttendancePort` (`status`), `PostDeathItemPort` (`code`, `status`) |
 | SPI M02 cài cho module thấp hơn: `YeuCauDoiMucApi`, `HopDongApi`, `LuotVangApi` (001); `KetThucLuuTruApi` (002) | `CareLevelChangeRequestApi`, `ContractApi`, `AbsenceApi` (đã đặt tên ở mục 8.5); `ResidencyEndApi` (`m15.account.api.spi`, như team-plan mục 8) |
 | bản cài `PhanBoGiuongLenhApi`; `ChuyenTheoLich` (003 T033) | `internal.allocation.service.BedAllocationCommands`; `internal.allocation.service.ScheduledTransfers` (`checkReservation`, `reserve`, `checkTransfer`, `apply`, `startWaiting`, `cancel`, `requestCreated`, `requestResult`); sự kiện nội bộ `internal.allocation.domain.ScheduledTransferNotice` (`SCHEDULED_TRANSFER_FAILED`, `URGENT_TRANSFER_REQUEST_RESULT`); căn cứ phân bổ đặt trước `basis_type = APPROVAL_REQUEST` |
 | SPI 003 M02 cài: `NguonLuuTruChoPhanBo`, `DemLichDenBanTru`; API 003 M02 gọi: `PhanBoGiuongLenhApi`, `SucChuaBanTruApi` | tên tiếng Anh do C chốt ở mục 9 khi dịch api-003; 004 dùng đúng tên đó, chưa đặt trước |
@@ -3252,6 +3253,15 @@ Chưa nghiệm thu; phần thiếu nguồn và phương án tại specs/010-incu
 | Xuất kế toán | CostAccountingExport, CostExportStore, CostExportFile; billing.internal.export; COST_ACCOUNTING_EXPORT, COST_STATEMENT_EXPORTED |
 | Màn xuất / chi phí người thân | AccountingExport, FamilyCosts trong frontend/src/features/charges; FamilyCostsScreen trong mobile/lib/family/charges |
 
+### 16.19. Phí lưu trú và chốt kỳ cuối — Q-472, góp ý BF-10
+
+| Tiếng Việt | Tên tiếng Anh / vị trí |
+| --- | --- |
+| Nguồn phí lưu trú theo tháng, gói một tháng | `ResidencyMonthFee`, `ResidencyPackageFee`; `billing.internal.source.domain`; đơn vị nguồn `PACKAGE`, mã `<residentId>:P:<yyyy-MM-dd>` |
+| Phần trăm tiền cọc dùng tính khoản phạt | `ManualCostItem.depositPercent`; FR-021b; không gửi cùng `unitPrice` |
+| Số ngày thu phí của tháng hoặc gói | `chargedDays`, `daysInMonth`, `packageDays`; dữ kiện nguồn dùng cho `SourceCostPricing` |
+| Điều kiện thời điểm gửi chốt bảng | `StatementSubmitWindow`; `billing.internal.period.domain`; thời gian từ `BusinessTime` |
+
 ## 17. Feature 011 (`011-nutrition-management`, D)
 
 *Bản dịch `contracts/api-011.yaml` và `module-interfaces.md` (bổ sung 2026-11-06, D; chờ chủ dự án duyệt trước khi viết mã). Không thêm bớt endpoint, trường. Gói chức năng trong `nutrition.internal`: danh mục `catalog`, bản gán `assignment`, đối chiếu `conflict`, thực đơn `menu`, chốt suất `closing`, phiếu `slip`, phục vụ `serving`, đồ ăn gia đình `familyfood`, xem lại `review`, lưu mẫu `sample`; job ở `nutrition.scheduling`.*
@@ -4147,7 +4157,7 @@ Tag: `so-du → balance`, `nop-tien → payments`, `giao-dich → balance-transa
 | thân bản ký (`tepId`) | (`fileId`) |
 | `BangChoPhatHanh` (`bangChiPhiId`, `nctId`, `hoTen`, `ky`, `loaiBang`, `tong`, `chotLuc`) | `StatementPendingNotice` (`costStatementId`, `residentId`, `fullName`, `period`, `statementType`, `total`, `finalizedAt`) |
 | `PhieuBaoPhi` (`maPhieu`, `soDuTruoc`, `soDuSau`, `phatHanhBoi`, `phatHanhLuc`) | `PaymentNotice` (`noticeCode`, `balanceBefore`, `balanceAfter`, `issuedBy`, `issuedAt`) |
-| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`) |
+| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`, `bangChiPhiId`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`, `costStatementId`); mã bảng của phiếu báo phí, rỗng với quyết toán; app nối giao dịch thanh toán với phiếu đã phát hành (2026-11-30, BR-M11-21) |
 | `LanXuat` (`loai`, `dinhDang`, `tu`, `den`, `soDong`, `luc`) | `BalanceExport` (`type`, `format`, `from`, `to`, `rowCount`, `at`) |
 | thân xuất (`nctIds`, `tu`, `den`, `dinhDang`) | (`residentIds`, `from`, `to`, `format`) |
 | enum tách thành schema riêng (cùng giá trị) | `Ledger`, `TransactionStatus`, `ExportFormat`, `DocumentType`, `StatementType` |

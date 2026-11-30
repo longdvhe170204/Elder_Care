@@ -79,7 +79,7 @@ Một bảng `luu_tru_nct` (một dòng mỗi hồ sơ người cao tuổi) là 
 - **Điều khoản khác chuẩn** (FR-025a): hàm `XacDinhKhacChuan` so giá với phiên bản đơn giá tại ngày bắt đầu, và so dòng ghi đè với CFG-M02-05.
   - Lệnh "Gửi duyệt điều khoản" lập yêu cầu `M02.DUYET_DIEU_KHOAN_HOP_DONG`, lưu `bam_noi_dung` (SHA-256 của nội dung nháp chuẩn hóa) vào yêu cầu và hợp đồng.
   - "Gửi ký" chỉ qua khi có yêu cầu Đã áp dụng cùng bản băm với nội dung hiện tại. Nội dung đổi thì băm lệch và phải duyệt lại.
-- **Dịch vụ chăm sóc theo mức** (FR-025, Q-297): khi "Gửi ký", hợp đồng phải có đúng một dòng dịch vụ loại `CHAM_SOC` và mức của dòng đó trùng mức của hợp đồng.
+- **Dịch vụ chăm sóc theo mức** (FR-025, Q-297): khi "Ghi nhận đã ký" (Q-482; trước đây Gửi ký), hợp đồng phải có đúng một dòng dịch vụ loại `CHAM_SOC` và mức của dòng đó trùng mức của hợp đồng.
 - **Ghi nhận đã ký** (FR-021):
   - người đại diện kiểm qua `NguoiDaiDienPort.laNguoiDaiDienHieuLuc` (012, DBR-02);
   - bản scan qua `TepApi` (001 H-13);

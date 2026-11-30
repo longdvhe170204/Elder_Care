@@ -53,6 +53,21 @@ public class FinalBillingWindow {
         return days.billingStopDate(resident).filter(date::isAfter).isPresent() && !overdueBillable(resident, date);
     }
 
+    /**
+     * Mốc dừng tính phí (Q-472: tháng chứa mốc thu theo ngày): ngày qua đời 010 đã ghi trước, vì lệnh ghi nhận qua đời
+     * có thể gọi 010 trước khi 004 lưu bản ghi qua đời; không có thì mốc dừng của 004.
+     */
+    public java.util.Optional<LocalDate> stopDate(long resident) {
+        var death = deathDate(resident);
+        return death.isPresent() ? death : days.billingStopDate(resident);
+    }
+
+    /** Ngày qua đời 010 đã ghi (Q-472: gói ngắn ngày có ngày qua đời tính theo ngày). */
+    public java.util.Optional<LocalDate> deathDate(long resident) {
+        var state = states.get(BillingResidentState.KIND, resident).orElseGet(BillingResidentState::empty);
+        return java.util.Optional.ofNullable(state.deathAt()).map(d -> LocalDate.ofInstant(d, BusinessTime.ZONE));
+    }
+
     public boolean afterDeath(long resident, LocalDate date, Instant occurred, boolean dayOnly) {
         var state = states.get(BillingResidentState.KIND, resident).orElseGet(BillingResidentState::empty);
         if (state.deathAt() == null) return false;

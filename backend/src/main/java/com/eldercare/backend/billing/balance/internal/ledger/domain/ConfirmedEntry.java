@@ -17,6 +17,7 @@ public record ConfirmedEntry(
         Instant at,
         PaymentMethod method,
         String bankTransactionCode,
+        Long billFileId,
         Long costStatementId,
         String payerName,
         String note,

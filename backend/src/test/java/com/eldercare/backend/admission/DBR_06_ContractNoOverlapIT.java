@@ -28,8 +28,6 @@ class DBR_06_ContractNoOverlapIT extends ContractTestBase {
         long residentId = residentWithRepresentative();
         long first = createDraft(residentId);
         long second = createDraft(residentId);
-        send(first);
-        send(second);
         bedForSigning(residentId);
         long fileOne = scan();
         long fileTwo = scan();

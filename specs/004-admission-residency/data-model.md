@@ -213,10 +213,8 @@ Trigger chỉ cho `UPDATE` `trang_thai`, `thay_the_boi_id` theo chiều `HIEU_LU
 | `NHAP` | Sửa nội dung | `NHAP` | `PUT /hop-dong/{id}` (`If-Match`) | Không chờ duyệt điều khoản | Nhật ký; bỏ hiệu lực bản duyệt nếu băm đổi; cảnh báo FR-025 |
 | `NHAP` | Gửi duyệt điều khoản | `NHAP` (chờ duyệt) | `POST …/gui-duyet-dieu-khoan` | Có điều khoản khác chuẩn; lý do | Lập yêu cầu `M02.DUYET_DIEU_KHOAN_HOP_DONG`; khóa nội dung |
 | `NHAP` (chờ duyệt) | Yêu cầu được duyệt / từ chối, hủy | `NHAP` | `apDung` của handler; listener `YeuCauDaQuyetDinh` | 000 | Duyệt: ghi `yeu_cau_duyet_dieu_khoan_id`; mở khóa |
-| `NHAP` | Gửi ký | `CHO_KY` | `POST …/gui-ky` | FR-019 đủ; FR-025 dịch vụ chăm sóc; FR-025a | Khóa nội dung; `HopDongDaDoiTrangThai` (017) |
-| `CHO_KY` | Trả về nháp | `NHAP` | `POST …/tra-ve-nhap` | Lý do | Mở khóa |
-| `CHO_KY` | Ghi nhận đã ký | `HIEU_LUC` | `POST …/ghi-nhan-da-ky` | FR-021; FR-022; bán trú: sức chứa (research T-10) | Phiên bản nội dung 0; ghi đơn giá; `da_tham_chieu` của phiên bản giá; sự kiện 017, 018 |
-| `NHAP`, `CHO_KY` | Hủy hợp đồng | `DA_HUY` | `POST …/huy`; bean `HUY_TIEP_NHAN` | Lý do | 017 |
+| `NHAP` | Ghi nhận đã ký *(Q-482: bỏ Gửi ký, Trả về nháp, `CHO_KY`; `V004_102` chuyển dòng `PENDING_SIGNATURE` về `DRAFT`, bỏ giá trị khỏi ENUM `contract.status`)* | `HIEU_LUC` | `POST …/ghi-nhan-da-ky` | FR-019 đủ; FR-025 dịch vụ chăm sóc; đủ đơn giá tính cọc; FR-025a; FR-021; FR-022; bán trú: sức chứa (research T-10) | Phiên bản nội dung 0; ghi đơn giá; `da_tham_chieu` của phiên bản giá; sự kiện 017 (mở sổ cọc), 018 |
+| `NHAP` | Hủy hợp đồng | `DA_HUY` | `POST …/huy`; bean `HUY_TIEP_NHAN` | Lý do | 017 |
 | `HIEU_LUC` | Áp dụng phụ lục | `HIEU_LUC` | Handler `M02.THAY_DOI_LUU_TRU` | FR-045 | Phiên bản nội dung mới |
 | `HIEU_LUC` | Kết thúc lưu trú, ngày ≥ ngày kết thúc hiện hành | `KET_THUC` | Bean `KET_THUC_LUU_TRU` | Mục H | Gỡ dấu quá hạn |
 | `HIEU_LUC` | Kết thúc sớm; Ghi nhận qua đời; Hủy tiếp nhận | `CHAM_DUT` | Bean | Mục H, I | Lý do chấm dứt |

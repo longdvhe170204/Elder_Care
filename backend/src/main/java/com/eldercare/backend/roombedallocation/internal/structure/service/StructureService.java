@@ -14,6 +14,7 @@ import com.eldercare.backend.common.error.ConditionNotMetException;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.roombedallocation.api.dto.LocationRef;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import com.eldercare.backend.roombedallocation.api.spi.LocationReferences;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.Area;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.BedTransferReason;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -64,7 +66,12 @@ public class StructureService {
             case AREA -> new Area(change.code(), change.name());
             case FLOOR -> {
                 active(StructureKind.AREA, change.parentId());
-                yield new Floor(change.parentId(), change.code(), change.name(), change.buildingName());
+                yield new Floor(
+                        change.parentId(),
+                        change.code(),
+                        change.name(),
+                        change.buildingName(),
+                        change.floorCareLevel());
             }
             case ROOM_TYPE ->
                 new RoomType(
@@ -74,7 +81,7 @@ public class StructureService {
                         change.servesLongTerm(),
                         change.servesShortTerm());
             case ROOM -> {
-                active(StructureKind.FLOOR, change.parentId());
+                var floor = (Floor) active(StructureKind.FLOOR, change.parentId());
                 var type = (RoomType) active(StructureKind.ROOM_TYPE, change.roomTypeId());
                 yield new Room(
                         change.parentId(),
@@ -82,7 +89,9 @@ public class StructureService {
                         change.code(),
                         change.name(),
                         change.genderPolicy(),
-                        change.careLevels() == null ? type.careLevels() : change.careLevels());
+                        floor.careLevel() != null
+                                ? Set.of(floor.careLevel())
+                                : change.careLevels() == null ? type.careLevels() : change.careLevels());
             }
             case BED_TRANSFER_REASON ->
                 new BedTransferReason(change.code(), change.name(), Boolean.TRUE.equals(change.medicalSafety()));
@@ -112,15 +121,26 @@ public class StructureService {
                         throw condition("FR-007", "Không đổi khu vực của tầng đã có lịch sử phân bổ");
                     active(StructureKind.AREA, change.parentId());
                 }
-                f.revise(change.parentId(), change.code(), change.name(), change.buildingName());
+                var level = change.floorCareLevel();
+                if (level != f.careLevel()) applyFloorCareLevel(id, level);
+                f.revise(change.parentId(), change.code(), change.name(), change.buildingName(), level);
             }
-            case RoomType t ->
+            case RoomType t -> {
+                // Q-481: không giảm số giường tiêu chuẩn xuống dưới số giường đang có của phòng thuộc loại này
+                if (change.standardBeds() < t.standardBeds()) {
+                    var over = store.roomsOverCapacity(id, change.standardBeds());
+                    if (!over.isEmpty())
+                        throw new ConditionNotMetException(over.stream()
+                                .map(room -> new UnmetCondition("Q-481", "Phòng vượt số giường mới, " + room))
+                                .toList());
+                }
                 t.revise(
                         change.name(),
                         change.standardBeds(),
                         change.careLevels(),
                         change.servesLongTerm(),
                         change.servesShortTerm());
+            }
             case Room r -> {
                 store.lockRoomBeds(id);
                 if (r.floorId() != change.parentId()) {
@@ -131,7 +151,18 @@ public class StructureService {
                 var type = (RoomType) store.find(StructureKind.ROOM_TYPE, change.roomTypeId(), true);
                 if (r.roomTypeId() != change.roomTypeId() && !type.isActive())
                     throw condition("FR-004", "Loại phòng đã ngừng hiệu lực");
-                var levels = change.careLevels() == null ? r.careLevels() : change.careLevels();
+                // Q-481: loại phòng mới phải đủ chỗ cho số giường đang có của phòng
+                long used = store.usableBeds(id);
+                if (r.roomTypeId() != change.roomTypeId() && used > type.standardBeds())
+                    throw condition(
+                            "Q-481",
+                            type.getName() + " tối đa " + type.standardBeds() + " giường, phòng đang có " + used
+                                    + " giường");
+                // Q-480: tầng đã gắn mức thì mức của phòng theo tầng, bỏ qua allowedCareLevels của thân lệnh
+                var floorLevel = ((Floor) store.find(StructureKind.FLOOR, change.parentId(), false)).careLevel();
+                var levels = floorLevel != null
+                        ? Set.of(floorLevel)
+                        : change.careLevels() == null ? r.careLevels() : change.careLevels();
                 if (r.genderPolicy() != change.genderPolicy() || !r.careLevels().equals(levels)) {
                     var residents = store.allocatedResidents(id);
                     List<UnmetCondition> violations = new ArrayList<>();
@@ -264,6 +295,27 @@ public class StructureService {
         return kind == StructureKind.AREA || kind == StructureKind.FLOOR || kind == StructureKind.ROOM;
     }
 
+    /**
+     * Q-480: đổi mức của tầng thì mọi phòng của tầng nhận mức mới; chặn khi người có phân bổ hiệu lực hoặc tương lai trên
+     * tầng không phù hợp mức mới (như FR-006 của phòng).
+     */
+    private void applyFloorCareLevel(long floorId, CareLevelCode level) {
+        var rooms = store.roomIds(floorId);
+        List<UnmetCondition> violations = new ArrayList<>();
+        for (long roomId : rooms) {
+            store.lockRoomBeds(roomId);
+            for (long resident : store.allocatedResidents(roomId))
+                if (residentFacts
+                        .careLevel(resident)
+                        .filter(current -> current.level() == level)
+                        .isEmpty())
+                    violations.add(new UnmetCondition(
+                            "FR-006", "Người cao tuổi #" + resident + " không phù hợp mức chăm sóc của tầng"));
+        }
+        if (!violations.isEmpty()) throw new ConditionNotMetException(violations);
+        for (long roomId : rooms) ((Room) store.find(StructureKind.ROOM, roomId, true)).followFloor(level);
+    }
+
     private CatalogBase active(StructureKind kind, long id) {
         var entity = store.find(kind, id, true);
         if (!entity.isActive()) throw condition("FR-004", "Vị trí hoặc loại phòng đã ngừng hiệu lực #" + id);
@@ -277,6 +329,8 @@ public class StructureService {
                         || c.code().isBlank()
                         || c.code().length() > (kind == StructureKind.BED_TRANSFER_REASON ? 30 : 20))) throw invalid();
         if ((kind == StructureKind.FLOOR || kind == StructureKind.ROOM) && c.parentId() == null) throw invalid();
+        if (kind == StructureKind.FLOOR
+                && (c.careLevels() == null || c.careLevels().size() != 1)) throw invalid();
         if (kind == StructureKind.ROOM && (c.roomTypeId() == null || c.genderPolicy() == null)) throw invalid();
         if (kind == StructureKind.ROOM_TYPE
                 && (c.standardBeds() == null
@@ -317,6 +371,7 @@ public class StructureService {
                 result.put("areaId", f.areaId());
                 result.put("code", f.code());
                 result.put("buildingName", f.buildingName());
+                result.put("careLevel", f.careLevel());
             }
             case RoomType t -> {
                 result.put("standardBeds", t.standardBeds());

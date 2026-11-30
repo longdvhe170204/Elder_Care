@@ -43,7 +43,7 @@ class DBR_28_BalanceInvariantIT extends BalanceTestBase {
         Random random = new Random(28);
         List<Long> residents = new ArrayList<>();
         List<Long> statements = new ArrayList<>();
-        for (int i = 0; i < 50; i++) residents.add(sentForSignature(TestUsers.nextId(), null));
+        for (int i = 0; i < 50; i++) residents.add(signedContract(TestUsers.nextId(), null));
         as(accountant);
         for (int month = 0; month < 3; month++) {
             for (long resident : residents) {

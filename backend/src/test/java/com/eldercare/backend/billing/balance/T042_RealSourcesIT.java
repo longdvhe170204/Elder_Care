@@ -109,10 +109,10 @@ class T042_RealSourcesIT extends MySqlIntegrationTestBase {
         long resident = fixture.residentInBed(fixture.place(), time.now().minus(Duration.ofDays(3)));
         long contract = jdbc.queryForObject("SELECT id FROM contract WHERE resident_id = ?", Long.class, resident);
 
-        // US1: 004 gửi ký hợp đồng thì 017 mở sổ (cọc đọc qua ContractReadApi thật).
+        // US1: 004 ghi nhận hợp đồng đã ký (Hiệu lực, Q-482) thì 017 mở sổ (cọc đọc qua ContractReadApi thật).
         user.set(office.user());
-        tx.executeWithoutResult(s -> publisher.publishEvent(new ContractStatusChanged(
-                contract, resident, ContractStatus.DRAFT, ContractStatus.PENDING_SIGNATURE, null)));
+        tx.executeWithoutResult(s -> publisher.publishEvent(
+                new ContractStatusChanged(contract, resident, ContractStatus.DRAFT, ContractStatus.ACTIVE, null)));
         assertThat(jdbc.queryForObject(
                         "SELECT opening_contract_id FROM resident_balance WHERE resident_id = ?", Long.class, resident))
                 .isEqualTo(contract);

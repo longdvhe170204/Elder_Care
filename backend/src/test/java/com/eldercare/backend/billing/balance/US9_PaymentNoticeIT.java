@@ -47,7 +47,7 @@ class US9_PaymentNoticeIT extends BalanceTestBase {
 
     @Test
     void Q26_Q28_issueOnce_filesCarrySameFigures_downloadLogged_portalByRight() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long statement = TestUsers.nextId();
         String code = PaymentNoticeRecords.code(YearMonth.of(2026, 10), statement);
         PaymentNoticeData data = data(code, -1_250_000);
@@ -121,6 +121,7 @@ class US9_PaymentNoticeIT extends BalanceTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].type").value("PAYMENT_NOTICE"))
+                .andExpect(jsonPath("$[0].costStatementId").value(statement))
                 .andExpect(jsonPath("$[0].code").value(code))
                 .andExpect(jsonPath("$[0].formats[1]").value("XLSX"));
         String file = "/api/v1/family-portal/documents/PAYMENT_NOTICE/" + notice.id() + "/file";

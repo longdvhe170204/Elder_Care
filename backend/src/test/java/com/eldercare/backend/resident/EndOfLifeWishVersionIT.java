@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.eldercare.backend.resident.api.EndOfLifeWishApi;
 import com.eldercare.backend.resident.api.dto.WishChoice;
 import com.eldercare.backend.resident.api.dto.WishRecordSource;
+import com.eldercare.backend.resident.api.dto.WishSignerType;
 import com.eldercare.backend.resident.internal.wish.domain.EndOfLifeWish;
 import com.eldercare.backend.resident.internal.wish.domain.WishStatus;
 import org.junit.jupiter.api.Tag;
@@ -39,9 +40,26 @@ class EndOfLifeWishVersionIT extends WishTestBase {
         assertThat(wish.choice()).isEqualTo(WishChoice.TRANSFER_TO_HOSPITAL);
         assertThat(wish.recordedBy()).isEqualTo(nurse.accountId());
         assertThat(wish.source()).isEqualTo(WishRecordSource.ADMISSION);
-        assertThat(wish.assessingDoctorId()).isEqualTo(doctor.accountId());
+        // Q-476: phiên bản mới không có nhận định tự quyết
+        assertThat(wish.assessingDoctorId()).isNull();
         assertThat(activeWishCount(residentId)).isEqualTo(1);
         assertThat(wishAuditActions(wish.id())).contains("END_OF_LIFE_WISH_RECORDED");
+    }
+
+    /**
+     * Chủ dự án 2026-11-30: bỏ câu hỏi "người đại diện được chọn theo cách nào" trên form, cách chọn theo hồ sơ người
+     * thân; người đại diện của người bệnh ký thay mà không ghi cách chọn vẫn lưu được (lệch FR-023c, ghi ở plan 001).
+     */
+    @Test
+    void FR_023c_representativeSignsWithoutSelection_isRecorded() {
+        long residentId = newResident();
+        long child = relatedFamilyMember(residentId);
+
+        EndOfLifeWish wish =
+                record(command(residentId).representativeSigns(child, null).build());
+
+        assertThat(wish.signerType()).isEqualTo(WishSignerType.PATIENT_REPRESENTATIVE);
+        assertThat(wish.representativeSelection()).isNull();
     }
 
     @Test

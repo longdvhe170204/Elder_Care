@@ -2,8 +2,10 @@ package com.eldercare.backend.staffing.web;
 
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.staffing.internal.staff.service.StaffService;
+import com.eldercare.backend.staffing.web.request.StaffCreateInput;
 import com.eldercare.backend.staffing.web.request.StaffProfileInput;
 import com.eldercare.backend.staffing.web.response.M09ProblemBody;
+import com.eldercare.backend.staffing.web.response.StaffCreated;
 import com.eldercare.backend.staffing.web.response.StaffProfileBody;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -44,18 +46,22 @@ class StaffController {
     }
 
     @PostMapping
-    @Operation(
-            requestBody =
-                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                            required = true,
-                            content =
-                                    @Content(
-                                            mediaType = "application/json",
-                                            schema = @Schema(implementation = StaffProfileBody.class))))
     @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Đã tạo", content = @Content),
+        @ApiResponse(
+                responseCode = "201",
+                description = "Đã tạo",
+                content =
+                        @Content(
+                                mediaType = "application/json",
+                                schema = @Schema(implementation = StaffCreated.class))),
         @ApiResponse(
                 responseCode = "403",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
                 content =
                         @Content(
                                 mediaType = "application/problem+json",
@@ -67,10 +73,12 @@ class StaffController {
                                 mediaType = "application/problem+json",
                                 schema = @Schema(implementation = M09ProblemBody.class)))
     })
-    ResponseEntity<Void> create(
-            @RequestHeader("Idempotency-Key") UUID idempotencyKey, @Valid @RequestBody StaffProfileInput input) {
-        var s = staff.create(input.input());
-        return ResponseEntity.created(URI.create("/api/v1/staff/" + s.id())).build();
+    ResponseEntity<StaffCreated> create(
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey, @Valid @RequestBody StaffCreateInput input) {
+        var created = staff.create(input.input(), input.username(), input.sendsSms());
+        return ResponseEntity.created(
+                        URI.create("/api/v1/staff/" + created.profile().id()))
+                .body(StaffCreated.of(created));
     }
 
     @PutMapping("/{id}")

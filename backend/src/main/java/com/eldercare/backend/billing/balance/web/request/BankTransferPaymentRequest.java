@@ -4,20 +4,18 @@ import com.eldercare.backend.billing.balance.internal.ledger.domain.Payments;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.Ledger;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Thân {@code POST /residents/{residentId}/bank-transfer-payments} (FR-007, DBR-29). */
+/** Thân {@code POST /residents/{residentId}/bank-transfer-payments} (FR-007; Q-483: bill thay mã giao dịch ngân hàng). */
 public record BankTransferPaymentRequest(
         @NotNull @Size(min = 1, max = 2) List<@Valid Line> lines,
         @NotNull LocalDate receivedOn,
-        @NotBlank String bankTransactionCode,
+        @NotNull Long billFileId,
         String payerName,
-        String note,
-        @Schema(defaultValue = "false") Boolean confirmDuplicateCode) {
+        String note) {
 
     @Schema(name = "BankTransferLine")
     public record Line(
@@ -30,9 +28,8 @@ public record BankTransferPaymentRequest(
                         .map(l -> new Payments.TransferLine(l.ledger(), l.amount()))
                         .toList(),
                 receivedOn,
-                bankTransactionCode,
+                billFileId,
                 payerName,
-                note,
-                Boolean.TRUE.equals(confirmDuplicateCode));
+                note);
     }
 }

@@ -242,3 +242,8 @@ US1 → US2/US3 → US4 → US5 → US6 → US7/US10 → US9 → US8; mỗi bư�
 - 017 không tự tạo giao dịch ngoài thanh toán bảng (kèm lệnh chốt của 010); không tự hoàn, tự cấn trừ, tự xác nhận, tự phát hành (Q-306, Q-307).
 - Không có phiếu thu chi, chốt quỹ, nhập sao kê, giao dịch đảo (Q-385).
 - Mọi mốc đọc `ThamSoApi` (CFG-M11-04, 05, 10, 11, CFG-M02-09, CFG-M14-01, CFG-M15-03 → 06).
+
+## Tiếp tục góp ý demo BF-10 — 2026-11-30
+
+- [x] T047 [US9] Nối phiếu báo phí đã phát hành với dòng Thanh toán bảng chi phí trên app bằng `BalanceDocument.costStatementId`; kiểm `US9_PaymentNoticeIT`, hợp đồng API và test app `BR_M11_21_thanhToanBang_xemPhieuBaoPhi`; chạy analyze, test toàn app.
+- [x] T048 *(Q-483, FR-007, chủ dự án chốt 2026-12-01)* Backend `billing`: ghi chuyển khoản nộp bill (`billFileId`, bắt buộc), bỏ `bankTransactionCode`, `confirmDuplicateCode`, 409 `BANK_TRANSACTION_CODE_USED`; `V017_12` thêm `balance_transaction.bill_file_id`, CHECK nhận bill hoặc mã cũ; bill gắn giao dịch đầu (`M11.TRANSFER_BILL`, quyền tải `TransferBillFiles`); test `US2_PaymentIT`. Web: popup "Thu tiền ban đầu" (cọc và ứng trước tháng đầu), màn Số dư nộp bill.

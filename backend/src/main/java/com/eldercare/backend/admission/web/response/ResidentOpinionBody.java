@@ -19,11 +19,19 @@ public record ResidentOpinionBody(
         String note,
         String recordedBy,
         Instant recordedAt,
-        boolean outdated) {
+        boolean outdated,
+        Long evidenceFileId) {
 
     public static ResidentOpinionBody of(ResidencyChangeService.OpinionView view) {
         ResidentOpinion o = view.opinion();
         return new ResidentOpinionBody(
-                o.id(), o.opinion(), o.source(), o.note(), view.recordedBy(), o.recordedAt(), view.outdated());
+                o.id(),
+                o.opinion(),
+                o.source(),
+                o.note(),
+                view.recordedBy(),
+                o.recordedAt(),
+                view.outdated(),
+                o.evidenceFileId());
     }
 }

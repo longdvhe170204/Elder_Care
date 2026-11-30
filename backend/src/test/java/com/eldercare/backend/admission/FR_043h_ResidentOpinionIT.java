@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.eldercare.backend.common.Role;
@@ -37,11 +38,50 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
         return body;
     }
 
+    /** Người cao tuổi tự nói, kèm tệp bản ký (Q-475). */
     private ResultActions opinion(long id, String opinion) throws Exception {
+        return opinionRaw(
+                id,
+                "{\"opinion\":\"" + opinion + "\",\"source\":\"RESIDENT\",\"note\":\"Ông nói trực tiếp\","
+                        + "\"evidenceFileId\":" + scan() + "}");
+    }
+
+    private ResultActions opinionRaw(long id, String json) throws Exception {
         return mvc.perform(post("/api/v1/residency-change-requests/" + id + "/resident-opinions")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"opinion\":\"" + opinion + "\",\"source\":\"RESIDENT\",\"note\":\"Ông nói trực tiếp\"}"));
+                .content(json));
+    }
+
+    /**
+     * Q-475 cho ý kiến ở yêu cầu điều chỉnh (chủ dự án chốt 2026-11-30): người cao tuổi tự nói Đồng ý, Không đồng ý cần tệp
+     * bằng chứng; nhân viên ghi nhận hoặc Chưa nói được cần ghi chú hoàn cảnh; tệp lưu cùng ý kiến.
+     */
+    @Test
+    void Q_475_opinionNeedsEvidenceBySource() throws Exception {
+        Setup s = activeSetup();
+        long extra = service("ACTIVITY", "Giặt là riêng " + System.nanoTime(), null, 300_000);
+        long id = createChange(nonMinor(s, extra, today().plusDays(5), REASON))
+                .get("approvalRequestId")
+                .asLong();
+
+        opinionRaw(id, "{\"opinion\":\"AGREE\",\"source\":\"RESIDENT\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errorCode").value("OPINION_EVIDENCE_REQUIRED"));
+        opinionRaw(id, "{\"opinion\":\"UNABLE_TO_EXPRESS\",\"source\":\"STAFF_OBSERVATION\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errorCode").value("OPINION_NOTE_REQUIRED"));
+        opinionRaw(
+                        id,
+                        "{\"opinion\":\"UNABLE_TO_EXPRESS\",\"source\":\"STAFF_OBSERVATION\","
+                                + "\"note\":\"Ông không nói được, điều dưỡng Lan chứng kiến\"}")
+                .andExpect(status().isOk());
+        MvcResult recorded = opinion(id, "AGREE").andExpect(status().isOk()).andReturn();
+        assertThat(JSON.readTree(recorded.getResponse().getContentAsString())
+                        .get(0)
+                        .get("evidenceFileId")
+                        .isNumber())
+                .isTrue();
     }
 
     private JsonNode warnings(long id) throws Exception {

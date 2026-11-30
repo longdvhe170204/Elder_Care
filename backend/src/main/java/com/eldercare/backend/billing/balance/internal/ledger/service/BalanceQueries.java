@@ -152,6 +152,7 @@ public class BalanceQueries {
     }
 
     public BalanceDetails details(LedgerState l) {
+        DepositStatuses.Required required = deposits.required(l.residentId());
         return new BalanceDetails(
                 l.residentId(),
                 l.paymentCode(),
@@ -162,6 +163,8 @@ public class BalanceQueries {
                 l.daysCovered(),
                 unfinalizedTotal(l.residentId()),
                 deposits.current(l.residentId(), l.depositBalance()).orElse(null),
+                required.deposit(),
+                required.advance(),
                 l.remindersStopped(),
                 accounts.instructions(l.paymentCode()).orElse(null),
                 representative(l.residentId()),

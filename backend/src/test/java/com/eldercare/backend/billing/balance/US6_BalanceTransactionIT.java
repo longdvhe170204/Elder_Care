@@ -50,7 +50,7 @@ class US6_BalanceTransactionIT extends BalanceTestBase {
     @Test
     void Q11_Q15_Q24_pendingUntilApproved_recheckedOnApproval_adjustmentMarksOriginal_offsetIsALinkedPair()
             throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long p = TestUsers.nextId();
         representatives.representative(a, p);
         cash(a, "BALANCE", 2_000_000);
@@ -137,7 +137,7 @@ class US6_BalanceTransactionIT extends BalanceTestBase {
                 .andExpect(jsonPath("$.unmetConditions[0].code").value("RECIPIENT_NO_LONGER_REPRESENTATIVE"));
 
         // FR-015 (Q24): cấn trừ cọc chỉ khi có hồ sơ kết thúc Đang chuẩn bị và bảng kỳ cuối đã chốt
-        long b = sentForSignature(TestUsers.nextId(), 3_000_000L);
+        long b = signedContract(TestUsers.nextId(), 3_000_000L);
         cash(b, "DEPOSIT", 3_000_000);
         finalized(TestUsers.nextId(), b, 1_000_000);
         finalPeriods.condition(b, new FinalPeriodConditionView(false, List.of("Bảng kỳ cuối chưa chốt")));
@@ -165,11 +165,13 @@ class US6_BalanceTransactionIT extends BalanceTestBase {
         List<Integer> linked = JsonPath.read(pair, "$[*].linkedTransactionId");
         assertThat(linked).containsExactly(ids.get(1), ids.get(0));
 
-        // FR-015a: hợp đồng Đã hủy trước khi Hiệu lực mà còn cọc → nhắc Kế toán; nhắc lại sau CFG-M02-09
+        // FR-015a: hợp đồng Đã hủy trước khi Hiệu lực mà còn cọc (hợp đồng Chờ ký trước Q-482 đã chuyển về Nháp) → nhắc
+        // Kế
+        // toán; nhắc lại sau CFG-M02-09
         long contract = TestUsers.nextId();
-        long c = sentForSignature(contract, 2_000_000L);
+        long c = signedContract(contract, 2_000_000L);
         cash(c, "DEPOSIT", 2_000_000);
-        changeContract(contract, c, ContractStatus.PENDING_SIGNATURE, ContractStatus.CANCELLED);
+        changeContract(contract, c, ContractStatus.DRAFT, ContractStatus.CANCELLED);
         refunds.remind();
         var remindedAt = refundRemindedAt(c);
         assertThat(remindedAt).isNotNull();
@@ -182,7 +184,7 @@ class US6_BalanceTransactionIT extends BalanceTestBase {
     // bị từ chối cũng báo; không còn thông báo nộp tiền riêng (PAYMENT_RECORDED, PAYMENT_SUFFICIENT) để không báo trùng
     @Test
     void everyBalanceMovement_tellsTheRepresentative_onceWithAmountAndBalanceAfter() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long p = TestUsers.nextId();
         representatives.representative(a, p);
 
@@ -217,7 +219,7 @@ class US6_BalanceTransactionIT extends BalanceTestBase {
     // năng
     @Test
     void refundSubmitted_approverNoticeNamesTypeAmountAndResident() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long p = TestUsers.nextId();
         representatives.representative(a, p);
         cash(a, "BALANCE", 2_000_000);

@@ -24,7 +24,6 @@ class ContractLifecycleIT extends ContractTestBase {
     @Test
     void FR_019_create_returnsDraftWithNumber_etag_andNoWarningsWhenConsistent() throws Exception {
         long residentId = residentWithRepresentative();
-        confirmedAssessment(residentId, com.eldercare.backend.resident.api.dto.CareLevel.BASIC);
 
         MvcResult result = createRaw(body(residentId))
                 .andExpect(status().isCreated())
@@ -37,31 +36,37 @@ class ContractLifecycleIT extends ContractTestBase {
         JsonNode created =
                 JSON.readTree(result.getResponse().getContentAsString()).get("contract");
         assertThat(created.get("contractNumber").asString()).matches("HD-\\d{4}-\\d{6,}");
-        assertThat(created.get("allowedCommands").toString()).contains("send-for-signature", "cancel");
+        assertThat(created.get("allowedCommands").toString()).contains("record-signed", "cancel");
         assertThat(created.get("services")).hasSize(1);
         assertThat(JSON.readTree(result.getResponse().getContentAsString()).get("warnings"))
                 .isEmpty();
         assertThat(contractStatus(created.get("id").asLong())).isEqualTo("DRAFT");
     }
 
-    // 4b (chủ dự án duyệt 2026-11-21): phí lưu trú của loại phòng khác loại phòng trên hợp đồng thì không Gửi ký được
+    // 4b (chủ dự án duyệt 2026-11-21): phí lưu trú của loại phòng khác loại phòng trên hợp đồng thì không xuất PDF,
+    // không
+    // Ghi nhận đã ký được (Q-482 dời kiểm của Gửi ký sang đây)
     @Test
-    void FR_025_residencyFeeOfOtherRoomType_blocksSend_untilMatching() throws Exception {
+    void FR_025_residencyFeeOfOtherRoomType_blocksSigning_untilMatching() throws Exception {
         long residentId = residentWithRepresentative();
         ObjectNode body = body(residentId);
         ((ArrayNode) body.get("services")).add(line(residencyFee(202)));
         long id = create(body).get("contract").get("id").asLong();
 
-        MvcResult blocked = command(id, "send-for-signature")
+        MvcResult blocked = documentRaw(id).andExpect(status().isConflict()).andReturn();
+        assertThat(unmetCodes(blocked)).containsExactly("CONTRACT_RESIDENCY_FEE_MISMATCH");
+        bedForSigning(residentId);
+        MvcResult notSigned = recordSignedRaw(id, signedBody(residentId, today()))
                 .andExpect(status().isConflict())
                 .andReturn();
-        assertThat(unmetCodes(blocked)).containsExactly("CONTRACT_RESIDENCY_FEE_MISMATCH");
+        assertThat(unmetCodes(notSigned)).containsExactly("CONTRACT_RESIDENCY_FEE_MISMATCH");
 
         ObjectNode matching = body(residentId);
         ((ArrayNode) matching.get("services")).add(line(residencyFee(101)));
         updateRaw(id, etag(id), matching).andExpect(status().isOk());
-        send(id);
-        assertThat(contractStatus(id)).isEqualTo("PENDING_SIGNATURE");
+        printable(id);
+        recordSignedRaw(id, signedBody(residentId, today())).andExpect(status().isOk());
+        assertThat(contractStatus(id)).isEqualTo("ACTIVE");
     }
 
     /** Phí lưu trú theo tháng của loại phòng {@code roomTypeId}, một phiên bản đơn giá mở từ 2020-01-01. */

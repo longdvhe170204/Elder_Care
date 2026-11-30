@@ -1,6 +1,7 @@
 package com.eldercare.backend.admission.internal.contract.persistence;
 
 import com.eldercare.backend.administration.shared.api.CatalogApi;
+import com.eldercare.backend.administration.shared.api.dto.CatalogItem;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.dto.ResidenceTypeChangeView;
@@ -372,6 +373,13 @@ public class ContractStore {
 
     public boolean serviceExists(long serviceId) {
         return catalog.list(ServiceAttributes.KIND, null, false).stream().anyMatch(item -> item.id() == serviceId);
+    }
+
+    /** Dịch vụ trong danh mục (tên, đơn vị, kỳ tính, danh sách việc của mức) cho bản hợp đồng PDF (Q-482). */
+    public Optional<CatalogItem<ServiceAttributes>> service(long serviceId) {
+        return catalog.list(ServiceAttributes.KIND, null, false).stream()
+                .filter(item -> item.id() == serviceId)
+                .findFirst();
     }
 
     /** Loại, mức chăm sóc (chỉ dịch vụ chăm sóc, FR-025, Q-297) và trạng thái Hiệu lực của dịch vụ. */

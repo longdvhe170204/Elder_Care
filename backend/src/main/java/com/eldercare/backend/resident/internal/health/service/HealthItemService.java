@@ -60,7 +60,6 @@ public class HealthItemService implements HealthItemApi {
     static final AuditAction RECORDED = new AuditAction("HEALTH_ITEM_RECORDED", false);
     static final AuditAction EXCLUDED = new AuditAction("HEALTH_ITEM_EXCLUDED", true);
     static final AuditAction CHECKED = new AuditAction("HEALTH_ITEM_CHECKED", false);
-    static final AuditAction VERIFIED = new AuditAction("HEALTH_ITEM_VERIFIED", false);
     static final String ENTITY_TYPE = "M01.HEALTH_ITEM";
     private static final String CHECK_RULE = "BR-M01-12";
     private static final int MAX_TEXT_LENGTH = 1000;
@@ -97,10 +96,7 @@ public class HealthItemService implements HealthItemApi {
             String recordedBy,
             Instant at,
             HealthItemStatus status,
-            Exclusion exclusion,
-            boolean unverified,
-            String verifiedBy,
-            Instant verifiedAt) {}
+            Exclusion exclusion) {}
 
     public record RecordResult(ItemView item, List<Warning> warnings) {}
 
@@ -150,7 +146,7 @@ public class HealthItemService implements HealthItemApi {
                 currentUser.getObject().type() == AccountType.FAMILY_MEMBER ? StatusFilter.ACTIVE : filter;
         long residentId = target.residentId();
         if (SelfReportedHealth.isOfficeOnly(currentUser.getObject())) {
-            return ownUnverified(residentId);
+            return ownItems(residentId);
         }
         List<HealthItem> found = switch (effective) {
             case ACTIVE -> items.findByResidentIdAndStatusOrderByIdDesc(residentId, HealthItemStatus.ACTIVE);
@@ -188,7 +184,7 @@ public class HealthItemService implements HealthItemApi {
                 command.sourceId(),
                 currentUser.getObject().accountId(),
                 time.now());
-        HealthItem item = items.saveAndFlush(selfReported ? entity.markUnverified() : entity);
+        HealthItem item = items.saveAndFlush(entity);
         auditLog.write(AuditLogEntry.builder()
                 .action(RECORDED)
                 .entity(ENTITY_TYPE, item.getId())
@@ -288,46 +284,16 @@ public class HealthItemService implements HealthItemApi {
     }
 
     /**
-     * Bác sĩ hoặc Điều dưỡng kiểm chứng mục tự khai (Q-400, BR-M01-17); một chiều, ghi người và thời điểm. Hành chính không
-     * kiểm chứng. Mục đã kiểm chứng thì 409 {@code ALREADY_VERIFIED}.
+     * Hành chính chỉ thấy mục Hiệu lực do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận (Q-400). Q-476 (2026-11-30)
+     * bỏ dấu "chưa kiểm chứng" và lệnh kiểm chứng: mục tự khai có hiệu lực ngay như mục khác.
      */
-    @BusinessCommand(requiresReason = false)
-    @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.UPDATE)
-    @Transactional
-    public ItemView verify(Target target, long itemId) {
-        long residentId = target.residentId();
-        if (SelfReportedHealth.isOfficeOnly(currentUser.getObject())) {
-            throw SelfReportedHealth.deniedForOffice("Chỉ Bác sĩ, Điều dưỡng được kiểm chứng mục sức khỏe (BR-M01-17)");
-        }
-        residents.lockById(residentId).orElseThrow(NotFoundException::new);
-        guard.requireOpen(residentId);
-        HealthItem item = items.lockById(itemId)
-                .filter(i -> i.getResidentId() == residentId)
-                .orElseThrow(NotFoundException::new);
-        if (!item.isUnverified()) {
-            throw new BusinessException(HttpStatus.CONFLICT, "ALREADY_VERIFIED", "Mục đã được kiểm chứng");
-        }
-        Map<String, Object> before = snapshot(item);
-        item.verify(currentUser.getObject().accountId(), time.now());
-        items.saveAndFlush(item);
-        auditLog.write(AuditLogEntry.builder()
-                .action(VERIFIED)
-                .entity(ENTITY_TYPE, itemId)
-                .resident(residentId)
-                .before(before)
-                .after(snapshot(item))
-                .build());
-        return views(List.of(item)).getFirst();
-    }
-
-    /** Hành chính chỉ thấy mục chưa kiểm chứng do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận (Q-400). */
-    private List<ItemView> ownUnverified(long residentId) {
+    private List<ItemView> ownItems(long residentId) {
         if (!guard.isAdmitting(residentId)) {
             return List.of();
         }
         long account = currentUser.getObject().accountId();
         return views(items.findByResidentIdAndStatusOrderByIdDesc(residentId, HealthItemStatus.ACTIVE).stream()
-                .filter(i -> i.isUnverified() && i.getRecordedBy() == account)
+                .filter(i -> i.getRecordedBy() == account)
                 .toList());
     }
 
@@ -422,10 +388,8 @@ public class HealthItemService implements HealthItemApi {
                         i.getStatus(),
                         i.isActive()
                                 ? null
-                                : new Exclusion(i.getExcludedAt(), names.of(i.getExcludedBy()), i.getExclusionReason()),
-                        i.isUnverified(),
-                        i.getVerifiedBy() == null ? null : names.of(i.getVerifiedBy()),
-                        i.getVerifiedAt()))
+                                : new Exclusion(
+                                        i.getExcludedAt(), names.of(i.getExcludedBy()), i.getExclusionReason())))
                 .toList();
     }
 
@@ -443,7 +407,6 @@ public class HealthItemService implements HealthItemApi {
         }
         values.put("sourceId", i.getSourceId());
         values.put("status", i.getStatus().name());
-        values.put("unverified", i.isUnverified());
         return values;
     }
 

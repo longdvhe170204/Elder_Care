@@ -146,6 +146,46 @@ class InboxIT extends M13IntegrationTestBase {
         return new RecipientGroup.Staff(u.staffId(), "TEST");
     }
 
+    /**
+     * Góp ý demo BF-10 (2026-11-27, chủ dự án duyệt): module nguồn báo việc đã xử lý thì thông báo cùng nguồn, đúng loại sự
+     * kiện mang thời điểm đã xử lý, không tính vào số chưa xem, không còn trong lọc chưa xem và lọc cần xử lý; vẫn còn
+     * trong hộp. Loại sự kiện khác của cùng nguồn giữ nguyên.
+     */
+    @Test
+    void sourceHandled_marksMatchingNotifications_excludedFromUnreadAndOpen() throws Exception {
+        TestUser office = users.staff(Role.OFFICE_STAFF);
+        String token = users.session(office.accountId());
+        String key = send(notice(
+                "handled-" + resident,
+                NotificationLevel.LOW,
+                staff(office),
+                Optional.empty(),
+                InformationType.GENERAL));
+        int before = getJson(INBOX, token).get("unreadCount").asInt();
+
+        tx.executeWithoutResult(
+                s -> super.events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                        "M05.TEST", key, java.util.Set.of("OTHER_EVENT"), time.now())));
+        assertThat(getJson(INBOX, token).get("unreadCount").asInt()).isEqualTo(before);
+
+        tx.executeWithoutResult(
+                s -> super.events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                        "M05.TEST", key, java.util.Set.of("TEST_EVENT"), time.now())));
+
+        assertThat(getJson(INBOX, token).get("unreadCount").asInt()).isEqualTo(before - 1);
+        JsonNode item = null;
+        for (JsonNode n : getJson(INBOX, token).get("items")) {
+            if (key.equals(n.get("sourceRecord").get("id").asString())) item = n;
+        }
+        assertThat(item).isNotNull();
+        assertThat(item.get("handledAt").asString()).isNotBlank();
+        for (String filter : List.of("?unread=true", "?open=true")) {
+            for (JsonNode n : getJson(INBOX + filter, token).get("items")) {
+                assertThat(n.get("sourceRecord").get("id").asString()).isNotEqualTo(key);
+            }
+        }
+    }
+
     @Test
     void FR_034_open_recordsFirstViewOnce_andPublishesViewedOnce() throws Exception {
         TestUser office = users.staff(Role.OFFICE_STAFF);

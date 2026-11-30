@@ -2,7 +2,6 @@ package com.eldercare.backend.resident.web.response;
 
 import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.LatestVitalSign;
-import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.resident.internal.assessment.domain.AssessmentStatus;
 import com.eldercare.backend.resident.internal.assessment.domain.AssessmentType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,20 +22,23 @@ public record AssessmentDetailBody(
         String careNote,
         CareLevel careLevel,
         List<CatalogItemBody> careNeeds,
-        ResidenceType proposedResidenceType,
         AssessmentStatus status,
         String confirmedBy,
         Instant confirmedAt,
         boolean corrected,
-        List<FamilyDeclaredEntryBody> familyDeclared,
         Reference reference) {
 
-    /** Dữ liệu để bác sĩ tham khảo; chỉ số gần nhất qua SPI {@code LatestVitalSignSource} (health cài); chưa có bản cài thì rỗng. */
+    /**
+     * Dữ liệu để bác sĩ tham khảo; chỉ số gần nhất qua SPI {@code LatestVitalSignSource} (health cài); chưa có bản cài thì
+     * rỗng. {@code familyChosenCareLevel}: mức dự kiến của lượt đăng ký đang mở (SPI {@code ContractApi}, 004 cài), chỉ với
+     * đánh giá đầu vào (Q-476, Q-477); không có thì null.
+     */
     @Schema(name = "AssessmentReference")
     public record Reference(
             InitialHealthRecordBody initialHealthRecord,
             List<HealthItemBody> activeHealthItems,
-            List<LatestVitalSign> latestVitalSigns) {}
+            List<LatestVitalSign> latestVitalSigns,
+            CareLevel familyChosenCareLevel) {}
 
     public static AssessmentDetailBody of(AssessmentBody a, Reference reference) {
         return new AssessmentDetailBody(
@@ -48,12 +50,10 @@ public record AssessmentDetailBody(
                 a.careNote(),
                 a.careLevel(),
                 a.careNeeds(),
-                a.proposedResidenceType(),
                 a.status(),
                 a.confirmedBy(),
                 a.confirmedAt(),
                 a.corrected(),
-                a.familyDeclared(),
                 reference);
     }
 }

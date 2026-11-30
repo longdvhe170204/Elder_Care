@@ -37,6 +37,7 @@ public record PortalBalanceResponse(
                 t.at(),
                 t.method(),
                 t.bankTransactionCode(),
+                null,
                 t.costStatementId(),
                 t.originalTransactionId(),
                 t.linkedTransactionId(),
