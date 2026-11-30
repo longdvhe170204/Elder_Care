@@ -76,4 +76,58 @@ class BR_47_SosFloorMoveIT extends SosTestBase {
                         .filter(r -> "SOS_ALERT_FLOOR_CHOSEN".equals(r.eventType())))
                 .isEmpty();
     }
+
+    private long placeRows(long pressId) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM record_event WHERE unique_key LIKE ?", Long.class, "SOS_PLACE:" + pressId + "%");
+    }
+
+    /** Cụ chọn nhầm thì chọn lại được; lần mới nhất là nơi hiện hành, cảnh báo theo tầng mới; có người tới rồi thì không đổi. */
+    @Test
+    void BR_47_residentCanChooseAgain_untilStaffArrives() throws Exception {
+        long other = floor + 1_000;
+        doReturn(Optional.of(new FloorView(other, 1L, "T1", "Tầng 1", "Nhà A", true)))
+                .when(structure)
+                .floor(other);
+        doReturn(Optional.of(new FloorView(floor, 1L, "T2", "Tầng 2", "Nhà B", true)))
+                .when(structure)
+                .floor(floor);
+        String body = press("m3")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long alertId = ((Number) JsonPath.read(body, "$.alertId")).longValue();
+        long pressId = ((Number) JsonPath.read(body, "$.pressId")).longValue();
+
+        placeWithFloor(pressId, "CORRIDOR", other).andExpect(status().isNoContent());
+        assertThat(alertFloor(alertId)).isEqualTo(other);
+
+        placeWithFloor(pressId, "RESTROOM", floor).andExpect(status().isNoContent());
+        assertThat(alertFloor(alertId))
+                .as("chọn lại thì cảnh báo về tầng mới chọn")
+                .isEqualTo(floor);
+        assertThat(placeRows(pressId)).as("dòng cũ giữ lại để truy vết").isEqualTo(2);
+
+        jdbc.update("UPDATE alert SET arrived_at = ? WHERE id = ?", java.sql.Timestamp.from(time.now()), alertId);
+        placeWithFloor(pressId, "CORRIDOR", other).andExpect(status().isConflict());
+        assertThat(alertFloor(alertId)).isEqualTo(floor);
+    }
+
+    @Test
+    void BR_47_chooseAgain_limitedToFiveTimes() throws Exception {
+        doReturn(Optional.of(new FloorView(floor, 1L, "T2", "Tầng 2", "Nhà B", true)))
+                .when(structure)
+                .floor(floor);
+        String body = press("m4")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long pressId = ((Number) JsonPath.read(body, "$.pressId")).longValue();
+
+        for (int i = 0; i < 5; i++) placeWithFloor(pressId, "OTHER", floor).andExpect(status().isNoContent());
+        placeWithFloor(pressId, "OTHER", floor).andExpect(status().isConflict());
+        assertThat(placeRows(pressId)).isEqualTo(5);
+    }
 }

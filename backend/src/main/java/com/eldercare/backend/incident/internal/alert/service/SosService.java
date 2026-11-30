@@ -68,6 +68,33 @@ public class SosService {
             ResidentStatus.DECEASED,
             ResidentStatus.ADMISSION_CANCELLED);
 
+    private static final Set<AlertStatus> OPEN =
+            Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED, AlertStatus.IN_PROGRESS);
+
+    /** Số lần ghi nơi tối đa cho một lần bấm (lần đầu và các lần chọn lại). */
+    static final int MAX_PLACE_WRITES = 5;
+
+    /** Khóa duy nhất của lần ghi nơi thứ {@code n}; lần đầu giữ khóa cũ để bản ghi đã có vẫn đọc được. */
+    static String placeKey(long pressId, int n) {
+        return n <= 1 ? "SOS_PLACE:" + pressId : "SOS_PLACE:" + pressId + ":" + n;
+    }
+
+    private static int placeCount(RecordEventApi records, long pressId) {
+        int n = 0;
+        while (n < MAX_PLACE_WRITES
+                && records.findByUniqueKey(PLACE, placeKey(pressId, n + 1)).isPresent()) n++;
+        return n;
+    }
+
+    /** Nơi hiện hành của một lần bấm: dòng ghi mới nhất, rỗng khi cụ chưa chọn. */
+    static Optional<RecordEvent<SosPlaceContent>> latestPlace(RecordEventApi records, long pressId) {
+        for (int n = MAX_PLACE_WRITES; n >= 1; n--) {
+            var row = records.findByUniqueKey(PLACE, placeKey(pressId, n));
+            if (row.isPresent()) return row;
+        }
+        return Optional.empty();
+    }
+
     private final AlertService alerts;
     private final AlertStore store;
     private final RecordEventApi records;
@@ -206,10 +233,18 @@ public class SosService {
     public void place(long residentId, long pressId, SosPlace place, Long floorId, Long roomId) {
         RecordEvent<SosPressContent> press = records.require(PRESS, pressId);
         if (press.content().residentId() != residentId) throw new NotFoundException();
-        String uniqueKey = "SOS_PLACE:" + pressId;
-        if (records.findByUniqueKey(PLACE, uniqueKey).isPresent()) {
-            throw new AlreadyProcessedException("Đã ghi nơi đang ở cho lần bấm này");
+        // Cụ chọn nhầm thì được chọn lại, đến khi có người tới hoặc cảnh báo kết thúc; ghi thêm một dòng mới, lần mới
+        // nhất
+        // là nơi hiện hành (dòng cũ giữ nguyên để truy vết)
+        var current = store.findById(alertOf(pressId)).orElseThrow();
+        if (!OPEN.contains(current.status()) || current.arrivedAt() != null) {
+            throw new AlreadyProcessedException("Nhân viên đã tới hoặc cảnh báo đã kết thúc, không đổi nơi được");
         }
+        int written = placeCount(records, pressId);
+        if (written >= MAX_PLACE_WRITES) {
+            throw new AlreadyProcessedException("Đã đổi nơi quá số lần cho phép, hãy báo nhân viên khi họ tới");
+        }
+        String uniqueKey = placeKey(pressId, written + 1);
         FloorView floor = null;
         if (floorId != null) {
             floor = structure
@@ -249,9 +284,7 @@ public class SosService {
         // cũ.
         if (floorId != null) {
             var alert = store.lock(alertOf(pressId)).orElseThrow();
-            boolean open = Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED, AlertStatus.IN_PROGRESS)
-                    .contains(alert.status());
-            if (open && !floorId.equals(alert.floorAreaId())) {
+            if (OPEN.contains(alert.status()) && !floorId.equals(alert.floorAreaId())) {
                 Long oldFloor = alert.floorAreaId();
                 store.changeFloor(alert.id(), floorId, alert.assigneeId(), alert.version());
                 var updated = store.findById(alert.id()).orElseThrow();

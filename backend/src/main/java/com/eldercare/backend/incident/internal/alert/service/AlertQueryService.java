@@ -220,7 +220,7 @@ public class AlertQueryService {
             var chosen = sources.stream()
                     .filter(source -> SosService.PRESS_SOURCE.equals(source.sourceType()) && source.sourceId() != null)
                     .reduce((first, second) -> second)
-                    .flatMap(source -> api.findByUniqueKey(SosService.PLACE, "SOS_PLACE:" + source.sourceId()))
+                    .flatMap(source -> SosService.latestPlace(api, source.sourceId()))
                     .map(row -> row.content());
             return new AlertDetails.Press(
                     null,

@@ -718,7 +718,7 @@ paths:
   /sos/{id}/place:
     post:
       tags: [alerts]
-      summary: Người cao tuổi chọn nhanh nơi đang ở sau khi bấm (một lần)
+      summary: Người cao tuổi chọn nhanh nơi đang ở sau khi bấm (chọn lại được đến khi có người tới, tối đa 5 lần)
       x-fr: [FR-047f]
       security: [ { deviceToken: [] } ]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -876,7 +876,7 @@ paths:
   /call-115-attempts/{id}/result:
     post:
       tags: [emergency]
-      summary: Người bấm chọn kết quả gọi (một lần); Đã gọi được thì thêm diễn biến CALL_EMERGENCY vào sự cố liên kết
+      summary: Người bấm chọn kết quả gọi (chọn lại được đến khi có người tới, tối đa 5 lần); Đã gọi được thì thêm diễn biến CALL_EMERGENCY vào sự cố liên kết
       x-fr: [FR-047k, FR-048b]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [result], properties: { result: { type: string, enum: [CONNECTED, NOT_CONNECTED] } } } } } }
