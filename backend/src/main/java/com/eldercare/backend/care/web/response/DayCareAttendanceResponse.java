@@ -17,7 +17,9 @@ public record DayCareAttendanceResponse(
         Instant leftAt,
         CheckoutType checkoutType,
         boolean adHocSession,
-        boolean lateAbsenceReported) {
+        boolean lateAbsenceReported,
+        Long arrivalRecordId,
+        Long departureRecordId) {
     public static DayCareAttendanceResponse of(SimpleRecord<AttendanceData> row) {
         var d = row.content();
         return new DayCareAttendanceResponse(
@@ -32,6 +34,8 @@ public record DayCareAttendanceResponse(
                 d.leftAt(),
                 d.checkoutType(),
                 d.adHocSession(),
-                d.lateAbsenceId() != null);
+                d.lateAbsenceId() != null,
+                d.arrivalRecordId(),
+                d.departureRecordId());
     }
 }

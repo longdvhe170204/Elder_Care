@@ -1152,6 +1152,14 @@ components:
           type: boolean
         lateAbsenceReported:
           type: boolean
+        arrivalRecordId:
+          type: integer
+          format: int64
+          description: Bản ghi điểm danh đến, dùng để đính chính giờ đến
+        departureRecordId:
+          type: integer
+          format: int64
+          description: Bản ghi điểm danh về, dùng để đính chính giờ về
 
 
     CoMat:
