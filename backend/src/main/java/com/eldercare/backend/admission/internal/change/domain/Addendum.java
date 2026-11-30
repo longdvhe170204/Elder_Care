@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Phụ lục hợp đồng (data-model mục 7; FR-042, FR-043d, FR-047, DBR-07). {@code contentBefore}, {@code contentAfter} chỉ giữ
  * các thuộc tính bị đổi; {@code contentVersionId} có khi {@code APPLIED}. {@code addendumNo} tăng dần theo hợp đồng, không
- * tái sử dụng; {@code signatureRequired} luôn true từ Q-477 (bỏ thay đổi nhỏ; phụ lục cũ thay đổi nhỏ có thể false), khi true phụ lục bắt đầu ở Chờ ký.
+ * tái sử dụng; {@code signatureRequired} luôn true từ Q-492 (bỏ thay đổi nhỏ; phụ lục cũ thay đổi nhỏ có thể false), khi true phụ lục bắt đầu ở Chờ ký.
  */
 public record Addendum(
         long id,

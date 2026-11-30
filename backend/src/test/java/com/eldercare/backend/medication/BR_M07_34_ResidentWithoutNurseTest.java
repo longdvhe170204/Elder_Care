@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
-/** BR-M07-34 (Q-474, CFG-M07-12): cảnh báo khi người cao tuổi chưa có Điều dưỡng phụ trách mà sắp tới giờ thuốc. */
+/** BR-M07-34 (Q-489, CFG-M07-12): cảnh báo khi người cao tuổi chưa có Điều dưỡng phụ trách mà sắp tới giờ thuốc. */
 class BR_M07_34_ResidentWithoutNurseTest {
 
     private static final Instant NOW = Instant.parse("2026-11-30T00:00:00Z");

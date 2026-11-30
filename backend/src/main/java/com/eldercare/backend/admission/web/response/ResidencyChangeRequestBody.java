@@ -23,7 +23,7 @@ import tools.jackson.databind.JsonNode;
  * Yêu cầu thay đổi lưu trú (contracts/api-004.yaml, schema {@code ResidencyChangeRequest}; FR-038, FR-043). {@code
  * costImpact} là nội dung tài chính (FR-028): chỉ người xem được phần tài chính của hợp đồng thấy, người khác bị bỏ trường
  * và tên ghi vào {@code hiddenFields} ({@link SelfHiddenFields}). Không còn trường {@code minorChange}
- * (Q-477, bỏ "thay đổi nhỏ").
+ * (Q-492, bỏ "thay đổi nhỏ").
  */
 @Schema(name = "ResidencyChangeRequest")
 @JsonInclude(JsonInclude.Include.NON_NULL)

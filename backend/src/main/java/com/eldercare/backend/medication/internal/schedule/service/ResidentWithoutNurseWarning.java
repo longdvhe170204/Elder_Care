@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * BR-M07-34 (Q-474): liều định kỳ sắp tới giờ trong CFG-M07-12 mà người cao tuổi chưa có Điều dưỡng được phân công trong
+ * BR-M07-34 (Q-489): liều định kỳ sắp tới giờ trong CFG-M07-12 mà người cao tuổi chưa có Điều dưỡng được phân công trong
  * ca và tầng không có Điều dưỡng phụ trách tạm thì báo Trưởng tầng một cảnh báo mức Trung bình; mỗi người cao tuổi mỗi
  * ca báo một lần.
  */

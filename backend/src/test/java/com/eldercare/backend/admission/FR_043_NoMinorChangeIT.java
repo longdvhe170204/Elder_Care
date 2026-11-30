@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Q-477 (chủ dự án chốt 2026-12-01): bỏ "thay đổi nhỏ" của điều chỉnh hợp đồng. Mọi yêu cầu cần người đại diện xác nhận,
+ * Q-492 (chủ dự án chốt 2026-12-01): bỏ "thay đổi nhỏ" của điều chỉnh hợp đồng. Mọi yêu cầu cần người đại diện xác nhận,
  * chỉ Quản lý viện duyệt, phụ lục phải ký; dịch vụ chăm sóc không bớt được trong loại Dịch vụ. (Chưa có test cho nhánh
  * người đại diện không lập loại Dịch vụ qua cổng: lập qua cổng trong IT trả 404 chung.)
  */
@@ -55,7 +55,7 @@ class FR_043_NoMinorChangeIT extends ChangeTestBase {
         generic(id, "submit", "{}").andExpect(status().isConflict());
     }
 
-    /** Q-297, Q-477: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, bớt trong loại Dịch vụ bị chặn ngay lúc lập. */
+    /** Q-297, Q-492: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, bớt trong loại Dịch vụ bị chặn ngay lúc lập. */
     @Test
     void Q477_removeCareService_rejectedAtCreate() throws Exception {
         Setup s = activeSetup();

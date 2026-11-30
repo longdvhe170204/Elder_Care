@@ -207,7 +207,7 @@ Chỉ mục: `(nct_id, trang_thai)` cho lịch, trùng hoạt chất; `(trang_th
 | `cho_ghi_nhan_sau_tro_ve` | `BOOLEAN` | | FR-027, FR-028 |
 | `da_nhac_tre_luc` | `DATETIME(6) NULL` | Một lần | FR-022 |
 | `tang_khu_vuc_id` | `BIGINT NULL` | Tầng lúc đóng; cho đính chính cách B và báo cáo theo ca | FR-030, FR-051 |
-| `nguoi_nhan_thuoc_id`, `nhan_thuoc_luc` | `BIGINT NULL`, `DATETIME(6) NULL` | Điều dưỡng Nhận thuốc và thời điểm nhận; không hết hạn, xóa khi Trả lại thuốc (lần nhận, trả lại ghi nhật ký 000). Tên vật lý `received_by_id`, `received_at` (`V006_100`, thay `claimed_by_id`, `claim_expires_at` của Q-428) | BR-M07-26, Q-475 |
+| `nguoi_nhan_thuoc_id`, `nhan_thuoc_luc` | `BIGINT NULL`, `DATETIME(6) NULL` | Điều dưỡng Nhận thuốc và thời điểm nhận; không hết hạn, xóa khi Trả lại thuốc (lần nhận, trả lại ghi nhật ký 000). Tên vật lý `received_by_id`, `received_at` (`V006_100`, thay `claimed_by_id`, `claim_expires_at` của Q-428) | BR-M07-26, Q-490 |
 
 Trigger `trg_lieu_thuoc_trang_thai_cuoi`: chặn `UPDATE` cột trạng thái khi trạng thái cũ thuộc `BO_LO`, `DA_DUNG`, `TU_CHOI`, `KHONG_THUC_HIEN`, `DA_HUY`, hoặc khi `ket_thuc_luc` đã đặt (FR-022). Không có `DELETE`.
 

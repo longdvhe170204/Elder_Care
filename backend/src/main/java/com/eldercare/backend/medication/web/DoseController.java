@@ -197,7 +197,7 @@ public class DoseController {
 
     @PostMapping("/api/v1/medication-doses/{doseKey}/receive")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Đã nhận thuốc của liều (BR-M07-26, Q-475)"),
+        @ApiResponse(responseCode = "200", description = "Đã nhận thuốc của liều (BR-M07-26, Q-490)"),
         @ApiResponse(
                 responseCode = "409",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
@@ -211,7 +211,7 @@ public class DoseController {
 
     @PostMapping("/api/v1/medication-doses/{doseKey}/return")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Đã trả lại thuốc của liều (Q-475)"),
+        @ApiResponse(responseCode = "200", description = "Đã trả lại thuốc của liều (Q-490)"),
         @ApiResponse(
                 responseCode = "409",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),

@@ -5,7 +5,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Dịch vụ thuộc gói của hợp đồng hiện hành (R19, sửa 2026-11-20): dòng dịch vụ trong hợp đồng mang dấu thuộc gói, dịch vụ
  * chưa có trong hợp đồng thì không thuộc gói. Dùng để tính ảnh hưởng chi phí (dịch vụ thuộc gói không tính tiền riêng) và
- * dựng phụ lục. Không còn khái niệm "thay đổi nhỏ" (Q-477).
+ * dựng phụ lục. Không còn khái niệm "thay đổi nhỏ" (Q-492).
  */
 public final class PackageServices {
 

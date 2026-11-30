@@ -80,7 +80,7 @@ import tools.jackson.databind.JsonNode;
  * Loại yêu cầu {@code M02.RESIDENCY_CHANGE} (FR-037 → FR-047, DBR-07; research T-06): thay đổi lưu trú qua yêu cầu có duyệt
  * thành phụ lục. Duyệt tạo phụ lục Chờ hiệu lực và khóa thuộc tính (FR-046); tới ngày hiệu lực {@link #apply} thêm phiên
  * bản nội dung, đổi mức chăm sóc qua 001, đổi ngày kết thúc và phát sự kiện trong một transaction (FR-042). Quản lý viện
- * duyệt mọi yêu cầu, không còn thay đổi nhỏ (Q-477); đổi mức chăm sóc của 001 chuyển yêu
+ * duyệt mọi yêu cầu, không còn thay đổi nhỏ (Q-492); đổi mức chăm sóc của 001 chuyển yêu
  * cầu sang {@code SUPERSEDED} qua chuyển mở rộng (FR-036a).
  */
 @Component
@@ -202,7 +202,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         }
         if (user.type() == AccountType.FAMILY_MEMBER && change.has(ChangeType.SERVICE)) {
             throw new PermissionDeniedException(
-                    "Người đại diện không lập yêu cầu thay đổi dịch vụ qua cổng; vui lòng liên hệ Hành chính (Q-477).");
+                    "Người đại diện không lập yêu cầu thay đổi dịch vụ qua cổng; vui lòng liên hệ Hành chính (Q-492).");
         }
         List<UnmetCondition> serviceTypes = serviceTypeConditions(change);
         if (!serviceTypes.isEmpty()) {
@@ -375,7 +375,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         List<UnmetCondition> unmet = new ArrayList<>();
         for (ServiceChange line : change.services()) {
             if (line.action() != ServiceChange.Action.ADD) {
-                // Q-297, Q-477: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, không bớt trong loại Dịch vụ
+                // Q-297, Q-492: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, không bớt trong loại Dịch vụ
                 contracts
                         .serviceKind(line.serviceId())
                         .filter(kind -> "CARE".equals(kind.type()))
@@ -475,7 +475,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         return new PermissionKey(Function.RESIDENCY_CHANGE_REQUEST, Operation.CREATE);
     }
 
-    /** Chỉ Quản lý viện duyệt mọi yêu cầu điều chỉnh hợp đồng (Q-477: bỏ "thay đổi nhỏ" do Hành chính duyệt). */
+    /** Chỉ Quản lý viện duyệt mọi yêu cầu điều chỉnh hợp đồng (Q-492: bỏ "thay đổi nhỏ" do Hành chính duyệt). */
     @Override
     public PermissionKey approvePermission() {
         return new PermissionKey(Function.RESIDENCY_CHANGE_REQUEST, Operation.APPROVE);
@@ -490,7 +490,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 .orElse(new Target(ContractService.ENTITY_TYPE, String.valueOf(contractId), null, null));
     }
 
-    /** Chỉ Quản lý viện duyệt (Q-477, bỏ "thay đổi nhỏ" do Hành chính duyệt). */
+    /** Chỉ Quản lý viện duyệt (Q-492, bỏ "thay đổi nhỏ" do Hành chính duyệt). */
     @Override
     public Optional<Set<Role>> approverRoleRestriction(ApprovalRequestView request) {
         return Optional.of(Set.of(Role.NURSING_HOME_MANAGER));
@@ -542,7 +542,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Cần xác nhận khi người yêu cầu không phải tài khoản người thân (người đại diện gửi qua cổng đã là xác nhận của chính
-     * họ). Mọi loại thay đổi đều cần, không còn thay đổi nhỏ (Q-477).
+     * họ). Mọi loại thay đổi đều cần, không còn thay đổi nhỏ (Q-492).
      */
     boolean confirmationRequired(ApprovalRequestView request) {
         boolean portal = accounts.getObject()
@@ -603,7 +603,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * DBR-07: tạo phụ lục, khóa thuộc tính (FR-046); đổi giường thì giữ giường theo lịch ở 003 (FR-041). Phụ lục ở Chờ ký
-     * tới khi Hành chính ghi nhận bản đã ký (FR-043d, Q-420); không còn đường tắt thay đổi nhỏ (Q-477).
+     * tới khi Hành chính ghi nhận bản đã ký (FR-043d, Q-420); không còn đường tắt thay đổi nhỏ (Q-492).
      */
     @Override
     public void onApprove(ApprovalRequestView request, LocalDate actualEffectiveDate) {

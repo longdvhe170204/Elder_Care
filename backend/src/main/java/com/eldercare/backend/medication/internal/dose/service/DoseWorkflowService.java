@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Hoãn có chủ đích (BR-M07-26, Q-427), Nhận thuốc và Trả lại thuốc (Q-475). Cả ba không đổi trạng thái hay mốc Bỏ lỡ
+ * Hoãn có chủ đích (BR-M07-26, Q-427), Nhận thuốc và Trả lại thuốc (Q-490). Cả ba không đổi trạng thái hay mốc Bỏ lỡ
  * của liều (BR-M07-02).
  */
 @Service
@@ -77,7 +77,7 @@ public class DoseWorkflowService {
         return administration.getDoseDetail(doseKey, now);
     }
 
-    /** Nhận thuốc (Q-475): người được xác nhận liều; người khác đã nhận thì 409; chính mình nhận lại giữ giờ nhận đầu. */
+    /** Nhận thuốc (Q-490): người được xác nhận liều; người khác đã nhận thì 409; chính mình nhận lại giữ giờ nhận đầu. */
     @Transactional
     public DoseDetailView receive(String doseKey, Long accountId, Instant now) {
         MedicationDose dose = lockedOpenDose(doseKey, now);
@@ -99,7 +99,7 @@ public class DoseWorkflowService {
         return administration.getDoseDetail(doseKey, now);
     }
 
-    /** Trả lại thuốc (Q-475): chỉ người nhận, liều chưa có kết quả, bắt buộc lý do (422). */
+    /** Trả lại thuốc (Q-490): chỉ người nhận, liều chưa có kết quả, bắt buộc lý do (422). */
     @Transactional
     public DoseDetailView returnReceipt(String doseKey, String reason, Long accountId, Instant now) {
         Reason why = new Reason(reason == null ? null : reason.trim());

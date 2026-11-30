@@ -1,4 +1,4 @@
-# Nhận thuốc bắt buộc trước khi cho uống (Q-475): kế hoạch triển khai
+# Nhận thuốc bắt buộc trước khi cho uống (Q-490): kế hoạch triển khai
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -21,7 +21,7 @@
 - Thuốc kiểm soát đặc biệt (`requiresOnline`): không nhận ngoại tuyến.
 - Mã lỗi: 409 `DOSE_NOT_RECEIVED` ("Chưa nhận thuốc của liều này (BR-M07-26)"), 409 `DOSE_RECEIVED_BY_OTHER` ("Liều đã có Điều dưỡng khác nhận (BR-M07-26)", properties `receivedBy`, `receivedByName`, `receivedAt`); trả lại thiếu lý do: 422 `REASON_REQUIRED`.
 - Chữ trên màn: "Nhận thuốc", "Nhận tất cả thuốc giờ này", "Đã nhận: <tên> · HH:mm", "Trả lại", "Lý do trả lại".
-- `docs/business/nghiep-vu.md` đang có thay đổi chưa commit không thuộc kế hoạch này: trước khi sửa, xem `git diff` của file; khi commit, chỉ đưa vào phần của Q-475 nếu phần kia không cùng người làm, còn không tách được thì hỏi chủ dự án.
+- `docs/business/nghiep-vu.md` đang có thay đổi chưa commit không thuộc kế hoạch này: trước khi sửa, xem `git diff` của file; khi commit, chỉ đưa vào phần của Q-490 nếu phần kia không cùng người làm, còn không tách được thì hỏi chủ dự án.
 
 ## Review Focus
 
@@ -36,15 +36,15 @@
 ### Task 1: Tài liệu nghiệp vụ, spec, data-model
 
 **Files:**
-- Modify: `docs/business/nghiep-vu.md` (bảng Q mục 24.2 thêm Q-475; BR-M07-26 đoạn "Nhận liều" quanh dòng 1460; Q-428 ghi "thay bằng Q-475"; CFG-M07-08 ghi "không còn dùng (Q-475)")
+- Modify: `docs/business/nghiep-vu.md` (bảng Q mục 24.2 thêm Q-490; BR-M07-26 đoạn "Nhận liều" quanh dòng 1460; Q-428 ghi "thay bằng Q-490"; CFG-M07-08 ghi "không còn dùng (Q-490)")
 - Modify: `docs/business/luong-nghiep-vu.md:239-240` (BF-07 bước 3a viết lại; bước 4 bỏ "(liều chung của tầng: mọi Điều dưỡng có ca tại tầng)", thêm "Đã dùng, Từ chối phải đã Nhận thuốc")
-- Modify: `specs/006-medication-management/spec.md` (mục "Cập nhật 2026-11-29 (Q-475)" dưới mục 2026-11-26; US2 thêm kịch bản nhận; FR-026 thêm điều kiện nhận)
+- Modify: `specs/006-medication-management/spec.md` (mục "Cập nhật 2026-11-29 (Q-490)" dưới mục 2026-11-26; US2 thêm kịch bản nhận; FR-026 thêm điều kiện nhận)
 - Modify: `specs/006-medication-management/data-model.md` (bảng liều: `received_by_id`, `received_at`; bỏ `claimed_by_id`, `claim_expires_at`)
 
 - [ ] **Step 1:** Xem `git diff docs/business/nghiep-vu.md`, ghi lại phần đang có sẵn.
-- [ ] **Step 2:** Viết Q-475: "Nhận thuốc bắt buộc, lưu lại. Điều dưỡng được xác nhận liều ghi Nhận thuốc cho liều Đến giờ, Trễ, Hoãn; lưu người nhận, giờ nhận, không hết hạn. Đã dùng, Từ chối phải đã nhận và do chính người nhận ghi; Không thực hiện, Hoãn, Tạm giữ không cần. Người nhận Trả lại được khi chưa có kết quả, bắt buộc lý do; nhật ký giữ lần nhận, trả lại. Không áp PRN, Mang theo, ghi theo báo lại. Ngoại tuyến: nhận cùng kết quả khi đồng bộ, bản tới trước thắng; thuốc kiểm soát đặc biệt nhận trực tuyến. Thay Q-428." Sửa BR-M07-26, BF-07, spec, data-model theo đúng nội dung này.
+- [ ] **Step 2:** Viết Q-490: "Nhận thuốc bắt buộc, lưu lại. Điều dưỡng được xác nhận liều ghi Nhận thuốc cho liều Đến giờ, Trễ, Hoãn; lưu người nhận, giờ nhận, không hết hạn. Đã dùng, Từ chối phải đã nhận và do chính người nhận ghi; Không thực hiện, Hoãn, Tạm giữ không cần. Người nhận Trả lại được khi chưa có kết quả, bắt buộc lý do; nhật ký giữ lần nhận, trả lại. Không áp PRN, Mang theo, ghi theo báo lại. Ngoại tuyến: nhận cùng kết quả khi đồng bộ, bản tới trước thắng; thuốc kiểm soát đặc biệt nhận trực tuyến. Thay Q-428." Sửa BR-M07-26, BF-07, spec, data-model theo đúng nội dung này.
 - [ ] **Step 3:** Kiểm không còn chữ "Nhận liều" ngoài ghi chú lịch sử: `grep -rn "Nhận liều" docs/business specs/006-medication-management` chỉ còn dòng Q-428 và dòng lịch sử 2026-11-26.
-- [ ] **Step 4: Commit** `docs(006): Q-475 nhận thuốc bắt buộc trước khi cho uống`
+- [ ] **Step 4: Commit** `docs(006): Q-490 nhận thuốc bắt buộc trước khi cho uống`
 
 ### Task 2: Cột người nhận và hành vi của bản ghi liều
 
@@ -60,9 +60,9 @@
   - `receive_storesNurseAndTime`: sau `receive(7L, T)` thì `getReceivedById() == 7`, `getReceivedAt() == T`, `isReceivedBy(7L)` đúng, `isReceivedBy(8L)` sai, trạng thái liều không đổi.
   - `returnReceipt_clearsBoth`: sau `returnReceipt(T2)` thì `isReceived()` sai, hai trường `null`.
 - [ ] **Step 2:** Chạy `.\mvnw.cmd test "-Dtest=MedicationDoseReceiptTest"`; kỳ vọng lỗi biên dịch vì chưa có `receive`.
-- [ ] **Step 3:** Migration: `ALTER TABLE medication_dose RENAME COLUMN claimed_by_id TO received_by_id, DROP COLUMN claim_expires_at, ADD COLUMN received_at DATETIME(6) NULL COMMENT 'Thời điểm Nhận thuốc (BR-M07-26, Q-475)';` và sửa COMMENT `received_by_id` thành "Điều dưỡng nhận thuốc của liều". Cài các hàm ở Interfaces; đổi tên trường `claimedById` → `receivedById`.
+- [ ] **Step 3:** Migration: `ALTER TABLE medication_dose RENAME COLUMN claimed_by_id TO received_by_id, DROP COLUMN claim_expires_at, ADD COLUMN received_at DATETIME(6) NULL COMMENT 'Thời điểm Nhận thuốc (BR-M07-26, Q-490)';` và sửa COMMENT `received_by_id` thành "Điều dưỡng nhận thuốc của liều". Cài các hàm ở Interfaces; đổi tên trường `claimedById` → `receivedById`.
 - [ ] **Step 4:** Chạy lại test; kỳ vọng PASS. Chạy `.\mvnw.cmd test-compile` để thấy mọi chỗ còn dùng hàm claim cũ (sửa ở Task 3).
-- [ ] **Step 5:** Commit cùng Task 3 (Task 2 một mình không biên dịch được nếu còn chỗ gọi `getClaimedById`); nếu biên dịch được thì commit `feat(006): cột người nhận thuốc của liều (Q-475)`.
+- [ ] **Step 5:** Commit cùng Task 3 (Task 2 một mình không biên dịch được nếu còn chỗ gọi `getClaimedById`); nếu biên dịch được thì commit `feat(006): cột người nhận thuốc của liều (Q-490)`.
 
 ### Task 3: Lệnh Nhận thuốc, Trả lại và chặn ghi kết quả (trực tuyến)
 
@@ -102,7 +102,7 @@
 - [ ] **Step 3:** Cài `receive`, `returnReceipt` trong `DoseWorkflowService` dùng `lockedOpenDose` và `requireAuthorizedNurse`; người khác đã nhận → `DOSE_RECEIVED_BY_OTHER`; chính mình nhận lại → trả về như cũ (không đổi `receivedAt`). Ghi `AuditLogApi.write` cho mỗi lần nhận, trả lại (lý do ở nội dung). Trong `administerDose`, `refuseDose`: sau `rejectIfClosed`, nếu không phải `offlineFlag`, không có `reportedByType`, không có `leaveHandoverId` thì gọi `requireReceivedBy(dose, recorderId)`. Thêm endpoint, trường phản hồi (tên qua `ActorNames`), hợp đồng, glossary.
 - [ ] **Step 4:** Sửa bốn lớp test cũ: gọi `/receive` (hoặc `dose.receive(...)` ở test đơn vị) trước `administer`, `refuse`; `administer_blocksDuplicateConfirmation_andDoesNotSetClaim` đổi tên `..._andKeepsReceiver`.
 - [ ] **Step 5:** Chạy IT mới, `BF07_NewCommandsIT`, `ApiContractIT`, `PermissionMatrixIT`, `ModuleBoundaryTest`, `*ArchTest` và test đơn vị của medication; kỳ vọng xanh. `.\mvnw.cmd spotless:apply`.
-- [ ] **Step 6: Commit** `feat(006): nhận thuốc, trả lại và chặn ghi kết quả khi chưa nhận (Q-475)`
+- [ ] **Step 6: Commit** `feat(006): nhận thuốc, trả lại và chặn ghi kết quả khi chưa nhận (Q-490)`
 
 ### Task 4: Ghi ngoại tuyến mang lần nhận
 
@@ -123,7 +123,7 @@
 - [ ] **Step 2:** Chạy IT; kỳ vọng FAIL.
 - [ ] **Step 3:** Trong handler, với ADMINISTERED, REFUSED (không có `leaveHandoverId`): chưa ai nhận và `receivedAt != null` → `dose.receive(user, receivedAt)`; đã có người khác nhận → từ chối `DOSE_RECEIVED_BY_OTHER`; `receivedAt == null` và chưa nhận → từ chối `DOSE_NOT_RECEIVED`. Từ chối theo cách handler đang từ chối bản thứ hai (BR-M07-20).
 - [ ] **Step 4:** Chạy IT, `BR_27_TwoOfflineCopiesTest`, `ApiContractIT`; kỳ vọng xanh.
-- [ ] **Step 5: Commit** `feat(006): đồng bộ ngoại tuyến kèm lần nhận thuốc (Q-475)`
+- [ ] **Step 5: Commit** `feat(006): đồng bộ ngoại tuyến kèm lần nhận thuốc (Q-490)`
 
 ### Task 5: Web, màn Phát thuốc
 
@@ -142,7 +142,7 @@
 - [ ] **Step 2:** `npx vitest run src/features/medication/doseRoundView.test.js src/features/medication/bf07.test.jsx`; kỳ vọng FAIL.
 - [ ] **Step 3:** Cài theo chữ ở Global Constraints và DESIGN.md (`dose-sheet`). Lỗi 409 `DOSE_RECEIVED_BY_OTHER` hiện "Liều đã có <tên> nhận lúc HH:mm" và tải lại liều.
 - [ ] **Step 4:** `npx vitest run src/features/medication`, `npm run lint`, `npm run build`; kỳ vọng xanh.
-- [ ] **Step 5: Commit** (kho web) `feat(006): nút Nhận thuốc, Trả lại trên màn Phát thuốc (Q-475)`
+- [ ] **Step 5: Commit** (kho web) `feat(006): nút Nhận thuốc, Trả lại trên màn Phát thuốc (Q-490)`
 
 ### Task 6: App, màn Phát thuốc và khung liều
 
@@ -162,13 +162,13 @@
 - [ ] **Step 2:** `flutter test test/staff/medication`; kỳ vọng FAIL.
 - [ ] **Step 3:** Cài theo Interfaces, chữ ở Global Constraints, DESIGN.md mục 15.
 - [ ] **Step 4:** `flutter analyze`, `flutter test`; kỳ vọng sạch, xanh.
-- [ ] **Step 5: Commit** (kho app) `feat(006): nhận thuốc trước khi cho uống trên app (Q-475)`
+- [ ] **Step 5: Commit** (kho app) `feat(006): nhận thuốc trước khi cho uống trên app (Q-490)`
 
 ### Task 7: Kiểm trọn luồng và ghi tiến độ
 
 - [ ] **Step 1:** Chạy backend demo, đăng nhập `demo.dieuduong` trên web: một liều Đến giờ → Nhận thuốc → Đã dùng; với tài khoản điều dưỡng khác thử nhận cùng liều → thấy "Liều đã có … nhận". Chụp màn hình làm bằng chứng.
 - [ ] **Step 2:** Máy ảo Android: nhận và ghi một liều; tắt mạng, nhận và ghi liều khác, bật mạng, xem kết quả đồng bộ thành công.
-- [ ] **Step 3:** Thêm một dòng cuối `docs/progress.md` (kết quả test, việc còn lại); commit `docs(006): tiến độ Q-475`.
+- [ ] **Step 3:** Thêm một dòng cuối `docs/progress.md` (kết quả test, việc còn lại); commit `docs(006): tiến độ Q-490`.
 
 ## Quyết định của người lập kế hoạch (chủ dự án xem khi đọc)
 

@@ -1,4 +1,4 @@
--- Phụ lục 25 thêm CFG-M07-12 (2026-11-30, Q-474, BR-M07-34): báo Trưởng tầng trước giờ thuốc khi người cao tuổi chưa được
+-- Phụ lục 25 thêm CFG-M07-12 (2026-11-30, Q-489, BR-M07-34): báo Trưởng tầng trước giờ thuốc khi người cao tuổi chưa được
 -- phân công Điều dưỡng. Đặt sau V099_14, cùng cách ghi lịch sử tham số như V099_10. Cú pháp MySQL 8.0 và 8.4.
 
 INSERT INTO parameter (code, description, kind, unit, constraints, default_value, current_value, used_in, version)

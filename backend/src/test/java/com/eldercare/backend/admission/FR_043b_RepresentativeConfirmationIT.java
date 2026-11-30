@@ -64,7 +64,7 @@ class FR_043b_RepresentativeConfirmationIT extends ChangeTestBase {
         assertThat(requestStatus(id)).isEqualTo("DRAFT");
     }
 
-    /** Q-477: không còn thay đổi nhỏ; bớt dịch vụ thuộc gói cũng cần xác nhận người đại diện. */
+    /** Q-492: không còn thay đổi nhỏ; bớt dịch vụ thuộc gói cũng cần xác nhận người đại diện. */
     @Test
     void removeInPackageService_needsConfirmation_noMinorChange() throws Exception {
         Setup s = activeSetup();

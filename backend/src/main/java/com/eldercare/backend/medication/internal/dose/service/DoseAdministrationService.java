@@ -156,7 +156,7 @@ public class DoseAdministrationService {
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("ADMINISTERED_AT_IN_FUTURE", "Thời điểm dùng không được sau hiện tại")));
         }
-        // Q-475: cho uống sau khi Nhận thuốc; so theo phút vì màn ghi nhận nhập giờ đến phút
+        // Q-490: cho uống sau khi Nhận thuốc; so theo phút vì màn ghi nhận nhập giờ đến phút
         if (dose.getReceivedAt() != null
                 && administeredAt.isBefore(dose.getReceivedAt().truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
             throw new ConditionNotMetException(List.of(new UnmetCondition(
@@ -631,7 +631,7 @@ public class DoseAdministrationService {
     }
 
     /**
-     * Đã dùng, Từ chối cần chính người ghi đã Nhận thuốc (BR-M07-26, Q-475): chưa nhận thì 409 {@code DOSE_NOT_RECEIVED},
+     * Đã dùng, Từ chối cần chính người ghi đã Nhận thuốc (BR-M07-26, Q-490): chưa nhận thì 409 {@code DOSE_NOT_RECEIVED},
      * người khác nhận thì 409 {@code DOSE_RECEIVED_BY_OTHER}.
      */
     public static void requireReceivedBy(MedicationDose dose, Long recorderId) {
@@ -645,7 +645,7 @@ public class DoseAdministrationService {
 
     /**
      * Ghi sau mất kết nối (thuốc kiểm soát đặc biệt, FR-029) và đồng bộ ngoại tuyến không đòi đã nhận trực tuyến, nhưng
-     * liều người khác đã nhận vẫn bị chặn (Q-475).
+     * liều người khác đã nhận vẫn bị chặn (Q-490).
      */
     private static void requireReceiptFor(MedicationDose dose, Long recorderId, boolean afterDisconnect) {
         if (!afterDisconnect) {
