@@ -6,8 +6,11 @@ import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.admission.api.ResidencyEndingReadApi;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.billing.api.events.CostItemChanged;
+import com.eldercare.backend.billing.balance.internal.ledger.domain.LedgerState;
+import com.eldercare.backend.billing.balance.internal.ledger.persistence.LedgerStore;
 import com.eldercare.backend.billing.internal.governance.service.CostAccess;
 import com.eldercare.backend.billing.internal.item.domain.ManualCost;
 import com.eldercare.backend.billing.internal.item.persistence.ManualCostStore;
@@ -22,6 +25,7 @@ import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.file.FileApi;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -39,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ManualCostService {
     public static final String EVIDENCE_OWNER = "M11.COST_ITEM_EVIDENCE";
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final CostAccess access;
     private final CostLock locks;
@@ -50,6 +55,8 @@ public class ManualCostService {
     private final AuditLogApi audit;
     private final BusinessTime time;
     private final ApplicationEventPublisher events;
+    private final ResidencyEndingReadApi endings;
+    private final LedgerStore ledgers;
 
     public ManualCostService(
             CostAccess access,
@@ -61,7 +68,11 @@ public class ManualCostService {
             FileApi files,
             AuditLogApi audit,
             BusinessTime time,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            ResidencyEndingReadApi endings,
+            LedgerStore ledgers) {
+        this.endings = endings;
+        this.ledgers = ledgers;
         this.access = access;
         this.locks = locks;
         this.destination = destination;
@@ -82,7 +93,8 @@ public class ManualCostService {
             LocalDate incurredOn,
             BigDecimal quantity,
             String unit,
-            long unitPrice,
+            Long unitPrice,
+            BigDecimal depositPercent,
             Reason reason,
             List<Long> fileIds) {
         long actor = access.require(
@@ -101,7 +113,13 @@ public class ManualCostService {
                 || unit == null
                 || unit.isBlank()
                 || unit.length() > 40
-                || unitPrice < 0
+                || (unitPrice == null) == (depositPercent == null)
+                || unitPrice != null && unitPrice < 0
+                || depositPercent != null
+                        && (depositPercent.signum() <= 0
+                                || depositPercent.compareTo(HUNDRED) > 0
+                                || depositPercent.stripTrailingZeros().scale() > 2
+                                || quantity.compareTo(BigDecimal.ONE) != 0)
                 || reason == null
                 || evidence.stream().anyMatch(id -> id == null || id <= 0)
                 || evidence.stream().distinct().count() != evidence.size())
@@ -114,6 +132,26 @@ public class ManualCostService {
                     "Mục có trong danh mục: " + same.getFirst().name()
                             + "; lập khoản theo bản ghi nguồn hoặc đề nghị mua hộ");
         locks.resident(residentId);
+        Map<String, Object> basis = null;
+        if (depositPercent != null) {
+            // FR-021b (Q-472): phạt theo phần trăm tiền cọc đang giữ, chỉ khi đang kết thúc lưu trú hoặc sau qua đời
+            if (endings.settlementInfo(residentId).isEmpty())
+                throw new BusinessException(
+                        HttpStatus.CONFLICT,
+                        "CONDITION_NOT_MET",
+                        "Phạt theo tiền cọc chỉ lập được khi có hồ sơ kết thúc lưu trú Đang chuẩn bị hoặc danh sách"
+                                + " việc sau qua đời đang mở");
+            long held =
+                    ledgers.find(residentId).map(LedgerState::depositBalance).orElse(0L);
+            if (held <= 0)
+                throw new BusinessException(
+                        HttpStatus.CONFLICT, "CONDITION_NOT_MET", "Người cao tuổi không còn tiền cọc đang giữ");
+            unitPrice = BigDecimal.valueOf(held)
+                    .multiply(depositPercent)
+                    .divide(HUNDRED, 0, RoundingMode.HALF_UP)
+                    .longValueExact();
+            basis = Map.of("depositPercent", depositPercent, "depositBalance", held);
+        }
         var target = destination.finalizedFinalPeriod(residentId).isPresent()
                 ? destination.adjustment(residentId, actor)
                 : destination.regular(residentId, YearMonth.from(incurredOn), actor);
@@ -131,7 +169,8 @@ public class ManualCostService {
                         unitPrice,
                         amount,
                         reason.value(),
-                        evidence),
+                        evidence,
+                        basis),
                 actor,
                 time.now());
         evidence.forEach(file -> files.attach(file, EVIDENCE_OWNER, id));

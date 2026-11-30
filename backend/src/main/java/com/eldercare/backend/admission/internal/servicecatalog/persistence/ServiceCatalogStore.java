@@ -16,7 +16,9 @@ import java.sql.Date;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -131,6 +133,19 @@ public class ServiceCatalogStore {
                 "SELECT " + VERSION_COLUMNS + " FROM price_version WHERE service_id = ? ORDER BY effective_from",
                 VERSION,
                 serviceId);
+    }
+
+    /** Phiên bản đơn giá hiệu lực tại {@code date} của từng dịch vụ, theo mã dịch vụ (màn Dịch vụ, đơn giá, FR-034). */
+    public Map<Long, PriceVersion> versionsEffectiveAt(LocalDate date) {
+        Map<Long, PriceVersion> result = new HashMap<>();
+        jdbc.query(
+                        "SELECT " + VERSION_COLUMNS + " FROM price_version"
+                                + " WHERE effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)",
+                        VERSION,
+                        Date.valueOf(date),
+                        Date.valueOf(date))
+                .forEach(version -> result.put(version.serviceId(), version));
+        return result;
     }
 
     public boolean hasReferencedVersion(long serviceId) {

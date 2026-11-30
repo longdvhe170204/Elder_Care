@@ -51,6 +51,15 @@ class SessionTokenFilter extends OncePerRequestFilter {
             PathPatternRequestMatcher.withDefaults().matcher(org.springframework.http.HttpMethod.GET, "/api/v1/me"));
 
     /**
+     * Phiên của tài khoản có hai cổng mà chưa chọn cổng (Q-462) chỉ đọc {@code GET /me}, chọn cổng, đổi mật khẩu và đăng
+     * xuất; phiên này không mang vai trò nào.
+     */
+    static final RequestMatcher PORTAL_CHOICE_PATHS = new OrRequestMatcher(
+            PASSWORD_CHANGE_PATHS,
+            PathPatternRequestMatcher.withDefaults()
+                    .matcher(org.springframework.http.HttpMethod.PUT, "/api/v1/me/portal"));
+
+    /**
      * Đồng bộ ngoại tuyến nhận cả phiên đã kết thúc (trừ đăng xuất) và không bắt đổi mật khẩu: bản ghi được ghi khi phiên
      * còn mở, phản hồi báo phiên đã kết thúc (FR-041a, BR-M15-20; {@code SessionService.resolveForSync}).
      */
@@ -125,6 +134,14 @@ class SessionTokenFilter extends OncePerRequestFilter {
                     HttpStatus.FORBIDDEN,
                     "PASSWORD_CHANGE_REQUIRED",
                     "Cần đổi mật khẩu trước khi dùng chức năng khác");
+            return;
+        }
+        if (session.get().portalRequired() && !PORTAL_CHOICE_PATHS.matches(request)) {
+            writeProblem(
+                    response,
+                    HttpStatus.CONFLICT,
+                    "PORTAL_REQUIRED",
+                    "Chọn dùng hệ thống với tư cách nhân viên của viện hay người thân trước");
             return;
         }
         authenticate(session.get().session());

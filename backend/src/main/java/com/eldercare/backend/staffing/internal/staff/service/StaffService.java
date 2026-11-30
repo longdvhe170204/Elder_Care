@@ -17,7 +17,9 @@ import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** T006/T033: hồ sơ và lệnh nhân sự; không tự tạo hoặc mở lại tài khoản. */
 @Service
@@ -30,6 +32,8 @@ public class StaffService {
     private final com.eldercare.backend.staffing.internal.duty.service.DepartmentDutyService departments;
     private final com.eldercare.backend.staffing.internal.staff.persistence.StaffEmploymentStore employment;
     private final StaffEmploymentEffects employmentEffects;
+    private final AccountApi accounts;
+    private final TransactionTemplate tx;
 
     public StaffService(
             StaffStore staff,
@@ -39,7 +43,9 @@ public class StaffService {
             AuditLogApi audit,
             com.eldercare.backend.staffing.internal.duty.service.DepartmentDutyService departments,
             com.eldercare.backend.staffing.internal.staff.persistence.StaffEmploymentStore employment,
-            StaffEmploymentEffects employmentEffects) {
+            StaffEmploymentEffects employmentEffects,
+            AccountApi accounts,
+            PlatformTransactionManager transactions) {
         this.staff = staff;
         this.time = time;
         this.users = users;
@@ -48,6 +54,8 @@ public class StaffService {
         this.departments = departments;
         this.employment = employment;
         this.employmentEffects = employmentEffects;
+        this.accounts = accounts;
+        this.tx = new TransactionTemplate(transactions);
     }
 
     @BusinessCommand
@@ -136,14 +144,43 @@ public class StaffService {
                 .build());
     }
 
+    /**
+     * FR-001d, FR-001e: hồ sơ và tài khoản lưu trong một transaction; tin nhắn tài khoản (Q-474) chỉ gửi sau khi đã
+     * commit, lệnh lỗi thì không có tin nào đi.
+     */
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
-    @Transactional
-    public StaffProfile create(StaffInput input) {
+    public StaffCreation create(StaffInput input, String username, boolean sendSms) {
+        var created = tx.execute(status -> createProfile(input, username));
+        var account = created.account();
+        if (account == null || !sendSms) return created;
+        return created.withSmsSent(accounts.sendStaffCredentials(account.accountId(), account.temporaryPassword()));
+    }
+
+    private StaffCreation createProfile(StaffInput input, String username) {
         validateDepartment(input.departmentId());
+        boolean withAccount = username != null && !username.isBlank();
+        if (withAccount) requireAccountDepartment(input);
         long id = staff.insert(input, users.getObject().accountId(), time.now());
         var result = staff.find(id).orElseThrow();
         audit("STAFF_CREATED", null, result);
-        return result;
+        if (!withAccount) return new StaffCreation(result, null);
+        // Q-473 (FR-001d): cùng transaction; lỗi của 002 (chức danh, tên đăng nhập) rollback cả hồ sơ
+        String name = username.strip();
+        String password = accounts.createStaffAccount(id, name);
+        long accountId = accounts.byStaff(id).orElseThrow().accountId();
+        return new StaffCreation(result, new StaffCreation.Account(accountId, name, password, false));
+    }
+
+    /** Q-299: tài khoản vai trò khác Quản lý viện thuộc đúng một bộ phận; Quản lý viện không thuộc bộ phận nào. */
+    private static void requireAccountDepartment(StaffInput input) {
+        var role = StaffPositions.role(input.position());
+        if (role.isEmpty()) return; // 002 từ chối POSITION_NOT_SYSTEM_USER
+        boolean manager = role.get() == Role.NURSING_HOME_MANAGER;
+        if (!manager && input.departmentId() == null)
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "DEPARTMENT_REQUIRED", "Tài khoản nhân viên cần bộ phận");
+        if (manager && input.departmentId() != null)
+            throw new BusinessException(HttpStatus.CONFLICT, "INVALID_DEPARTMENT", "Quản lý viện không thuộc bộ phận");
     }
 
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.UPDATE)
@@ -154,6 +191,7 @@ public class StaffService {
         if (input.departmentId() != null && !Objects.equals(input.departmentId(), before.departmentId()))
             throw new BusinessException(
                     HttpStatus.CONFLICT, "DEPARTMENT_CHANGE_REQUIRES_COMMAND", "Dùng lệnh Đổi bộ phận để thay bộ phận");
+        employmentEffects.requirePhoneAvailable(id, input.phoneNumber());
         staff.update(id, input);
         var result = staff.find(id).orElseThrow();
         audit("STAFF_UPDATED", before, result);

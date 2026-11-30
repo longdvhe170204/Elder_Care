@@ -149,10 +149,12 @@ public final class DoseBodies {
 
             String postponedReason,
 
-            @Schema(description = "Điều dưỡng đang nhận liều còn hạn (BR-M07-26)")
-            Long claimedBy,
+            @Schema(description = "Điều dưỡng đã Nhận thuốc của liều (BR-M07-26, Q-463)")
+            Long receivedBy,
 
-            Instant claimExpiresAt,
+            String receivedByName,
+
+            Instant receivedAt,
 
             @Schema(allowableValues = {"NORMAL", "CRITICAL"})
             String timeCriticality,
@@ -193,8 +195,9 @@ public final class DoseBodies {
                     List.of(),
                     x.postponed(),
                     x.postponedReason(),
-                    x.claimedBy(),
-                    x.claimExpiresAt(),
+                    x.receivedBy(),
+                    x.receivedByName(),
+                    x.receivedAt(),
                     x.timeCriticality(),
                     x.requiredMeasurements());
         }
@@ -227,6 +230,7 @@ public final class DoseBodies {
                     null,
                     List.of(),
                     false,
+                    null,
                     null,
                     null,
                     null,

@@ -232,6 +232,60 @@ class HandoverIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void createHandoverAnyTimeDuringShift() {
+        // Chủ dự án 2026-11-28: bấm lập bàn giao được bất cứ lúc nào trong ca, không chờ mốc CFG-M09-04
+        clock.setTo(starts.plusSeconds(3600));
+        assertThat(service.canCreate(shift)).isTrue();
+        long id = draft();
+        assertThat(service.record(id).status()).isEqualTo("DRAFT");
+        // Hoàn tất sớm: bàn giao Đã lập, ca chưa đóng (còn ghi mục phát sinh sau khi lập tới hết ca)
+        assessment(id);
+        service.complete(id);
+        assertThat(service.record(id).status()).isEqualTo("PREPARED");
+        assertThat(jdbc.queryForObject("SELECT status FROM work_shift WHERE id=?", String.class, shift))
+                .isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void receiverConfirmsWellBeforeNextShift() {
+        // Chủ dự án 2026-11-29: người phụ trách ca sau xác nhận ngay, không chờ CFG-M15-07 trước giờ vào ca sau
+        clock.setTo(starts.plusSeconds(3600));
+        long id = draft();
+        current.set(receiver);
+        assertThatThrownBy(() -> service.record(id)).isInstanceOf(NotFoundException.class);
+
+        current.set(giver);
+        assessment(id);
+        service.complete(id);
+
+        current.set(person(Role.NURSING_STAFF));
+        assertThatThrownBy(() -> service.record(id)).isInstanceOf(NotFoundException.class);
+
+        current.set(receiver);
+        assertThat(service.forShift(shift).status()).isEqualTo("PREPARED");
+        assertThat(service.allowedCommands(id)).contains("confirm");
+        service.confirm(id);
+        assertThat(service.record(id).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void remindsToPrepareOnlyAtShiftEndWhenWorkOutstanding() {
+        // Chủ dự án 2026-11-29: không nhắc ở mốc CFG-M09-04; hết ca còn việc tồn mà chưa có bàn giao thì nhắc
+        clock.setTo(ends.minusSeconds(1800));
+        job.runNow();
+        assertThat(notPrepared()).isZero();
+        clock.setTo(ends);
+        job.runNow();
+        assertThat(notPrepared()).isEqualTo(1);
+    }
+
+    private long notPrepared() {
+        return events.stream(com.eldercare.backend.staffing.api.events.HandoverNotPrepared.class)
+                .filter(e -> e.shiftId() == shift)
+                .count();
+    }
+
+    @Test
     void FR_042_simultaneousConfirmAndCommentOnlyOneTransitionWins() throws Exception {
         long id = draft();
         assessment(id);

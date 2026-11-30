@@ -71,6 +71,13 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **Q-380 (sửa theo Q-385)**: phí chấm dứt sớm là khoản nhập tay có lý do của FR-021 vào bảng kỳ cuối, Quản lý viện duyệt từng khoản; không thêm loại khoản, tham số hay cách tính.
 - **Q-385**: 017 không còn đối soát chuyển khoản; không ảnh hưởng 010.
 
+### Cập nhật 2026-11-28 (spec mục "Cập nhật 2026-11-28": Q-472)
+
+- **Tháng chứa mốc dừng (dài hạn)**: `ResidencyMonthFee` giữ một nguồn `MONTH` mỗi tháng; nguồn mang số ngày tính tiền (từ ngày phát sinh tới mốc dừng `ResidencyDayApi.billingStopDate`, chỉ khi mốc dừng nằm trong tháng). `SourceCostPricing` tính giá tháng / số ngày của tháng × số ngày, làm tròn `HALF_UP` tới đồng. Đổi mốc dừng: `FinalPeriodService.cancelFutureDays` vẫn hủy khoản sau mốc mới; khoản tháng chứa mốc cũ và mốc mới (ngày phát sinh không sau mốc) được tính lại qua `CostRecalculationService.sourceChanged`.
+- **Gói ngắn ngày giá tháng**: nguồn đơn vị `PACKAGE`, mã `<người>:P:<ngày bắt đầu gói>`, gói k = [bắt đầu hợp đồng + k tháng, bắt đầu + (k + 1) tháng − 1 ngày]; tạo trong `CostSourceLookup` cùng chỗ gộp nguồn tháng. Qua đời trong gói thì số tiền = giá tháng / số ngày của gói × số ngày tới ngày qua đời. Ngày ngắn ngày ngoài thời hạn hợp đồng (quá hạn) vẫn là nguồn ngày `DAY` như cũ. Không đổi data-model (đơn vị tính phí là chuỗi, `unique_key` đã gồm đơn vị).
+- **Phạt theo % tiền cọc** (FR-021b): `ManualCostItem.depositPercent` (hợp đồng API thêm trường, bỏ `unitPrice` khỏi `required`); dịch vụ nhập tay đọc số dư cọc ở sổ số dư cùng module (`BalanceView.depositBalance`), kiểm hồ sơ kết thúc Đang chuẩn bị hoặc danh sách việc sau qua đời đang mở như cấn trừ cọc; lưu `{depositPercent, depositBalance}` ở `unit_price_basis`. Không đổi data-model.
+- Phụ thuộc 004 (ràng buộc giá, thời hạn hợp đồng ngắn ngày) ghi ở team-plan mục 8; 010 không chặn hợp đồng sai ràng buộc, chỉ tính theo quy tắc trên.
+
 ## Technical Context
 
 **Language/Version**: Java 25; JavaScript (JSX); Dart 3.x với Flutter stable 3.x (000 R-01).
@@ -453,3 +460,7 @@ Sửa thuộc E: cô lập truy vấn danh sách hồ sơ trong fixture CostWork
 - Giá: đơn giá ghi trong hợp đồng; khoản của các dòng này bỏ qua dấu "thuộc gói" (`SourceCostPricing`). Bán trú chia theo buổi có lịch như buổi bán trú giá tháng.
 - Chọn nguồn theo mã (`sourceIds`) lấy mọi khoản của nguồn (phí lưu trú hoặc phí buổi cùng các dòng dịch vụ); theo `sourceUnits` lấy đúng đơn vị. `FinalPeriodStore.covered` coi `MONTH:<id>` là khoản cả tháng.
 - Số ngày còn đủ tiền (`CostForBalance.baseDailyFee`, 017 FR-016) cộng phí một ngày của các dòng này.
+
+### Chuẩn bị commit phần Q-472 và góp ý BF-10 — 2026-11-30
+
+Tiếp tục các thay đổi đang dở trên `fix/bf10-demo-followup` theo yêu cầu người dùng commit và verify. `ResidencyMonthFee` tính tháng chứa mốc dừng theo ngày; `ResidencyPackageFee` biểu diễn gói một tháng của nội trú ngắn ngày; `FinalPeriodService` tính lại tháng chứa mốc cũ/mới khi đổi hoặc hủy ngày kết thúc. `ManualCostService` nhận một trong `unitPrice` hoặc `depositPercent`, tính khoản phạt từ số dư cọc và kiểm điều kiện kết thúc theo FR-021b; hợp đồng api-010 phản ánh trường này. `StatementSubmitWindow` tập trung điều kiện gửi chốt theo phần cập nhật spec 29/11; điều kiện kỳ cuối kiểm các bảng thường tới tháng mốc dừng, thông báo Kế toán sau khi các bảng đó đã chốt. Không thêm migration. Truy vết kiểm thử: `ResidencyMonthFeeTest`, `ResidencyPackageFeeTest`, `SourceCostPricingTest`, `ManualCostDepositPenaltyTest`, `StatementSubmitWindowTest`, `FinalPeriodConditionTest`, `FinalPeriodIT`, `ApiContractIT`; kết quả clean verify toàn bộ ghi trong docs/progress.md.

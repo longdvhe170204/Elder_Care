@@ -276,6 +276,10 @@ public class FamilyMemberService {
                         .anyMatch(r -> r.enabledRights().contains(FamilyRight.PICKUP_ALLOWED))) {
             throw idDocumentRequired();
         }
+        if (data.phoneNumber() != null && !data.phoneNumber().isBlank()) {
+            // Một số điện thoại chỉ thuộc một tài khoản (Q-462)
+            accounts.requireFamilyPhoneAvailable(familyMemberId, data.phoneNumber());
+        }
         int updated = store.updateFamilyMember(
                 familyMemberId,
                 version,

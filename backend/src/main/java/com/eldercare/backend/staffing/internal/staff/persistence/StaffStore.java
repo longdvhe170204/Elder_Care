@@ -38,6 +38,15 @@ public class StaffStore {
                 .orElseThrow(com.eldercare.backend.common.error.NotFoundException::new);
     }
 
+    /** Id hồ sơ có số (chỉ giữ chữ số) bằng một trong {@code digitForms} (002 FR-052a). */
+    public List<Long> idsWithPhoneDigits(List<String> digitForms) {
+        return jdbc.queryForList(
+                "SELECT id FROM staff_profile WHERE REGEXP_REPLACE(phone_number,'[^0-9]','') IN ("
+                        + String.join(",", Collections.nCopies(digitForms.size(), "?")) + ") ORDER BY id",
+                Long.class,
+                digitForms.toArray());
+    }
+
     public List<StaffProfile> all() {
         return jdbc.query(SELECT + " ORDER BY s.id", this::map);
     }

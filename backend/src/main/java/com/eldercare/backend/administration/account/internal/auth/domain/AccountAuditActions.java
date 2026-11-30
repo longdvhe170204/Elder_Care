@@ -26,11 +26,18 @@ public final class AccountAuditActions {
     public static final AuditAction PASSWORD_RESET_CODE_SENT = new AuditAction("PASSWORD_RESET_CODE_SENT", false);
     public static final AuditAction PASSWORD_SELF_RESET = new AuditAction("PASSWORD_SELF_RESET", false);
 
+    // Gửi tài khoản nhân viên mới qua tin nhắn (Q-474): chỉ ghi đã gửi hay không, không ghi nội dung, mật khẩu
+    public static final AuditAction ACCOUNT_CREDENTIALS_SENT = new AuditAction("ACCOUNT_CREDENTIALS_SENT", false);
+
     // Tài khoản người cao tuổi (US8; data-model mục 2): QR_TAO, QR_DUNG, TB_GAN, TB_GO
     public static final AuditAction LOGIN_QR_CREATED = new AuditAction("LOGIN_QR_CREATED", false);
     public static final AuditAction LOGIN_QR_USED = new AuditAction("LOGIN_QR_USED", false);
     public static final AuditAction DEVICE_BOUND = new AuditAction("DEVICE_BOUND", false);
     public static final AuditAction DEVICE_UNBOUND = new AuditAction("DEVICE_UNBOUND", false);
+
+    // Một người một tài khoản (Q-462): gắn hồ sơ vào tài khoản có sẵn, mất phần khi nghỉ việc hoặc hết quan hệ
+    public static final AuditAction ACCOUNT_PROFILE_LINKED = new AuditAction("ACCOUNT_PROFILE_LINKED", false);
+    public static final AuditAction ACCOUNT_PART_REMOVED = new AuditAction("ACCOUNT_PART_REMOVED", false);
 
     /** Đối tượng nhật ký của tài khoản. */
     public static final String ENTITY = "M15.ACCOUNT";

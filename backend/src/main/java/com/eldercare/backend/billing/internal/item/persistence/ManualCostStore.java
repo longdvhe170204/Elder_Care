@@ -36,6 +36,7 @@ public class ManualCostStore {
         values.put("amount", cost.amount());
         values.put("reason", cost.reason());
         values.put("source_values", json.writeValueAsString(Map.of("fileIds", cost.fileIds())));
+        if (cost.priceBasis() != null) values.put("unit_price_basis", json.writeValueAsString(cost.priceBasis()));
         values.put("created_by", actor);
         values.put("created_at", Timestamp.from(at));
         return new SimpleJdbcInsert(jdbc)

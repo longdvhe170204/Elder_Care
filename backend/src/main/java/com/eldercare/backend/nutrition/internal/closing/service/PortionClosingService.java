@@ -42,6 +42,7 @@ import com.eldercare.backend.nutrition.internal.closing.domain.PortionClosing.Fl
 import com.eldercare.backend.nutrition.internal.closing.domain.PortionFlag;
 import com.eldercare.backend.nutrition.internal.closing.persistence.ClosingRecordStore;
 import com.eldercare.backend.nutrition.internal.closing.persistence.PortionClosingStore;
+import com.eldercare.backend.staffing.api.ShiftApi;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -100,6 +101,8 @@ public class PortionClosingService {
     private final PermissionApi permissions;
     /** Lười như {@code MealTaskSource}: 005 cần nguồn bữa của 011 lúc khởi tạo. */
     private final ObjectProvider<TaskSourceApi> taskSources;
+    /** 008: người có ca đang diễn ra (nhận phiếu tại tầng, phiếu nhân viên; FR-048). */
+    private final ObjectProvider<ShiftApi> shifts;
 
     PortionClosingService(
             DailyMeals dailyMeals,
@@ -112,7 +115,8 @@ public class PortionClosingService {
             BusinessTime time,
             ApplicationEventPublisher events,
             PermissionApi permissions,
-            ObjectProvider<TaskSourceApi> taskSources) {
+            ObjectProvider<TaskSourceApi> taskSources,
+            ObjectProvider<ShiftApi> shifts) {
         this.dailyMeals = dailyMeals;
         this.counter = counter;
         this.closings = closings;
@@ -124,6 +128,7 @@ public class PortionClosingService {
         this.events = events;
         this.permissions = permissions;
         this.taskSources = taskSources;
+        this.shifts = shifts;
     }
 
     /** Kết quả chốt hoặc tính sẵn (api-011 {@code ClosingResult}). */
@@ -159,13 +164,22 @@ public class PortionClosingService {
     @Transactional(readOnly = true)
     public List<DailyMealRow> dailyMeals(Target target, LocalDate date) {
         Set<PermissionKey> held = permissions.permissions(user);
-        if (DAILY_MEAL_VIEWERS.stream().noneMatch(held::contains)) {
+        // Người nhận tại tầng có quyền "Nhận phiếu, báo sai lệch" theo ca, không nằm trong tập quyền theo vai trò: cho
+        // xem khi có
+        // ca đang diễn ra, phiếu nào nhận được vẫn do GET /meal-slips lọc (FR-048)
+        if (DAILY_MEAL_VIEWERS.stream().noneMatch(held::contains) && !onShiftNow()) {
             throw new PermissionDeniedException("Không có quyền xem bữa trong ngày");
         }
         var lead = dailyMeals.closingLead();
         return dailyMeals.on(date).stream()
                 .map(m -> new DailyMealRow(m, m.closingOpensAt(lead)))
                 .toList();
+    }
+
+    private boolean onShiftNow() {
+        ShiftApi api = shifts.getIfAvailable();
+        return api != null
+                && user.staffId().map(id -> api.onShift(id, time.now())).orElse(false);
     }
 
     /** Tính sẵn khi bếp mở lệnh, chỉ xem, không lưu (FR-033); bữa đã chốt trả kết quả đã chốt. */

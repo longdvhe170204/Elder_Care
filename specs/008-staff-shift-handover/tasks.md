@@ -280,3 +280,25 @@ US2 → US3 → US1 → US4 → US5 → US6; mỗi bước chạy `./mvnw verify
   - *(2026-11-10, A)* Backend: `AssignmentQueries.scopeEndsAt(staff, shiftId)` lấy mốc muộn nhất trong các phân công của nhân viên ở ca (`AssignmentView.scopeEndsAt` khi kết thúc sớm, còn lại `to` + CFG-M15-07, cùng nguồn 002 đọc); `GET /me/shifts` trả `MyShift` (`ShiftResponses.MyShift` = trường `Shift` + `scopeEndsAt` chỉ đọc), bỏ `content = @Content` để springdoc khai thân phản hồi; xóa `GET /api/v1/me/shifts 200` khỏi `pendingResponses` của `ApiContractIT`. `AssignmentIT.FR_060_scopeEndsAt_…` đỏ rồi xanh; `AssignmentIT`, `ShiftScheduleIT`, `HandoverIT`, `DutyDirectoryIT`, `ApiContractIT`, `M09ArchTest`, `M09ArchRuleTest`, `M09PublicApiTest`, `SolidArchTest`, `LayerArchTest`, `ModuleBoundaryTest` xanh. Phần app (đọc `scopeEndsAt`, xóa bản lưu bàn giao khi qua mốc) thuộc T030.
 - [x] T057 Cô lập `M09JobCatchUpIT` (`FR_022_failedTickCanBeRetriedThenBecomesIdempotent`, `Q_306_minuteCatchUpRunsOncePerTickWithoutCreatingStaff`) khỏi người dùng hiện tại của test chạy trước (đỏ ở `clean verify -Dit.forkCount=3`, chạy riêng xanh) per FR-022, Q-306 (partial)
   - *(2026-11-10, A)* `M09JobCatchUpIT` chạy qua `M09MinuteJob.runNow()` (aspect đặt Bộ lập lịch làm người dùng hiện tại) thay vì gọi thẳng `M09Jobs.runDue`. `./mvnw clean verify -Dit.forkCount=3` 2026-11-10: unit 1099, IT 662 xanh (21 phút 37 giây).
+
+## Phase 11: Q-473 – Thêm nhân viên tạo luôn tài khoản (bổ sung 2026-11-29)
+
+Spec mục "Cập nhật 2026-11-29", FR-001b (sửa), FR-001d; plan mục "Cập nhật 2026-11-29". Hàm mới của 002 chờ A duyệt khi review PR.
+
+- [x] T109 Sửa `contracts/api-008.yaml`: `POST /staff` nhận `StaffCreateInput` (`StaffProfile` + `username`), 201 trả `StaffCreated`; `StaffImportRow` thêm `username`, `department`, `departmentId`, `createsAccount`; `StaffImportRowError.errorCode` thêm sáu mã; `StaffImportResult.accounts[]`; 002 `module-interfaces.md` mục 1.6 thêm `createStaffAccount`, `usernamesTaken`
+- [x] T110 [P] Test trước (đỏ): `StaffCreateWithAccountIT` kịch bản 15, 16 của US4 (tạo cả hai; tên đăng nhập trùng, chức danh không dùng hệ thống, thiếu bộ phận thì không có hồ sơ nào)
+- [x] T111 Cài `AccountApi.createStaffAccount`, `usernamesTaken` (002, `AccountService`), `StaffService.create(input, username)`, `StaffController` trả `StaffCreated` per FR-001d
+- [x] T112 [P] Test trước (đỏ): `StaffImportRowValidatorTest`, `StaffImportIT` kịch bản 17, 18 của US4 (tám cột, mã lỗi mới, `accounts[]`, rollback cả lô khi tạo tài khoản lỗi)
+- [x] T113 Cài import: `StaffPositions`, mẫu tám cột, kiểm tên đăng nhập, bộ phận, chèn `staff_department`, tạo tài khoản, `accounts[]` per FR-001b
+- [x] T114 Web (kho Elder_Care_Frontend): `npm run gen:api`; form thêm nhân viên có ô Tên đăng nhập, hộp mật khẩu tạm; màn import hiện cột mới và tải danh sách mật khẩu tạm
+
+## Phase 12: Q-474 – Gửi tài khoản nhân viên mới qua tin nhắn (bổ sung 2026-11-29)
+
+Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nhật 2026-11-29, lượt 2". Hàm mới của 002 chờ A duyệt khi review PR.
+
+- [x] T115 Sửa `contracts/api-008.yaml`: `StaffCreateInput.sendSms`, `CreatedStaffAccount.smsSent`, phần form `sendSms` của xác nhận import, `StaffImportAccount.smsSent`; 002 `module-interfaces.md` mục 1.6 thêm `sendStaffCredentials`
+- [x] T116 [P] Test trước (đỏ): `StaffCreateWithAccountIT` kịch bản 19, 20 của US4 (gửi sau khi lưu, tắt thì không gửi, kênh chưa cấu hình hoặc không có số thì vẫn tạo, nhật ký không có mật khẩu)
+- [x] T117 Cài `AccountApi.sendStaffCredentials` (002), `StaffService.create` gửi sau commit per FR-001e
+- [x] T118 [P] Test trước (đỏ): `StaffImportIT` gửi cho từng tài khoản sau khi lưu, `accounts[].smsSent`
+- [x] T119 Cài gửi tin ở xác nhận import per FR-001e
+- [x] T120 Web: form thêm nhân viên trong `Dialog` (DESIGN.md mục 0 ghi lệch mẫu chờ duyệt), chức danh là ô chọn có "Khác", ô "Gửi tài khoản qua tin nhắn" khi kênh đã cấu hình, kết quả gửi ở form và bảng mật khẩu tạm của import

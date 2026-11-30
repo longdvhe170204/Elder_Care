@@ -81,9 +81,18 @@ public class PaymentNoticeService {
             String issuedBy,
             Instant issuedAt) {}
 
-    /** Một chứng từ trên cổng người thân (schema {@code BalanceDocument}). */
+    /**
+     * Một chứng từ trên cổng người thân (schema {@code BalanceDocument}). {@code costStatementId}: bảng chi phí
+     * của phiếu báo phí (BR-M11-21), rỗng với bảng quyết toán.
+     */
     public record PortalDocument(
-            BalanceDocumentType type, long id, String code, LocalDate date, String period, List<String> formats) {}
+            BalanceDocumentType type,
+            long id,
+            String code,
+            LocalDate date,
+            String period,
+            List<String> formats,
+            Long costStatementId) {}
 
     private final LedgerPosting posting;
     private final FamilyCostsRight familyRight;
@@ -232,7 +241,8 @@ public class PaymentNoticeService {
                     row.content().code(),
                     row.confirmedAt().atZone(BusinessTime.ZONE).toLocalDate(),
                     row.content().period(),
-                    List.of("PDF", "XLSX")));
+                    List.of("PDF", "XLSX"),
+                    row.content().costStatementId()));
         }
         var statements = settlements.statements(residentId);
         if (!statements.isEmpty()) {
@@ -243,7 +253,8 @@ public class PaymentNoticeService {
                     "v" + current.content().version(),
                     current.confirmedAt().atZone(BusinessTime.ZONE).toLocalDate(),
                     null,
-                    List.of("PDF")));
+                    List.of("PDF"),
+                    null));
         }
         documents.sort(Comparator.comparing(PortalDocument::date).reversed());
         return documents;

@@ -10,8 +10,11 @@ import com.eldercare.backend.administration.account.internal.auth.domain.Account
 import com.eldercare.backend.administration.account.internal.auth.domain.ActiveSession;
 import com.eldercare.backend.administration.account.internal.auth.domain.LoginRules;
 import com.eldercare.backend.administration.account.internal.auth.domain.LoginRules.Decision;
+import com.eldercare.backend.administration.account.internal.auth.domain.Portals;
 import com.eldercare.backend.administration.account.internal.auth.domain.QrCode;
+import com.eldercare.backend.administration.account.internal.auth.domain.SessionRow;
 import com.eldercare.backend.administration.account.internal.auth.persistence.DeviceBindings;
+import com.eldercare.backend.administration.account.internal.auth.persistence.SessionStore;
 import com.eldercare.backend.administration.account.internal.domain.Account;
 import com.eldercare.backend.administration.account.internal.persistence.AccountStore;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
@@ -60,6 +63,7 @@ public class LoginService {
     private final AuditLogApi auditLog;
     private final ResidentDevices devices;
     private final DeviceBindings bindings;
+    private final SessionStore sessions;
     private final ObjectProvider<ResidentProfileApi> residentProfiles;
 
     // Băm giả để tên không tồn tại tốn cùng thời gian kiểm như tên có thật (research A-03)
@@ -73,8 +77,10 @@ public class LoginService {
             AuditLogApi auditLog,
             ResidentDevices devices,
             DeviceBindings bindings,
+            SessionStore sessions,
             ObjectProvider<ResidentProfileApi> residentProfiles) {
         this.residentProfiles = residentProfiles;
+        this.sessions = sessions;
         this.store = store;
         this.devices = devices;
         this.bindings = bindings;
@@ -88,14 +94,19 @@ public class LoginService {
     public sealed interface Result {}
 
     /** {@code token} giao cho client (cookie với web, thân phản hồi với app). */
-    /** Đăng nhập thành công: token và thông tin người dùng cho phản hồi (loại, vai trò đang gán). */
+    /**
+     * Đăng nhập thành công: token và thông tin người dùng cho phản hồi (loại, vai trò của cổng). {@code portals}: cổng
+     * dùng được; {@code portal} rỗng khi tài khoản có hai cổng, người dùng chọn sau đăng nhập (Q-462).
+     */
     public record Success(
             String token,
             String deviceToken,
             long accountId,
             AccountType type,
             Set<Role> roles,
-            boolean mustChangePassword)
+            boolean mustChangePassword,
+            List<AccountType> portals,
+            Optional<AccountType> portal)
             implements Result {}
 
     public record Refused(String errorCode, int httpStatus, Instant unlocksAt) implements Result {}
@@ -214,14 +225,23 @@ public class LoginService {
             Long qrCodeId,
             Map<String, Object> details) {
         String token = SessionTokens.generate();
+        Set<Role> roles = store.roles(account.id());
+        List<AccountType> portals = Portals.available(
+                account.type(),
+                Optional.ofNullable(account.staffId()),
+                Optional.ofNullable(account.familyMemberId()),
+                roles);
+        Optional<AccountType> portal = Portals.current(portals, Optional.empty());
+        AccessChannel sessionChannel =
+                portal.map(p -> Portals.channel(channel, p)).orElse(channel);
         ActiveSession session = new ActiveSession(
                 account.id(),
                 account.type(),
                 Optional.ofNullable(account.staffId()),
                 Optional.ofNullable(account.familyMemberId()),
-                store.roles(account.id()),
+                roles,
                 deviceId,
-                channel,
+                sessionChannel,
                 Optional.ofNullable(account.residentId()));
         String[] deviceToken = new String[1];
         runAs(session, () -> {
@@ -235,14 +255,23 @@ public class LoginService {
                     .build());
         });
         store.recordLogin(account.id());
-        store.openSession(SessionTokens.hash(token), account.id(), deviceId, channel.name());
+        store.openSession(
+                SessionTokens.hash(token),
+                account.id(),
+                deviceId,
+                sessionChannel.name(),
+                portal.filter(p -> p != AccountType.RESIDENT)
+                        .map(AccountType::name)
+                        .orElse(null));
         return new Success(
                 token,
                 deviceToken[0],
                 account.id(),
-                account.type(),
-                store.roles(account.id()),
-                store.mustChangePassword(account.id()));
+                portal.orElse(account.type()),
+                Portals.roles(portal, roles),
+                store.mustChangePassword(account.id()),
+                portals,
+                portal);
     }
 
     private static BusinessException invalidQrCode() {
@@ -252,10 +281,17 @@ public class LoginService {
                 "Mã QR đã dùng, đã hết hạn hoặc không còn hiệu lực; nhờ nhân viên tạo mã mới");
     }
 
-    /** Kết thúc phiên hiện tại ({@code LOGOUT}, FR-013). */
+    /**
+     * Kết thúc phiên hiện tại ({@code LOGOUT}, FR-013). Người cao tuổi tự đăng xuất thì gỡ luôn thiết bị đang gắn
+     * (FR-070, chủ dự án chốt 2026-11-29): máy trở về như máy chưa gắn, ai cũng đăng nhập được.
+     */
     @Transactional
     public void logout(String token) {
-        store.endSession(SessionTokens.hash(token), "LOGOUT");
+        byte[] hash = SessionTokens.hash(token);
+        Optional<SessionRow> session = sessions.open(hash);
+        store.endSession(hash, "LOGOUT");
+        session.filter(s -> s.type() == AccountType.RESIDENT)
+                .ifPresent(s -> devices.unbindOnLogout(s.accountId(), s.deviceId()));
     }
 
     /**

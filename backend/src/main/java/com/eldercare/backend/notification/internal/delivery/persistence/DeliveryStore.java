@@ -105,8 +105,19 @@ public class DeliveryStore {
                 accountId);
     }
 
-    /** Đăng ký hoặc cập nhật token FCM của thiết bị đang đăng nhập (research B-05); token mới bỏ dấu vô hiệu. */
+    /**
+     * Đăng ký hoặc cập nhật token FCM của thiết bị đang đăng nhập (research B-05); token mới bỏ dấu vô hiệu. Token đang
+     * gắn với tài khoản khác thì vô hiệu ở tài khoản đó: máy đã đổi tài khoản (FR-014a), không đẩy thông báo của người
+     * trước tới máy này nữa.
+     */
     public void registerToken(long accountId, String deviceId, String app, String fcmToken, Instant at) {
+        jdbc.update(
+                "UPDATE simple_record SET status = 'INVALIDATED', content = JSON_SET(content, '$.invalidatedAt', ?),"
+                        + " version = version + 1 WHERE kind = 'M13.PUSH_DEVICE' AND status = 'ACTIVE'"
+                        + " AND content->>'$.fcmToken' = ? AND entity_id <> ?",
+                at.toString(),
+                fcmToken,
+                accountId);
         jdbc.update(
                 "INSERT INTO simple_record (kind, module, entity_type, entity_id, status, content, unique_key, created_at,"
                         + " created_by) VALUES ('M13.PUSH_DEVICE', 'M13', 'M15.ACCOUNT', ?, 'ACTIVE',"

@@ -570,6 +570,7 @@ Bảng, cột, lớp của 002 bổ sung vào mục này cùng thay đổi với
 | dịch vụ, quy tắc, mã còn dùng được | `internal.auth.service.PasswordResetService`, `internal.auth.domain.PasswordResetRules`, `internal.auth.domain.PasswordResetCode`, `internal.auth.persistence.PasswordResetCodes` |
 | `ma_dat_lai_mat_khau` (bảng kỹ thuật) | `password_reset_code` (`code_hash`, `requested_at`, `expires_at`, `failed_attempts`, `used_at`, `revoked_at`; `V002_18`) |
 | hành động nhật ký gửi mã, tự đặt lại | `PASSWORD_RESET_CODE_SENT`, `PASSWORD_SELF_RESET` |
+| hành động nhật ký gửi tài khoản nhân viên mới qua tin nhắn (Q-474) | `ACCOUNT_CREDENTIALS_SENT` |
 | `KENH_TIN_NHAN_CHUA_CAU_HINH` (404 của `/auth/password-reset/request`, `/confirm`) | `PASSWORD_RESET_UNAVAILABLE` |
 | thân, phản hồi HTTP | `web.request.PasswordResetRequestBody`, `web.request.PasswordResetConfirmBody`, `web.response.PasswordResetAvailability` |
 | màn quên mật khẩu | web `features/auth/ForgotPassword.jsx` (trên `LoginPage`); app `lib/common/auth/forgot_password_screen.dart` (trên `LoginScreen`) |
@@ -3252,6 +3253,15 @@ Chưa nghiệm thu; phần thiếu nguồn và phương án tại specs/010-incu
 | Xuất kế toán | CostAccountingExport, CostExportStore, CostExportFile; billing.internal.export; COST_ACCOUNTING_EXPORT, COST_STATEMENT_EXPORTED |
 | Màn xuất / chi phí người thân | AccountingExport, FamilyCosts trong frontend/src/features/charges; FamilyCostsScreen trong mobile/lib/family/charges |
 
+### 16.19. Phí lưu trú và chốt kỳ cuối — Q-472, góp ý BF-10
+
+| Tiếng Việt | Tên tiếng Anh / vị trí |
+| --- | --- |
+| Nguồn phí lưu trú theo tháng, gói một tháng | `ResidencyMonthFee`, `ResidencyPackageFee`; `billing.internal.source.domain`; đơn vị nguồn `PACKAGE`, mã `<residentId>:P:<yyyy-MM-dd>` |
+| Phần trăm tiền cọc dùng tính khoản phạt | `ManualCostItem.depositPercent`; FR-021b; không gửi cùng `unitPrice` |
+| Số ngày thu phí của tháng hoặc gói | `chargedDays`, `daysInMonth`, `packageDays`; dữ kiện nguồn dùng cho `SourceCostPricing` |
+| Điều kiện thời điểm gửi chốt bảng | `StatementSubmitWindow`; `billing.internal.period.domain`; thời gian từ `BusinessTime` |
+
 ## 17. Feature 011 (`011-nutrition-management`, D)
 
 *Bản dịch `contracts/api-011.yaml` và `module-interfaces.md` (bổ sung 2026-11-06, D; chờ chủ dự án duyệt trước khi viết mã). Không thêm bớt endpoint, trường. Gói chức năng trong `nutrition.internal`: danh mục `catalog`, bản gán `assignment`, đối chiếu `conflict`, thực đơn `menu`, chốt suất `closing`, phiếu `slip`, phục vụ `serving`, đồ ăn gia đình `familyfood`, xem lại `review`, lưu mẫu `sample`; job ở `nutrition.scheduling`.*
@@ -4147,7 +4157,7 @@ Tag: `so-du → balance`, `nop-tien → payments`, `giao-dich → balance-transa
 | thân bản ký (`tepId`) | (`fileId`) |
 | `BangChoPhatHanh` (`bangChiPhiId`, `nctId`, `hoTen`, `ky`, `loaiBang`, `tong`, `chotLuc`) | `StatementPendingNotice` (`costStatementId`, `residentId`, `fullName`, `period`, `statementType`, `total`, `finalizedAt`) |
 | `PhieuBaoPhi` (`maPhieu`, `soDuTruoc`, `soDuSau`, `phatHanhBoi`, `phatHanhLuc`) | `PaymentNotice` (`noticeCode`, `balanceBefore`, `balanceAfter`, `issuedBy`, `issuedAt`) |
-| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`) |
+| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`, `bangChiPhiId`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`, `costStatementId`); mã bảng của phiếu báo phí, rỗng với quyết toán; app nối giao dịch thanh toán với phiếu đã phát hành (2026-11-30, BR-M11-21) |
 | `LanXuat` (`loai`, `dinhDang`, `tu`, `den`, `soDong`, `luc`) | `BalanceExport` (`type`, `format`, `from`, `to`, `rowCount`, `at`) |
 | thân xuất (`nctIds`, `tu`, `den`, `dinhDang`) | (`residentIds`, `from`, `to`, `format`) |
 | enum tách thành schema riêng (cùng giá trị) | `Ledger`, `TransactionStatus`, `ExportFormat`, `DocumentType`, `StatementType` |
@@ -4432,6 +4442,10 @@ Gói `billing.balance.internal.<chức năng>.{domain, service}` (mục 23.5; ch
 | Tên logic | Mã |
 | --- | --- |
 | loại yêu cầu mua sắm `NGUYEN_LIEU`, `TAI_SAN`, `DICH_VU`, `THUOC`, `KHAC`; mức ưu tiên `THUONG`, `GAP` | `INGREDIENT`, `ASSET`, `SERVICE`, `MEDICATION`, `OTHER`; `NORMAL`, `URGENT` |
+| trạng thái yêu cầu mua sắm Chờ thanh toán cho người mua (2026-11-29, Q-470) | `AWAITING_REIMBURSEMENT` |
+| bảng Hàng được phép mua gấp (2026-11-29, Q-469); căn cứ duyệt `MANAGER`, `URGENT_LIST`; mục của bảng | `procurement_urgent_item`; `approvalBasis` `MANAGER`, `URGENT_LIST`; `urgentItemId` |
+| tự ứng tiền túi; ghi đã đưa tiền; hình thức tiền mặt, chuyển khoản (2026-11-29, Q-470) | `selfAdvanced`; lệnh `record-advance`; `CASH`, `BANK_TRANSFER` |
+| lệnh ghi đã mua gấp theo bảng; xác nhận đã thanh toán cho người mua | `record-urgent-purchase`; `confirm-reimbursement` |
 | trạng thái yêu cầu `NHAP`, `CHO_DUYET`, `DA_DUYET`, `CHO_DOI_CHIEU`, `LECH`, `DA_DOI_CHIEU`, `TU_CHOI`, `DA_HUY` | `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `PENDING_RECONCILIATION`, `DISCREPANCY`, `RECONCILED`, `REJECTED`, `CANCELLED` |
 | cách xử lý lệch `CHAP_NHAN_LECH`, `YEU_CAU_HOAN_TIEN`; loại nguồn gắn `TAI_SAN`, `BAO_TRI` | `ACCEPT_DISCREPANCY`, `REQUEST_REFUND`; `ASSET`, `MAINTENANCE` |
 | trạng thái tài sản `SAN_SANG`, `DANG_SU_DUNG`, `HONG`, `DANG_BAO_TRI`, `DA_THANH_LY` | `READY`, `IN_USE`, `DAMAGED`, `UNDER_MAINTENANCE`, `DISPOSED` |
@@ -4449,7 +4463,7 @@ Gói `billing.balance.internal.<chức năng>.{domain, service}` (mục 23.5; ch
 | `TRANG_THAI_DA_DOI`, `TU_DUYET` (cùng nghĩa `KHONG_DUOC_TU_DUYET`) | `STATE_CHANGED`, `SELF_APPROVAL_NOT_ALLOWED` (dùng lại mã đã có) |
 | `BO_PHAN_CHUA_CO_PHU_TRACH`, `KHONG_PHAI_PHU_TRACH_BO_PHAN` | `DEPARTMENT_LEAD_MISSING`, `NOT_DEPARTMENT_LEAD` |
 | `THIEU_YEU_CAU_MUA_SAM`, `YEU_CAU_KHONG_HOP_LE`, `NGUON_DA_GAN`, `DA_CO_NGUON_GAN` | `PROCUREMENT_REQUEST_REQUIRED`, `PROCUREMENT_REQUEST_NOT_USABLE`, `SOURCE_ALREADY_LINKED`, `HAS_LINKED_SOURCES` |
-| `VUOT_SO_DUOC_DUYET`, `THIEU_CHUNG_TU`, `NGUOI_GHI_MUA_KHONG_DOI_CHIEU`, `CHUNG_TU_KHONG_KHOP` | `APPROVED_AMOUNT_EXCEEDED`, `RECEIPT_REQUIRED`, `PURCHASE_RECORDER_CANNOT_RECONCILE`, `RECEIPT_MISMATCH` |
+| `VUOT_SO_DUOC_DUYET`, `THIEU_CHUNG_TU`, `NGUOI_GHI_MUA_KHONG_DOI_CHIEU`, `CHUNG_TU_KHONG_KHOP` | `APPROVED_AMOUNT_EXCEEDED` (không còn trả từ 2026-11-29, Q-468; thiếu lý do khi vượt trả `REASON_REQUIRED`), `EXCESS_NOT_APPROVED` (phần vượt chưa được Quản lý viện chấp nhận), `RECEIPT_REQUIRED`, `PURCHASE_RECORDER_CANNOT_RECONCILE`, `RECEIPT_MISMATCH` |
 | `THIEU_NGUYEN_GIA`, `LOAI_GIUONG`, `GIUONG_CO_NGUOI`, `GIUONG_DA_PHAN_BO`, `THIEU_MUC_ANH_HUONG` | `ACQUISITION_COST_REQUIRED`, `BED_ASSET_TYPE_NOT_ALLOWED`, `BED_OCCUPIED`, `BED_HAS_ALLOCATION_HISTORY`, `IMPACT_LEVEL_REQUIRED` |
 | `CHONG_LICH_XE`, `XE_KHONG_SAN_SANG`, `XE_QUA_HAN_DANG_KIEM_BAO_HIEM` | `VEHICLE_SCHEDULE_OVERLAP`, `VEHICLE_NOT_AVAILABLE`, `VEHICLE_INSPECTION_OR_INSURANCE_OVERDUE` (khác `VEHICLE_ALREADY_SCHEDULED` của 014, là lỗi lệnh dời chuyến) |
 
@@ -4625,6 +4639,7 @@ Các tên mã trên đã có implementation; task chỉ đánh sau kiểm cuối
 | --- | --- |
 | dòng yêu cầu mua sắm, id dòng | schema `ProcurementRequestLine` (tách từ phần tử của `ProcurementRequestWrite.lines`, thêm `id` chỉ đọc; khi lập, sửa thì bỏ qua `id`); 006 gửi id này ở `requestLineId` |
 | *(thêm 2026-11-22, sửa BF-07, Q-427 → Q-437)* mức quan trọng về thời gian `THUONG`, `QUAN_TRONG`; chỉ số đo trước khi dùng; dấu hoãn có chủ đích; người nhận liều; đã dùng muộn; tiếp tục tạm; hiệu quả lần dùng PRN; kiểm tra tiếp nhận; người chứng kiến; Điều dưỡng phụ trách tạm | `timeCriticality` `NORMAL`, `CRITICAL`; `requiredMeasurements`, `measurements`; `postponed`, `postponedReason`; `claimedBy`, `claimExpiresAt`; `late`; `resume-temporarily`, `RESUME_TEMPORARILY`; `PrnEffectiveness`, `effectiveness`; `intakeChecks` (`labelOk`, `expiryOk`, `packagingOk`, `nameOk`), lỗi `INTAKE_CHECK_FAILED`; `witness`, `disposeKind` `FAMILY_REQUEST`, `EXPIRED`, lỗi `NOT_EXPIRED`; `TemporaryNurse`, bảng `temporary_floor_nurse_assignment`; lỗi `DOSE_CLAIMED`; sự kiện `CriticalDoseMissed`, `ReconciliationEscalated`, `PrnEffectivenessReminder`; tham số `CFG_M07_08` → `CFG_M07_11`, `CFG_M11_12` |
+| *(thêm 2026-11-29, Q-463 (006), thay người nhận liều của Q-428)* Nhận thuốc; Trả lại thuốc; người nhận thuốc, thời điểm nhận thuốc; chưa nhận thuốc; liều đã có người khác nhận | lệnh `receive` (`/medication-doses/{doseKey}/receive`), `return` (`/medication-doses/{doseKey}/return`), `returnReceipt` trong mã; `receivedBy`, `receivedByName`, `receivedAt` (cột `received_by_id`, `received_at`); lỗi `DOSE_NOT_RECEIVED`, `DOSE_RECEIVED_BY_OTHER`, điều kiện `ADMINISTERED_BEFORE_RECEIPT` của `CONDITION_NOT_MET` (giờ dùng trước phút nhận); nhật ký `DOSE_RECEIVED`, `DOSE_RECEIPT_RETURNED` trên `M07.MEDICATION_DOSE` |
 
 ## 26. Việc của tôi (000 mục F, bổ sung 2026-11-29)
 

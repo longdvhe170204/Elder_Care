@@ -3,8 +3,10 @@ package com.eldercare.backend.administration.account.api;
 import com.eldercare.backend.administration.account.api.dto.AccountView;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.common.Role;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Tra cứu tài khoản và tác động kèm lệnh của module khác (002 contracts/module-interfaces.md mục 1.6). 000 khai báo
@@ -17,6 +19,15 @@ public interface AccountApi {
 
     /** Xét lại tài khoản người thân khi quan hệ chấm dứt; gọi trong transaction lệnh của 012 (FR-049, BR-M15-14). */
     void recheckFamilyMember(long familyMemberId, Basis basis);
+
+    /**
+     * Một số điện thoại chỉ thuộc một tài khoản (Q-462): hồ sơ nhân viên đã có tài khoản mà số mới trùng số trong hồ sơ
+     * của tài khoản khác thì 409 {@code PHONE_IN_USE}; hồ sơ chưa có tài khoản thì không kiểm. 008 gọi trước khi lưu số.
+     */
+    void requireStaffPhoneAvailable(long staffId, String phoneNumber);
+
+    /** Như {@link #requireStaffPhoneAvailable} cho hồ sơ người thân; 012 gọi trước khi lưu số (Q-462). */
+    void requireFamilyPhoneAvailable(long familyMemberId, String phoneNumber);
 
     /**
      * Khóa tài khoản người cao tuổi khi người đó sang trạng thái cuối (FR-072 (a), BR-M15-23; research A-16): M01 gọi từ
@@ -47,4 +58,21 @@ public interface AccountApi {
      * có (002 T032a). Dùng cho {@code Actor.fullName} của 000 và {@code UserInfo.fullName}.
      */
     Optional<String> fullName(long accountId);
+
+    /**
+     * Tạo tài khoản nhân viên kèm lệnh tạo hồ sơ, import của 008 (Q-473; 002 module-interfaces mục 1.6): chính lệnh tạo
+     * tài khoản nhân viên (FR-002 → FR-004a, chỉ Quản lý viện) với vai trò theo chức danh; chạy trong transaction của lệnh
+     * gọi. Trả mật khẩu tạm, chỉ để đưa ra một lần trong phản hồi.
+     */
+    String createStaffAccount(long staffId, String username);
+
+    /** Các tên đăng nhập trong danh sách đã được dùng (Q-473: kiểm trùng ở xem trước import của 008). */
+    Set<String> usernamesTaken(Collection<String> usernames);
+
+    /**
+     * Gửi tên đăng nhập và mật khẩu tạm của tài khoản nhân viên vừa tạo tới số điện thoại trong hồ sơ (Q-474; 002
+     * module-interfaces mục 1.6). Gọi sau khi lệnh tạo đã commit. {@code true} khi nhà cung cấp nhận tin; kênh chưa cấu
+     * hình, hồ sơ không có số hoặc gửi không được thì {@code false}, không ném lỗi.
+     */
+    boolean sendStaffCredentials(long accountId, String temporaryPassword);
 }

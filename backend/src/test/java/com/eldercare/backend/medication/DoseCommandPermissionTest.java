@@ -28,8 +28,15 @@ import com.eldercare.backend.medication.internal.dose.service.DoseExtrasService;
 import com.eldercare.backend.medication.internal.dose.service.DoseReviewService;
 import com.eldercare.backend.medication.internal.dose.service.DoseViewService;
 import com.eldercare.backend.medication.internal.dose.service.DoseWorkflowService;
+import com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService;
+import com.eldercare.backend.medication.internal.dose.service.PrnMedicationService;
+import com.eldercare.backend.medication.internal.governance.service.ActorNames;
 import com.eldercare.backend.medication.web.DoseController;
+import com.eldercare.backend.medication.web.PrnMedicationController;
+import com.eldercare.backend.medication.web.PrnMedicationController.PrnEffectivenessRequest;
 import com.eldercare.backend.medication.web.request.DoseRequests.DoseResultRequest;
+import com.eldercare.backend.medication.web.request.NewPrnAdministrationRequest;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -52,12 +59,16 @@ class DoseCommandPermissionTest {
 
     private final DoseAdministrationService administration = mock(DoseAdministrationService.class);
     private final DoseWorkflowService workflow = mock(DoseWorkflowService.class);
+    private final PrnMedicationService prnService = mock(PrnMedicationService.class);
+    private final PrnEffectivenessService prnEffectiveness = mock(PrnEffectivenessService.class);
     private final PermissionApi permissions = mock(PermissionApi.class);
     private final ProfessionalActivityApi activities = mock(ProfessionalActivityApi.class);
     private final LicenseApi licenses = mock(LicenseApi.class);
     private final CurrentUser user = mock(CurrentUser.class);
     private final BusinessTime time =
             new BusinessTime(Clock.fixed(Instant.parse("2026-11-25T03:00:00Z"), ZoneOffset.UTC));
+    private final DoseCommandPermission doseCommands =
+            new DoseCommandPermission(permissions, activities, licenses, time);
     private final DoseController controller = new DoseController(
             administration,
             mock(DoseReviewService.class),
@@ -66,7 +77,9 @@ class DoseCommandPermissionTest {
             workflow,
             user,
             time,
-            new DoseCommandPermission(permissions, activities, licenses, time));
+            doseCommands);
+    private final PrnMedicationController prnController =
+            new PrnMedicationController(prnService, prnEffectiveness, mock(ActorNames.class), user, doseCommands);
 
     private List<Executable> commands() {
         return List.of(
@@ -118,5 +131,38 @@ class DoseCommandPermissionTest {
         assertThat(catchThrowable(() -> controller.hold(KEY, null, request)))
                 .isNotInstanceOf(PermissionDeniedException.class);
         verify(workflow).hold(eq(KEY), any(), eq(7L), any());
+    }
+
+    @Test
+    void BR_M07_21_prnCommandsRequireAdministrationPermissionAndValidLicense() {
+        var prnRequest = new NewPrnAdministrationRequest(
+                Instant.parse("2026-11-25T02:30:00Z"), BigDecimal.ONE, "Sốt 38.6", null, null, null, null, false);
+        var effectRequest = new PrnEffectivenessRequest("Hạ sốt sau 30 phút");
+        List<Executable> prnCommands = List.of(
+                () -> prnController.recordPrn(99L, null, prnRequest),
+                () -> prnController.recordEffectiveness(99L, 12L, null, effectRequest));
+
+        staff(Set.of(new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.VIEW)));
+        for (Executable command : prnCommands) {
+            PermissionDeniedException denied = catchThrowableOfType(PermissionDeniedException.class, command::execute);
+            assertThat(denied).isNotNull();
+            assertThat(denied.errorCode()).isEqualTo("PERMISSION_DENIED");
+        }
+
+        staff(Set.of(ADMINISTER));
+        when(licenses.valid(anyLong(), anyString(), any())).thenReturn(Optional.empty());
+        for (Executable command : prnCommands) {
+            PermissionDeniedException denied = catchThrowableOfType(PermissionDeniedException.class, command::execute);
+            assertThat(denied).isNotNull();
+            assertThat(denied.errorCode()).isEqualTo("LEGAL_CONDITION_NOT_MET");
+        }
+        verifyNoInteractions(prnService, prnEffectiveness);
+
+        when(licenses.valid(eq(70L), eq("NURSING_LICENSE"), any()))
+                .thenReturn(Optional.of(new LicenseValidity(1L, "Giấy phép", null, Set.of())));
+        prnController.recordPrn(99L, null, prnRequest);
+        prnController.recordEffectiveness(99L, 12L, null, effectRequest);
+        verify(prnService).recordPrn(eq(99L), any(), eq(7L));
+        verify(prnEffectiveness).record(99L, 12L, "Hạ sốt sau 30 phút", 7L);
     }
 }

@@ -57,7 +57,9 @@ class StaffAccountLookupTest {
                 null,
                 null,
                 null,
-                effects);
+                effects,
+                null,
+                null);
         when(staff.find(41)).thenReturn(Optional.of(profile));
         when(staff.all()).thenReturn(List.of(profile));
     }

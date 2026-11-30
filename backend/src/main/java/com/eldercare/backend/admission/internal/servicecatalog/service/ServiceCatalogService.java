@@ -110,6 +110,13 @@ public class ServiceCatalogService {
         return store.list(type);
     }
 
+    /** Đơn giá hiện hành (phiên bản hiệu lực hôm nay) của từng dịch vụ, theo mã; dịch vụ chưa có thì không có mục. */
+    @RequiresPermission(function = Function.SERVICE_PRICE, operation = Operation.VIEW)
+    @Transactional(readOnly = true)
+    public Map<Long, PriceVersion> currentPrices(Target target) {
+        return store.versionsEffectiveAt(time.today());
+    }
+
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.SERVICE_PRICE, operation = Operation.CREATE)
     @Transactional

@@ -29,6 +29,8 @@ interface NguoiDungHienTai {
 
 Bộ lập lịch có `NguoiDungHienTai` riêng, `laBoLapLich() = true`, được đặt khi job chạy (000 FR-045).
 
+*(Bổ sung 2026-11-29, Q-462)* Tài khoản liên kết cả hồ sơ nhân viên và hồ sơ người thân: `loai()`, `vaiTro()`, `nhanVienId()`, `nguoiThanId()` theo **cổng đang chọn** của phiên (`phien_dang_nhap.cong`). Cổng người thân: `loai() = NGUOI_THAN`, chỉ AC-10, `nhanVienId()` rỗng; cổng nhân viên: `loai() = NHAN_VIEN`, mọi vai trò trừ AC-10, `nguoiThanId()` rỗng. Quyền của `QuyenApi` cũng chỉ tính vai trò của cổng. Module khác không phải đổi cách đọc người dùng hiện tại.
+
 ### 1.2. `QuyenApi`: ba lớp BR-M15-01
 
 ```java
@@ -92,6 +94,11 @@ Duyệt danh sách tài khoản Hoạt động có quyền vai trò, nhiệm v�
 ```java
 void khoaDoNghiViec(long nhanVienId, CanCu canCu);         // gọi trong transaction lệnh Cho nghỉ việc của 008 (FR-009, BR-M09-04)
 void xetLaiNguoiThan(long nguoiThanId, CanCu canCu);       // gọi trong transaction lệnh chấm dứt quan hệ của 012 (FR-049, BR-M15-14)
+// Bổ sung 2026-11-29 (Q-462, FR-003): một số điện thoại chỉ thuộc một tài khoản; hồ sơ đã có tài khoản mà số mới trùng
+// số của tài khoản khác thì 409 PHONE_IN_USE; hồ sơ chưa có tài khoản thì không kiểm. 008, 012 gọi trước khi lưu số.
+// Tài khoản gộp (cả hai hồ sơ): khoaDoNghiViec, xetLaiNguoiThan chỉ bỏ phần tương ứng khi còn phần kia.
+void kiemSoNhanVien(long nhanVienId, String soDienThoai);    // requireStaffPhoneAvailable
+void kiemSoNguoiThan(long nguoiThanId, String soDienThoai);  // requireFamilyPhoneAvailable
 List<TaiKhoanView> dangHoatDongCoVaiTro(VaiTro vaiTro); // bổ sung 2026-10-22: 009 nhóm (b); Hoạt động hoặc Khóa tạm (009 FR-008)
 Optional<TaiKhoanView> theoId(long taiKhoanId);           // bổ sung 2026-10-22: 000 báo người yêu cầu khi áp dụng không thành (000 FR-038);
                                                           // TaiKhoanView thêm nhanVienId (null với người thân, người cao tuổi)
@@ -103,9 +110,18 @@ boolean coVaiTro(long taiKhoanId, VaiTro... vaiTro);       // 008: chặn giao P
                                                           // bổ sung theo plan 007 (Q-339): 007 kiểm vai trò người giao, người được giao sự cố (FR-045a)
 Optional<String> hoTen(long taiKhoanId);                  // bổ sung 2026-10-20 (T032a): Actor.fullName của 000, UserInfo.fullName;
                                                           // đọc từ hồ sơ liên kết: nhân viên (008), người thân (012), người cao tuổi (001)
+String taoTaiKhoanNhanVien(long nhanVienId, String tenDangNhap); // bổ sung 2026-11-29 (Q-473, chờ A duyệt): 008 tạo hồ sơ,
+                                                          // import kèm tài khoản; vai trò theo chức danh; trả mật khẩu tạm
+Set<String> tenDangNhapDaDung(Collection<String> tenDangNhap); // bổ sung 2026-11-29 (Q-473): 008 kiểm trùng ở xem trước import
+boolean guiTaiKhoanNhanVien(long taiKhoanId, String matKhauTam); // bổ sung 2026-11-29 (Q-474, chờ A duyệt): 008 gọi sau khi
+                                                          // lệnh tạo hồ sơ, import đã lưu; gửi tin tới số trong hồ sơ
 ```
 
 Hai lệnh đầu dùng `Propagation.MANDATORY`. Chúng không tạo bản ghi nghiệp vụ mới ngoài chuyển trạng thái tài khoản và nhật ký, đúng FR-010a của 000.
+
+*(Bổ sung 2026-11-29, Q-473)* `taoTaiKhoanNhanVien` là chính lệnh tạo tài khoản nhân viên (FR-002 → FR-004a, chỉ Quản lý viện, nhật ký ACCOUNT_CREATED, buộc đổi mật khẩu lần đầu) với vai trò lấy từ `StaffProfileApi.positionRole`; chạy trong transaction của lệnh tạo hồ sơ, import của 008 (`Propagation.MANDATORY`), lỗi thì cả lệnh rollback. Đây là bản ghi do actor lập bằng lệnh của chính họ (Q-306), không phải hệ thống tự tạo.
+
+*(Bổ sung 2026-11-29, Q-474)* `guiTaiKhoanNhanVien` gọi ngoài transaction, sau khi lệnh của 008 đã commit: tài khoản nhân viên, số điện thoại lấy từ `StaffProfileApi.phoneNumber`, gửi tên đăng nhập và mật khẩu tạm qua `PasswordResetSmsPort` (009 cài, không ghi nội dung tin), ghi nhật ký `ACCOUNT_CREDENTIALS_SENT` chỉ có `accepted`; trả `true` khi nhà cung cấp nhận tin. Kênh chưa cấu hình hoặc hồ sơ không có số thì trả `false`, không ném lỗi.
 
 ### 1.7. Ngoại tuyến
 
@@ -173,7 +189,7 @@ Chỉ endpoint nút SOS của 007 gọi hàm này (ArchUnit kiểm). Token thi�
 
 | Giao diện | Module cung cấp (feature) | Dùng cho | Khi chưa có |
 | --- | --- | --- | --- |
-| `HoSoNhanVienApi.trangThai(nhanVienId, ngay)`; `chucDanhCoVaiTro(nhanVienId)`; *(bổ sung 2026-10-20)* `taoHoSoToiThieu(hoTen, chucDanh)` (T016, công cụ khởi tạo, BR-M15-22), `hoTen(nhanVienId)` (T032a); *(bổ sung 2026-10-23, 009 US3, luật "Đổi api")* `soDienThoai(nhanVienId)` (`phoneNumber`, tin nhắn của 009 FR-016, FR-019); *(bổ sung 2026-11-09, chủ dự án duyệt, trang Tài khoản của tôi)* `email(nhanVienId)`, `suaLienHe(nhanVienId, soDienThoai, email)` (`updateContact`: ghi hồ sơ và nhật ký STAFF_UPDATED, kiểm định dạng như import BR-M09-18; 002 kiểm mật khẩu và báo số cũ) | M09 (008) | FR-004, FR-004a, FR-011, FR-004b; 009 FR-016; `PUT /me/contact` | Bản giả |
+| `HoSoNhanVienApi.trangThai(nhanVienId, ngay)`; `chucDanhCoVaiTro(nhanVienId)`; *(bổ sung 2026-10-20)* `taoHoSoToiThieu(hoTen, chucDanh)` (T016, công cụ khởi tạo, BR-M15-22), `hoTen(nhanVienId)` (T032a); *(bổ sung 2026-10-23, 009 US3, luật "Đổi api")* `soDienThoai(nhanVienId)` (`phoneNumber`, tin nhắn của 009 FR-016, FR-019); *(bổ sung 2026-11-09, chủ dự án duyệt, trang Tài khoản của tôi)* `email(nhanVienId)`, `suaLienHe(nhanVienId, soDienThoai, email)` (`updateContact`: ghi hồ sơ và nhật ký STAFF_UPDATED, kiểm định dạng như import BR-M09-18; 002 kiểm mật khẩu và báo số cũ); *(bổ sung 2026-11-29, chủ dự án chốt quên mật khẩu bằng số điện thoại)* `nhanVienCoSo(khoaSo)` (`staffIdsWithPhone`: id hồ sơ có số trùng khóa số của `PhoneNumbers.key`) | M09 (008) | FR-004, FR-004a, FR-011, FR-004b; 009 FR-016; `PUT /me/contact` | Bản giả |
 | `GiayPhepApi.hieuLuc(nhanVienId, loai, ngay)` trả giấy phép và mục phạm vi hành nghề | 008 (FR-006) | FR-037, FR-038, A-09 | Bản giả |
 | `DanhMucPhamViHanhNgheApi` | 008 | FR-037, BR-M15-19 | Bản giả |
 | `PhanCongApi.dangHieuLuc(nhanVienId, thoiDiem)`; `lichSu(nhanVienId, tu, den)`; *(bổ sung 2026-10-22 cho 009 FR-007 (a))* `nhanVienPhanCongChoNguoiCaoTuoi(nctId, thoiDiem)`, `nhanVienPhanCongChoPhong(phongId, thoiDiem)` (trực tiếp hoặc qua phòng, tầng theo luật 008) | 008 (FR-037a) | FR-028 → FR-035a; 009 BR-M13-04 | Bản giả |
@@ -183,7 +199,7 @@ Chỉ endpoint nút SOS của 007 gọi hàm này (ArchUnit kiểm). Token thi�
 | `PhanBoGiuongApi.dangMo(nguoiCaoTuoiId, thoiDiem)`; `nguoiCaoTuoiTai(phamVi, thoiDiem)`. Bổ sung 2026-11-07 (Q-403, chủ dự án duyệt; Java `dayCareFloorAt`, mặc định rỗng): `tangBanTru(nguoiCaoTuoiId, thoiDiem)` trả tầng của khu nghỉ bán trú của người không có giường, dùng làm tầng của người đó trong phạm vi; M03 cài. Khai báo trong `administration.taikhoan.api` dưới dạng SPI, M03 cài, để không có vòng M15 ↔ M03 (bổ sung theo plan 003, research G-02) | M03 (003) | FR-029, FR-030 | Bản giả |
 | *(Bổ sung 2026-10-27, "Đổi api" trên M03, chủ dự án duyệt)* `TenTangKhuVucApi.ten(tangKhuVucId)` trả tên tầng để hiện ở màn bản ghi chờ xem lại. Khai báo trong `administration.taikhoan.api` dưới dạng SPI, M03 cài, để không có vòng M15 ↔ M03 | M03 (003) | FR-041c | Bản giả; chưa có bản cài thì `floorAreaName` rỗng |
 | `NguoiCaoTuoiApi.trangThai(id)`; `nhanDang(id)`; điều kiện chú thích ¹ (bản đồng ý) | M01 (001) | FR-044a, FR-046, FR-049 | Bản giả |
-| `QuanHeNguoiThanApi.hieuLuc(nguoiThanId)`; `soDienThoaiDaDangKy(nguoiThanId)`; *(bổ sung 2026-10-20)* `hoTenNguoiThan(nguoiThanId)` (T032a); *(bổ sung 2026-10-30, "Đổi api" chủ dự án duyệt)* `loaiQuanHe(nguoiThanId, nctId)` trả loại quan hệ Hiệu lực `LoaiQuanHe` (`VO_CHONG`, `CON`, `CHAU`, `ANH_CHI_EM`, `KHAC`, theo 012 data-model `quan_he_nguoi_than.quan_he`), rỗng khi không có quan hệ Hiệu lực, cho 001 (phiếu nguyện vọng khi điều trị) và 007 (phiếu tóm tắt chuyển viện); trả mã, web hiện nhãn tiếng Việt; *(bổ sung 2026-11-01, T100, "Đổi api" chủ dự án duyệt)* `quyenDangBat(nguoiThanId, nctId, quyen, t)` (012 mục 1.1) cho lớp quyền của người thân: `XEM_SUC_KHOE` cùng bản đồng ý cho ô chú thích ¹ và nhóm sức khỏe, thuốc, nguyện vọng; `XEM_CHI_PHI` cho "Chi phí, khoản điều chỉnh" và nhóm chi phí (FR-045 (3), FR-046); chưa có bản cài thì coi là đang bật; điều kiện chú thích ² (người đại diện) và quyền theo người thân. Khai báo trong `administration.taikhoan.api` dưới dạng SPI, M10 cài, để không có vòng M15 ↔ M10; 001, 006, 011 dùng cùng khai báo (bổ sung theo plan 012, research F-14; chữ ký hợp nhất ở hợp đồng 012 mục 1.1) | M10 (012) | FR-045 → FR-052 | Bản giả |
+| `QuanHeNguoiThanApi.hieuLuc(nguoiThanId)`; `soDienThoaiDaDangKy(nguoiThanId)`; *(bổ sung 2026-11-29, quên mật khẩu bằng số điện thoại)* `nguoiThanCoSo(khoaSo)` (`familyMembersWithPhone`: id người thân có số trùng khóa số của `PhoneNumbers.key`); *(bổ sung 2026-10-20)* `hoTenNguoiThan(nguoiThanId)` (T032a); *(bổ sung 2026-10-30, "Đổi api" chủ dự án duyệt)* `loaiQuanHe(nguoiThanId, nctId)` trả loại quan hệ Hiệu lực `LoaiQuanHe` (`VO_CHONG`, `CON`, `CHAU`, `ANH_CHI_EM`, `KHAC`, theo 012 data-model `quan_he_nguoi_than.quan_he`), rỗng khi không có quan hệ Hiệu lực, cho 001 (phiếu nguyện vọng khi điều trị) và 007 (phiếu tóm tắt chuyển viện); trả mã, web hiện nhãn tiếng Việt; *(bổ sung 2026-11-01, T100, "Đổi api" chủ dự án duyệt)* `quyenDangBat(nguoiThanId, nctId, quyen, t)` (012 mục 1.1) cho lớp quyền của người thân: `XEM_SUC_KHOE` cùng bản đồng ý cho ô chú thích ¹ và nhóm sức khỏe, thuốc, nguyện vọng; `XEM_CHI_PHI` cho "Chi phí, khoản điều chỉnh" và nhóm chi phí (FR-045 (3), FR-046); chưa có bản cài thì coi là đang bật; điều kiện chú thích ² (người đại diện) và quyền theo người thân. Khai báo trong `administration.taikhoan.api` dưới dạng SPI, M10 cài, để không có vòng M15 ↔ M10; 001, 006, 011 dùng cùng khai báo (bổ sung theo plan 012, research F-14; chữ ký hợp nhất ở hợp đồng 012 mục 1.1) | M10 (012) | FR-045 → FR-052 | Bản giả |
 | `KetThucLuuTruApi.thoiDiemTrangThaiCuoi(nguoiCaoTuoiId)`. Khai báo trong `administration.taikhoan.api` dưới dạng SPI, M02 cài, để không có vòng M15 ↔ M02 (bổ sung theo plan 004, research T-02) | M02 (004) | FR-049, job `KhoaSauKetThucLuuTru` | Bản giả |
 | `GiayPhepCoSoApi.coPhamVi(phamVi, ngay)`; `sapHetHan(trongVong)` *(khai báo 2026-10-20: `administration.account.api.FacilityLicenseApi.coversScope(operationScope, date)`, `expiringWithin(within)` trả `ExpiringFacilityLicense`)* | M06 (007, FR-070) | FR-037 (c), FR-039 | Bản giả `FakeFacilityLicenses` |
 | `ThamSoApi`, `NhatKyApi`, `NhacQuaHan`, `common` | M15 (000) | Mọi lệnh | Có sẵn |

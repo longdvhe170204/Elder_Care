@@ -33,10 +33,16 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (M03 không ph
 | Q1 | PB lập yêu cầu mua sắm nguyên liệu 2.000.000; gửi duyệt; QL duyệt giảm còn 1.800.000 có lý do | Đã duyệt, số được duyệt 1.800.000; PB được báo | US7, FR-008 |
 | Q2 | KT lập yêu cầu mua sắm; QL lập cho bộ phận Bếp | 403 | US7, Q-293, Q-299 |
 | Q3 | B2 lập phiếu nhập hàng mua không gắn yêu cầu; gắn yêu cầu Q1 | 409 `THIEU_YEU_CAU_MUA_SAM`; lưu được, dòng Không đạt không vào tồn; yêu cầu có nguồn gắn | US1, FR-002, FR-008c, SC-007 |
-| Q4 | PB ghi đã mua 2.100.000 (vượt 16,7%) | 409 `VUOT_SO_DUOC_DUYET` kèm hướng dẫn yêu cầu bổ sung | FR-008a |
+| Q4 | PB ghi đã mua 2.100.000 (vượt 16,7%) | Không kèm lý do: 422; kèm lý do: Chờ đối chiếu mang dấu vượt, QL chấp nhận phần vượt (`approve-excess`) rồi KT mới xác nhận khớp được (Q-468) | FR-008a |
 | Q5 | PB ghi đã mua 1.900.000 kèm chứng từ; KT xác nhận khớp khi tổng phiếu nhập 1.900.000 | Chờ đối chiếu → Đã đối chiếu | US7, FR-008b |
 | Q6 | Người ghi đã mua tự đối chiếu | 409 `NGUOI_GHI_MUA_KHONG_DOI_CHIEU` | FR-008b |
 | Q7 | KT ghi lệch; QL chấp nhận lệch | Lệch → Đã đối chiếu; PB, KT được báo | FR-008 |
+| Q7a | KT ghi lệch; QL yêu cầu hoàn tiền; KT xác nhận đã hoàn (`confirm-refund`) | Lệch (chờ hoàn tiền) → Đã đối chiếu (Q-468) | FR-008 |
+| Q7b | QL lập mục "Gas bếp" (tối đa 500.000) cho bộ phận Bếp; PB Bếp lập yêu cầu dòng chọn từ mục, 450.000; `record-urgent-purchase` kèm lý do, chứng từ, thực tế 460.000 | Yêu cầu sang Chờ đối chiếu, căn cứ `URGENT_LIST`, tự ứng; QL, KT được báo; QL không duyệt hay từ chối được nữa (409 `STATE_CHANGED`) | FR-008e, Q-469 |
+| Q7c | Mua gấp theo bảng: dòng ngoài bảng; mục ngừng hiệu lực; mục bộ phận khác; vượt hạn mức; tài sản; thực tế quá dự kiến + CFG-M11-07; ngày mua trước ngày lập | 409 `URGENT_ITEM_REQUIRED`, `URGENT_ITEM_INACTIVE`, `URGENT_ITEM_OTHER_DEPARTMENT`, `URGENT_LIMIT_EXCEEDED`, `ASSET_NOT_URGENT`, `ACTUAL_ABOVE_ESTIMATE`, `PURCHASE_DATE_BEFORE_REQUEST` | FR-008e, Q-469 |
+| Q7d | Yêu cầu Đã duyệt: KT `record-advance` 1.800.000 tiền mặt; ghi lần hai; PB đánh dấu `selfAdvanced` khi ghi đã mua | Ghi được một lần (409 `ADVANCE_ALREADY_RECORDED`); đã đưa tiền thì không tự ứng được | FR-008f, Q-470 |
+| Q7e | PB ghi đã mua tự ứng; KT xác nhận khớp; KT `confirm-reimbursement` 1.700.000 ít hơn 1.800.000 | Khớp → Chờ thanh toán cho người mua (không đóng); thanh toán ít hơn thì cần lý do; xong → Đã đối chiếu; quá 7 ngày nhắc KT | FR-008f, Q-470 |
+| Q7f | Yêu cầu tự ứng ghi lệch; QL yêu cầu hoàn tiền; QL chấp nhận lệch | 409 `SELF_ADVANCED_NO_REFUND`; chấp nhận lệch → Chờ thanh toán cho người mua | FR-008f, Q-470 |
 | Q8 | PB hủy yêu cầu Đã duyệt đã có phiếu nhập gắn | 409 `DA_CO_NGUON_GAN` | Q-290 |
 | Q9 | Bộ phận Kỹ thuật (chưa có Phụ trách) lập yêu cầu | Chặn `BO_PHAN_CHUA_CO_PHU_TRACH`; QL được nhắc chỉ định | Q-292 |
 | Q10 | *(Bỏ theo Q-392, đánh dấu 2026-11-12: không chạy)* B2 xuất Gạo cho bữa trưa: danh sách lô hiện L1 trước L2; chọn L2 không lý do | L1 đứng đầu, không lô nào được chọn sẵn; 409 `THIEU_LY_DO_CHON_LO` | US2, FR-003, SC-002 |

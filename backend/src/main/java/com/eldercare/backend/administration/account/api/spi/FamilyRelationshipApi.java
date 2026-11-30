@@ -17,6 +17,12 @@ public interface FamilyRelationshipApi {
     /** Số điện thoại đã đăng ký, để gọi lại xác minh (FR-050). */
     Optional<String> registeredPhoneNumber(long familyMemberId);
 
+    /**
+     * Id người thân có số đã đăng ký cùng khóa {@link PhoneNumbers#key} với {@code phoneKey}, cho tự đặt lại mật khẩu
+     * bằng số (FR-052a; bổ sung 2026-11-29, chủ dự án chốt).
+     */
+    List<Long> familyMembersWithPhone(String phoneKey);
+
     boolean isActiveRepresentative(long familyMemberId, long residentId, Instant at);
 
     /** Người thân có quan hệ Hiệu lực với người cao tuổi. */

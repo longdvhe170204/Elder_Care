@@ -24,6 +24,7 @@ import com.eldercare.backend.billing.internal.procurement.domain.ProcurementCont
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Line;
 import com.eldercare.backend.billing.internal.procurement.persistence.ProcurementRequestStore;
+import com.eldercare.backend.billing.internal.procurement.persistence.UrgentItemStore;
 import com.eldercare.backend.billing.internal.procurement.service.ProcurementNotices;
 import com.eldercare.backend.billing.internal.procurement.service.ProcurementRequestService;
 import com.eldercare.backend.common.Role;
@@ -74,7 +75,8 @@ class FR_008d_MedicationRequestRulesTest {
             mock(ScopeApi.class),
             mock(FieldVisibilityApi.class),
             prescriptionProvider,
-            intakeProvider);
+            intakeProvider,
+            mock(UrgentItemStore.class));
 
     @SuppressWarnings("unchecked")
     static <T> ObjectProvider<T> provider(T bean) {
@@ -86,7 +88,17 @@ class FR_008d_MedicationRequestRulesTest {
 
     static Line line(Long resident, Long prescription) {
         return new Line(
-                "Amlodipin", BigDecimal.TEN, 2000, 0, resident, prescription, "Amlodipin", "5 mg", "Viên nén", "viên");
+                "Amlodipin",
+                BigDecimal.TEN,
+                2000,
+                0,
+                resident,
+                prescription,
+                "Amlodipin",
+                "5 mg",
+                "Viên nén",
+                "viên",
+                null);
     }
 
     static ProcurementContent content(ProcurementType type, String priority, Instant neededBy, Line line) {

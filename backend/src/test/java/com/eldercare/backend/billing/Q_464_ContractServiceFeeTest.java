@@ -91,7 +91,8 @@ class Q_464_ContractServiceFeeTest {
             days.add(ContractServiceFees.derive(
                     residencyDay(d, "LONG_TERM_RESIDENTIAL"), "DAY", CARE, null, null, null));
 
-        var whole = ResidencyMonthFee.select(month, days, days, null, "MONTH:9", "Phí chăm sóc: Chăm sóc cơ bản", true);
+        var whole = ResidencyMonthFee.select(
+                month, days, days, null, null, "MONTH:9", "Phí chăm sóc: Chăm sóc cơ bản", true);
         assertThat(whole).singleElement().satisfies(c -> {
             assertThat(c.sourceId()).isEqualTo("42:2026-11");
             assertThat(c.billingUnit()).isEqualTo("MONTH:9");
@@ -100,7 +101,7 @@ class Q_464_ContractServiceFeeTest {
 
         // Dòng thêm từ ngày 21 (phụ lục): không phủ cả tháng thì giữ nguồn theo ngày
         List<CostSourceCandidate> partial = days.subList(20, days.size());
-        assertThat(ResidencyMonthFee.select(month, partial, partial, null, "MONTH:9", "x", false))
+        assertThat(ResidencyMonthFee.select(month, partial, partial, null, null, "MONTH:9", "x", false))
                 .hasSize(10)
                 .allSatisfy(c -> assertThat(c.billingUnit()).isEqualTo("DAY:9"));
     }
@@ -162,6 +163,7 @@ class Q_464_ContractServiceFeeTest {
                                 null,
                                 null)),
                         List.of(),
+                        null,
                         null,
                         "MONTH:9",
                         "Phí chăm sóc",

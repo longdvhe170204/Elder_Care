@@ -27,7 +27,8 @@ public record NotificationBody(
         Instant acknowledgedAt,
         AcknowledgementMethod acknowledgementMethod,
         Source sourceRecord,
-        boolean canAcknowledgeAndTakeCharge) {
+        boolean canAcknowledgeAndTakeCharge,
+        Instant handledAt) {
 
     public record Part(InformationType informationType, String content) {}
 
@@ -49,6 +50,7 @@ public record NotificationBody(
                 r.acknowledgedAt(),
                 r.acknowledgementMethod(),
                 new Source(r.sourceRecordType(), r.sourceRecordId(), canOpenSource),
-                canAcknowledgeAndTakeCharge);
+                canAcknowledgeAndTakeCharge,
+                r.handledAt());
     }
 }

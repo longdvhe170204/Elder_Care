@@ -337,6 +337,7 @@ description: "Danh sách task triển khai feature 011 – Quản lý dinh dư�
 
 - [x] T061 Web (kho Elder_Care_Frontend): `npm run gen:api`; `DishesTab` (mô tả, ảnh, Đưa vào dùng), `MenusTab` (thực đơn chung theo ngày × bữa, `MealPlanningInfo`, Gửi duyệt), màn duyệt thực đơn của Quản lý viện (danh sách gửi tới, Công bố, Trả lại), `CatalogTabs` bỏ món an toàn, `SlipsTab` (phiếu nhân viên, bỏ nhãn); theo DESIGN.md mục 0
 - [x] T062 App (kho Elder_Care_Mobile): màn thực đơn hôm nay và tuần cho nhân viên (`lib/staff/`), người thân (`lib/family/`), người cao tuổi (`lib/resident/`) đọc `GET /menus/shared`; bỏ `serving_confirmation_screen.dart`
+- [x] T062a App (kho Elder_Care_Mobile): Nhân viên bếp lập thực đơn tuần trên app (chủ dự án yêu cầu 2026-11-29; chỉ phần bếp, chỉ trực tuyến): `lib/staff/nutrition/menu_planning_screen.dart` — danh sách theo tuần (`GET /menus?week=`), tạo Nháp kèm sao chép tuần trước (`POST /menus`), nội dung theo ngày × bữa (`PUT /menus/{id}` với `If-Match`), số suất và dị ứng (`GET /menus/{id}/pre-submit-info`), Gửi duyệt, Rút lại, Hủy có lý do (`POST /menus/{id}/{command}`); lối vào "Lập thực đơn" ở màn Thực đơn khi có `DISH_MENU` CREATE. Công bố, trả lại, đổi món sau công bố vẫn ở web; không có hàng đợi ngoại tuyến
 
 ### Kiểm cuối
 

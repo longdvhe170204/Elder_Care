@@ -21,12 +21,16 @@ public class FinalPeriodStore {
                 id);
     }
 
-    /** Ngày đã có phí lưu trú trong bảng đã chốt; khoản cả tháng (Q-459) phủ mọi ngày của tháng. */
+    /**
+     * Ngày đã có phí lưu trú trong bảng đã chốt; khoản cả tháng (Q-459) phủ mọi ngày của tháng, khoản gói (Q-472) phủ
+     * mọi ngày của gói.
+     */
     public Set<LocalDate> covered(long resident) {
         var days = new HashSet<LocalDate>();
         jdbc.query(
                 """
-                SELECT i.incurred_on, i.billing_unit FROM cost_item i JOIN cost_statement s ON s.id=i.statement_id
+                SELECT i.incurred_on, i.billing_unit, JSON_UNQUOTE(JSON_EXTRACT(i.source_values,'$.packageEnd'))
+                FROM cost_item i JOIN cost_statement s ON s.id=i.statement_id
                 WHERE i.resident_id=? AND i.source_type='RESIDENCY_DAY' AND i.status='FINALIZED'
                   AND s.status='FINALIZED' AND (i.origin='EVENT_BASED' OR i.adjustment_type='LATE_ADDITION')
                 """,
@@ -36,6 +40,9 @@ public class FinalPeriodStore {
                     if (row.getString(2).equals("MONTH") || row.getString(2).startsWith("MONTH:"))
                         date.withDayOfMonth(1)
                                 .datesUntil(date.withDayOfMonth(1).plusMonths(1))
+                                .forEach(days::add);
+                    else if ("PACKAGE".equals(row.getString(2)) && row.getString(3) != null)
+                        date.datesUntil(LocalDate.parse(row.getString(3)).plusDays(1))
                                 .forEach(days::add);
                     else days.add(date);
                 },

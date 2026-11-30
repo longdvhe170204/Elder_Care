@@ -20,9 +20,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -455,6 +459,21 @@ public class AccountStore {
                 .findFirst();
     }
 
+    /** Q-473: tên đăng nhập trong danh sách đã có tài khoản; so không phân biệt hoa thường như collation của cột. */
+    public Set<String> existingUsernames(Collection<String> usernames) {
+        List<String> names = List.copyOf(usernames);
+        Set<String> found = new HashSet<>();
+        jdbc.queryForList(
+                        "SELECT username FROM account WHERE username IN ("
+                                + String.join(",", Collections.nCopies(names.size(), "?")) + ")",
+                        String.class,
+                        names.toArray())
+                .forEach(u -> found.add(u.toLowerCase(Locale.ROOT)));
+        Set<String> taken = new HashSet<>();
+        names.stream().filter(u -> found.contains(u.toLowerCase(Locale.ROOT))).forEach(taken::add);
+        return taken;
+    }
+
     public String passwordHash(long accountId) {
         return jdbc.queryForObject("SELECT password_hash FROM account WHERE id = ?", String.class, accountId);
     }
@@ -509,7 +528,7 @@ public class AccountStore {
     }
 
     /** Mở phiên; kết thúc trước mọi phiên đang mở trên thiết bị, của bất kỳ tài khoản nào (FR-014a, BR-M15-15). */
-    public void openSession(byte[] tokenHash, long accountId, String deviceId, String channel) {
+    public void openSession(byte[] tokenHash, long accountId, String deviceId, String channel, String portal) {
         LocalDateTime now = utc(time.now());
         jdbc.update(
                 "UPDATE login_session SET ended_at = ?, end_reason = 'DEVICE_SIGNED_IN_ELSEWHERE'"
@@ -517,14 +536,47 @@ public class AccountStore {
                 now,
                 deviceId);
         jdbc.update(
-                "INSERT INTO login_session (token_hash, account_id, device_id, channel, started_at, last_active_at)"
-                        + " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO login_session (token_hash, account_id, device_id, channel, portal, started_at,"
+                        + " last_active_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 tokenHash,
                 accountId,
                 deviceId,
                 channel,
+                portal,
                 now,
                 now);
+    }
+
+    /**
+     * Kết thúc phiên đang mở ở cổng đã mất và phiên chưa chọn cổng của tài khoản (Q-462: nghỉ việc, hết quan hệ của
+     * tài khoản còn cổng kia).
+     */
+    public void endPortalSessions(long accountId, AccountType portal, String reason) {
+        jdbc.update(
+                "UPDATE login_session SET ended_at = ?, end_reason = ? WHERE account_id = ? AND ended_at IS NULL"
+                        + " AND (portal IS NULL OR portal = ?)",
+                utc(time.now()),
+                reason,
+                accountId,
+                portal.name());
+    }
+
+    /** Gắn hồ sơ nhân viên vào tài khoản có sẵn của cùng người (Q-462); tài khoản thành loại nhân viên. */
+    public void linkStaff(long accountId, long staffId) {
+        jdbc.update(
+                "UPDATE account SET type = 'STAFF', staff_id = ?, version = version + 1,"
+                        + " permission_version = permission_version + 1 WHERE id = ?",
+                staffId,
+                accountId);
+    }
+
+    /** Gắn hồ sơ người thân vào tài khoản nhân viên có sẵn của cùng người (Q-462). */
+    public void linkFamilyMember(long accountId, long familyMemberId) {
+        jdbc.update(
+                "UPDATE account SET family_member_id = ?, version = version + 1,"
+                        + " permission_version = permission_version + 1 WHERE id = ?",
+                familyMemberId,
+                accountId);
     }
 
     public void endSession(byte[] tokenHash, String reason) {
@@ -547,7 +599,8 @@ public class AccountStore {
     /** Tài khoản người thân chưa Đã khóa (job khóa sau kết thúc lưu trú, FR-049). */
     public List<Long> familyNotLocked() {
         return jdbc.queryForList(
-                "SELECT id FROM account WHERE type = 'FAMILY_MEMBER' AND status <> 'LOCKED' ORDER BY id", Long.class);
+                "SELECT id FROM account WHERE family_member_id IS NOT NULL AND status <> 'LOCKED' ORDER BY id",
+                Long.class);
     }
 
     public Instant inactivityReference(long accountId) {

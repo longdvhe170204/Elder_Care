@@ -1,5 +1,6 @@
 package com.eldercare.backend.staffing.internal.duty.service;
 
+import com.eldercare.backend.administration.account.api.spi.PhoneNumbers;
 import com.eldercare.backend.administration.account.api.spi.StaffProfileApi;
 import com.eldercare.backend.administration.account.api.spi.StaffStatus;
 import com.eldercare.backend.administration.auditlog.api.*;
@@ -8,6 +9,7 @@ import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.staffing.internal.staff.domain.StaffInput;
+import com.eldercare.backend.staffing.internal.staff.domain.StaffPositions;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import java.time.LocalDate;
 import java.util.*;
@@ -21,24 +23,7 @@ class StaffDirectory implements StaffProfileApi {
     private final StaffStore staff;
     private final BusinessTime time;
     private final AuditLogApi audit;
-    private static final Set<Role> STAFF_ROLES = Set.of(
-            Role.NURSING_HOME_MANAGER,
-            Role.FLOOR_MANAGER,
-            Role.DOCTOR,
-            Role.NURSING_STAFF,
-            Role.CAREGIVER,
-            Role.KITCHEN_STAFF,
-            Role.OFFICE_STAFF,
-            Role.ACCOUNTANT);
-    private static final Map<String, Role> POSITIONS = Map.ofEntries(
-            Map.entry("quản lý viện", Role.NURSING_HOME_MANAGER),
-            Map.entry("trưởng tầng", Role.FLOOR_MANAGER),
-            Map.entry("bác sĩ", Role.DOCTOR),
-            Map.entry("điều dưỡng", Role.NURSING_STAFF),
-            Map.entry("nhân viên chăm sóc", Role.CAREGIVER),
-            Map.entry("nhân viên bếp", Role.KITCHEN_STAFF),
-            Map.entry("hành chính", Role.OFFICE_STAFF),
-            Map.entry("kế toán", Role.ACCOUNTANT));
+    private static final Set<Role> STAFF_ROLES = StaffPositions.STAFF_ROLES;
 
     StaffDirectory(StaffStore staff, BusinessTime time, AuditLogApi audit) {
         this.staff = staff;
@@ -52,18 +37,8 @@ class StaffDirectory implements StaffProfileApi {
     }
 
     public Optional<Role> positionRole(long staffId) {
-        String position = staff.find(staffId)
-                .orElseThrow(NotFoundException::new)
-                .position()
-                .strip();
-        Role mapped = POSITIONS.get(position.toLowerCase(Locale.ROOT));
-        if (mapped != null) return Optional.of(mapped);
-        try {
-            Role role = Role.valueOf(position);
-            return STAFF_ROLES.contains(role) ? Optional.of(role) : Optional.empty();
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
+        return StaffPositions.role(
+                staff.find(staffId).orElseThrow(NotFoundException::new).position());
     }
 
     public Optional<String> fullName(long staffId) {
@@ -72,6 +47,10 @@ class StaffDirectory implements StaffProfileApi {
 
     public Optional<String> phoneNumber(long staffId) {
         return staff.find(staffId).map(s -> s.phoneNumber());
+    }
+
+    public List<Long> staffIdsWithPhone(String phoneKey) {
+        return staff.idsWithPhoneDigits(PhoneNumbers.digitForms(phoneKey));
     }
 
     public Optional<String> email(long staffId) {

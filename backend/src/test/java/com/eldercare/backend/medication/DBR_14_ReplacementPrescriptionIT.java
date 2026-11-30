@@ -82,10 +82,13 @@ class DBR_14_ReplacementPrescriptionIT extends M07IntegrationTestBase {
         initialBody.setStartedAt(Instant.now().minusSeconds(3600));
         initialBody.setEndedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(14));
         initialBody.setIndication("Tăng huyết áp");
-        initialBody.setMedicationSource("FACILITY");
+        initialBody.setMedicationSource("FAMILY_SENT");
 
         PrescriberBody prescriber = new PrescriberBody();
-        prescriber.setType("INTERNAL");
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(java.time.LocalDate.now());
         prescriber.setPrescriberId(10L);
         initialBody.setPrescriber(prescriber);
 
@@ -102,7 +105,7 @@ class DBR_14_ReplacementPrescriptionIT extends M07IntegrationTestBase {
         newBody.setPrescriptionType("PERIODIC");
         newBody.setFrequency(freq);
         newBody.setStartedAt(Instant.now());
-        newBody.setMedicationSource("FACILITY");
+        newBody.setMedicationSource("FAMILY_SENT");
         newBody.setPrescriber(prescriber);
 
         ChangeDosageBody changeCmd = new ChangeDosageBody();

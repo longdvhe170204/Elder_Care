@@ -1,8 +1,10 @@
 package com.eldercare.backend.billing.internal.source.domain;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,10 +25,15 @@ public final class ResidencyMonthFee {
      * @param whole nguồn theo ngày của cả tháng, theo thứ tự ngày, không rỗng
      * @param inRange phần của {@code whole} trong khoảng đang tra
      * @param monthItemId khoản cả tháng hiện hành, {@code null} khi chưa lập
+     * @param stop mốc dừng tính phí (Q-472), {@code null} khi chưa có
      */
     public static List<CostSourceCandidate> select(
-            YearMonth month, List<CostSourceCandidate> whole, List<CostSourceCandidate> inRange, Long monthItemId) {
-        return select(month, whole, inRange, monthItemId, UNIT, "Phí lưu trú", true);
+            YearMonth month,
+            List<CostSourceCandidate> whole,
+            List<CostSourceCandidate> inRange,
+            Long monthItemId,
+            LocalDate stop) {
+        return select(month, whole, inRange, monthItemId, stop, UNIT, "Phí lưu trú", true);
     }
 
     /**
@@ -41,6 +48,7 @@ public final class ResidencyMonthFee {
             List<CostSourceCandidate> whole,
             List<CostSourceCandidate> inRange,
             Long monthItemId,
+            LocalDate stop,
             String monthUnit,
             String label,
             boolean coversMonth) {
@@ -53,7 +61,14 @@ public final class ResidencyMonthFee {
                 whole.stream().filter(c -> c.blockedCode() == null).findFirst().orElse(whole.getFirst());
         if (longTerm && !hasDailyItems)
             return List.of(monthSource(
-                    month, first, monthItemId, first.blockedCode(), first.blockedReason(), monthUnit, label));
+                    month,
+                    first,
+                    monthItemId,
+                    first.blockedCode(),
+                    first.blockedReason(),
+                    first.blockedCode() == null ? chargedDays(month, whole, first, stop) : null,
+                    monthUnit,
+                    label));
         if (monthItemId == null) return inRange;
         // Khoản cả tháng đã lập mà tháng chuyển sang theo ngày: nguồn tháng hết tính phí (tính lại sẽ hủy khoản);
         // chưa hủy thì chưa lập khoản ngày để không thu hai lần.
@@ -64,10 +79,24 @@ public final class ResidencyMonthFee {
                 monthItemId,
                 "NOT_A_BILLABLE_EVENT",
                 "Tháng chuyển sang tính phí theo ngày",
+                null,
                 monthUnit,
                 label));
         inRange.forEach(c -> result.add(held(c)));
         return result;
+    }
+
+    /**
+     * Q-472 (thay phần sửa Q-459 ngày 2026-11-27): tháng chứa mốc dừng, kể cả chấm dứt trước hạn (hoặc tháng sau mốc còn
+     * ngày quá ngày dự kiến được tính, FR-035) thu theo số ngày từ ngày tính phí đầu tiên tới ngày cuối còn trong thời
+     * gian tính phí; tháng khác {@code null} (trọn tháng).
+     */
+    private static Integer chargedDays(
+            YearMonth month, List<CostSourceCandidate> whole, CostSourceCandidate first, LocalDate stop) {
+        if (stop == null || stop.isAfter(month.atEndOfMonth())) return null;
+        LocalDate last = first.date();
+        for (var c : whole) if (!"OUTSIDE_BILLING_PERIOD".equals(c.blockedCode())) last = c.date();
+        return (int) ChronoUnit.DAYS.between(first.date(), last) + 1;
     }
 
     private static CostSourceCandidate monthSource(
@@ -76,10 +105,15 @@ public final class ResidencyMonthFee {
             Long itemId,
             String code,
             String reason,
+            Integer chargedDays,
             String monthUnit,
             String label) {
         var facts = new LinkedHashMap<>(first.facts());
         facts.put("month", month.toString());
+        if (chargedDays != null) {
+            facts.put("chargedDays", chargedDays);
+            facts.put("daysInMonth", month.lengthOfMonth());
+        }
         return new CostSourceCandidate(
                 first.residentId(),
                 first.sourceType(),

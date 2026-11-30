@@ -100,7 +100,8 @@ public record NewPrescriptionRequest(
 
     public enum PrescriberType {
         INTERNAL,
-        EXTERNAL
+        EXTERNAL,
+        FAMILY
     }
 
     /** Lý do xác nhận một vấn đề trùng hoạt chất, dị ứng (FR-007). */

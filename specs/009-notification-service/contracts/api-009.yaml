@@ -31,7 +31,8 @@ paths:
       x-fr: [FR-033, FR-034]
       parameters:
         - { name: level, in: query, schema: { $ref: '#/components/schemas/NotificationLevel' } }
-        - { name: unread, in: query, schema: { type: boolean } }
+        - { name: unread, in: query, schema: { type: boolean }, description: 'Chưa xem và chưa được nguồn báo đã xử lý' }
+        - { name: open, in: query, schema: { type: boolean }, description: 'Bổ sung 2026-11-27 (góp ý demo BF-10): chỉ thông báo chưa được nguồn báo đã xử lý' }
         - { name: eventType, in: query, schema: { type: string } }
         - { name: residentId, in: query, schema: { type: integer, format: int64 } }
         - { name: cursor, in: query, description: 'Khóa phân trang (sentAt, id)', schema: { type: string } }
@@ -213,6 +214,7 @@ components:
         acknowledgementMethod: { type: string, enum: [IN_APP, BY_CALL, LATE, LATE_BY_CALL] }
         sourceRecord: { type: object, properties: { type: { type: string }, id: { type: string }, canOpen: { type: boolean } } }
         canAcknowledgeAndTakeCharge: { type: boolean }
+        handledAt: { type: string, format: date-time, description: 'Bổ sung 2026-11-27 (góp ý demo BF-10): lúc module nguồn báo việc đã xử lý; có thì không tính vào unreadCount' }
     CallReminder:
       type: object
       properties:

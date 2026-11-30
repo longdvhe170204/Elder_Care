@@ -28,7 +28,8 @@ public record InboxItem(
         Long residentId,
         Long floorAreaId,
         String sourceRecordType,
-        String sourceRecordId) {
+        String sourceRecordId,
+        Instant handledAt) {
 
     /** Khẩn cấp chưa xác nhận: đặt trên cùng (FR-033). */
     public boolean urgentUnacknowledged() {

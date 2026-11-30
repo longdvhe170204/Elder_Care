@@ -22,6 +22,8 @@ description: "Danh sách task triển khai feature 019 – Mua sắm, tài sản
 
 ---
 
+**Cập nhật 2026-11-28 (Q-461, chủ dự án)**: viện không cấp thuốc nên yêu cầu mua sắm loại "thuốc" bỏ. T006, T007, T027, T028 và FR-008d giữ nguyên mã task đã xong; `ProcurementRequestService` chặn tạo, sửa yêu cầu loại `MEDICATION` (422), `FR_008d_MedicationRequestIT` chỉ còn ca kiểm chặn, web bỏ lựa chọn loại "Thuốc" ở form lập yêu cầu. Yêu cầu loại thuốc đã có giữ để xem. Căn cứ: nghiep-vu.md 11.7, 15.10, BR-M11-17, 22, Q-461.
+
 ## Phase 1: Setup
 
 - [x] T001 Tạo ba gói `BE/billing/muasam/`, `BE/roombedallocation/taisan/`, `BE/roombedallocation/lichxe/`; ArchUnit `BT/roombedallocation/TaiSanArchTest.java`: chỉ `roombedallocation.taisan` dùng port giường; job không tạo phiếu, yêu cầu, lịch (Q-306); M03 không phụ thuộc M11 (research W-01, W-02) *(2026-11-06: gói theo backend/README `billing.internal.procurement`, `roombedallocation.internal.asset`, `roombedallocation.internal.vehicle`; `AssetArchTest` 5/5, gồm fixture cố ý vi phạm)*

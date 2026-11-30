@@ -105,7 +105,7 @@ paths:
       tags: [auth]
       summary: Xin mã đặt lại mật khẩu qua tin nhắn (bổ sung 2026-11-03, Q-399)
       description: |
-        Luôn trả 202 với cùng thân rỗng, dù tên đăng nhập có tồn tại, tài khoản có số điện thoại, đúng trạng thái hay đã quá CFG-M15-14 (FR-052a); chỉ gửi mã khi tài khoản là nhân viên hoặc người thân, Hoạt động hoặc Khóa tạm, hồ sơ có số hợp lệ và chưa quá giới hạn. Mã gửi tới số trong hồ sơ, hết hạn sau CFG-M15-12. Kênh tin nhắn chưa cấu hình: 404.
+        Người dùng nhập số điện thoại đã đăng ký trong hồ sơ (sửa 2026-11-29, thay cho tên đăng nhập). Luôn trả 202 với cùng thân rỗng, dù số có khớp tài khoản nào, khớp nhiều tài khoản, đúng trạng thái hay đã quá CFG-M15-14 (FR-052a); chỉ gửi mã 6 chữ số khi số khớp số trong hồ sơ của đúng một tài khoản đủ điều kiện (so sau khi bỏ ký tự không phải chữ số, đầu 84 coi như 0): nhân viên hoặc người thân, Hoạt động hoặc Khóa tạm, hồ sơ có số hợp lệ và chưa quá giới hạn. Mã gửi tới số trong hồ sơ, hết hạn sau CFG-M15-12. Kênh tin nhắn chưa cấu hình: 404.
       x-fr: [FR-052a]
       x-br: [BR-M15-25]
       security: []
@@ -115,18 +115,41 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username]
+              required: [phoneNumber]
               properties:
-                username: { type: string }
+                phoneNumber: { type: string }
       responses:
         '202': { description: Đã nhận yêu cầu }
+        '404': { description: Kênh tin nhắn chưa cấu hình, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /auth/password-reset/verify:
+    post:
+      tags: [auth]
+      summary: Kiểm mã đặt lại mật khẩu trước khi nhập mật khẩu mới (bổ sung 2026-11-29, chủ dự án yêu cầu)
+      description: |
+        Bước 2 của ba bước (số điện thoại → mã → mật khẩu mới). Mã đúng, còn hạn thì trả 204, mã chưa bị dùng; bước confirm kiểm lại mã. Mã sai tính một lần sai như confirm (sai đủ CFG-M15-13 lần thì mã bị hủy); mã sai, hết hạn, đã hủy, số không khớp đúng một tài khoản đều trả RESET_CODE_INVALID.
+      x-fr: [FR-052a]
+      x-br: [BR-M15-25]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phoneNumber, code]
+              properties:
+                phoneNumber: { type: string }
+                code: { type: string }
+      responses:
+        '204': { description: Mã đúng }
+        '422': { description: RESET_CODE_INVALID, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '404': { description: Kênh tin nhắn chưa cấu hình, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /auth/password-reset/confirm:
     post:
       tags: [auth]
       summary: Đặt mật khẩu mới bằng mã đã nhận (bổ sung 2026-11-03, Q-399)
       description: |
-        Mã sai, hết hạn, đã hủy (sai quá CFG-M15-13 lần) hoặc tài khoản không hợp lệ đều trả cùng mã RESET_CODE_INVALID. Thành công: kết thúc mọi phiên, bộ đếm đăng nhập sai về 0 (Khóa tạm trở về Hoạt động), không gắn cờ buộc đổi, báo chủ tài khoản; Quản lý viện thì báo thêm các Quản lý viện khác (BR-M15-25).
+        phoneNumber là số đã dùng để xin mã. Mã sai, hết hạn, đã hủy (sai quá CFG-M15-13 lần), số không khớp đúng một tài khoản hoặc tài khoản không hợp lệ đều trả cùng mã RESET_CODE_INVALID. Thành công: kết thúc mọi phiên, bộ đếm đăng nhập sai về 0 (Khóa tạm trở về Hoạt động), không gắn cờ buộc đổi, báo chủ tài khoản; Quản lý viện thì báo thêm các Quản lý viện khác (BR-M15-25).
       x-fr: [FR-052a]
       x-br: [BR-M15-25]
       security: []
@@ -136,9 +159,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username, code, newPassword]
+              required: [phoneNumber, code, newPassword]
               properties:
-                username: { type: string }
+                phoneNumber: { type: string }
                 code: { type: string }
                 newPassword: { type: string, format: password }
       responses:
@@ -171,6 +194,24 @@ paths:
         '200': { description: Đã lưu; trả thông tin người dùng mới, content: { application/json: { schema: { $ref: '#/components/schemas/UserInfo' } } } }
         '403': { $ref: '#/components/responses/Problem' }
         '422': { description: 'INVALID_VALUE khi mật khẩu hiện tại không đúng; CONTACT_INVALID khi sai định dạng, mỗi ô sai một dòng unmetConditions với code là tên trường (phoneNumber, email)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /me/portal:
+    put:
+      tags: [auth]
+      summary: Chọn hoặc đổi cổng của phiên — nhân viên của viện hay người thân (Q-462, bổ sung 2026-11-29, chủ dự án chốt)
+      description: 'Tài khoản vừa là nhân viên vừa là người thân (liên kết cả hồ sơ nhân viên và hồ sơ người thân) chọn cổng sau mỗi lần đăng nhập và đổi được trong phiên, không cần đăng nhập lại. Quyền của phiên chỉ gồm vai trò của cổng đang chọn: cổng người thân chỉ vai trò Người thân (AC-10), cổng nhân viên mọi vai trò nhân viên (hợp quyền như FR-017, không chọn giữa các vai trò nhân viên). Phiên chưa chọn cổng chỉ gọi được GET /me, PUT /me/portal, đổi mật khẩu, đăng xuất; lệnh khác trả 409 PORTAL_REQUIRED. Kênh app của phiên đổi theo cổng (STAFF_APP, FAMILY_APP) để thời gian tự đăng xuất theo kênh giữ nguyên (CFG-M15-10).'
+      x-fr: [FR-003, FR-042]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portal]
+              properties:
+                portal: { type: string, enum: [STAFF, FAMILY_MEMBER] }
+      responses:
+        '200': { description: Đã chọn; trả thông tin người dùng theo cổng mới, content: { application/json: { schema: { $ref: '#/components/schemas/UserInfo' } } } }
+        '409': { description: 'PORTAL_NOT_AVAILABLE (tài khoản không có cổng này)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /me/permissions:
     get:
       tags: [auth]
@@ -217,7 +258,7 @@ paths:
           description: Đã tạo; mật khẩu tạm chỉ trả một lần
           content: { application/json: { schema: { $ref: '#/components/schemas/AccountWithTemporaryPassword' } } }
         '403': { $ref: '#/components/responses/Problem' }
-        '409': { description: 'PROFILE_ALREADY_HAS_ACCOUNT, STAFF_RESIGNED, POSITION_NOT_SYSTEM_USER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: 'PROFILE_ALREADY_HAS_ACCOUNT, STAFF_RESIGNED, POSITION_NOT_SYSTEM_USER; PHONE_IN_USE khi số điện thoại trên hồ sơ thuộc tài khoản nhân viên khác hoặc nhiều tài khoản; ACCOUNT_LOCKED khi tài khoản người thân cùng số đang khóa thủ công (Q-462). Số trùng đúng một tài khoản người thân thì hồ sơ nhân viên được gắn vào tài khoản đó (201, linkedToExistingAccount = true, không có mật khẩu tạm)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /family-accounts:
     post:
       tags: [accounts]
@@ -237,7 +278,7 @@ paths:
                 verification: { $ref: '#/components/schemas/Verification' }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/AccountWithTemporaryPassword' } } } }
-        '409': { description: 'RELATIONSHIP_ENDED, INVALID_VERIFICATION', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: 'RELATIONSHIP_ENDED, INVALID_VERIFICATION; PHONE_IN_USE khi số đã đăng ký thuộc tài khoản người thân khác hoặc nhiều tài khoản; ACCOUNT_LOCKED khi tài khoản nhân viên cùng số đang khóa thủ công (Q-462). Số trùng đúng một tài khoản nhân viên thì hồ sơ người thân được gắn vào tài khoản đó (201, linkedToExistingAccount = true, không có mật khẩu tạm)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /accounts/{id}:
     get:
       tags: [accounts]
@@ -821,6 +862,8 @@ components:
         phoneNumber: { type: [string, 'null'], description: 'Số điện thoại trên hồ sơ nhân viên của tài khoản; chỉ GET /me, PUT /me/contact trả, chỉ tài khoản nhân viên; phản hồi đăng nhập để null (bổ sung 2026-11-09, chủ dự án duyệt)' }
         email: { type: [string, 'null'], description: 'Email trên hồ sơ nhân viên của tài khoản; như phoneNumber (bổ sung 2026-11-09, chủ dự án duyệt)' }
         staffId: { type: [integer, 'null'], format: int64, description: 'Hồ sơ nhân viên liên kết của tài khoản; chỉ GET /me, PUT /me/contact trả, chỉ tài khoản nhân viên; phản hồi đăng nhập để null; dùng để người ghi đón, Cho tạm vắng tự chọn mình làm người bàn giao (bổ sung 2026-11-24, test BF-12, chủ dự án duyệt)' }
+        portal: { type: [string, 'null'], enum: [STAFF, FAMILY_MEMBER, RESIDENT, null], description: 'Cổng của phiên; null khi tài khoản có hai cổng mà phiên chưa chọn (client hiện màn chọn "Nhân viên của viện" / "Người thân"). type, roles, staffId theo cổng đang chọn (Q-462, bổ sung 2026-11-29)' }
+        portals: { type: array, items: { type: string, enum: [STAFF, FAMILY_MEMBER, RESIDENT] }, description: 'Cổng tài khoản dùng được; hai phần tử thì client cho đổi cổng ở menu tài khoản (Q-462)' }
     Account:
       type: object
       properties:
@@ -833,7 +876,7 @@ components:
         residentId: { type: integer, format: int64 }
         boundDevice: { type: object, description: 'Chỉ với tài khoản người cao tuổi (FR-070)', properties: { boundAt: { type: string, format: date-time }, deviceId: { type: string } } }
         status: { type: string, enum: [ACTIVE, TEMPORARILY_LOCKED, INACTIVE, LOCKED] }
-        lockCause: { type: string }
+        lockCause: { type: string, description: 'MERGED: tài khoản người thân cũ đã gộp vào tài khoản nhân viên của cùng người (Q-462)' }
         lockedUntil: { type: string, format: date-time }
         lastLoginAt: { type: string, format: date-time }
         roles: { type: array, items: { type: string } }
@@ -841,7 +884,7 @@ components:
     AccountWithTemporaryPassword:
       allOf:
         - { $ref: '#/components/schemas/Account' }
-        - { type: object, properties: { temporaryPassword: { type: string } } }
+        - { type: object, properties: { temporaryPassword: { type: [string, 'null'] }, linkedToExistingAccount: { type: boolean, description: 'Hồ sơ được gắn vào tài khoản có sẵn của cùng người (cùng số điện thoại); không có mật khẩu tạm, người dùng đăng nhập bằng mật khẩu cũ (Q-462)' } } }
     AccountPage:
       type: object
       properties:

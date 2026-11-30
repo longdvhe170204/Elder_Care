@@ -29,6 +29,10 @@ public class RelationshipQueries {
         this.history = history;
     }
 
+    public List<Long> familyMembersWithPhoneDigits(List<String> digitForms) {
+        return store.memberIdsWithPhoneDigits(digitForms);
+    }
+
     public Optional<FamilyMember> familyMember(long familyMemberId) {
         return store.familyMember(familyMemberId);
     }
