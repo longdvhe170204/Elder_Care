@@ -134,6 +134,21 @@ public class StructureStore {
         jdbc.queryForList("SELECT id FROM bed WHERE room_id=? ORDER BY id FOR UPDATE", Long.class, roomId);
     }
 
+    /** Q-481: số giường chưa thanh lý (khác Không sử dụng) của phòng. */
+    public long usableBeds(long roomId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM bed WHERE room_id=? AND state<>'RETIRED'", Long.class, roomId);
+    }
+
+    /** Q-481: phòng thuộc loại phòng có số giường chưa thanh lý vượt {@code max}, dạng "tên phòng: n giường". */
+    public List<String> roomsOverCapacity(long roomTypeId, int max) {
+        return jdbc.queryForList(
+                "SELECT CONCAT(r.name, ': ', COUNT(b.id), ' giường') FROM room r JOIN bed b ON b.room_id=r.id AND b.state<>'RETIRED'"
+                        + " WHERE r.room_type_id=? GROUP BY r.id, r.name HAVING COUNT(b.id)>? ORDER BY r.name",
+                String.class,
+                roomTypeId,
+                max);
+    }
+
     /** Q-480: mọi phòng của tầng, kể cả phòng đã ngừng hiệu lực, để mức của phòng luôn theo tầng. */
     public List<Long> roomIds(long floorId) {
         return jdbc.queryForList("SELECT id FROM room WHERE floor_id=? ORDER BY id", Long.class, floorId);

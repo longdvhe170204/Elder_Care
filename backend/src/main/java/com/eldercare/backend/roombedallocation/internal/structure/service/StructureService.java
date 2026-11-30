@@ -125,13 +125,22 @@ public class StructureService {
                 if (level != f.careLevel()) applyFloorCareLevel(id, level);
                 f.revise(change.parentId(), change.code(), change.name(), change.buildingName(), level);
             }
-            case RoomType t ->
+            case RoomType t -> {
+                // Q-481: không giảm số giường tiêu chuẩn xuống dưới số giường đang có của phòng thuộc loại này
+                if (change.standardBeds() < t.standardBeds()) {
+                    var over = store.roomsOverCapacity(id, change.standardBeds());
+                    if (!over.isEmpty())
+                        throw new ConditionNotMetException(over.stream()
+                                .map(room -> new UnmetCondition("Q-481", "Phòng vượt số giường mới, " + room))
+                                .toList());
+                }
                 t.revise(
                         change.name(),
                         change.standardBeds(),
                         change.careLevels(),
                         change.servesLongTerm(),
                         change.servesShortTerm());
+            }
             case Room r -> {
                 store.lockRoomBeds(id);
                 if (r.floorId() != change.parentId()) {
@@ -142,6 +151,13 @@ public class StructureService {
                 var type = (RoomType) store.find(StructureKind.ROOM_TYPE, change.roomTypeId(), true);
                 if (r.roomTypeId() != change.roomTypeId() && !type.isActive())
                     throw condition("FR-004", "Loại phòng đã ngừng hiệu lực");
+                // Q-481: loại phòng mới phải đủ chỗ cho số giường đang có của phòng
+                long used = store.usableBeds(id);
+                if (r.roomTypeId() != change.roomTypeId() && used > type.standardBeds())
+                    throw condition(
+                            "Q-481",
+                            type.getName() + " tối đa " + type.standardBeds() + " giường, phòng đang có " + used
+                                    + " giường");
                 // Q-480: tầng đã gắn mức thì mức của phòng theo tầng, bỏ qua allowedCareLevels của thân lệnh
                 var floorLevel = ((Floor) store.find(StructureKind.FLOOR, change.parentId(), false)).careLevel();
                 var levels = floorLevel != null
