@@ -202,7 +202,7 @@ public class AlertHandlingService {
         if (!careOnly && !senderShortcut(alert, user)) {
             if (!mayClose(alert, user)) {
                 throw new PermissionDeniedException(
-                        "Chỉ Trưởng tầng của tầng người cao tuổi và Bác sĩ đóng cảnh báo (Q-442)");
+                        "Cảnh báo SOS do Bác sĩ đóng; không có Bác sĩ trực thì Điều dưỡng, Trưởng tầng đóng. Cảnh báo khác: Điều dưỡng, Trưởng tầng, Bác sĩ (Q-442, BF-06)");
             }
             requireStatus(alert, AlertStatus.IN_PROGRESS);
         }
@@ -247,7 +247,14 @@ public class AlertHandlingService {
 
     /** Q-442 sửa BF-06: Điều dưỡng, Trưởng tầng, Bác sĩ; cảnh báo nút SOS, nút hỗ trợ giữ người đóng của FR-036 (gác lại). */
     static boolean mayClose(AlertRecord alert, CurrentUser user) {
-        return PRESSED_TYPES.contains(alert.type()) || user.roles().stream().anyMatch(CLOSERS::contains);
+        boolean closer = user.roles().stream().anyMatch(CLOSERS::contains);
+        // SOS của người cao tuổi là Khẩn cấp: Bác sĩ đóng; lúc bấm không có Bác sĩ trực thì Điều dưỡng, Trưởng tầng
+        // đóng để
+        // cảnh báo không tồn đọng (đề xuất 2026-11-30)
+        if (SosService.ALERT_TYPE.equals(alert.type())) {
+            return user.roles().contains(Role.DOCTOR) || (alert.noOnDutyDoctor() && closer);
+        }
+        return PRESSED_TYPES.contains(alert.type()) || closer;
     }
 
     /**

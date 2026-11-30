@@ -58,8 +58,6 @@ public class IncidentHandlingService {
     private static final Set<String> OPEN = Set.of("NEW", "IN_PROGRESS", "MONITORING");
     private static final Set<String> INFECTION_OUTCOMES = Set.of("CONFIRMED_INFECTION", "RULED_OUT", "UNDETERMINED");
     private static final Set<Role> HANDLER_ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
-    /** BR-M05-09 sửa theo chốt BF-06 (2026-11-25): sự cố Trung bình, Khẩn cấp do Điều dưỡng, Trưởng tầng hoặc Bác sĩ đóng. */
-    private static final Set<Role> SERIOUS_CLOSER_ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
 
     private final IncidentStore incidents;
     private final IncidentProgressionStore progressions;
@@ -70,6 +68,7 @@ public class IncidentHandlingService {
     private final AuditLogApi audit;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final BusinessTime time;
+    private final IncidentCloseRule closeRule;
 
     public IncidentHandlingService(
             IncidentStore incidents,
@@ -80,7 +79,8 @@ public class IncidentHandlingService {
             PermissionApi permissions,
             AuditLogApi audit,
             org.springframework.context.ApplicationEventPublisher events,
-            BusinessTime time) {
+            BusinessTime time,
+            IncidentCloseRule closeRule) {
         this.incidents = incidents;
         this.progressions = progressions;
         this.catalog = catalog;
@@ -90,6 +90,7 @@ public class IncidentHandlingService {
         this.audit = audit;
         this.events = events;
         this.time = time;
+        this.closeRule = closeRule;
     }
 
     /** Đang xử lý → Đang theo dõi; cần ít nhất một diễn biến đánh giá và một diễn biến xử lý. */
@@ -129,7 +130,8 @@ public class IncidentHandlingService {
     @Transactional
     public void close(long incidentId, String resolution, String infectionOutcome, CurrentUser user) {
         var incident = incidents.lock(incidentId).orElseThrow(NotFoundException::new);
-        var closers = incident.level() == IncidentLevel.LOW ? HANDLER_ROLES : SERIOUS_CLOSER_ROLES;
+        // Nhẹ, Trung bình: Điều dưỡng, Trưởng tầng, Bác sĩ; Khẩn cấp: Bác sĩ (không có Bác sĩ trực thì như các mức kia)
+        var closers = closeRule.closers(incident.level());
         requireHandler(incident, user, closers);
         if (resolution == null || resolution.isBlank()) throw new InvalidValueException("Thiếu kết quả xử lý");
         if (resolution.length() > IncidentRecordService.MAX_TEXT) {

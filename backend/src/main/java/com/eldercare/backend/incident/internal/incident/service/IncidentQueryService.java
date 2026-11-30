@@ -41,7 +41,6 @@ public class IncidentQueryService {
     private static final PermissionKey CREATE = new PermissionKey(Function.INCIDENT_EMERGENCY, Operation.CREATE);
     private static final Set<String> OPEN = Set.of("NEW", "IN_PROGRESS", "MONITORING");
     private static final Set<Role> HANDLER_ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
-    private static final Set<Role> SERIOUS_CLOSER_ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
     private static final Set<Role> ASSIGNER_ROLES = Set.of(Role.FLOOR_MANAGER, Role.DOCTOR, Role.NURSING_HOME_MANAGER);
 
     private final IncidentStore incidents;
@@ -51,6 +50,7 @@ public class IncidentQueryService {
     private final AccountApi accounts;
     private final Optional<NotificationLogPort> notifications;
     private final FallMonitoringStore windows;
+    private final IncidentCloseRule closeRule;
 
     public IncidentQueryService(
             IncidentStore incidents,
@@ -59,7 +59,8 @@ public class IncidentQueryService {
             ScopeApi scopes,
             AccountApi accounts,
             @Autowired(required = false) NotificationLogPort notifications,
-            FallMonitoringStore windows) {
+            FallMonitoringStore windows,
+            IncidentCloseRule closeRule) {
         this.incidents = incidents;
         this.progressions = progressions;
         this.permissions = permissions;
@@ -67,6 +68,7 @@ public class IncidentQueryService {
         this.accounts = accounts;
         this.notifications = Optional.ofNullable(notifications);
         this.windows = windows;
+        this.closeRule = closeRule;
     }
 
     @Transactional(readOnly = true)
@@ -131,7 +133,7 @@ public class IncidentQueryService {
         if (handler) commands.add("change-level");
         if (status.equals("IN_PROGRESS") && handler) commands.add("move-to-monitoring");
         if (status.equals("MONITORING") && handler) commands.add("reopen");
-        var closers = incident.level() == IncidentLevel.LOW ? HANDLER_ROLES : SERIOUS_CLOSER_ROLES;
+        var closers = closeRule.closers(incident.level());
         if (!status.equals("NEW") && handler && closers.stream().anyMatch(roles::contains)) commands.add("close");
         if (handler
                 && (status.equals("NEW") || status.equals("IN_PROGRESS"))
