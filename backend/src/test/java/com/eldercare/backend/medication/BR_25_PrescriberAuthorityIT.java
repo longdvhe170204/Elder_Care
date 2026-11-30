@@ -148,6 +148,38 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("BF-07 bước 1, Q-461: toa bên ngoài ngoài phiếu đối chiếu bị chặn 409 EXTERNAL_VIA_RECONCILIATION")
+    void external_prescription_outside_ticket_is_blocked() {
+        CreatePrescriptionBody body = new CreatePrescriptionBody();
+        body.setMedicationId(medId);
+        body.setDosage(new BigDecimal("1.0"));
+        body.setRoute("Uống");
+        body.setPrescriptionType("REGULAR");
+        body.setMedicationSource("FAMILY_SENT");
+        body.setStartedAt(Instant.now());
+        body.setEndedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(7));
+        FrequencyBody freq = new FrequencyBody();
+        freq.setType("TIMED_SLOTS");
+        freq.setTimedSlots(List.of("08:00"));
+        body.setFrequency(freq);
+        PrescriberBody prescriber = new PrescriberBody();
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        body.setPrescriber(prescriber);
+
+        assertThatThrownBy(() ->
+                        prescriptionService.create(PrescriptionService.target(residentId), residentId, body, 1L, true))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException be = (BusinessException) ex;
+                    assertThat(be.status()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+                    assertThat(be.errorCode()).isEqualTo("EXTERNAL_VIA_RECONCILIATION");
+                });
+    }
+
+    @Test
     @DisplayName("FR-006, Q-461: hướng dẫn của gia đình chỉ áp cho thuốc dùng khi cần (PRN)")
     void family_guidance_requires_prn() {
         CreatePrescriptionBody body = new CreatePrescriptionBody();
@@ -197,8 +229,8 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
         prescriber.setPrescriberId(1L);
         body.setPrescriber(prescriber);
 
-        assertThatThrownBy(() ->
-                        prescriptionService.create(PrescriptionService.target(residentId), residentId, body, 1L, true))
+        assertThatThrownBy(() -> prescriptionService.createFromReconciliation(
+                        PrescriptionService.target(residentId), residentId, body, 1L))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException be = (BusinessException) ex;

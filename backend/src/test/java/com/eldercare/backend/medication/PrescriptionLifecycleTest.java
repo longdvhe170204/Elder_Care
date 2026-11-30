@@ -389,7 +389,7 @@ class PrescriptionLifecycleTest {
     @Test
     @DisplayName("M07-04: Bắt buộc ngày kết thúc và ngày kết thúc không trước ngày bắt đầu")
     void M07_04_endedAtRequiredAndNotBeforeStartedAt() {
-        var missingEnd = internalWithEnd(medId, null);
+        var missingEnd = familyWithEnd(medId, null);
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                         prescriptionService.create(PrescriptionService.target(residentId), residentId, missingEnd))
                 .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
@@ -403,8 +403,8 @@ class PrescriptionLifecycleTest {
             setId(saved, System.nanoTime() % 100000);
             return saved;
         });
-        var item1 = internalWithEnd(medId, LocalDate.now().plusDays(7));
-        var item2 = internalWithEnd(medId, LocalDate.now().plusDays(5));
+        var item1 = familyWithEnd(medId, LocalDate.now().plusDays(7));
+        var item2 = familyWithEnd(medId, LocalDate.now().plusDays(5));
 
         List<PrescriptionResponse> responses = prescriptionService.createBatch(
                 PrescriptionService.target(residentId), residentId, List.of(item1, item2), 1L);
@@ -463,47 +463,19 @@ class PrescriptionLifecycleTest {
         assertThat(saved).isNotNull();
     }
 
-    private PrescriptionService.CreatePrescriptionCommand internalWithEnd(Long mId, LocalDate endedAt) {
-        return cmdWith(mId, endedAt, "Tăng huyết áp", false);
-    }
-
-    private PrescriptionService.CreatePrescriptionCommand cmdWith(
-            Long mId, LocalDate endedAt, String indication, boolean chronicDisease) {
-        return new PrescriptionService.CreatePrescriptionCommand(
-                mId,
-                BigDecimal.ONE,
-                "viên",
-                "Uống",
-                PrescriptionType.PERIODIC,
-                FrequencyType.TIMED_SLOTS,
-                "[\"08:00\"]",
-                null,
-                null,
-                null,
-                null,
-                null,
-                Instant.now(),
-                endedAt,
-                MedicationSource.FAMILY_SENT,
-                PrescriberType.EXTERNAL,
-                "Bệnh viện A",
-                "BS. B",
-                1L,
-                LocalDate.now(),
-                null,
-                null,
-                false,
-                java.util.Map.of(),
-                null,
-                List.of(),
-                indication,
-                null,
-                chronicDisease);
+    /** Đơn dùng khi cần theo hướng dẫn gia đình: đường duy nhất tạo ngoài phiếu đối chiếu (Q-461). */
+    private PrescriptionService.CreatePrescriptionCommand familyWithEnd(Long mId, LocalDate endedAt) {
+        return familyGuidance(mId, PrescriptionType.PRN, "Sốt", "Người nhà A", endedAt);
     }
 
     /** Hướng dẫn của người đại diện cho thuốc dùng khi cần (Q-461). */
     private PrescriptionService.CreatePrescriptionCommand familyGuidance(
             Long mId, PrescriptionType type, String indication, String guidedBy) {
+        return familyGuidance(mId, type, indication, guidedBy, LocalDate.now().plusDays(7));
+    }
+
+    private PrescriptionService.CreatePrescriptionCommand familyGuidance(
+            Long mId, PrescriptionType type, String indication, String guidedBy, LocalDate endedAt) {
         return new PrescriptionService.CreatePrescriptionCommand(
                 mId,
                 BigDecimal.ONE,
@@ -518,7 +490,7 @@ class PrescriptionLifecycleTest {
                 360,
                 3,
                 Instant.now(),
-                LocalDate.now().plusDays(7),
+                endedAt,
                 MedicationSource.FAMILY_SENT,
                 PrescriberType.FAMILY,
                 null,

@@ -92,8 +92,9 @@ class DBR_14_ReplacementPrescriptionIT extends M07IntegrationTestBase {
         prescriber.setPrescriberId(10L);
         initialBody.setPrescriber(prescriber);
 
-        PrescriptionResponse initial =
-                prescriptionService.create(PrescriptionService.target(residentId), residentId, initialBody, 10L, true);
+        // Toa bên ngoài vào hệ thống qua phiếu đối chiếu (Q-461)
+        PrescriptionResponse initial = prescriptionService.createFromReconciliation(
+                PrescriptionService.target(residentId), residentId, initialBody, 10L);
         Long oldId = initial.id();
 
         // Doctor changes dosage to 10 mg effective immediately
