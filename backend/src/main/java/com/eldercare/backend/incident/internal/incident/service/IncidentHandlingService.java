@@ -66,6 +66,7 @@ public class IncidentHandlingService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final BusinessTime time;
     private final IncidentCloseRule closeRule;
+    private final java.util.Optional<com.eldercare.backend.resident.api.ResidentApi> residents;
 
     public IncidentHandlingService(
             IncidentStore incidents,
@@ -77,7 +78,8 @@ public class IncidentHandlingService {
             AuditLogApi audit,
             org.springframework.context.ApplicationEventPublisher events,
             BusinessTime time,
-            IncidentCloseRule closeRule) {
+            IncidentCloseRule closeRule,
+            java.util.Optional<com.eldercare.backend.resident.api.ResidentApi> residents) {
         this.incidents = incidents;
         this.progressions = progressions;
         this.catalog = catalog;
@@ -88,6 +90,7 @@ public class IncidentHandlingService {
         this.events = events;
         this.time = time;
         this.closeRule = closeRule;
+        this.residents = residents;
     }
 
     /** Đang xử lý → Đang theo dõi; cần ít nhất một diễn biến (đề xuất 2026-12-01, trước đây cần cả đánh giá và xử lý). */
@@ -100,6 +103,22 @@ public class IncidentHandlingService {
         }
         incidents.changeStatus(incidentId, "IN_PROGRESS", "MONITORING", incident.version());
         audit(MOVED_TO_MONITORING, incident, "MONITORING", null);
+        // Cụ còn ở viện: báo Bác sĩ trực để bác sĩ quyết định lập kế hoạch theo dõi. Cụ đã đi bệnh viện thì không báo
+        boolean atHospital = incident.residentId() != null
+                && residents
+                        .map(api -> api.status(incident.residentId())
+                                == com.eldercare.backend.resident.api.dto.ResidentStatus.HOSPITALIZED)
+                        .orElse(false);
+        if (incident.residentId() != null && !atHospital) {
+            var now = time.now();
+            events.publishEvent(new com.eldercare.backend.incident.api.events.IncidentNotificationCreated(
+                    incidentId,
+                    incident.level().name(),
+                    ENTITY + ":" + incidentId + ":MONITORING",
+                    now,
+                    IncidentNotices.movedToMonitoring(
+                            incidentId, incident.residentId(), incident.floorAreaId(), user.accountId(), now)));
+        }
     }
 
     /** Đối tượng của sự cố cho lớp phạm vi của {@code @RequiresPermission} (lệnh {@code @BusinessCommand}). */

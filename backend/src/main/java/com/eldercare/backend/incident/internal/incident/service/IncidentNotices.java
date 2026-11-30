@@ -233,12 +233,29 @@ public final class IncidentNotices {
         return requests;
     }
 
+    /** Sự cố chuyển sang theo dõi khi cụ còn ở viện: báo Bác sĩ trực; lập thêm kế hoạch, công việc hay không do bác sĩ quyết. */
+    static List<NotificationRequest> movedToMonitoring(
+            long incidentId, long residentId, Long floorAreaId, long actorId, Instant at) {
+        var groups = new LinkedHashSet<RecipientGroup>();
+        groups.add(new RecipientGroup.OnDutyDoctor(new Substitution.Default()));
+        return List.of(task(
+                incidentId,
+                "INCIDENT_MONITORING",
+                residentId,
+                floorAreaId,
+                List.copyOf(groups),
+                "Sự cố chuyển sang theo dõi. Mở hồ sơ sự cố để xem và quyết định có lập thêm kế hoạch, công việc theo dõi cho người cao tuổi không.",
+                actorId,
+                at));
+    }
+
     /** FR-051: Người phụ trách ca của tầng lập công việc theo dõi sau ngã (research S-19, mức Trung bình). */
     static List<NotificationRequest> postFallFollowUp(
             long incidentId, long residentId, Long floorAreaId, long actorId, Instant at) {
         var groups = new LinkedHashSet<RecipientGroup>();
+        // Ngã là việc y tế: Bác sĩ trực lập kế hoạch theo dõi, Người phụ trách ca lập công việc đo trong ca
+        groups.add(new RecipientGroup.OnDutyDoctor(new Substitution.Default()));
         shiftLead(groups, floorAreaId);
-        if (groups.isEmpty()) return List.of();
         return List.of(task(
                 incidentId,
                 "POST_FALL_FOLLOW_UP",

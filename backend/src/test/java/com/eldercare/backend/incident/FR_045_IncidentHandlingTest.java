@@ -66,7 +66,8 @@ class FR_045_IncidentHandlingTest {
             audit,
             events,
             time,
-            new IncidentCloseRule(null, null));
+            new IncidentCloseRule(null, null),
+            java.util.Optional.empty());
 
     @BeforeEach
     void defaults() {

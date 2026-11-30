@@ -275,10 +275,8 @@ public class AlertQueryService {
                 Long.valueOf(me).equals(alert.assigneeId()) || Long.valueOf(me).equals(alert.receiverId());
         // Người của tầng báo thêm đã tiếp nhận: được bắt đầu xử lý và đóng, vì họ đang có mặt
         boolean onSiteReceiver = extraHandler && Long.valueOf(me).equals(alert.receiverId());
-        // Người gửi không thấy Tiếp nhận riêng: tiếp nhận làm dừng leo thang khi đang chờ người tới (đề xuất
-        // 2026-11-23)
+        // Người gửi là điều dưỡng, bác sĩ có quyền xử lý thì vẫn tự tiếp nhận được (chủ dự án chốt 2026-12-01)
         if ((status == AlertStatus.NEW || status == AlertStatus.ESCALATED)
-                && !sender
                 && (handler
                         || extraHandler
                         || (manager && status == AlertStatus.ESCALATED && alert.escalationLevel() >= 2))) {
