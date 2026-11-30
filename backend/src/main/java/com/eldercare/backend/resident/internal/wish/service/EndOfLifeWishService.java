@@ -361,10 +361,9 @@ public class EndOfLifeWishService {
         } else if (!isRelated(command.signerFamilyMemberId(), residentId)) {
             throw invalidSigner("Người ký thay phải là người thân có quan hệ Hiệu lực với người cao tuổi");
         }
-        if (signer == WishSignerType.PATIENT_REPRESENTATIVE && command.representativeSelection() == null) {
-            throw unprocessable(
-                    "REPRESENTATIVE_SELECTION_REQUIRED", "Cần ghi người đại diện được chọn theo cách nào (FR-023c)");
-        }
+        // Chủ dự án 2026-11-30: cách chọn người đại diện của người bệnh không bắt buộc, theo hồ sơ người thân (lệch
+        // FR-023c,
+        // ghi ở plan 001); gửi kèm thì vẫn lưu
         if (signer != WishSignerType.PATIENT_REPRESENTATIVE && command.representativeSelection() != null) {
             throw unprocessable(
                     "REPRESENTATIVE_SELECTION_NOT_ALLOWED",
