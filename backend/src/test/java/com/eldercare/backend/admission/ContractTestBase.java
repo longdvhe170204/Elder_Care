@@ -169,9 +169,13 @@ abstract class ContractTestBase extends M02TestBase {
         return body;
     }
 
-    /** Người cao tuổi Đang tiếp nhận đã có người đại diện; trả mã người cao tuổi. */
+    /**
+     * Người cao tuổi Đang tiếp nhận đã có người đại diện và đánh giá đầu vào Đã xác nhận mức Cơ bản (Q-470: hợp đồng lập sau
+     * đánh giá, mức của hợp đồng là mức hiện hành); trả mã người cao tuổi.
+     */
     protected long residentWithRepresentative() {
         long residentId = admissionResident();
+        confirmedAssessment(residentId, com.eldercare.backend.resident.api.dto.CareLevel.BASIC);
         long member = family().familyMember("Người đại diện " + residentId, "0903" + residentId % 1_000_000);
         family().relate(member, residentId, 1, true, true);
         representatives.put(residentId, member);

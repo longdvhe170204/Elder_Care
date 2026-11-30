@@ -17,6 +17,8 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
+import com.eldercare.backend.administration.parameter.api.ParameterApi;
+import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ServiceView;
@@ -42,6 +44,7 @@ import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
 import com.eldercare.backend.admission.internal.contract.service.ContractService;
+import com.eldercare.backend.admission.internal.contract.service.DepositAmount;
 import com.eldercare.backend.admission.internal.domain.ResidencyFeeBillingPeriods;
 import com.eldercare.backend.admission.internal.transition.service.ResidencyLock;
 import com.eldercare.backend.common.Role;
@@ -75,6 +78,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Loại yêu cầu {@code M02.RESIDENCY_CHANGE} (FR-037 → FR-047, DBR-07; research T-06): thay đổi lưu trú qua yêu cầu có duyệt
@@ -125,6 +129,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     private final ChangeConfirmations confirmations;
     private final ObjectProvider<AssessmentApi> assessments;
     private final ResidentOpinionStore opinions;
+    private final ParameterApi parameters;
     private final ObjectProvider<ResidentApi> residents;
 
     ResidencyChangeHandler(
@@ -147,7 +152,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ObjectProvider<CurrentUser> currentUser,
             ObjectProvider<RepresentativePort> representatives,
             ObjectProvider<AccountApi> accounts,
-            ObjectProvider<ResidentApi> residents) {
+            ObjectProvider<ResidentApi> residents,
+            ParameterApi parameters) {
+        this.parameters = parameters;
         this.confirmations = confirmations;
         this.assessments = assessments;
         this.opinions = opinions;
@@ -888,6 +895,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         Addendum addendum = addenda.lockByRequest(request.id()).orElseThrow();
         ContractVersion base = base(contract.id()).orElseThrow();
         AddendumContent.Built built = AddendumContent.build(base.content(), change, new AppliedPricing(effective));
+        recomputeDeposit(built.content(), change, effective);
         long versionId = contracts.appendVersion(
                 contract.id(), base.sequenceNo() + 1, effective, built.content(), addendum.id());
         if (change.has(ChangeType.CARE_LEVEL)) {
@@ -996,6 +1004,25 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     Optional<ContractVersion> base(long contractId) {
         return contracts.latestVersion(contractId);
+    }
+
+    /**
+     * Q-471 (FR-030): phụ lục đổi phí cố định thì khoản cần đặt cọc tính lại trên nội dung mới (CFG-M02-19 tháng × phí cố
+     * định một tháng). Giữ nguyên khi phụ lục tự nêu khoản cọc, hợp đồng ghi không yêu cầu cọc trước Q-471, hoặc chưa tính
+     * được (thiếu đơn giá).
+     */
+    private void recomputeDeposit(ObjectNode content, ResidencyChangeContent change, LocalDate effective) {
+        if (change.changesDeposit() || content.path("noDepositRequired").asBoolean(false)) {
+            return;
+        }
+        BigDecimal amount = DepositAmount.ofSnapshot(
+                content,
+                parameters.read(ParameterCode.CFG_M02_19).asInt(),
+                serviceId -> contracts.serviceKind(serviceId).orElseThrow(),
+                serviceId -> prices.unitPriceAt(serviceId, effective, false).map(UnitPriceView::unitPrice));
+        if (amount != null) {
+            content.put("depositAmount", amount);
+        }
     }
 
     /** Ngày hiệu lực thực tế nếu duyệt hôm nay: ngày mong muốn, hoặc hôm nay khi ngày mong muốn đã qua (FR-037). */

@@ -30,8 +30,8 @@ class ParameterCodeTest {
         Set<String> codes =
                 Arrays.stream(ParameterCode.values()).map(ParameterCode::code).collect(Collectors.toSet());
 
-        // 122 sau khi đồng bộ CFG-M04-14 (Q-453) và đưa khoảng ngày Q-451 vào CFG-M04-15.
-        assertThat(codes).hasSize(122).isEqualTo(source);
+        // 123 sau khi thêm CFG-M02-19 (Q-471, 2026-11-30).
+        assertThat(codes).hasSize(123).isEqualTo(source);
     }
 
     @Test

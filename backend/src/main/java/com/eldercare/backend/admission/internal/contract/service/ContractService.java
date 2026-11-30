@@ -12,6 +12,7 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
+import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.dto.UnitPriceView;
@@ -213,8 +214,10 @@ public class ContractService {
                     "REPRESENTATIVE_REQUIRED",
                     "Người cao tuổi chưa có người đại diện hiệu lực để lập hợp đồng (FR-019, 012)");
         }
+        requireAssessedLevel(residentId, content.careLevel());
         ContractContent normalized = normalize(content);
         validate(normalized);
+        normalized = withDeposit(normalized);
         long id = store.insert(
                 residentId,
                 normalized,
@@ -251,8 +254,10 @@ public class ContractService {
         if (residentId != current.residentId()) {
             throw new InvalidValueException("residentId của hợp đồng không đổi được");
         }
+        requireAssessedLevel(residentId, content.careLevel());
         ContractContent normalized = normalize(content);
         validate(normalized);
+        normalized = withDeposit(normalized);
         Long approvalId = current.termsApprovalRequestId();
         String approvedHash = current.contentHash();
         if (approvalId != null && !ContractSnapshot.hash(residentId, normalized).equals(approvedHash)) {
@@ -504,14 +509,67 @@ public class ContractService {
         }
     }
 
-    /** Số lượng mặc định 1. */
+    /**
+     * Số lượng mặc định 1. Khoản cọc trong thân lệnh bị bỏ qua (Q-471): hệ thống tính lại ở {@link #withDeposit} sau khi
+     * nội dung hợp lệ.
+     */
     private static ContractContent normalize(ContractContent content) {
         List<ServiceLine> services = content.services().stream()
                 .map(line -> line.quantity() == null
                         ? new ServiceLine(line.serviceId(), line.inPackage(), BigDecimal.ONE, line.customUnitPrice())
                         : line)
                 .toList();
-        return content.withLines(services, content.arrivalSchedule());
+        return depositOf(content.withLines(services, content.arrivalSchedule()), null);
+    }
+
+    /**
+     * Q-470 (thay Q-300, FR-025): hợp đồng chỉ lập, sửa được khi đã có lần đánh giá Đã xác nhận, và mức của hợp đồng là mức
+     * chăm sóc hiện hành; Hành chính không chọn mức.
+     */
+    private void requireAssessedLevel(long residentId, CareLevel level) {
+        Optional<CareLevel> current = careLevels.current(residentId);
+        if (current.isEmpty()) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "INITIAL_ASSESSMENT_REQUIRED",
+                    "Cần đánh giá đầu vào Đã xác nhận trước khi lập hợp đồng (Q-470)");
+        }
+        if (current.get() != level) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "CARE_LEVEL_NOT_FROM_ASSESSMENT",
+                    "Mức chăm sóc của hợp đồng phải là mức của lần đánh giá Đã xác nhận gần nhất (" + current.get()
+                            + ", Q-470)");
+        }
+    }
+
+    /** Q-471, FR-030: khoản cần đặt cọc = CFG-M02-19 tháng × phí cố định một tháng; thiếu đơn giá thì để trống. */
+    private ContractContent withDeposit(ContractContent content) {
+        int months = parameters.read(ParameterCode.CFG_M02_19).asInt();
+        BigDecimal amount = DepositAmount.of(
+                content,
+                months,
+                serviceId -> store.serviceKind(serviceId).orElseThrow(),
+                serviceId -> prices.unitPriceAt(serviceId, content.startDate(), false)
+                        .map(UnitPriceView::unitPrice));
+        return depositOf(content, amount);
+    }
+
+    private static ContractContent depositOf(ContractContent c, BigDecimal amount) {
+        return new ContractContent(
+                c.residenceType(),
+                c.startDate(),
+                c.endDate(),
+                c.careLevel(),
+                c.roomTypeId(),
+                c.bedId(),
+                c.residencyFeeBillingPeriod(),
+                c.services(),
+                false,
+                amount,
+                c.bedHoldPolicy(),
+                c.arrivalSchedule(),
+                c.terminationCondition());
     }
 
     /** Điều kiện chặn Gửi ký (FR-019, FR-025, FR-025a). */
@@ -529,8 +587,8 @@ public class ContractService {
         if (!content.noDepositRequired() && content.depositAmount() == null) {
             unmet.add(condition(
                     "CONTRACT_DEPOSIT_REQUIRED",
-                    "Cần ghi khoản đặt cọc hoặc chọn không yêu cầu đặt cọc",
-                    "FR-019, FR-030"));
+                    "Chưa tính được khoản cần đặt cọc: dịch vụ phí cố định thiếu đơn giá tại ngày bắt đầu",
+                    "FR-030, Q-471"));
         }
         if (!hasExactlyOneMatchingCareService(content)) {
             unmet.add(condition(
@@ -630,17 +688,14 @@ public class ContractService {
     }
 
     /**
-     * Cảnh báo không chặn (FR-025): chưa có đánh giá đầu vào Đã xác nhận (chưa có mức hiện hành); mức khác mức hiện hành;
-     * dịch vụ hoặc đơn giá không hiệu lực tại ngày bắt đầu.
+     * Cảnh báo không chặn (FR-025): mức khác mức hiện hành (Bác sĩ đánh giá lại sau khi lập hợp đồng; Q-470 chặn lúc lập,
+     * sửa); dịch vụ hoặc đơn giá không hiệu lực tại ngày bắt đầu.
      */
     List<Warning> warnings(Contract contract) {
         ContractContent content = contract.content();
         List<Warning> warnings = new ArrayList<>();
         Optional<CareLevel> current = careLevels.current(contract.residentId());
-        if (current.isEmpty()) {
-            warnings.add(new Warning(
-                    "CONTRACT_NOT_ASSESSED", "Chưa đánh giá: người cao tuổi chưa có đánh giá đầu vào Đã xác nhận"));
-        } else if (current.get() != content.careLevel()) {
+        if (current.isPresent() && current.get() != content.careLevel()) {
             warnings.add(new Warning(
                     "CONTRACT_CARE_LEVEL_MISMATCH",
                     "Mức chăm sóc hợp đồng (" + content.careLevel() + ") khác mức hiện hành (" + current.get() + ")"));

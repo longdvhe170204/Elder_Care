@@ -24,7 +24,6 @@ class ContractLifecycleIT extends ContractTestBase {
     @Test
     void FR_019_create_returnsDraftWithNumber_etag_andNoWarningsWhenConsistent() throws Exception {
         long residentId = residentWithRepresentative();
-        confirmedAssessment(residentId, com.eldercare.backend.resident.api.dto.CareLevel.BASIC);
 
         MvcResult result = createRaw(body(residentId))
                 .andExpect(status().isCreated())

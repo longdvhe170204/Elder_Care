@@ -24,6 +24,7 @@ public record ServiceBody(
         CareLevel careLevelCode,
         Long roomTypeId,
         Long medicationId,
+        String includedTasks,
         String status,
         long version) {
 
@@ -37,6 +38,7 @@ public record ServiceBody(
                 service.careLevel(),
                 service.roomTypeId(),
                 service.medicationId(),
+                service.includedTasks(),
                 service.active() ? "ACTIVE" : "INACTIVE",
                 service.version());
     }

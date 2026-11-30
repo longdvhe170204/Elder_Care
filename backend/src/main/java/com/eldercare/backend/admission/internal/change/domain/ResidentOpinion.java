@@ -4,7 +4,8 @@ import java.time.Instant;
 
 /**
  * Ý kiến của chính người cao tuổi về một yêu cầu thay đổi lưu trú (FR-043h, Q-417): mục riêng với xác nhận người đại diện,
- * có nguồn; chỉ thêm, bản mới nhất là hiện hành. {@code contentDigest} là dấu nội dung thực chất của yêu cầu lúc ghi (R18).
+ * có nguồn; chỉ thêm, bản mới nhất là hiện hành. {@code contentDigest} là dấu nội dung thực chất của yêu cầu lúc ghi (R18);
+ * {@code evidenceFileId} là tệp bằng chứng theo nguồn (Q-467, bổ sung 2026-11-30).
  */
 public record ResidentOpinion(
         long id,
@@ -15,7 +16,8 @@ public record ResidentOpinion(
         String note,
         String contentDigest,
         long recordedBy,
-        Instant recordedAt) {
+        Instant recordedAt,
+        Long evidenceFileId) {
 
     public static final int NOTE_MAX = 1000;
 

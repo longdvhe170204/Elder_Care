@@ -9,9 +9,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ResidentOpinionInputBody(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ResidentOpinion.Opinion opinion,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ResidentOpinion.Source source,
-        @Schema(maxLength = ResidentOpinion.NOTE_MAX) String note) {
+        @Schema(maxLength = ResidentOpinion.NOTE_MAX) String note,
+
+        @Schema(
+                description =
+                        "Tệp đã tải lên (POST /files): bản ký hoặc điểm chỉ; bắt buộc khi source RESIDENT và opinion"
+                                + " AGREE, DISAGREE (Q-467)")
+        Long evidenceFileId) {
 
     public ResidencyChangeService.OpinionInput toInput() {
-        return new ResidencyChangeService.OpinionInput(opinion, source, note);
+        return new ResidencyChangeService.OpinionInput(opinion, source, note, evidenceFileId);
     }
 }
