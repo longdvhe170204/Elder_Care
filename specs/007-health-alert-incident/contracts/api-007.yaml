@@ -428,7 +428,7 @@ paths:
   /incidents/{id}/move-to-monitoring:
     post:
       tags: [incidents]
-      summary: Chuyển theo dõi (cần ít nhất một diễn biến đánh giá và một diễn biến xử lý)
+      summary: Chuyển theo dõi (cần ít nhất một diễn biến)
       x-fr: [FR-045]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' } }

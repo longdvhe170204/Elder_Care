@@ -90,14 +90,15 @@ class FR_045_IncidentHandlingTest {
     }
 
     @Test
-    void FR_045_moveToMonitoringNeedsEvaluationAndActionProgression() {
+    void FR_045_moveToMonitoringNeedsAtLeastOneProgression() {
         incident("IN_PROGRESS", IncidentLevel.MEDIUM);
-        when(progressions.typeIds(41)).thenReturn(List.of(ACTION));
+        when(progressions.typeIds(41)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.moveToMonitoring(41, user)).isInstanceOf(BusinessException.class);
         verify(incidents, never()).changeStatus(anyLong(), any(), any(), anyInt());
 
-        when(progressions.typeIds(41)).thenReturn(List.of(ACTION, EVALUATION));
+        // Một diễn biến, loại nào cũng đủ
+        when(progressions.typeIds(41)).thenReturn(List.of(ACTION));
         service.moveToMonitoring(41, user);
         verify(incidents).changeStatus(41, "IN_PROGRESS", "MONITORING", 3);
     }

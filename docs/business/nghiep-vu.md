@@ -1125,7 +1125,7 @@ Cảnh báo đã ở cấp 2 mà vẫn chưa tiếp nhận thì không leo thang
 | Mới | Giao người xử lý (bắt buộc ghi chú; Q-339) | Đang xử lý | Trưởng tầng, Bác sĩ, Quản lý viện |
 | Đang xử lý, Đang theo dõi | Giao người xử lý khác (bắt buộc ghi chú; Q-339) | Giữ nguyên | Người xử lý hiện tại, Trưởng tầng, Bác sĩ, Quản lý viện |
 | Mới | Quá hạn tiếp nhận | Mới (cấp leo thang tăng) | Bộ lập lịch |
-| Đang xử lý | Chuyển theo dõi; có ít nhất một diễn biến đánh giá và một diễn biến xử lý | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ |
+| Đang xử lý | Chuyển theo dõi; có ít nhất một diễn biến | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ |
 | Đang theo dõi | Mở lại xử lý (bắt buộc lý do) | Đang xử lý | Điều dưỡng, Trưởng tầng, Bác sĩ |
 | Đang xử lý, Đang theo dõi | Đóng sự cố (bắt buộc kết quả, BR-M05-09) | Đã đóng | Mức Nhẹ: Điều dưỡng, Trưởng tầng, Bác sĩ; mức Trung bình: Điều dưỡng hoặc Bác sĩ; mức Khẩn cấp: Bác sĩ (không có Bác sĩ trực thì Điều dưỡng) |
 | Mới, Đang xử lý, Đang theo dõi, Đã đóng | Đính chính "Hủy ghi nhận"; nguồn đồ gửi bị hủy ghi nhận | Đã hủy | Người được đính chính (1.5); Hệ thống |

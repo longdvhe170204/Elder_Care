@@ -326,7 +326,7 @@ Bất kỳ nhân viên nào phát hiện sự cố đều ghi nhận được, k
 7. **Given** D xử lý sự cố Trung bình và thấy tình trạng xấu đi, **When** D nâng mức lên Khẩn cấp kèm lý do, **Then** quy trình khẩn cấp được kích hoạt (User Story 5).
 8. **Given** cảnh báo Trung bình của A đang Đang xử lý, **When** D chọn "Chuyển sự cố", **Then** hệ thống tạo sự cố liên kết cảnh báo, mức mặc định bằng mức cảnh báo, và cảnh báo chuyển Chuyển sự cố (9.4).
 9. **Given** người thân N của A có bản đồng ý chia sẻ dữ liệu đang hiệu lực bao gồm N, **When** N xem cổng người thân, **Then** N thấy sự cố của A theo quyền; người thân không có bản đồng ý thì không thấy (4.4 chú thích ¹).
-10. **(Bổ sung, CHK033)** **Given** sự cố Trung bình của A đang Đang xử lý, đã có một diễn biến đánh giá và một diễn biến xử lý, **When** D "Chuyển theo dõi", **Then** sự cố chuyển Đang theo dõi; **When** tình trạng tái diễn và D "Mở lại xử lý" mà không nhập lý do, **Then** hệ thống chặn; **When** có lý do, **Then** sự cố về Đang xử lý và lịch sử ghi lần mở lại (bảng FR-045).
+10. **(Bổ sung, CHK033)** **Given** sự cố Trung bình của A đang Đang xử lý, đã có ít nhất một diễn biến, **When** D "Chuyển theo dõi", **Then** sự cố chuyển Đang theo dõi; **When** tình trạng tái diễn và D "Mở lại xử lý" mà không nhập lý do, **Then** hệ thống chặn; **When** có lý do, **Then** sự cố về Đang xử lý và lịch sử ghi lần mở lại (bảng FR-045).
 11. **(Bổ sung, 2026-10-11, Q-339)** **Given** sự cố Trung bình của A vừa được nhân viên chăm sóc ghi nhận, đang Mới, **When** Trưởng tầng T chọn "Giao người xử lý" cho điều dưỡng D (có quyền với A) kèm ghi chú, **Then** sự cố chuyển Đang xử lý với D là người xử lý, leo thang dừng, D nhận thông báo mức Trung bình và lịch sử ghi lần phân công; **When** T giao cho nhân viên chăm sóc, hoặc không ghi chú, **Then** hệ thống chặn; **When** Quản lý viện giao lại sự cố đang Đang xử lý cho Bác sĩ B, **Then** người xử lý đổi sang B, trạng thái giữ nguyên, Quản lý viện vẫn không đóng được sự cố.
 
 ---
@@ -693,7 +693,7 @@ Thuật ngữ (CHK015): "người phụ trách" của một cảnh báo hay sự
 | Mới | Quá hạn tiếp nhận | Mới (cấp leo thang tăng) | Bộ lập lịch | FR-044 | Ghi lịch sử |
 | Mới, Đang xử lý, Đang theo dõi | Ghi diễn biến (đánh giá, hành động, thông báo, theo dõi) | Giữ nguyên | Người đã ghi nhận sự cố; nhân viên có quyền "T" trong phạm vi | — | Bản ghi thêm, có thời điểm và người ghi |
 | Mới, Đang xử lý, Đang theo dõi | Nâng mức / Hạ mức | Giữ nguyên | Điều dưỡng, Trưởng tầng, Bác sĩ; hạ từ Khẩn cấp: chỉ Bác sĩ | Bắt buộc lý do | Nâng lên Khẩn cấp: mục G; nâng lên Trung bình: FR-043 (b); thông báo đã gửi không thu hồi |
-| Đang xử lý | Chuyển theo dõi | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ | Có ít nhất một diễn biến đánh giá và một diễn biến xử lý | — |
+| Đang xử lý | Chuyển theo dõi | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ | Có ít nhất một diễn biến | — |
 | Đang theo dõi | Mở lại xử lý | Đang xử lý | Điều dưỡng, Trưởng tầng, Bác sĩ | Bắt buộc lý do | — |
 | Mới, Đang xử lý | Chuyển viện | Giữ nguyên | Điều dưỡng, Bác sĩ | FR-049 | FR-049 |
 | Đang xử lý, Đang theo dõi | Đóng sự cố | Đã đóng | Nhẹ: Điều dưỡng, Trưởng tầng, Bác sĩ; Trung bình, Khẩn cấp: Điều dưỡng hoặc Bác sĩ | Bắt buộc kết quả xử lý (BR-M05-09); sự cố lây nhiễm: FR-066 | Dừng nhắc; gỡ khỏi danh sách đang mở |

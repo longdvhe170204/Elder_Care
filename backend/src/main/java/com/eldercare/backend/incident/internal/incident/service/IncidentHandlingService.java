@@ -28,8 +28,6 @@ import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.events.InfectionSuspicionChanged;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
-import com.eldercare.backend.incident.internal.alert.domain.ProgressionGroup;
-import com.eldercare.backend.incident.internal.alert.domain.ProgressionTypeView;
 import com.eldercare.backend.incident.internal.alert.service.IncidentCatalogService;
 import com.eldercare.backend.incident.internal.governance.domain.ResidentItemClosed;
 import com.eldercare.backend.incident.internal.incident.domain.IncidentState;
@@ -42,7 +40,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -93,17 +90,13 @@ public class IncidentHandlingService {
         this.closeRule = closeRule;
     }
 
-    /** Đang xử lý → Đang theo dõi; cần ít nhất một diễn biến đánh giá và một diễn biến xử lý. */
+    /** Đang xử lý → Đang theo dõi; cần ít nhất một diễn biến (đề xuất 2026-12-01, trước đây cần cả đánh giá và xử lý). */
     @Transactional
     public void moveToMonitoring(long incidentId, CurrentUser user) {
         var incident = lockForHandling(incidentId, user, HANDLER_ROLES);
         requireStatus(incident, "IN_PROGRESS");
-        Map<Long, ProgressionGroup> groups = catalog.progressionTypes().stream()
-                .collect(Collectors.toMap(ProgressionTypeView::id, ProgressionTypeView::group));
-        var recorded =
-                progressions.typeIds(incidentId).stream().map(groups::get).collect(Collectors.toSet());
-        if (!recorded.contains(ProgressionGroup.EVALUATION) || !recorded.contains(ProgressionGroup.ACTION)) {
-            throw blocked("Cần ít nhất một diễn biến đánh giá và một diễn biến xử lý");
+        if (progressions.typeIds(incidentId).isEmpty()) {
+            throw blocked("Cần ghi ít nhất một diễn biến trước khi chuyển sang theo dõi");
         }
         incidents.changeStatus(incidentId, "IN_PROGRESS", "MONITORING", incident.version());
         audit(MOVED_TO_MONITORING, incident, "MONITORING", null);
