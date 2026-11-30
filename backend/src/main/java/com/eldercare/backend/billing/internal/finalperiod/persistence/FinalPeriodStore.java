@@ -50,6 +50,16 @@ public class FinalPeriodStore {
         return days;
     }
 
+    /** Ngày có khoản phí buổi bán trú thuộc bảng đã chốt (chạy thử BF-10, 2026-12-01; mỗi ngày một buổi theo lịch). */
+    public Set<LocalDate> coveredDayCareSessions(long resident) {
+        return new HashSet<>(jdbc.query("""
+                SELECT i.incurred_on
+                FROM cost_item i JOIN cost_statement s ON s.id=i.statement_id
+                WHERE i.resident_id=? AND i.source_type='DAY_CARE_SESSION' AND i.status='FINALIZED'
+                  AND s.status='FINALIZED' AND (i.origin='EVENT_BASED' OR i.adjustment_type='LATE_ADDITION')
+                """, (row, i) -> row.getObject(1, LocalDate.class), resident));
+    }
+
     public boolean pendingAdjustment(long resident) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*) FROM cost_item WHERE resident_id=? AND status NOT IN ('FINALIZED','CANCELLED')

@@ -222,15 +222,31 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                         : s.month().atDay(1);
         for (var d : days.daysBetween(resident, from, through)) if (!d.bedReleased()) required.add(d.date());
         var stopMonth = YearMonth.from(state.throughDate());
+        // Chạy thử BF-10 (2026-12-01): buổi bán trú đã điểm danh (có hệ số) cũng phải có khoản thuộc bảng đã chốt, tính
+        // từ
+        // tháng sau bảng thường đã chốt gần nhất (chưa có thì từ tháng trước tháng kỳ cuối), tối đa 3 tháng trước mốc
+        var regular = statements.list(null, resident, null).stream()
+                .filter(o -> o.statementType().equals("REGULAR"))
+                .toList();
+        var sessionsFrom = regular.stream()
+                .filter(o -> o.status().equals("FINALIZED") && !o.finalPeriod())
+                .map(o -> o.month().plusMonths(1).atDay(1))
+                .max(LocalDate::compareTo)
+                .orElse(YearMonth.from(from).minusMonths(1).atDay(1));
+        if (sessionsFrom.isBefore(through.minusMonths(3))) sessionsFrom = through.minusMonths(3);
+        var requiredSessions = new HashSet<LocalDate>();
+        for (var session : days.dayCareSessions(resident, sessionsFrom, through))
+            if (session.coefficientPercent() != null && !session.closureDay()) requiredSessions.add(session.date());
         var reasons = FinalPeriodCondition.reasons(
                 s.status().equals("FINALIZED"),
                 required,
                 store.covered(resident),
+                requiredSessions,
+                store.coveredDayCareSessions(resident),
                 store.pendingAdjustment(resident),
                 // Góp ý demo BF-10 (2026-11-29): bảng thường chưa chốt của các tháng tới mốc dừng
-                statements.list(null, resident, null).stream()
-                        .filter(o -> o.statementType().equals("REGULAR")
-                                && !o.finalPeriod()
+                regular.stream()
+                        .filter(o -> !o.finalPeriod()
                                 && !o.status().equals("FINALIZED")
                                 && !o.month().isAfter(stopMonth))
                         .map(CostStatementRecord::month)
