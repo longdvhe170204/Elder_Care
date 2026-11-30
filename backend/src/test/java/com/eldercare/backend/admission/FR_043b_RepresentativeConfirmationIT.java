@@ -64,11 +64,10 @@ class FR_043b_RepresentativeConfirmationIT extends ChangeTestBase {
         assertThat(requestStatus(id)).isEqualTo("DRAFT");
     }
 
-    /** Thay đổi nhỏ (Q-338: chỉ dịch vụ thuộc gói, chi phí không đổi) viện tự quyết, không cần xác nhận (sửa 2026-11-20). */
+    /** Q-477: không còn thay đổi nhỏ; bớt dịch vụ thuộc gói cũng cần xác nhận người đại diện. */
     @Test
-    void minorChange_needsNoConfirmation() throws Exception {
+    void removeInPackageService_needsConfirmation_noMinorChange() throws Exception {
         Setup s = activeSetup();
-        // Bớt suất ăn thuộc gói của hợp đồng: thay đổi nhỏ (R19: dấu thuộc gói theo hợp đồng hiện hành)
         ObjectNode body = request(
                 s.contractId(),
                 "[\"SERVICE\"]",
@@ -76,13 +75,13 @@ class FR_043b_RepresentativeConfirmationIT extends ChangeTestBase {
                 today().plusDays(3));
         JsonNode created = createChange(unconfirmed(body));
         long id = created.get("approvalRequestId").asLong();
-        assertThat(created.get("minorChange").asBoolean()).isTrue();
+        assertThat(created.has("minorChange")).isFalse();
         assertThat(created.get("representativeConfirmationRequired").asBoolean())
-                .isFalse();
+                .isTrue();
 
         user.set(office.user());
-        submitRaw(id).andExpect(status().isOk());
-        assertThat(requestStatus(id)).isEqualTo("PENDING_APPROVAL");
+        submitRaw(id).andExpect(status().isConflict());
+        assertThat(requestStatus(id)).isEqualTo("DRAFT");
     }
 
     /** Dịch vụ ngoài gói làm đổi chi phí: không phải thay đổi nhỏ, vẫn cần xác nhận. */

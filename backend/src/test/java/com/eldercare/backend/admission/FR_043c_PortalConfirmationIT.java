@@ -169,9 +169,8 @@ class FR_043c_PortalConfirmationIT extends ChangeTestBase {
     }
 
     @Test
-    void FR_043c_minorChange_needsNoSending() throws Exception {
+    void FR_043c_removeInPackageService_canBeSentForConfirmation() throws Exception {
         Setup s = activeSetup();
-        // Bớt suất ăn thuộc gói của hợp đồng: thay đổi nhỏ (R19: dấu thuộc gói theo hợp đồng hiện hành)
         ObjectNode body = request(
                 s.contractId(),
                 "[\"SERVICE\"]",
@@ -180,8 +179,7 @@ class FR_043c_PortalConfirmationIT extends ChangeTestBase {
         body.remove("representativeConfirmation");
         long id = createChange(body).get("approvalRequestId").asLong();
 
-        MvcResult result = sendRaw(id).andExpect(status().isConflict()).andReturn();
-        assertThat(result.getResponse().getContentAsString()).contains("CONFIRMATION_NOT_REQUIRED");
+        sendRaw(id).andExpect(status().isOk());
     }
 
     @Test

@@ -449,11 +449,11 @@ paths:
       tags: [change-requests]
       summary: Lập yêu cầu thay đổi lưu trú ở Nháp
       description: |
-        Hành chính mọi loại; Bác sĩ chỉ đổi mức chăm sóc; người đại diện qua cổng tạo ở Nháp và Hành chính được báo (FR-039).
+        Hành chính mọi loại; Bác sĩ chỉ đổi mức chăm sóc; người đại diện qua cổng tạo ở Nháp và Hành chính được báo (FR-039), trừ loại Dịch vụ (Q-477).
         Giá trị trước và ảnh hưởng chi phí do hệ thống điền (FR-038). Ngày hiệu lực mong muốn sớm hơn ngày bắt đầu hợp đồng: 422 (FR-040).
         reference là lần đánh giá (BR-M01-03) hoặc lệnh chuyển giường gấp (003 FR-030). Hệ thống không tự lập yêu cầu (Q-306).
         Gửi duyệt, duyệt, từ chối, hủy qua api-000; khi duyệt, kiểm FR-041, FR-046 và tạo phụ lục (FR-042).
-        minorChange do hệ thống tính (FR-043): Quản lý viện duyệt mọi yêu cầu, Hành chính chỉ duyệt yêu cầu là thay đổi nhỏ; kiểm lại lúc duyệt.
+        Không còn thay đổi nhỏ (Q-477, 2026-12-01): chỉ Quản lý viện duyệt mọi yêu cầu, mọi yêu cầu cần người đại diện xác nhận và phụ lục phải ký; người đại diện không lập loại Dịch vụ qua cổng (403); bớt dịch vụ chăm sóc trong loại Dịch vụ: 422.
         Loại thay đổi Dịch vụ chỉ thêm được REHABILITATION, ACTIVITY, MEDICAL_ESCORT, CARE_SUPPLEMENT (FR-043k, Q-426, Q-464): thêm loại khác 422 SERVICE_TYPE_NOT_REGISTRABLE, mô tả chỉ đúng luồng cần dùng; bớt được mọi dòng đang có; gửi duyệt, duyệt kiểm lại (409 cùng mã).
         Loại thay đổi BED hiển thị là "Loại phòng" (FR-043l, Q-445): giường mới cùng loại phòng với hợp đồng hiện hành thì 422 BED_CHANGE_SAME_ROOM_TYPE (dùng Chuyển giường trực tiếp, api-003); không xét khi kèm bán trú sang nội trú hoặc sau chuyển giường gấp; gửi duyệt, duyệt kiểm lại (409 cùng mã).
       x-fr: [FR-037, FR-038, FR-039, FR-040, FR-043, FR-043k, FR-043l]
@@ -1160,7 +1160,6 @@ components:
             approvalRequestId: { type: integer, format: int64 }
             previousValue: { type: object }
             costImpact: { type: array, items: { type: object, properties: { item: { type: string }, previousUnitPrice: { type: integer }, newUnitPrice: { type: integer } } } }
-            minorChange: { type: boolean, readOnly: true, description: 'Hệ thống tính lúc đọc trên hợp đồng hiện hành, không lưu (FR-043, Q-338; research T-06): chỉ bớt dịch vụ thuộc gói, ảnh hưởng chi phí bằng 0 (thêm dịch vụ luôn là thay đổi thường)' }
             status: { type: string }
             addendumId: { type: integer, format: int64 }
             addendum: { $ref: '#/components/schemas/ResidencyChangeAddendum' }
