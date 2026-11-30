@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Ý kiến của người cao tuổi về việc vào ở (004 US1; FR-001, FR-004a, Q-356; research T-09a). Mỗi lần ghi một dòng; ý
  * kiến Hiệu lực cũ chuyển Được thay thế trong cùng transaction, dưới khóa theo người. Nguồn ý kiến do
- * 001 kiểm (BR-M01-14). Ý kiến không phải điều kiện tiếp nhận. Bằng chứng theo nguồn (Q-467, FR-004a): chính người cao
+ * 001 kiểm (BR-M01-14). Ý kiến không phải điều kiện tiếp nhận. Bằng chứng theo nguồn (Q-475, FR-004a): chính người cao
  * tuổi Đồng ý, Không đồng ý thì bắt buộc tệp bản ký hoặc điểm chỉ; nguồn khác hoặc Không bày tỏ được thì bắt buộc ghi chú
  * hoàn cảnh và người chứng kiến. Tệp gắn vào ý kiến ({@link #EVIDENCE_OWNER_TYPE}) trong cùng lệnh.
  */
@@ -117,20 +117,20 @@ public class AdmissionOpinionService {
         return saved;
     }
 
-    /** Q-467: bằng chứng theo nguồn; kiểm trước khi khóa để lệnh thiếu không phải chờ. */
+    /** Q-475: bằng chứng theo nguồn; kiểm trước khi khóa để lệnh thiếu không phải chờ. */
     private static void requireEvidence(OpinionChoice opinion, OpinionSource source, String note, Long evidenceFileId) {
         boolean selfStated = source.type() == OpinionSourceType.RESIDENT && opinion != OpinionChoice.UNABLE_TO_EXPRESS;
         if (selfStated && evidenceFileId == null) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "OPINION_EVIDENCE_REQUIRED",
-                    "Người cao tuổi tự nói ý kiến thì cần tệp bản ký hoặc điểm chỉ (Q-467)");
+                    "Người cao tuổi tự nói ý kiến thì cần tệp bản ký hoặc điểm chỉ (Q-475)");
         }
         if (!selfStated && (note == null || note.isBlank())) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "OPINION_NOTE_REQUIRED",
-                    "Ghi hoàn cảnh ghi nhận ý kiến và người chứng kiến (Q-467)");
+                    "Ghi hoàn cảnh ghi nhận ý kiến và người chứng kiến (Q-475)");
         }
     }
 

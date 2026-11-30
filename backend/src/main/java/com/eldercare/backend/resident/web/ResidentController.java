@@ -66,7 +66,7 @@ class ResidentController {
 
     private static final String PROBLEM = "application/problem+json";
     private static final String UPDATE_PERSONAL_INFO = "UPDATE_PERSONAL_INFO";
-    // Lệnh sức khỏe (US2): ghi mục và hồ sơ ban đầu cho Bác sĩ, Điều dưỡng (Hành chính khi Đang tiếp nhận); Q-468 bỏ
+    // Lệnh sức khỏe (US2): ghi mục và hồ sơ ban đầu cho Bác sĩ, Điều dưỡng (Hành chính khi Đang tiếp nhận); Q-476 bỏ
     // lệnh xác nhận hồ sơ, kiểm chứng mục, lập Nháp tự khai, ghi "Gia đình khai"
     private static final String RECORD_END_OF_LIFE_WISH = "RECORD_END_OF_LIFE_WISH";
     private static final String RECORD_TREATMENT_WISH = "RECORD_TREATMENT_WISH";
@@ -84,7 +84,7 @@ class ResidentController {
             Map.entry("WITHDRAW_CONSENT", new PermissionKey(Function.DATA_SHARING_CONSENT, Operation.UPDATE)),
             // Phiếu nguyện vọng (US7): Bác sĩ, Điều dưỡng ghi phiên bản mới; Hành chính khi Đang tiếp nhận (Phụ lục 27
             // T⁵²,
-            // Q-468)
+            // Q-476)
             Map.entry(RECORD_END_OF_LIFE_WISH, new PermissionKey(Function.END_OF_LIFE_WISHES, Operation.CREATE)),
             Map.entry(RECORD_TREATMENT_WISH, new PermissionKey(Function.ALLERGY_CONDITION, Operation.CREATE)));
 
@@ -219,7 +219,7 @@ class ResidentController {
     }
 
     /**
-     * Lệnh tự khai của Hành chính (Q-468, sửa Q-412; BR-M01-18): Hành chính ghi hai phiếu nguyện vọng (có hiệu lực ngay)
+     * Lệnh tự khai của Hành chính (Q-476, sửa Q-412; BR-M01-18): Hành chính ghi hai phiếu nguyện vọng (có hiệu lực ngay)
      * chỉ khi người cao tuổi còn Đang tiếp nhận, không lập đánh giá (ô T⁵² của ma trận rộng hơn). Người khác giữ nguyên.
      */
     static void applySelfReportCommands(Set<String> commands, boolean officeOnly, ResidentStatus status) {

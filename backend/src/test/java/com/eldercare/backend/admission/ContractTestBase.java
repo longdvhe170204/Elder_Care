@@ -170,7 +170,7 @@ abstract class ContractTestBase extends M02TestBase {
     }
 
     /**
-     * Người cao tuổi Đang tiếp nhận đã có người đại diện và đánh giá đầu vào Đã xác nhận mức Cơ bản (Q-470: hợp đồng lập sau
+     * Người cao tuổi Đang tiếp nhận đã có người đại diện và đánh giá đầu vào Đã xác nhận mức Cơ bản (Q-478: hợp đồng lập sau
      * đánh giá, mức của hợp đồng là mức hiện hành); trả mã người cao tuổi.
      */
     protected long residentWithRepresentative() {

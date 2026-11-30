@@ -315,7 +315,7 @@ public class ResidencyChangeService {
     public record OpinionInput(
             ResidentOpinion.Opinion opinion, ResidentOpinion.Source source, String note, Long evidenceFileId) {}
 
-    /** Chủ sở hữu tệp bằng chứng của ý kiến (Q-467): id là id của ý kiến. */
+    /** Chủ sở hữu tệp bằng chứng của ý kiến (Q-475): id là id của ý kiến. */
     public static final String OPINION_EVIDENCE_OWNER_TYPE = "M02.RESIDENCY_CHANGE_OPINION_EVIDENCE";
 
     /** Ý kiến kèm dấu "ghi trước khi nội dung thay đổi" (R18). */
@@ -363,7 +363,7 @@ public class ResidencyChangeService {
     }
 
     /**
-     * Q-467 cho ý kiến ở yêu cầu điều chỉnh (chủ dự án chốt 2026-11-30): người cao tuổi tự nói Đồng ý, Không đồng ý thì
+     * Q-475 cho ý kiến ở yêu cầu điều chỉnh (chủ dự án chốt 2026-11-30): người cao tuổi tự nói Đồng ý, Không đồng ý thì
      * cần tệp bản ký hoặc điểm chỉ; nhân viên ghi nhận hoặc Chưa nói được thì cần ghi chú hoàn cảnh, người chứng kiến.
      */
     static void requireOpinionEvidence(
@@ -374,17 +374,17 @@ public class ResidencyChangeService {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "OPINION_EVIDENCE_REQUIRED",
-                    "Người cao tuổi tự nói ý kiến thì cần tệp bản ký hoặc điểm chỉ (Q-467)");
+                    "Người cao tuổi tự nói ý kiến thì cần tệp bản ký hoặc điểm chỉ (Q-475)");
         }
         if (!selfStated && (note == null || note.isBlank())) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "OPINION_NOTE_REQUIRED",
-                    "Ghi hoàn cảnh ghi nhận ý kiến và người chứng kiến (Q-467)");
+                    "Ghi hoàn cảnh ghi nhận ý kiến và người chứng kiến (Q-475)");
         }
     }
 
-    /** Người xem được ý kiến của yêu cầu thì tải được tệp bằng chứng (Q-467). */
+    /** Người xem được ý kiến của yêu cầu thì tải được tệp bằng chứng (Q-475). */
     @Transactional(readOnly = true)
     public boolean mayViewOpinion(long opinionId) {
         return opinions.requestOf(opinionId)

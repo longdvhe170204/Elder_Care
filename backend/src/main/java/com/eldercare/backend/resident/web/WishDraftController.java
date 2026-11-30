@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Bản Nháp tự khai của phiếu nguyện vọng do Hành chính lập trước Q-468 (001 T111; FR-023p, FR-023q; contracts/api-001.yaml,
+ * Bản Nháp tự khai của phiếu nguyện vọng do Hành chính lập trước Q-476 (001 T111; FR-023p, FR-023q; contracts/api-001.yaml,
  * tag {@code end-of-life-wishes}). Từ 2026-11-30 không lập Nháp mới (bỏ lệnh PUT); xem, Hủy nháp ở {@link WishDraftService};
  * kiểm chứng ở {@link EndOfLifeWishService#verifyDraft}, {@link TreatmentWishService#verifyDraft}.
  */

@@ -1007,8 +1007,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * Q-471 (FR-030): phụ lục đổi phí cố định thì khoản cần đặt cọc tính lại trên nội dung mới (CFG-M02-19 tháng × phí cố
-     * định một tháng). Giữ nguyên khi phụ lục tự nêu khoản cọc, hợp đồng ghi không yêu cầu cọc trước Q-471, hoặc chưa tính
+     * Q-479 (FR-030): phụ lục đổi phí cố định thì khoản cần đặt cọc tính lại trên nội dung mới (CFG-M02-19 tháng × phí cố
+     * định một tháng). Giữ nguyên khi phụ lục tự nêu khoản cọc, hợp đồng ghi không yêu cầu cọc trước Q-479, hoặc chưa tính
      * được (thiếu đơn giá).
      */
     private void recomputeDeposit(ObjectNode content, ResidencyChangeContent change, LocalDate effective) {

@@ -14,7 +14,7 @@ public record ResidentOpinionInputBody(
         @Schema(
                 description =
                         "Tệp đã tải lên (POST /files): bản ký hoặc điểm chỉ; bắt buộc khi source RESIDENT và opinion"
-                                + " AGREE, DISAGREE (Q-467)")
+                                + " AGREE, DISAGREE (Q-475)")
         Long evidenceFileId) {
 
     public ResidencyChangeService.OpinionInput toInput() {

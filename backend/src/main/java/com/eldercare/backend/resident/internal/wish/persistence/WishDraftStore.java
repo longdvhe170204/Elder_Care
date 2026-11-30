@@ -118,7 +118,7 @@ public class WishDraftStore {
     }
 
     /**
-     * Thêm dòng Nháp như bản Nháp tự khai lập trước Q-468 (2026-11-30). Dịch vụ không còn lập Nháp mới; test dùng hàm này
+     * Thêm dòng Nháp như bản Nháp tự khai lập trước Q-476 (2026-11-30). Dịch vụ không còn lập Nháp mới; test dùng hàm này
      * để dựng bản Nháp cũ cho lệnh kiểm chứng, Hủy nháp.
      */
     public long insertEndOfLife(long residentId, EndOfLifeDraftContent content, long recordedBy, Instant recordedAt) {

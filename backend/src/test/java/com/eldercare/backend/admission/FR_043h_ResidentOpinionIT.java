@@ -38,7 +38,7 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
         return body;
     }
 
-    /** Người cao tuổi tự nói, kèm tệp bản ký (Q-467). */
+    /** Người cao tuổi tự nói, kèm tệp bản ký (Q-475). */
     private ResultActions opinion(long id, String opinion) throws Exception {
         return opinionRaw(
                 id,
@@ -54,11 +54,11 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
     }
 
     /**
-     * Q-467 cho ý kiến ở yêu cầu điều chỉnh (chủ dự án chốt 2026-11-30): người cao tuổi tự nói Đồng ý, Không đồng ý cần tệp
+     * Q-475 cho ý kiến ở yêu cầu điều chỉnh (chủ dự án chốt 2026-11-30): người cao tuổi tự nói Đồng ý, Không đồng ý cần tệp
      * bằng chứng; nhân viên ghi nhận hoặc Chưa nói được cần ghi chú hoàn cảnh; tệp lưu cùng ý kiến.
      */
     @Test
-    void Q_467_opinionNeedsEvidenceBySource() throws Exception {
+    void Q_475_opinionNeedsEvidenceBySource() throws Exception {
         Setup s = activeSetup();
         long extra = service("ACTIVITY", "Giặt là riêng " + System.nanoTime(), null, 300_000);
         long id = createChange(nonMinor(s, extra, today().plusDays(5), REASON))

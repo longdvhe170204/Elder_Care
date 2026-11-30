@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Thân lệnh ghi phiên bản phiếu nguyện vọng cuối đời (contracts/api-001.yaml, POST
- * {@code /residents/{id}/end-of-life-wishes}; FR-023a → FR-023c, FR-023g). Không có nhận định tự quyết (Q-468). Người
+ * {@code /residents/{id}/end-of-life-wishes}; FR-023a → FR-023c, FR-023g). Không có nhận định tự quyết (Q-476). Người
  * ký, quyết định của Tòa án, bản ký không gắn {@code @NotNull} để thiếu thì trả 422 với mã lỗi nghiệp vụ thay vì 400.
  */
 public record RecordEndOfLifeWishBody(

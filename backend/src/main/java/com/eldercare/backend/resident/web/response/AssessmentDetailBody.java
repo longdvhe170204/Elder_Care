@@ -31,7 +31,7 @@ public record AssessmentDetailBody(
     /**
      * Dữ liệu để bác sĩ tham khảo; chỉ số gần nhất qua SPI {@code LatestVitalSignSource} (health cài); chưa có bản cài thì
      * rỗng. {@code familyChosenCareLevel}: mức dự kiến của lượt đăng ký đang mở (SPI {@code ContractApi}, 004 cài), chỉ với
-     * đánh giá đầu vào (Q-468, Q-469); không có thì null.
+     * đánh giá đầu vào (Q-476, Q-477); không có thì null.
      */
     @Schema(name = "AssessmentReference")
     public record Reference(

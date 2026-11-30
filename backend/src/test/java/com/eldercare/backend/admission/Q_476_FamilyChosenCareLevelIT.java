@@ -15,19 +15,19 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Q-468 (4), Q-469 (001 FR-025): phiếu đánh giá đầu vào hiện mức gia đình chọn (mức dự kiến của lượt đăng ký đang mở, 004)
+ * Q-476 (4), Q-477 (001 FR-025): phiếu đánh giá đầu vào hiện mức gia đình chọn (mức dự kiến của lượt đăng ký đang mở, 004)
  * để Bác sĩ tham khảo; Bác sĩ không đọc được lượt đăng ký (Phụ lục 27), nên 001 đọc qua SPI {@code ContractApi} do 004 cài.
  * Đánh giá lại và người không có lượt đăng ký mở thì không có trường này. Không chọn sẵn mức (Q-307).
  */
 @AutoConfigureMockMvc
 @WithMockUser
-class Q_468_FamilyChosenCareLevelIT extends M02TestBase {
+class Q_476_FamilyChosenCareLevelIT extends M02TestBase {
 
     @Autowired
     MockMvc mvc;
 
     @Test
-    void Q_468_initialAssessment_showsLevelChosenByFamily_notPreselected() throws Exception {
+    void Q_476_initialAssessment_showsLevelChosenByFamily_notPreselected() throws Exception {
         long residentId = admissionResident();
         user.set(office.user());
         mvc.perform(post("/api/v1/admission-applications")
@@ -48,7 +48,7 @@ class Q_468_FamilyChosenCareLevelIT extends M02TestBase {
     }
 
     @Test
-    void Q_468_withoutOpenApplication_noFamilyChosenLevel() throws Exception {
+    void Q_476_withoutOpenApplication_noFamilyChosenLevel() throws Exception {
         long residentId = admissionResident();
         assignNurse(nurse, residentId);
         user.set(nurse.user());

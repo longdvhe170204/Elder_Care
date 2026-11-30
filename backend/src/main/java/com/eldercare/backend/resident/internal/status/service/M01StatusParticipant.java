@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Điều kiện và tác động riêng của M01 trong lệnh trạng thái (research H-02 mục 4): Hoàn tất tiếp nhận cần đánh giá đầu
  * vào Đã xác nhận và lần đánh giá Đã xác nhận gần nhất chưa quá CFG-M01-02 (FR-034a). Thiếu bản đồng ý Hiệu lực thì không
  * chặn nhưng cảnh báo và bắt đầu nhắc Hành chính (FR-012); thiếu phiếu nguyện vọng cuối đời thì cảnh báo và bắt đầu
- * nhắc Bác sĩ, Điều dưỡng (FR-023d); thiếu phiếu nguyện vọng khi điều trị thì chỉ cảnh báo (FR-023l). Q-468 (2026-11-30)
+ * nhắc Bác sĩ, Điều dưỡng (FR-023d); thiếu phiếu nguyện vọng khi điều trị thì chỉ cảnh báo (FR-023l). Q-476 (2026-11-30)
  * bỏ cảnh báo, nhắc hồ sơ sức khỏe chưa xác nhận và phiếu tự khai chưa kiểm chứng. Ghi nhận trở về từ Điều trị tại bệnh viện tính hạn đánh giá
  * lại từ lúc trở về và thêm lần báo căn cứ trở về (FR-041; T048). Chạy trước các module khác.
  */

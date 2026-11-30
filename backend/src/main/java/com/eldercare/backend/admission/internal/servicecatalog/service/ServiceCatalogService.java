@@ -301,7 +301,7 @@ public class ServiceCatalogService {
         if (input.includedTasks() != null && !input.includedTasks().isBlank()) {
             if (!care) {
                 throw new InvalidValueException(
-                        "Chỉ dịch vụ chăm sóc theo mức mới có danh sách việc (includedTasks, Q-469)");
+                        "Chỉ dịch vụ chăm sóc theo mức mới có danh sách việc (includedTasks, Q-477)");
             }
             if (input.includedTasks().strip().length() > MAX_INCLUDED_TASKS) {
                 throw new InvalidValueException("Danh sách việc tối đa " + MAX_INCLUDED_TASKS + " ký tự");

@@ -89,7 +89,7 @@ public class InitialHealthRecordStore {
                 row.version());
     }
 
-    /** Q-468: ô nhu cầu phục hồi chức năng của hồ sơ cũ nối vào ghi chú nhu cầu chăm sóc, phục hồi ban đầu. */
+    /** Q-476: ô nhu cầu phục hồi chức năng của hồ sơ cũ nối vào ghi chú nhu cầu chăm sóc, phục hồi ban đầu. */
     static String needsNote(String needs, String rehabilitation) {
         if (rehabilitation == null || rehabilitation.isBlank()) {
             return needs;

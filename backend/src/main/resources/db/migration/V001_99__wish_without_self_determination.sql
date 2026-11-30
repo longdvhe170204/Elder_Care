@@ -1,4 +1,4 @@
--- Q-468 (chủ dự án chốt 2026-11-30; 001 FR-023a, FR-023c, FR-023h): phiếu nguyện vọng cuối đời không còn nhận định khả năng
+-- Q-476 (chủ dự án chốt 2026-11-30; 001 FR-023a, FR-023c, FR-023h): phiếu nguyện vọng cuối đời không còn nhận định khả năng
 -- tự quyết của Bác sĩ. Phiên bản mới để trống năm cột nhận định (assessing_doctor_id, can_self_determine, assessed_at,
 -- support_method, review_date); phiên bản cũ giữ nguyên giá trị. Chỉ dựng lại CHECK đòi các cột này ở phiên bản Hiệu lực;
 -- ck_wish_signer, ck_wish_assessment đã bỏ qua giá trị NULL nên giữ. Cú pháp dùng được ở MySQL 8.0 và 8.4.

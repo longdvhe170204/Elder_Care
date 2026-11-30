@@ -209,7 +209,7 @@ public class AssessmentService {
         return views(List.of(created)).getFirst();
     }
 
-    /** Hành chính không lập, đọc, sửa, hủy lần đánh giá; chỉ xem mức chăm sóc (19.3; Q-468 bỏ phần Gia đình khai). */
+    /** Hành chính không lập, đọc, sửa, hủy lần đánh giá; chỉ xem mức chăm sóc (19.3; Q-476 bỏ phần Gia đình khai). */
     private void requireNotOfficeOnly() {
         if (SelfReportedHealth.isOfficeOnly(currentUser.getObject())) {
             throw SelfReportedHealth.deniedForOffice("Hành chính chỉ xem mức chăm sóc");

@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Nhắc thiếu phiếu nguyện vọng cuối đời (001 T069; research H-12; FR-023d): mỗi CFG-M01-06 kể từ lúc Hoàn tất tiếp nhận
  * thiếu phiếu, cho tới khi có phiếu Hiệu lực hoặc hồ sơ sang trạng thái cuối (FR-023f). Chỉ phát sự kiện và ghi bảng kỹ
- * thuật {@code reminder_marker}, không tạo bản ghi nghiệp vụ (000 FR-010a). Q-468 (2026-11-30) bỏ nhắc xem lại nhận định
+ * thuật {@code reminder_marker}, không tạo bản ghi nghiệp vụ (000 FR-010a). Q-476 (2026-11-30) bỏ nhắc xem lại nhận định
  * và bỏ việc coi bản Nháp tự khai là đã có phiếu. Phiếu nguyện vọng khi điều trị không có nhắc (FR-023l).
  */
 @Service

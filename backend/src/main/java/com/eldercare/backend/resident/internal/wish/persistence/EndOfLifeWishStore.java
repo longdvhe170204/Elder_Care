@@ -47,7 +47,7 @@ public class EndOfLifeWishStore {
         this.opinions = opinions;
     }
 
-    /** Thêm phiên bản Hiệu lực cùng các ý kiến khác; trả id. Cột nhận định để trống (Q-468). */
+    /** Thêm phiên bản Hiệu lực cùng các ý kiến khác; trả id. Cột nhận định để trống (Q-476). */
     public long insert(NewEndOfLifeWish wish, List<WishOpinion> opinions) {
         var keys = new GeneratedKeyHolder();
         jdbc.update(

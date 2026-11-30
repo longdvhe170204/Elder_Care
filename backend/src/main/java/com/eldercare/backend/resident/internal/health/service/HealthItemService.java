@@ -284,7 +284,7 @@ public class HealthItemService implements HealthItemApi {
     }
 
     /**
-     * Hành chính chỉ thấy mục Hiệu lực do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận (Q-400). Q-468 (2026-11-30)
+     * Hành chính chỉ thấy mục Hiệu lực do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận (Q-400). Q-476 (2026-11-30)
      * bỏ dấu "chưa kiểm chứng" và lệnh kiểm chứng: mục tự khai có hiệu lực ngay như mục khác.
      */
     private List<ItemView> ownItems(long residentId) {

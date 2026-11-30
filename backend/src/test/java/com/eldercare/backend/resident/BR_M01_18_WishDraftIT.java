@@ -29,7 +29,7 @@ import org.springframework.dao.DataAccessException;
  * 001 T109, T111, T113, T114 (Q-412, BR-M01-18; FR-023n → FR-023r; US7 #12 → #14): Hành chính lập bản Nháp tự khai của
  * phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận; Nháp không có hiệu lực tới khi Bác sĩ, Điều dưỡng kiểm chứng
  * bằng lệnh mang đủ nội dung; Hủy nháp kèm lý do; còn Nháp thì không ghi thẳng phiên bản mới. Cơ sở dữ liệu giữ tối đa một
- * Nháp mỗi loại và bất biến của phiên bản đã có hiệu lực. Q-468 (2026-11-30): dịch vụ không lập Nháp mới; test dựng bản
+ * Nháp mỗi loại và bất biến của phiên bản đã có hiệu lực. Q-476 (2026-11-30): dịch vụ không lập Nháp mới; test dựng bản
  * Nháp cũ qua {@link WishDraftStore}, bỏ phần cảnh báo, nhắc của Nháp.
  */
 class BR_M01_18_WishDraftIT extends WishTestBase {
@@ -65,7 +65,7 @@ class BR_M01_18_WishDraftIT extends WishTestBase {
                 null);
     }
 
-    /** Bản Nháp do Hành chính lập trước Q-468. */
+    /** Bản Nháp do Hành chính lập trước Q-476. */
     private EndOfLifeWishDraft officeDraft(long residentId) {
         long id = store.insertEndOfLife(residentId, endOfLifeDraft(residentId), office.accountId(), Instant.now());
         user.set(office.user());

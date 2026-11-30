@@ -86,7 +86,7 @@ public record ContractInputBody(
                                 line.quantity(),
                                 line.customUnitPrice() == null ? null : BigDecimal.valueOf(line.customUnitPrice())))
                         .toList(),
-                // Q-471: khoản cọc do hệ thống tính khi lưu; thân lệnh không mang khoản cọc
+                // Q-479: khoản cọc do hệ thống tính khi lưu; thân lệnh không mang khoản cọc
                 false,
                 null,
                 bedHoldPolicy,

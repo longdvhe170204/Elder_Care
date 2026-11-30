@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Job nhắc thiếu bản đồng ý và thiếu phiếu nguyện vọng cuối đời, mỗi giờ kiểm tra hạn nhắc (001 T058, T069; FR-012,
- * FR-023d). Cùng một job nhắc theo chu kỳ của research H-12 (NhacThieuDongYNguyenVong). Q-468 (2026-11-30) bỏ ba nhắc:
+ * FR-023d). Cùng một job nhắc theo chu kỳ của research H-12 (NhacThieuDongYNguyenVong). Q-476 (2026-11-30) bỏ ba nhắc:
  * xem lại nhận định, hồ sơ sức khỏe chưa xác nhận, phiếu tự khai chưa kiểm chứng.
  */
 @Component

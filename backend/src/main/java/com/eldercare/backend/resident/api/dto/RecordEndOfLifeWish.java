@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Lệnh ghi phiên bản phiếu nguyện vọng cuối đời (FR-023a → FR-023c, FR-023g). Dùng cho đường HTTP và cho 007 khi xác
- * nhận lại lúc nguy kịch ({@link WishRecordSource#CRITICAL_RECONFIRMATION}). Không có nhận định tự quyết (Q-468,
+ * nhận lại lúc nguy kịch ({@link WishRecordSource#CRITICAL_RECONFIRMATION}). Không có nhận định tự quyết (Q-476,
  * 2026-11-30); {@code signerFamilyMemberId} chỉ có khi người ký không phải người cao tuổi.
  */
 public record RecordEndOfLifeWish(

@@ -19,11 +19,11 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Q-471 (chủ dự án chốt 2026-11-30; 004 FR-030): khoản cần đặt cọc = CFG-M02-19 tháng × phí cố định một tháng (phí lưu trú
+ * Q-479 (chủ dự án chốt 2026-11-30; 004 FR-030): khoản cần đặt cọc = CFG-M02-19 tháng × phí cố định một tháng (phí lưu trú
  * hoặc buổi bán trú, chăm sóc theo mức, phụ phí chăm sóc). Giá ngày × 30 hoặc × số ngày của hợp đồng ngắn ngày dưới 30 ngày;
  * giá buổi × số buổi một tuần theo lịch đến × 4; dịch vụ đi kèm không vào cọc; thiếu đơn giá thì chưa tính được.
  */
-class Q_471_DepositAmountTest {
+class Q_479_DepositAmountTest {
 
     private static final long CARE = 1;
     private static final long ROOM = 2;
@@ -56,9 +56,9 @@ class Q_471_DepositAmountTest {
                 List.of(line(CARE), line(ROOM), line(SUPPLEMENT), line(REHAB)),
                 List.of());
 
-        assertThat(DepositAmount.of(c, 1, KINDS::get, Q_471_DepositAmountTest::price))
+        assertThat(DepositAmount.of(c, 1, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("10500000");
-        assertThat(DepositAmount.of(c, 2, KINDS::get, Q_471_DepositAmountTest::price))
+        assertThat(DepositAmount.of(c, 2, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("21000000");
     }
 
@@ -67,7 +67,7 @@ class Q_471_DepositAmountTest {
         ServiceLine room = new ServiceLine(ROOM, false, BigDecimal.ONE, money(3_000_000));
         ContractContent c = content(ResidenceType.LONG_TERM_RESIDENTIAL, null, List.of(line(CARE), room), List.of());
 
-        assertThat(DepositAmount.of(c, 1, KINDS::get, Q_471_DepositAmountTest::price))
+        assertThat(DepositAmount.of(c, 1, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("8000000");
     }
 
@@ -78,9 +78,9 @@ class Q_471_DepositAmountTest {
         ContractContent tenDays = content(
                 ResidenceType.SHORT_TERM_RESIDENTIAL, LocalDate.of(2026, 12, 10), List.of(line(ROOM_DAY)), List.of());
 
-        assertThat(DepositAmount.of(month, 1, KINDS::get, Q_471_DepositAmountTest::price))
+        assertThat(DepositAmount.of(month, 1, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("6000000");
-        assertThat(DepositAmount.of(tenDays, 1, KINDS::get, Q_471_DepositAmountTest::price))
+        assertThat(DepositAmount.of(tenDays, 1, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("2000000");
     }
 
@@ -89,7 +89,7 @@ class Q_471_DepositAmountTest {
         List<ArrivalLine> schedule = List.of(arrival(1), arrival(3), arrival(5));
         ContractContent c = content(ResidenceType.DAY_CARE, null, List.of(line(SESSION)), schedule);
 
-        assertThat(DepositAmount.of(c, 1, KINDS::get, Q_471_DepositAmountTest::price))
+        assertThat(DepositAmount.of(c, 1, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("3000000");
     }
 
@@ -113,7 +113,7 @@ class Q_471_DepositAmountTest {
                  "arrivalSchedule":[]}""";
 
         assertThat(DepositAmount.ofSnapshot(
-                        JsonMapper.builder().build().readTree(json), 1, KINDS::get, Q_471_DepositAmountTest::price))
+                        JsonMapper.builder().build().readTree(json), 1, KINDS::get, Q_479_DepositAmountTest::price))
                 .isEqualByComparingTo("8500000");
     }
 

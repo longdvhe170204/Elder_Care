@@ -63,7 +63,7 @@ public record EndOfLifeWishBody(
                 null);
     }
 
-    /** Bản Nháp tự khai lập trước Q-468 (FR-023p): nguồn ghi khi kiểm chứng. */
+    /** Bản Nháp tự khai lập trước Q-476 (FR-023p): nguồn ghi khi kiểm chứng. */
     public static EndOfLifeWishBody ofDraft(EndOfLifeWishDraft draft, EndOfLifeWishService service) {
         EndOfLifeDraftContent c = draft.content();
         return new EndOfLifeWishBody(

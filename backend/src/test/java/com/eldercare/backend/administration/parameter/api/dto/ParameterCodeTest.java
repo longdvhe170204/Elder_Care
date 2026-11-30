@@ -30,7 +30,7 @@ class ParameterCodeTest {
         Set<String> codes =
                 Arrays.stream(ParameterCode.values()).map(ParameterCode::code).collect(Collectors.toSet());
 
-        // 123 sau khi thêm CFG-M02-19 (Q-471, 2026-11-30).
+        // 123 sau khi thêm CFG-M02-19 (Q-479, 2026-11-30).
         assertThat(codes).hasSize(123).isEqualTo(source);
     }
 

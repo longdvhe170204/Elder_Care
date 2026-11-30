@@ -35,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Hồ sơ sức khỏe ban đầu (001 US2; FR-017; research H-08): Bác sĩ, Điều dưỡng (và Hành chính khi Đang tiếp nhận, Q-400)
- * lập và sửa trực tiếp, mỗi lần sửa ghi nhật ký. Q-468 (2026-11-30) bỏ bước Bác sĩ xác nhận; hồ sơ đã xác nhận trước ngày đó
+ * lập và sửa trực tiếp, mỗi lần sửa ghi nhật ký. Q-476 (2026-11-30) bỏ bước Bác sĩ xác nhận; hồ sơ đã xác nhận trước ngày đó
  * chỉ đính chính qua 000 (loại {@link #RECORD_TYPE}). Không là điều kiện chặn Hoàn tất tiếp nhận.
  * Cài {@link HealthRecordApi} cho 006: thuốc đang dùng khi tiếp nhận, theo giá trị hiện hành sau đính chính.
  */
@@ -100,7 +100,7 @@ public class InitialHealthRecordService implements HealthRecordApi {
                 .map(this::view);
     }
 
-    /** Lập hồ sơ lần đầu, hoặc sửa kèm {@code If-Match}; hồ sơ xác nhận trước Q-468 thì 409 {@code ALREADY_CONFIRMED}. */
+    /** Lập hồ sơ lần đầu, hoặc sửa kèm {@code If-Match}; hồ sơ xác nhận trước Q-476 thì 409 {@code ALREADY_CONFIRMED}. */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.UPDATE)
     @Transactional
@@ -165,7 +165,7 @@ public class InitialHealthRecordService implements HealthRecordApi {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "ALREADY_CONFIRMED",
-                    "Hồ sơ sức khỏe ban đầu đã được xác nhận trước Q-468, chỉ sửa bằng đính chính");
+                    "Hồ sơ sức khỏe ban đầu đã được xác nhận trước Q-476, chỉ sửa bằng đính chính");
         }
     }
 

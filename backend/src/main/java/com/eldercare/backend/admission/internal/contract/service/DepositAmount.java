@@ -16,7 +16,7 @@ import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Khoản cần đặt cọc do hệ thống tính (Q-471, 004 FR-030): CFG-M02-19 tháng × phí cố định một tháng của hợp đồng. Phí cố định
+ * Khoản cần đặt cọc do hệ thống tính (Q-479, 004 FR-030): CFG-M02-19 tháng × phí cố định một tháng của hợp đồng. Phí cố định
  * là phí lưu trú hoặc buổi bán trú, phí chăm sóc theo mức, phụ phí chăm sóc; dịch vụ đi kèm không vào cọc. Dòng giá tháng lấy
  * đơn giá; giá ngày × 30, hợp đồng có ngày kết thúc dưới 30 ngày thì × số ngày của hợp đồng; giá buổi × số buổi một tuần theo
  * lịch đến × 4. Đơn giá là đơn giá riêng của dòng nếu có, không thì đơn giá chuẩn tại ngày bắt đầu. Phụ lục đổi phí cố định

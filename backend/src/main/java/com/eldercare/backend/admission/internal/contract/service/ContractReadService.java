@@ -39,7 +39,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Đọc nội dung hợp đồng cho module khác và cho endpoint {@code /contracts/{id}/content} (FR-024, BR-M02-09; research T-04):
  * nội dung tại ngày D là phiên bản có {@code effective_from} lớn nhất không muộn hơn D của hợp đồng đã ký (Hiệu lực, Kết
  * thúc, Chấm dứt), nên không phải ghép phụ lục mỗi lần đọc. Hợp đồng Hiệu lực qua ngày kết thúc vẫn dùng điều khoản cuối cùng
- * (FR-029). Cài thêm {@link ContractApi} của 001 (loại lưu trú theo hợp đồng, FR-009, FR-052, FR-053; mức gia đình chọn của lượt đăng ký đang mở, Q-468).
+ * (FR-029). Cài thêm {@link ContractApi} của 001 (loại lưu trú theo hợp đồng, FR-009, FR-052, FR-053; mức gia đình chọn của lượt đăng ký đang mở, Q-476).
  */
 @Service
 public class ContractReadService implements ContractReadApi, ContractApi {

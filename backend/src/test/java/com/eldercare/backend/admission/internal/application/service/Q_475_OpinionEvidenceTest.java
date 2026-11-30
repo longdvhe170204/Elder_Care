@@ -32,11 +32,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
- * Q-467 (chủ dự án chốt 2026-11-29; 004 FR-004a): ý kiến về việc vào ở có bằng chứng theo nguồn. Nguồn là chính người cao
+ * Q-475 (chủ dự án chốt 2026-11-29; 004 FR-004a): ý kiến về việc vào ở có bằng chứng theo nguồn. Nguồn là chính người cao
  * tuổi và ý kiến Đồng ý, Không đồng ý thì bắt buộc tệp bản ký hoặc điểm chỉ; nguồn khác hoặc Không bày tỏ được thì bắt
  * buộc ghi chú hoàn cảnh và người chứng kiến. Tệp gắn vào ý kiến trong cùng lệnh.
  */
-class Q_467_OpinionEvidenceTest {
+class Q_475_OpinionEvidenceTest {
 
     private static final OpinionSource RESIDENT = new OpinionSource(OpinionSourceType.RESIDENT, null);
     private static final OpinionSource FAMILY = new OpinionSource(OpinionSourceType.FAMILY_MEMBER, 3L);
@@ -83,7 +83,7 @@ class Q_467_OpinionEvidenceTest {
     }
 
     @Test
-    void Q_467_residentAgreesOrDisagrees_withoutSignedCopy_isRejected() {
+    void Q_475_residentAgreesOrDisagrees_withoutSignedCopy_isRejected() {
         assertThat(rejected(OpinionChoice.AGREE, RESIDENT, "Đồng ý vào ở", null))
                 .isEqualTo("OPINION_EVIDENCE_REQUIRED");
         assertThat(rejected(OpinionChoice.DISAGREE, RESIDENT, null, null)).isEqualTo("OPINION_EVIDENCE_REQUIRED");
@@ -91,7 +91,7 @@ class Q_467_OpinionEvidenceTest {
     }
 
     @Test
-    void Q_467_otherSourceOrUnableToExpress_withoutNote_isRejected() {
+    void Q_475_otherSourceOrUnableToExpress_withoutNote_isRejected() {
         assertThat(rejected(OpinionChoice.AGREE, FAMILY, "  ", null)).isEqualTo("OPINION_NOTE_REQUIRED");
         assertThat(rejected(OpinionChoice.UNABLE_TO_EXPRESS, RESIDENT, null, 9L))
                 .isEqualTo("OPINION_NOTE_REQUIRED");
@@ -99,7 +99,7 @@ class Q_467_OpinionEvidenceTest {
     }
 
     @Test
-    void Q_467_signedCopy_isStoredAndAttachedToTheOpinion() {
+    void Q_475_signedCopy_isStoredAndAttachedToTheOpinion() {
         service.record(null, 7L, OpinionChoice.DISAGREE, RESIDENT, null, 9L);
 
         verify(store)
@@ -109,7 +109,7 @@ class Q_467_OpinionEvidenceTest {
     }
 
     @Test
-    void Q_467_familySourceWithNote_needsNoFile() {
+    void Q_475_familySourceWithNote_needsNoFile() {
         service.record(null, 7L, OpinionChoice.AGREE, FAMILY, "Con gái kể lại, có Hành chính chứng kiến", null);
 
         verify(files, never()).attach(anyLong(), any(), anyLong());

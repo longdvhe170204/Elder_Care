@@ -16,5 +16,5 @@ public record RecordAdmissionOpinionBody(
 
         @Size(max = 2000) String note,
 
-        // Q-467: bản ký hoặc điểm chỉ, biên bản (tệp đã tải lên POST /files)
+        // Q-475: bản ký hoặc điểm chỉ, biên bản (tệp đã tải lên POST /files)
         Long evidenceFileId) {}

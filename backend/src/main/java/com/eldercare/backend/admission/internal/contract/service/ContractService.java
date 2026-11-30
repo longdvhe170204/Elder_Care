@@ -510,7 +510,7 @@ public class ContractService {
     }
 
     /**
-     * Số lượng mặc định 1. Khoản cọc trong thân lệnh bị bỏ qua (Q-471): hệ thống tính lại ở {@link #withDeposit} sau khi
+     * Số lượng mặc định 1. Khoản cọc trong thân lệnh bị bỏ qua (Q-479): hệ thống tính lại ở {@link #withDeposit} sau khi
      * nội dung hợp lệ.
      */
     private static ContractContent normalize(ContractContent content) {
@@ -523,7 +523,7 @@ public class ContractService {
     }
 
     /**
-     * Q-470 (thay Q-300, FR-025): hợp đồng chỉ lập, sửa được khi đã có lần đánh giá Đã xác nhận, và mức của hợp đồng là mức
+     * Q-478 (thay Q-300, FR-025): hợp đồng chỉ lập, sửa được khi đã có lần đánh giá Đã xác nhận, và mức của hợp đồng là mức
      * chăm sóc hiện hành; Hành chính không chọn mức.
      */
     private void requireAssessedLevel(long residentId, CareLevel level) {
@@ -532,18 +532,18 @@ public class ContractService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "INITIAL_ASSESSMENT_REQUIRED",
-                    "Cần đánh giá đầu vào Đã xác nhận trước khi lập hợp đồng (Q-470)");
+                    "Cần đánh giá đầu vào Đã xác nhận trước khi lập hợp đồng (Q-478)");
         }
         if (current.get() != level) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "CARE_LEVEL_NOT_FROM_ASSESSMENT",
                     "Mức chăm sóc của hợp đồng phải là mức của lần đánh giá Đã xác nhận gần nhất (" + current.get()
-                            + ", Q-470)");
+                            + ", Q-478)");
         }
     }
 
-    /** Q-471, FR-030: khoản cần đặt cọc = CFG-M02-19 tháng × phí cố định một tháng; thiếu đơn giá thì để trống. */
+    /** Q-479, FR-030: khoản cần đặt cọc = CFG-M02-19 tháng × phí cố định một tháng; thiếu đơn giá thì để trống. */
     private ContractContent withDeposit(ContractContent content) {
         int months = parameters.read(ParameterCode.CFG_M02_19).asInt();
         BigDecimal amount = DepositAmount.of(
@@ -588,7 +588,7 @@ public class ContractService {
             unmet.add(condition(
                     "CONTRACT_DEPOSIT_REQUIRED",
                     "Chưa tính được khoản cần đặt cọc: dịch vụ phí cố định thiếu đơn giá tại ngày bắt đầu",
-                    "FR-030, Q-471"));
+                    "FR-030, Q-479"));
         }
         if (!hasExactlyOneMatchingCareService(content)) {
             unmet.add(condition(
@@ -688,7 +688,7 @@ public class ContractService {
     }
 
     /**
-     * Cảnh báo không chặn (FR-025): mức khác mức hiện hành (Bác sĩ đánh giá lại sau khi lập hợp đồng; Q-470 chặn lúc lập,
+     * Cảnh báo không chặn (FR-025): mức khác mức hiện hành (Bác sĩ đánh giá lại sau khi lập hợp đồng; Q-478 chặn lúc lập,
      * sửa); dịch vụ hoặc đơn giá không hiệu lực tại ngày bắt đầu.
      */
     List<Warning> warnings(Contract contract) {

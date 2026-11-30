@@ -9,7 +9,7 @@ import com.eldercare.backend.resident.api.dto.CareLevel;
  * Thuộc tính của dịch vụ ở {@code catalog_item} loại {@code M02.SERVICE} (data-model mục 0, 6; R-15). {@code careLevelCode} chỉ với
  * loại {@code CARE} (Q-297; kiểm ở domain, cột sinh {@code m02_active_care_level} giữ mỗi mức một dịch vụ Hiệu lực). Không xóa được vì
  * hợp đồng tham chiếu qua JSON. {@code includedTasks}: danh sách việc của mức, mỗi dòng một việc, chỉ với loại {@code CARE}
- * (Q-469), chỉ để hiển thị.
+ * (Q-477), chỉ để hiển thị.
  */
 public record ServiceAttributes(
         ServiceType type,

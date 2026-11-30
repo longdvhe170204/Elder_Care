@@ -1,4 +1,4 @@
--- Dữ liệu mẫu (profile demo): danh sách việc theo mức (Q-469) cho dịch vụ chăm sóc mẫu tạo ở V900_*; cùng câu lệnh với
+-- Dữ liệu mẫu (profile demo): danh sách việc theo mức (Q-477) cho dịch vụ chăm sóc mẫu tạo ở V900_*; cùng câu lệnh với
 -- V004_100 (migration chính chạy trước dữ liệu mẫu trên schema mới nên không thấy dịch vụ mẫu). Chỉ điền khi còn trống.
 UPDATE catalog_item
 SET attributes = JSON_SET(attributes, '$.includedTasks', CONCAT_WS(CHAR(10),

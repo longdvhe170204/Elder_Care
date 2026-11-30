@@ -16,7 +16,7 @@ public interface ContractApi {
 
     /**
      * Mức gia đình chọn: mức dự kiến của lượt đăng ký đang mở (Đang xử lý, Đang chờ); không có lượt mở thì rỗng. Phiếu đánh
-     * giá đầu vào hiện để Bác sĩ tham khảo (Q-468, Q-469; 001 FR-025), không chọn sẵn mức (Q-307).
+     * giá đầu vào hiện để Bác sĩ tham khảo (Q-476, Q-477; 001 FR-025), không chọn sẵn mức (Q-307).
      */
     Optional<CareLevel> familyChosenCareLevel(long residentId);
 }

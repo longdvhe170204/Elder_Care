@@ -124,16 +124,16 @@ public class TreatmentWishService {
         }
     }
 
-    /** Hành chính chỉ ghi phiếu khi người cao tuổi còn Đang tiếp nhận (Q-468, chú thích 52). */
+    /** Hành chính chỉ ghi phiếu khi người cao tuổi còn Đang tiếp nhận (Q-476, chú thích 52). */
     private void requireOfficeAdmitting(long residentId) {
         if (SelfReportedHealth.isOfficeOnly(currentUser.getObject()) && !guard.isAdmitting(residentId)) {
             throw SelfReportedHealth.deniedForOffice(
-                    "Hành chính chỉ ghi phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận (Q-468)");
+                    "Hành chính chỉ ghi phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận (Q-476)");
         }
     }
 
     /**
-     * Tệp gắn vào phiếu: Hành chính chỉ tải tệp của phiếu do chính mình ghi khi người cao tuổi còn Đang tiếp nhận (Q-468,
+     * Tệp gắn vào phiếu: Hành chính chỉ tải tệp của phiếu do chính mình ghi khi người cao tuổi còn Đang tiếp nhận (Q-476,
      * FR-023q), hoặc của bản Nháp cũ do chính mình lập.
      */
     @Transactional(readOnly = true)
@@ -162,7 +162,7 @@ public class TreatmentWishService {
         long residentId = target.residentId();
         CurrentUser user = currentUser.getObject();
         if (SelfReportedHealth.isOfficeOnly(user)) {
-            // Q-468, FR-023q: Hành chính chỉ thấy phiếu do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận
+            // Q-476, FR-023q: Hành chính chỉ thấy phiếu do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận
             if (!guard.isAdmitting(residentId)) {
                 requireNotOfficeOnly();
             }

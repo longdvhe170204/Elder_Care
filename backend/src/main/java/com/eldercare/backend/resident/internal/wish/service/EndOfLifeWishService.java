@@ -104,7 +104,7 @@ public class EndOfLifeWishService {
     }
 
     /**
-     * Tệp gắn vào phiếu: Hành chính chỉ tải tệp của phiếu do chính mình ghi khi người cao tuổi còn Đang tiếp nhận (Q-468,
+     * Tệp gắn vào phiếu: Hành chính chỉ tải tệp của phiếu do chính mình ghi khi người cao tuổi còn Đang tiếp nhận (Q-476,
      * FR-023q), hoặc của bản Nháp cũ do chính mình lập.
      */
     @Transactional(readOnly = true)
@@ -120,7 +120,7 @@ public class EndOfLifeWishService {
                 .isPresent();
     }
 
-    /** Hành chính chỉ biết đã có hay chưa có phiếu (FR-023e), trừ phiếu do chính mình ghi khi Đang tiếp nhận (Q-468). */
+    /** Hành chính chỉ biết đã có hay chưa có phiếu (FR-023e), trừ phiếu do chính mình ghi khi Đang tiếp nhận (Q-476). */
     private void requireNotOfficeOnly() {
         if (SelfReportedHealth.isOfficeOnly(currentUser.getObject())) {
             throw SelfReportedHealth.deniedForOffice(
@@ -128,11 +128,11 @@ public class EndOfLifeWishService {
         }
     }
 
-    /** Hành chính chỉ ghi phiếu khi người cao tuổi còn Đang tiếp nhận (Q-468, chú thích 52). */
+    /** Hành chính chỉ ghi phiếu khi người cao tuổi còn Đang tiếp nhận (Q-476, chú thích 52). */
     private void requireOfficeAdmitting(long residentId) {
         if (SelfReportedHealth.isOfficeOnly(currentUser.getObject()) && !guard.isAdmitting(residentId)) {
             throw SelfReportedHealth.deniedForOffice(
-                    "Hành chính chỉ ghi phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận (Q-468)");
+                    "Hành chính chỉ ghi phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận (Q-476)");
         }
     }
 
@@ -144,7 +144,7 @@ public class EndOfLifeWishService {
         List<EndOfLifeWish> history = store.listByResident(residentId);
         CurrentUser user = currentUser.getObject();
         if (SelfReportedHealth.isOfficeOnly(user)) {
-            // Q-468, FR-023q: Hành chính chỉ thấy phiếu do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận
+            // Q-476, FR-023q: Hành chính chỉ thấy phiếu do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận
             if (!guard.isAdmitting(residentId)) {
                 requireNotOfficeOnly();
             }
@@ -345,7 +345,7 @@ public class EndOfLifeWishService {
     }
 
     /**
-     * FR-023c: người cao tuổi ký khi tự quyết được; ngược lại người đại diện của người bệnh hoặc theo pháp luật. Từ Q-468
+     * FR-023c: người cao tuổi ký khi tự quyết được; ngược lại người đại diện của người bệnh hoặc theo pháp luật. Từ Q-476
      * hệ thống không ghi nhận định nên người ghi chọn người ký; người ký thay phải là người thân có quan hệ Hiệu lực.
      */
     private void validateSigner(long residentId, RecordEndOfLifeWish command) {

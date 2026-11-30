@@ -208,7 +208,7 @@ class AssessmentController {
                 .toList();
         List<LatestVitalSign> latestVitalSigns =
                 vitalSigns.getIfAvailable(() -> residentId -> List.of()).latest(target.residentId());
-        // Mức gia đình chọn chỉ với đánh giá đầu vào (Q-468, Q-469); chưa có bản cài của 004 thì không có
+        // Mức gia đình chọn chỉ với đánh giá đầu vào (Q-476, Q-477); chưa có bản cài của 004 thì không có
         CareLevel familyChosen = view.type() == AssessmentType.INITIAL
                 ? contracts.stream()
                         .findFirst()

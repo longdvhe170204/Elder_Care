@@ -42,7 +42,7 @@ class Q_466_HandoffNoticesIT extends ContractTestBase {
 
     @Test
     void Q_466_sendForSignature_carriesDepositRequired() throws Exception {
-        // Q-471: mọi hợp đồng mới đều đặt cọc, khoản cọc hệ thống tính; "không yêu cầu đặt cọc" gửi lên bị bỏ qua
+        // Q-479: mọi hợp đồng mới đều đặt cọc, khoản cọc hệ thống tính; "không yêu cầu đặt cọc" gửi lên bị bỏ qua
         long resident = residentWithRepresentative();
         ObjectNode body = body(resident);
         body.put("noDepositRequired", true);

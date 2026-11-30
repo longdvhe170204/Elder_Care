@@ -330,7 +330,7 @@ paths:
     put:
       tags: [health]
       summary: Lập hoặc sửa hồ sơ (Bác sĩ, Điều dưỡng; Hành chính chỉ lập, sửa hồ sơ của chính mình khi Đang tiếp nhận, Q-400); If-Match khi sửa
-      description: Q-468 (sửa 2026-11-30) bỏ bước xác nhận; lưu là có hiệu lực, sửa trực tiếp, ghi nhật ký. Hồ sơ đã xác nhận trước ngày này (confirmed = true) chỉ sửa bằng đính chính, PUT trả 409 ALREADY_CONFIRMED.
+      description: Q-476 (sửa 2026-11-30) bỏ bước xác nhận; lưu là có hiệu lực, sửa trực tiếp, ghi nhật ký. Hồ sơ đã xác nhận trước ngày này (confirmed = true) chỉ sửa bằng đính chính, PUT trả 409 ALREADY_CONFIRMED.
       x-fr: [FR-017]
       parameters: [ { $ref: '#/components/parameters/Id' }, { name: If-Match, in: header, required: false, schema: { type: string } } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HealthRecordContent' } } } }
@@ -359,7 +359,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HealthItem' } } } } }
     post:
       tags: [health]
-      summary: Ghi nhận mục dị ứng, bệnh nền, tiền sử bệnh (Bác sĩ, Điều dưỡng; Hành chính ghi tự khai của gia đình khi Đang tiếp nhận, Q-400; có hiệu lực ngay, không cần kiểm chứng, Q-468)
+      summary: Ghi nhận mục dị ứng, bệnh nền, tiền sử bệnh (Bác sĩ, Điều dưỡng; Hành chính ghi tự khai của gia đình khi Đang tiếp nhận, Q-400; có hiệu lực ngay, không cần kiểm chứng, Q-476)
       description: |
         Trùng mục Hiệu lực: 409 DUPLICATE_HEALTH_ITEM; gửi lại với confirmDuplicate=true (FR-021).
         Dị ứng loại "khác": phản hồi có warnings ALLERGY_NOT_AUTO_CHECKED (FR-018a).
@@ -406,7 +406,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWishSummary' } } } }
     post:
       tags: [end-of-life-wishes]
-      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng; Hành chính khi Đang tiếp nhận, Q-468); phiên bản cũ chuyển Được thay thế
+      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng; Hành chính khi Đang tiếp nhận, Q-476); phiên bản cũ chuyển Được thay thế
       x-fr: [FR-023a, FR-023b, FR-023c, FR-023g, FR-023n]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -457,7 +457,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
     post:
       tags: [end-of-life-wishes]
-      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng; Hành chính khi Đang tiếp nhận, Q-468); phiên bản cũ chuyển Hết hiệu lực (bổ sung 2026-10-22)
+      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng; Hành chính khi Đang tiếp nhận, Q-476); phiên bản cũ chuyển Hết hiệu lực (bổ sung 2026-10-22)
       x-fr: [FR-023j, FR-023k, FR-023g]
       x-br: [BR-M01-16, BR-M01-14]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -507,7 +507,7 @@ paths:
       summary: Bản Nháp tự khai của phiếu nguyện vọng cuối đời (bổ sung 2026-11-17, Q-412)
       description: |
         Bác sĩ, Điều dưỡng xem trong phạm vi; Hành chính chỉ xem bản Nháp do chính mình lập khi người cao tuổi còn Đang tiếp nhận (FR-023q, chú thích ⁵²).
-        Nháp không có hiệu lực, không tính là đã có phiếu. 404 NO_DRAFT khi không có Nháp. Q-468 (2026-11-30): không lập Nháp mới; chỉ còn bản Nháp lập trước ngày này để kiểm chứng hoặc hủy.
+        Nháp không có hiệu lực, không tính là đã có phiếu. 404 NO_DRAFT khi không có Nháp. Q-476 (2026-11-30): không lập Nháp mới; chỉ còn bản Nháp lập trước ngày này để kiểm chứng hoặc hủy.
       x-fr: [FR-023n, FR-023o, FR-023q]
       x-br: [BR-M01-18]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -521,7 +521,7 @@ paths:
       summary: Kiểm chứng bản Nháp (Bác sĩ, Điều dưỡng; bổ sung 2026-11-17, Q-412)
       description: |
         Thân mang đủ nội dung phiếu như POST /residents/{id}/end-of-life-wishes (được sửa mọi trường của Nháp) với cùng điều kiện (FR-023a, FR-023c):
-        bản ký bắt buộc; không có nhận định tự quyết (Q-468).
+        bản ký bắt buộc; không có nhận định tự quyết (Q-476).
         Nháp thành phiên bản Hiệu lực (verifiedBy, verifiedAt), phiên bản Hiệu lực trước chuyển SUPERSEDED cùng lệnh. Hành chính: 403.
       x-fr: [FR-023p]
       x-br: [BR-M01-18, BR-M01-15]
@@ -886,7 +886,7 @@ components:
     Warning:
       type: object
       properties:
-        code: { type: string, enum: [MISSING_CONSENT, MISSING_END_OF_LIFE_WISH, CITIZEN_ID_MATCHES_DECEASED_PROFILE, ALLERGY_NOT_AUTO_CHECKED, MISSING_TREATMENT_WISH, NO_FAMILY_MEMBER_TO_NOTIFY], description: 'UNVERIFIED_*_WISH_DRAFT bỏ 2026-11-30 (Q-468)' }
+        code: { type: string, enum: [MISSING_CONSENT, MISSING_END_OF_LIFE_WISH, CITIZEN_ID_MATCHES_DECEASED_PROFILE, ALLERGY_NOT_AUTO_CHECKED, MISSING_TREATMENT_WISH, NO_FAMILY_MEMBER_TO_NOTIFY], description: 'UNVERIFIED_*_WISH_DRAFT bỏ 2026-11-30 (Q-476)' }
         description: { type: string }
     PersonalInfo:
       type: object
@@ -995,7 +995,7 @@ components:
         mobility: { type: string }
         selfCareAbility: { type: string }
         cognition: { type: string }
-        initialNeedsNote: { type: string, description: 'Ghi chú nhu cầu chăm sóc, phục hồi ban đầu (Q-468 gộp nhu cầu phục hồi chức năng vào ô này)' }
+        initialNeedsNote: { type: string, description: 'Ghi chú nhu cầu chăm sóc, phục hồi ban đầu (Q-476 gộp nhu cầu phục hồi chức năng vào ô này)' }
         nutritionNeeds: { type: string }
         currentMedications: { type: string }
     InitialHealthRecord:
@@ -1004,7 +1004,7 @@ components:
         - type: object
           properties:
             id: { type: integer, format: int64 }
-            confirmed: { type: boolean, description: 'Chỉ hồ sơ xác nhận trước Q-468 (2026-11-30); hồ sơ mới luôn false' }
+            confirmed: { type: boolean, description: 'Chỉ hồ sơ xác nhận trước Q-476 (2026-11-30); hồ sơ mới luôn false' }
             confirmedBy: { type: [string, 'null'] }
             corrected: { type: boolean }
     HealthItem:
@@ -1240,7 +1240,7 @@ components:
                 initialHealthRecord: { $ref: '#/components/schemas/InitialHealthRecord' }
                 activeHealthItems: { type: array, items: { $ref: '#/components/schemas/HealthItem' } }
                 latestVitalSigns: { type: array, items: { type: object }, description: 'Từ 007' }
-                familyChosenCareLevel: { $ref: '#/components/schemas/CareLevelCode', description: 'Q-468, Q-469: mức gia đình chọn (mức dự kiến của lượt đăng ký đang mở, 004); chỉ với đánh giá đầu vào, không có thì null; không chọn sẵn mức (Q-307)' }
+                familyChosenCareLevel: { $ref: '#/components/schemas/CareLevelCode', description: 'Q-476, Q-477: mức gia đình chọn (mức dự kiến của lượt đăng ký đang mở, 004); chỉ với đánh giá đầu vào, không có thì null; không chọn sẵn mức (Q-307)' }
     ConfirmAssessmentResult:
       type: object
       properties:

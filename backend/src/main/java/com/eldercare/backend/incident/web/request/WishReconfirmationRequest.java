@@ -36,7 +36,7 @@ public record WishReconfirmationRequest(
 
     public record ContactedPerson(Long familyMemberId, String fullName) {}
 
-    /** Thân lệnh nguyện vọng của api-001 (FR-023b, FR-023c, FR-023g); Q-468 (2026-11-30) bỏ nhận định tự quyết. */
+    /** Thân lệnh nguyện vọng của api-001 (FR-023b, FR-023c, FR-023g); Q-476 (2026-11-30) bỏ nhận định tự quyết. */
     public record NewWish(
             WishChoice choice,
             String firstContact,

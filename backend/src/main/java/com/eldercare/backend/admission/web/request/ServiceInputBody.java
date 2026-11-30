@@ -28,7 +28,7 @@ public record ServiceInputBody(
         Long roomTypeId,
         Long medicationId,
 
-        @Size(max = 2000) @Schema(description = "Danh sách việc của mức, mỗi dòng một việc; chỉ với type CARE (Q-469)")
+        @Size(max = 2000) @Schema(description = "Danh sách việc của mức, mỗi dòng một việc; chỉ với type CARE (Q-477)")
         String includedTasks) {
 
     public ServiceCatalogService.Input toInput() {

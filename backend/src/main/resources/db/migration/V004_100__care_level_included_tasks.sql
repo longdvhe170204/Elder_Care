@@ -1,4 +1,4 @@
--- Q-469 (chủ dự án chốt 2026-11-30; 004 FR-034, nghiep-vu mục 4, 6.4): dịch vụ chăm sóc theo mức có danh sách việc theo
+-- Q-477 (chủ dự án chốt 2026-11-30; 004 FR-034, nghiep-vu mục 4, 6.4): dịch vụ chăm sóc theo mức có danh sách việc theo
 -- cường độ, mỗi dòng một việc, Quản lý viện sửa được ở danh mục dịch vụ. Điền giá trị khởi tạo cho dịch vụ chăm sóc đang có
 -- chưa có danh sách (thuộc tính JSON includedTasks của catalog_item loại M02.SERVICE); dịch vụ mới do Quản lý viện nhập.
 -- Đánh số 100 sau V004_99 (Flyway so số theo từng phần, 100 > 99). Cú pháp dùng được ở MySQL 8.0 và 8.4.

@@ -7,7 +7,7 @@ import java.time.Instant;
  * Nội dung hồ sơ sức khỏe ban đầu ở {@code simple_record} loại {@link #KIND} (001 T084, data-model 001 mục 0.1; FR-017):
  * người cao tuổi ở {@code resident_id}, trạng thái {@code DRAFT} hoặc {@code CONFIRMED}; xác nhận thì khóa dòng
  * ({@code locked_at} là lúc xác nhận, thay {@code trg_initial_health_record_no_update}); khóa {@link #uniqueKey} giữ tối
- * đa một hồ sơ mỗi người. {@code rehabilitationNeeds} chỉ còn ở hồ sơ lưu trước Q-468 (2026-11-30): khi đọc được nối vào
+ * đa một hồ sơ mỗi người. {@code rehabilitationNeeds} chỉ còn ở hồ sơ lưu trước Q-476 (2026-11-30): khi đọc được nối vào
  * {@code initialNeedsNote}, khi ghi luôn để trống.
  */
 public record InitialHealthRecordData(

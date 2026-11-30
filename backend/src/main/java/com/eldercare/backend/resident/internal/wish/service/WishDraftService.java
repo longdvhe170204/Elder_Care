@@ -27,7 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Bản Nháp tự khai của phiếu nguyện vọng do Hành chính lập trước Q-468 (001 T111; Q-412, BR-M01-18; FR-023p, FR-023q).
+ * Bản Nháp tự khai của phiếu nguyện vọng do Hành chính lập trước Q-476 (001 T111; Q-412, BR-M01-18; FR-023p, FR-023q).
  * Từ 2026-11-30 Hành chính ghi thẳng phiên bản Hiệu lực ở {@link EndOfLifeWishService}, {@link TreatmentWishService}; không
  * lập Nháp mới. Bản Nháp còn lại: Bác sĩ, Điều dưỡng xem, Hủy nháp kèm lý do, kiểm chứng ở
  * {@link EndOfLifeWishService#verifyDraft}, {@link TreatmentWishService#verifyDraft}; Hành chính chỉ xem Nháp mình lập khi

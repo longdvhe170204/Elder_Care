@@ -12,13 +12,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Q-470, Q-471 (chủ dự án chốt 2026-11-30; 004 FR-025, FR-030): hợp đồng chỉ lập được khi người cao tuổi đã có lần đánh giá
+ * Q-478, Q-479 (chủ dự án chốt 2026-11-30; 004 FR-025, FR-030): hợp đồng chỉ lập được khi người cao tuổi đã có lần đánh giá
  * Đã xác nhận, mức của hợp đồng là mức chăm sóc hiện hành; khoản cần đặt cọc do hệ thống tính (CFG-M02-19 tháng × phí cố
  * định một tháng), lựa chọn "không yêu cầu đặt cọc" và khoản cọc gửi lên bị bỏ qua.
  */
 @AutoConfigureMockMvc
 @WithMockUser
-class Q_470_ContractAfterAssessmentIT extends ContractTestBase {
+class Q_478_ContractAfterAssessmentIT extends ContractTestBase {
 
     /** Người cao tuổi Đang tiếp nhận có người đại diện nhưng chưa có đánh giá đầu vào. */
     private long notAssessed() {
@@ -29,7 +29,7 @@ class Q_470_ContractAfterAssessmentIT extends ContractTestBase {
     }
 
     @Test
-    void Q_470_createWithoutConfirmedAssessment_isBlocked() throws Exception {
+    void Q_478_createWithoutConfirmedAssessment_isBlocked() throws Exception {
         long residentId = notAssessed();
 
         createRaw(body(residentId))
@@ -38,7 +38,7 @@ class Q_470_ContractAfterAssessmentIT extends ContractTestBase {
     }
 
     @Test
-    void Q_470_careLevelMustEqualTheAssessedLevel_onCreateAndUpdate() throws Exception {
+    void Q_478_careLevelMustEqualTheAssessedLevel_onCreateAndUpdate() throws Exception {
         long residentId = notAssessed();
         confirmedAssessment(residentId, CareLevel.BASIC);
         ObjectNode other = body(residentId);
@@ -56,7 +56,7 @@ class Q_470_ContractAfterAssessmentIT extends ContractTestBase {
     }
 
     @Test
-    void Q_471_depositIsComputed_andNoDepositChoiceIsIgnored() throws Exception {
+    void Q_479_depositIsComputed_andNoDepositChoiceIsIgnored() throws Exception {
         long residentId = notAssessed();
         confirmedAssessment(residentId, CareLevel.BASIC);
         ObjectNode body = body(residentId);

@@ -24,12 +24,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Q-468 (chủ dự án chốt 2026-11-30; FR-017, FR-018b, FR-023n, FR-023r): phần Hành chính ghi theo lời gia đình khi người
+ * Q-476 (chủ dự án chốt 2026-11-30; FR-017, FR-018b, FR-023n, FR-023r): phần Hành chính ghi theo lời gia đình khi người
  * cao tuổi Đang tiếp nhận có hiệu lực ngay. Phiếu nguyện vọng là phiên bản Hiệu lực, không có nhận định tự quyết; hồ sơ sức
  * khỏe ban đầu không có bước xác nhận, Bác sĩ sửa trực tiếp; Hoàn tất tiếp nhận không còn cảnh báo chưa xác nhận, chưa
  * kiểm chứng.
  */
-class Q_468_FamilyDeclaredEffectiveIT extends WishTestBase {
+class Q_476_FamilyDeclaredEffectiveIT extends WishTestBase {
 
     @Autowired
     InitialHealthRecordService records;

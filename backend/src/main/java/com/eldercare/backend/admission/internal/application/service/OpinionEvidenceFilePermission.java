@@ -11,7 +11,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
- * Quyền tải tệp bằng chứng của ý kiến về việc vào ở (Q-467; research H-13 của 001, NFR-08): chủ sở hữu {@code
+ * Quyền tải tệp bằng chứng của ý kiến về việc vào ở (Q-475; research H-13 của 001, NFR-08): chủ sở hữu {@code
  * M02.ADMISSION_OPINION_EVIDENCE} là ý kiến; tải được khi người xem có quyền xem lượt đăng ký của người cao tuổi đó (Phụ lục
  * 27, dòng "Tiếp nhận, hợp đồng, đặt cọc"). Ý kiến hoặc lượt không còn thì không tải được.
  */
