@@ -3,6 +3,7 @@ package com.eldercare.backend.admission;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.eldercare.backend.common.Role;
@@ -257,8 +258,15 @@ abstract class ContractTestBase extends M02TestBase {
                 .content("{\"reason\":\"" + reason + "\"}"));
     }
 
-    protected void send(long id) throws Exception {
-        command(id, "send-for-signature").andExpect(status().isOk());
+    /** Bản hợp đồng PDF (Q-482): Nháp chưa đạt điều kiện Ghi nhận đã ký thì 409. */
+    protected ResultActions documentRaw(long id) throws Exception {
+        user.set(office.user());
+        return mvc.perform(get("/api/v1/contracts/" + id + "/document"));
+    }
+
+    /** Hợp đồng Nháp đã đạt điều kiện Ghi nhận đã ký (trừ giường, bản scan): xuất được PDF. */
+    protected void printable(long id) throws Exception {
+        documentRaw(id).andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF));
     }
 
     /** Tệp bản scan hợp đồng vừa tải lên, chưa gắn. */
@@ -282,10 +290,9 @@ abstract class ContractTestBase extends M02TestBase {
                 .content(body.toString()));
     }
 
-    /** Hợp đồng đi hết Nháp → Chờ ký → Hiệu lực; trả mã hợp đồng. Nội trú: có giường trước khi ký (FR-021). */
+    /** Hợp đồng đi hết Nháp → Hiệu lực (Q-482); trả mã hợp đồng. Nội trú: có giường trước khi ký (FR-021). */
     protected long activeContract(long residentId, ObjectNode body) throws Exception {
         long id = create(body).get("contract").get("id").asLong();
-        send(id);
         if (!"DAY_CARE".equals(body.path("residenceType").asString(""))) {
             String start = body.path("startDate").asString("");
             bedForSigning(residentId, start.isEmpty() ? today() : LocalDate.parse(start));

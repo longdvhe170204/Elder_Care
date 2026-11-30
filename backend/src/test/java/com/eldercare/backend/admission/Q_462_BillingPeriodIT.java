@@ -75,16 +75,13 @@ class Q_462_BillingPeriodIT extends ChangeTestBase {
         ObjectNode wrongBody = body.deepCopy();
         ((ArrayNode) wrongBody.get("services")).add(line(monthly));
         long wrong = create(wrongBody).get("contract").get("id").asLong();
-        MvcResult blocked = command(wrong, "send-for-signature")
-                .andExpect(status().isConflict())
-                .andReturn();
+        MvcResult blocked = documentRaw(wrong).andExpect(status().isConflict()).andReturn();
         assertThat(unmetCodes(blocked)).contains("CONTRACT_RESIDENCY_FEE_MISMATCH");
         commandWithReason(wrong, "cancel", "Lập lại").andExpect(status().isOk());
 
         ((ArrayNode) body.get("services")).add(line(daily));
         long right = create(body).get("contract").get("id").asLong();
-        send(right);
-        assertThat(contractStatus(right)).isEqualTo("PENDING_SIGNATURE");
+        printable(right);
     }
 
     @Test
@@ -107,9 +104,7 @@ class Q_462_BillingPeriodIT extends ChangeTestBase {
                 .get("contract")
                 .get("id")
                 .asLong();
-        MvcResult blocked = command(wrong, "send-for-signature")
-                .andExpect(status().isConflict())
-                .andReturn();
+        MvcResult blocked = documentRaw(wrong).andExpect(status().isConflict()).andReturn();
         assertThat(unmetCodes(blocked)).contains("CONTRACT_DAY_CARE_FEE_MISMATCH");
         commandWithReason(wrong, "cancel", "Lập lại").andExpect(status().isOk());
 
@@ -117,8 +112,7 @@ class Q_462_BillingPeriodIT extends ChangeTestBase {
                 .get("contract")
                 .get("id")
                 .asLong();
-        send(right);
-        assertThat(contractStatus(right)).isEqualTo("PENDING_SIGNATURE");
+        printable(right);
     }
 
     @Test

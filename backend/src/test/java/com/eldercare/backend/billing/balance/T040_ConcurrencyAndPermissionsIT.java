@@ -60,7 +60,7 @@ class T040_ConcurrencyAndPermissionsIT extends BalanceTestBase {
 
     @Test
     void DBR_37_twoConcurrentIssues_oneNotice_andRecordsAreLocked() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long statement = TestUsers.nextId();
         PaymentNoticeData data = data(PaymentNoticeRecords.code(YearMonth.of(2026, 10), statement));
         as(accountant);
@@ -93,7 +93,7 @@ class T040_ConcurrencyAndPermissionsIT extends BalanceTestBase {
 
     @Test
     void DBR_28_approvalRacingStatementPayment_ledgerStaysConsistent() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long recipient = TestUsers.nextId();
         representatives.representative(a, recipient);
         postAs(

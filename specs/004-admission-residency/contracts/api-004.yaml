@@ -290,35 +290,30 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/ReasonBody' }
       responses: { '201': { description: Đã lập yêu cầu, content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalRequestRef' } } } }, '409': { $ref: '#/components/responses/Problem' } }
-  /contracts/{id}/send-for-signature:
-    post:
+  /contracts/{id}/document:
+    get:
       tags: [contracts]
-      summary: Gửi ký
+      summary: Bản hợp đồng PDF để in, ký (Q-482)
       description: |
-        Chặn khi thiếu nội dung bắt buộc (FR-019), không có đúng một dịch vụ chăm sóc theo mức của hợp đồng (FR-025, Q-297),
-        hoặc có điều khoản khác chuẩn chưa được duyệt cho đúng nội dung hiện tại (FR-025a). Cảnh báo theo FR-025 không chặn.
-        Hợp đồng nội trú có loại phòng mà dòng phí lưu trú thuộc loại phòng khác: 409 CONDITION_NOT_MET, điều kiện
-        CONTRACT_RESIDENCY_FEE_MISMATCH (bổ sung 2026-11-21, chủ dự án duyệt).
-      x-fr: [FR-020, FR-025, FR-025a]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContractResult' } } } }, '409': { $ref: '#/components/responses/Conflict' } }
-  /contracts/{id}/return-to-draft:
-    post:
-      tags: [contracts]
-      summary: Trả về nháp
-      x-fr: [FR-020]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { $ref: '#/components/requestBodies/ReasonBody' }
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Problem' } }
+        Mẫu hợp đồng dịch vụ Bên A (tên hệ thống "Elder Care", thông tin còn lại ghi tay), Bên B (người đại diện), người được chăm sóc và các điều khoản.
+        Chỉ Hành chính. Hợp đồng Nháp chỉ xuất được khi đã đạt các điều kiện của Ghi nhận đã ký trừ giường và bản scan
+        (409 CONDITION_NOT_MET); hợp đồng đã ký xuất lại được; hợp đồng Đã hủy: 409 INVALID_TRANSITION.
+      x-fr: [FR-020a]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Bản hợp đồng PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }, '409': { $ref: '#/components/responses/Problem' } }
   /contracts/{id}/record-signed:
     post:
       tags: [contracts]
-      summary: Ghi nhận đã ký (hợp đồng Hiệu lực)
+      summary: Ghi nhận đã ký (Nháp → Hiệu lực, Q-482)
       description: |
+        Q-482: không còn Gửi ký, Chờ ký. Lệnh chạy từ Nháp và chặn (409 CONDITION_NOT_MET) khi thiếu nội dung bắt buộc (FR-019),
+        không có đúng một dịch vụ chăm sóc theo mức của hợp đồng (FR-025, Q-297), thiếu đơn giá để tính cọc (CONTRACT_DEPOSIT_REQUIRED),
+        phí lưu trú khác loại phòng hoặc kỳ tính (CONTRACT_RESIDENCY_FEE_MISMATCH, CONTRACT_DAY_CARE_FEE_MISMATCH), có điều khoản khác
+        chuẩn chưa được duyệt cho đúng nội dung hiện tại (TERMS_APPROVAL_REQUIRED, FR-025a). Cảnh báo theo FR-025 không chặn.
         Bắt buộc ngày ký, người đại diện hợp lệ (012, DBR-02), bản scan. Ngày ký không sau hôm nay, không trước ngày lập hợp đồng: 422 SIGNED_DATE_INVALID. Nội trú: phải có phân bổ giường bắt đầu không muộn hơn ngày bắt đầu (FR-021).
         Chồng thời gian với hợp đồng Hiệu lực khác: 409 (FR-022, DBR-06). Bán trú: kiểm sức chứa khu nghỉ (003 FR-039).
-        Thành công: ghi phiên bản nội dung 0 với đơn giá của mọi khoản (FR-036).
-      x-fr: [FR-021, FR-022, FR-036]
+        Thành công: ghi phiên bản nội dung 0 với đơn giá của mọi khoản (FR-036); 017 mở sổ cọc nếu chưa có (Q-482).
+      x-fr: [FR-020, FR-021, FR-022, FR-025, FR-025a, FR-036]
       x-br: [BR-M02-08, BR-M03-03]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -336,7 +331,7 @@ paths:
   /contracts/{id}/cancel:
     post:
       tags: [contracts]
-      summary: Hủy hợp đồng Nháp hoặc Chờ ký
+      summary: Hủy hợp đồng Nháp
       x-fr: [FR-020]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/ReasonBody' }
@@ -884,7 +879,7 @@ components:
     ResidenceType: { type: string, enum: [LONG_TERM_RESIDENTIAL, SHORT_TERM_RESIDENTIAL, DAY_CARE] }
     ApplicationStatus: { type: string, enum: [IN_PROGRESS, WAITING, ADMITTED, CANCELLED] }
     WaitingListStatus: { type: string, enum: [WAITING, CONTACTED, ADMITTED, DECLINED, WAITING_CANCELLED] }
-    ContractStatus: { type: string, enum: [DRAFT, PENDING_SIGNATURE, ACTIVE, ENDED, TERMINATED, CANCELLED] }
+    ContractStatus: { type: string, enum: [DRAFT, ACTIVE, ENDED, TERMINATED, CANCELLED], description: 'Không còn Chờ ký (Q-482)' }
     ServiceType: { type: string, enum: [CARE, RESIDENCY_FEE, DAY_CARE_SESSION, REHABILITATION, ACTIVITY, MEDICAL_ESCORT, INJECTION, FAMILY_STAY, MEAL, FACILITY_SUPPLIED_MEDICATION, CONSUMABLE, MEDICAL_SUPPLY, OTHER, CARE_SUPPLEMENT], description: 'INJECTION chỉ còn ở dữ liệu cũ, không tạo mới (Q-464); CARE_SUPPLEMENT là phụ phí chăm sóc theo tháng (Q-464)' }
     Problem:
       type: object
@@ -1011,7 +1006,7 @@ components:
         residencyFeeBillingPeriod: { type: string, enum: [MONTH, DAY, SESSION] }
         services: { type: array, items: { type: object, required: [serviceId], properties: { serviceId: { type: integer, format: int64 }, inPackage: { type: boolean }, quantity: { type: number }, customUnitPrice: { type: integer, format: int64 } } } }
         noDepositRequired: { type: boolean, readOnly: true, description: 'Chỉ còn ở hợp đồng trước Q-479; lệnh lập, sửa bỏ qua' }
-        depositAmount: { type: [integer, 'null'], format: int64, readOnly: true, description: 'Hệ thống tính khi lưu (Q-479, FR-030): CFG-M02-19 tháng × phí cố định một tháng; null khi thiếu đơn giá (Gửi ký bị chặn CONTRACT_DEPOSIT_REQUIRED)' }
+        depositAmount: { type: [integer, 'null'], format: int64, readOnly: true, description: 'Hệ thống tính khi lưu (Q-479, FR-030): CFG-M02-19 tháng × phí cố định một tháng; null khi thiếu đơn giá (Ghi nhận đã ký bị chặn CONTRACT_DEPOSIT_REQUIRED, Q-482)' }
         bedHoldPolicy: { type: string }
         arrivalSchedule: { type: array, items: { type: object, properties: { dayOfWeek: { type: integer, minimum: 1, maximum: 7 }, date: { type: string, format: date }, arrivalTime: { type: string, example: '07:30' }, departureTime: { type: string, example: '16:30' } } } }
         terminationCondition: { type: string }

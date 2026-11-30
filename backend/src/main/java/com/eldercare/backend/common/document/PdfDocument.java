@@ -115,6 +115,36 @@ public final class PdfDocument {
         return create(COMPACT, facility, logo, title);
     }
 
+    /**
+     * Trang A4 kiểu văn bản thỏa thuận (hợp đồng 004): quốc hiệu, tiêu ngữ canh giữa rồi tiêu đề và dòng phụ ({@code null}
+     * thì bỏ); không in đầu trang thông tin viện vì bên cung cấp dịch vụ ghi trong thân văn bản.
+     */
+    public static PdfDocument agreement(String title, String subtitle) {
+        PdfDocument pdf = new PdfDocument(DEFAULT);
+        Paragraph nation = new Paragraph("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", DEFAULT.bold());
+        nation.setAlignment(Element.ALIGN_CENTER);
+        pdf.add(nation);
+        Paragraph motto = new Paragraph("Độc lập - Tự do - Hạnh phúc", DEFAULT.bold());
+        motto.setAlignment(Element.ALIGN_CENTER);
+        pdf.add(motto);
+        Paragraph rule = new Paragraph("---------------", DEFAULT.text());
+        rule.setAlignment(Element.ALIGN_CENTER);
+        pdf.add(rule);
+        Paragraph heading = new Paragraph(title, DEFAULT.title());
+        heading.setAlignment(Element.ALIGN_CENTER);
+        heading.setSpacingBefore(DEFAULT.titleSpacing());
+        pdf.add(heading);
+        if (subtitle != null) {
+            Paragraph sub = new Paragraph(subtitle, DEFAULT.text());
+            sub.setAlignment(Element.ALIGN_CENTER);
+            pdf.add(sub);
+        }
+        Paragraph gap = new Paragraph(" ", DEFAULT.text());
+        gap.setSpacingAfter(DEFAULT.titleSpacing() / 2);
+        pdf.add(gap);
+        return pdf;
+    }
+
     private static PdfDocument create(Style style, FacilityInfo facility, byte[] logo, String title) {
         PdfDocument pdf = new PdfDocument(style);
         if (facility != null) {
@@ -308,13 +338,20 @@ public final class PdfDocument {
 
     /** Ô ký tay đặt cạnh nhau: chức danh, dòng hướng dẫn, khoảng trống để ký. */
     public PdfDocument signatures(String... titles) {
-        PdfPTable table = new PdfPTable(titles.length);
+        String[] notes = new String[titles.length];
+        java.util.Arrays.fill(notes, "(Ký, ghi rõ họ tên)");
+        return signatures(List.of(titles), List.of(notes));
+    }
+
+    /** Như {@link #signatures(String...)} nhưng mỗi ô có dòng hướng dẫn riêng (ví dụ "(Ký, ghi rõ họ tên, đóng dấu)"). */
+    public PdfDocument signatures(List<String> titles, List<String> notes) {
+        PdfPTable table = new PdfPTable(titles.size());
         table.setWidthPercentage(100);
         table.setSpacingBefore(style.signatureBefore());
         table.setKeepTogether(true);
-        for (String title : titles) {
-            Paragraph content = new Paragraph(title, style.bold());
-            content.add(new Phrase("\n(Ký, ghi rõ họ tên)", style.small()));
+        for (int i = 0; i < titles.size(); i++) {
+            Paragraph content = new Paragraph(titles.get(i), style.bold());
+            content.add(new Phrase("\n" + notes.get(i), style.small()));
             content.setAlignment(Element.ALIGN_CENTER);
             PdfPCell cell = new PdfPCell();
             cell.addElement(content);

@@ -19,7 +19,7 @@ class US2_PaymentIT extends BalanceTestBase {
     @Test
     void Q3_Q4_Q5_Q6_cashAndTransfersAreConfirmed_depositStatusReported_duplicateCodeWarned() throws Exception {
         long contract = TestUsers.nextId();
-        long b = sentForSignature(contract, 20_000_000L);
+        long b = signedContract(contract, 20_000_000L);
         String cash = "/api/v1/residents/" + b + "/cash-payments";
         String transfer = "/api/v1/residents/" + b + "/bank-transfer-payments";
         String received = time.now().toString();
@@ -69,7 +69,7 @@ class US2_PaymentIT extends BalanceTestBase {
             assertThat(e.transactionId()).isNotNull();
         });
 
-        long c = sentForSignature(TestUsers.nextId(), null);
+        long c = signedContract(TestUsers.nextId(), null);
         String shared = "NH002-" + TestUsers.nextId();
         postAs(
                         accountant,

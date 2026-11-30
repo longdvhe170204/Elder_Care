@@ -47,7 +47,7 @@ class US9_PaymentNoticeIT extends BalanceTestBase {
 
     @Test
     void Q26_Q28_issueOnce_filesCarrySameFigures_downloadLogged_portalByRight() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
         long statement = TestUsers.nextId();
         String code = PaymentNoticeRecords.code(YearMonth.of(2026, 10), statement);
         PaymentNoticeData data = data(code, -1_250_000);

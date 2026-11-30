@@ -267,10 +267,6 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
                 .get("contract")
                 .get("id")
                 .asLong();
-        mvc.perform(post("/api/v1/contracts/" + id + "/send-for-signature")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isOk());
         long scan = files.upload(
                 "hop-dong.pdf", FileTypes.PDF, SIGN_PDF.getBytes(StandardCharsets.UTF_8), office.accountId());
         mvc.perform(post("/api/v1/contracts/" + id + "/record-signed")

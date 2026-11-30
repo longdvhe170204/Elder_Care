@@ -20,7 +20,7 @@ public record AdmissionHandoffNotice(Kind kind, long residentId, long subjectId,
     public enum Kind {
         /** Lập lượt đăng ký: Bác sĩ trực đánh giá đầu vào; nguồn là hồ sơ người cao tuổi. */
         ASSESSMENT_NEEDED,
-        /** Hợp đồng sang Chờ ký có yêu cầu cọc: Kế toán thu cọc; nguồn là lượt đăng ký. */
+        /** Hợp đồng Hiệu lực (Q-482) có yêu cầu cọc: Kế toán thu cọc; nguồn là lượt đăng ký. */
         DEPOSIT_NEEDED,
         /** Đánh giá đầu vào được xác nhận: Hành chính tiếp tục; nguồn là lượt đăng ký. */
         ASSESSMENT_CONFIRMED,

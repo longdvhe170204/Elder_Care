@@ -47,7 +47,7 @@ public class DepositRecheckService {
         ContractView contract = contracts.contract(contractId).orElse(null);
         if (source == null
                 || contract == null
-                || (contract.status() != ContractStatus.ACTIVE && contract.status() != ContractStatus.PENDING_SIGNATURE)
+                || contract.status() != ContractStatus.ACTIVE
                 || residents.status(contract.residentId()) != ResidentStatus.IN_RESIDENCE
                 || source.status(contractId).status() != DepositStatus.NOT_SATISFIED) {
             return;

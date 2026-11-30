@@ -86,15 +86,11 @@ class WorkItemsIT extends M02TestBase {
     }
 
     @Test
-    void T115_accountant_seesDepositStep_onlyWhilePendingContractNotSatisfied() throws Exception {
+    void T115_accountant_seesDepositStep_onlyWhileActiveContractNotSatisfied() throws Exception {
         long residentId = admissionResident();
         application(residentId);
         long contractId = contracts.contract(
-                residentId,
-                ContractStatus.PENDING_SIGNATURE,
-                ResidenceType.LONG_TERM_RESIDENTIAL,
-                CareLevel.BASIC,
-                today());
+                residentId, ContractStatus.ACTIVE, ResidenceType.LONG_TERM_RESIDENTIAL, CareLevel.BASIC, today());
         deposits.status(contractId, DepositStatus.NOT_SATISFIED);
         TestUser accountant = users.staff(Role.ACCOUNTANT);
 

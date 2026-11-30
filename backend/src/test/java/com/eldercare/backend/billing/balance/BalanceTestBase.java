@@ -116,10 +116,10 @@ abstract class BalanceTestBase extends MySqlIntegrationTestBase {
     }
 
     /**
-     * Hợp đồng nội trú của một người cao tuổi mới được gửi ký (004 phát {@code ContractStatusChanged} → Chờ ký); khoản cọc
+     * Hợp đồng nội trú của một người cao tuổi mới được ghi nhận đã ký (004 phát {@code ContractStatusChanged} → Hiệu lực, Q-482); khoản cọc
      * {@code deposit} (rỗng: không yêu cầu cọc). Trả mã người cao tuổi.
      */
-    long sentForSignature(long contractId, Long deposit) {
+    long signedContract(long contractId, Long deposit) {
         long resident = resident();
         contracts
                 .contract(new ContractView(
@@ -131,11 +131,11 @@ abstract class BalanceTestBase extends MySqlIntegrationTestBase {
                         null,
                         null,
                         null,
-                        ContractStatus.PENDING_SIGNATURE,
+                        ContractStatus.ACTIVE,
                         null))
                 .deposit(new DepositAmountView(
                         contractId, deposit == null, deposit == null ? BigDecimal.ZERO : BigDecimal.valueOf(deposit)));
-        changeContract(contractId, resident, ContractStatus.DRAFT, ContractStatus.PENDING_SIGNATURE);
+        changeContract(contractId, resident, ContractStatus.DRAFT, ContractStatus.ACTIVE);
         return resident;
     }
 

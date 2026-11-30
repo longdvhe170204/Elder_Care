@@ -16,6 +16,7 @@ import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.dto.UnitPriceView;
+import com.eldercare.backend.admission.api.events.ContractSigned;
 import com.eldercare.backend.admission.api.events.ContractStatusChanged;
 import com.eldercare.backend.admission.api.events.DepositAmountChanged;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
@@ -65,8 +66,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Hợp đồng lưu trú (004 US3; FR-019 → FR-029, FR-036, DBR-02, DBR-06): lập, sửa Nháp, gửi duyệt điều khoản khác chuẩn, Gửi
- * ký, Trả về nháp, Ghi nhận đã ký, Hủy. Hành chính thực hiện mọi lệnh (FR-028, Phụ lục 27 chú thích 26); Kế toán có ô T ở
+ * Hợp đồng lưu trú (004 US3; FR-019 → FR-029, FR-036, DBR-02, DBR-06): lập, sửa Nháp, gửi duyệt điều khoản khác chuẩn,
+ * Ghi nhận đã ký (Nháp → Hiệu lực, Q-482), Hủy. Hành chính thực hiện mọi lệnh (FR-028, Phụ lục 27 chú thích 26); Kế toán có ô T ở
  * dòng này chỉ để thu cọc ở 017 nên không được lệnh nào ở đây. Mọi lệnh khóa theo người trước, rồi dòng
  * hợp đồng (research T-03). Bán trú kiểm sức chứa khu nghỉ khi Ghi nhận đã ký (research T-10). Trước đây chờ 003 công bố giao
  * diện nên chưa có (FR-021, research T-10).
@@ -80,8 +81,6 @@ public class ContractService {
     static final AuditAction CREATED = new AuditAction("M02_CONTRACT_CREATED", false);
     static final AuditAction UPDATED = new AuditAction("M02_CONTRACT_UPDATED", false);
     static final AuditAction TERMS_SUBMITTED = new AuditAction("M02_CONTRACT_TERMS_SUBMITTED", true);
-    static final AuditAction SENT = new AuditAction("M02_CONTRACT_SENT", false);
-    static final AuditAction RETURNED = new AuditAction("M02_CONTRACT_RETURNED", true);
     static final AuditAction SIGNED = new AuditAction("M02_CONTRACT_SIGNED", false);
     static final AuditAction CANCELLED = new AuditAction("M02_CONTRACT_CANCELLED", true);
 
@@ -111,8 +110,10 @@ public class ContractService {
 
     private final DayCareCapacityCheck capacity;
     private final ObjectProvider<ResidentLocationApi> locations;
+    private final ContractDocumentData documentData;
 
     ContractService(
+            ContractDocumentData documentData,
             DayCareCapacityCheck capacity,
             ObjectProvider<ResidentLocationApi> locations,
             ContractStore store,
@@ -128,6 +129,7 @@ public class ContractService {
             ObjectProvider<CurrentUser> currentUser,
             ObjectProvider<RepresentativePort> representatives,
             ObjectProvider<ApprovalRequestApi> approvals) {
+        this.documentData = documentData;
         this.capacity = capacity;
         this.locations = locations;
         this.store = store;
@@ -325,52 +327,12 @@ public class ContractService {
         return request;
     }
 
-    /** Gửi ký (FR-020): khóa nội dung; chặn khi thiếu nội dung bắt buộc, dịch vụ chăm sóc lệch mức, điều khoản chưa duyệt. */
-    @BusinessCommand(requiresReason = false)
-    @RequiresPermission(function = Function.ADMISSION_CONTRACT_DEPOSIT, operation = Operation.UPDATE)
-    @Transactional
-    public Result sendForSignature(Target target, long contractId) {
-        requireOffice();
-        Contract contract = lockedContract(contractId);
-        requireStatus(contract, ContractStatus.DRAFT);
-        List<UnmetCondition> unmet = sendConditions(contract);
-        if (!unmet.isEmpty()) {
-            throw new ConditionNotMetException(unmet);
-        }
-        transition(contract, ContractStatus.PENDING_SIGNATURE, SENT, null);
-        // 017 theo dõi đặt cọc từ khi hợp đồng Chờ ký (FR-030, FR-033a): gửi khoản cần đặt cọc hiện tại
-        ContractContent sentContent = contract.content();
-        events.publishEvent(new DepositAmountChanged(
-                contractId,
-                sentContent.noDepositRequired() || sentContent.depositAmount() == null
-                        ? BigDecimal.ZERO
-                        : sentContent.depositAmount()));
-        // Q-466 bước 2: báo Kế toán khi hợp đồng có yêu cầu cọc (bộ nghe chỉ báo với lượt tiếp nhận đang mở)
-        events.publishEvent(new com.eldercare.backend.admission.api.events.ContractSentForSignature(
-                contractId,
-                contract.residentId(),
-                !sentContent.noDepositRequired()
-                        && sentContent.depositAmount() != null
-                        && sentContent.depositAmount().signum() > 0));
-        Contract sent = store.find(contractId).orElseThrow();
-        return new Result(sent, warnings(sent));
-    }
-
-    @BusinessCommand
-    @RequiresPermission(function = Function.ADMISSION_CONTRACT_DEPOSIT, operation = Operation.UPDATE)
-    @Transactional
-    public Result returnToDraft(Target target, long contractId, Reason reason) {
-        requireOffice();
-        Contract contract = lockedContract(contractId);
-        requireStatus(contract, ContractStatus.PENDING_SIGNATURE);
-        transition(contract, ContractStatus.DRAFT, RETURNED, reason);
-        return new Result(store.find(contractId).orElseThrow(), List.of());
-    }
-
     /**
      * Ghi nhận đã ký (FR-021, FR-022, FR-036): ngày ký, người đại diện hiệu lực (DBR-02), bản scan; không chồng thời gian
      * với hợp đồng Hiệu lực khác; ghi phiên bản nội dung 0 với đơn giá của mọi khoản và đánh dấu phiên bản giá đã tham chiếu.
      * Ngày ký không sau hôm nay, không trước ngày lập hợp đồng (422 {@code SIGNED_DATE_INVALID}, như phụ lục FR-043d).
+     * Q-482: không còn Gửi ký, Chờ ký; lệnh chạy từ Nháp và kiểm luôn các điều kiện trước đây của Gửi ký (nội dung bắt buộc,
+     * dịch vụ chăm sóc theo mức, đủ đơn giá để tính cọc, điều khoản khác chuẩn đã duyệt). Sổ cọc 017 mở khi hợp đồng Hiệu lực.
      */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.ADMISSION_CONTRACT_DEPOSIT, operation = Operation.UPDATE)
@@ -379,7 +341,11 @@ public class ContractService {
             Target target, long contractId, LocalDate signedDate, long signingRepresentativeId, long scanFileId) {
         requireOffice();
         Contract contract = lockedContract(contractId);
-        requireStatus(contract, ContractStatus.PENDING_SIGNATURE);
+        requireStatus(contract, ContractStatus.DRAFT);
+        List<UnmetCondition> unmet = signConditions(contract);
+        if (!unmet.isEmpty()) {
+            throw new ConditionNotMetException(unmet);
+        }
         LocalDate createdOn = contract.createdAt().atZone(BusinessTime.ZONE).toLocalDate();
         if (signedDate.isAfter(time.today()) || signedDate.isBefore(createdOn)) {
             throw new BusinessException(
@@ -416,7 +382,7 @@ public class ContractService {
                     "Hợp đồng nội trú cần phân bổ giường (đang hiệu lực hoặc tương lai) bắt đầu không muộn hơn ngày bắt đầu"
                             + " hợp đồng (FR-021)")));
         }
-        Map<Long, BigDecimal> recorded = recordPrices(contract);
+        Map<Long, BigDecimal> recorded = recordPrices(contract, true);
         files.attach(scanFileId, SCAN_OWNER_TYPE, contractId);
         store.markSigned(contractId, signedDate, signingRepresentativeId, scanFileId, content.endDate());
         store.setRecordedPrices(contractId, recorded);
@@ -430,8 +396,21 @@ public class ContractService {
                 .before(Map.of("status", contract.status().name()))
                 .after(signedSnapshot(signed, recorded))
                 .build());
-        events.publishEvent(new ContractStatusChanged(
-                contractId, residentId, ContractStatus.PENDING_SIGNATURE, ContractStatus.ACTIVE, null));
+        events.publishEvent(
+                new ContractStatusChanged(contractId, residentId, ContractStatus.DRAFT, ContractStatus.ACTIVE, null));
+        // 017 mở sổ cọc ở sự kiện trên rồi tính trạng thái đặt cọc theo khoản cọc của hợp đồng (Q-482, FR-030, FR-033a)
+        events.publishEvent(new DepositAmountChanged(
+                contractId,
+                content.noDepositRequired() || content.depositAmount() == null
+                        ? BigDecimal.ZERO
+                        : content.depositAmount()));
+        // Q-466 bước 2: báo Kế toán thu cọc khi hợp đồng có yêu cầu cọc
+        events.publishEvent(new ContractSigned(
+                contractId,
+                residentId,
+                !content.noDepositRequired()
+                        && content.depositAmount() != null
+                        && content.depositAmount().signum() > 0));
         return new Result(signed, List.of());
     }
 
@@ -441,11 +420,31 @@ public class ContractService {
     public Result cancel(Target target, long contractId, Reason reason) {
         requireOffice();
         Contract contract = lockedContract(contractId);
-        if (contract.status() != ContractStatus.DRAFT && contract.status() != ContractStatus.PENDING_SIGNATURE) {
-            throw invalidTransition(contract);
-        }
+        requireStatus(contract, ContractStatus.DRAFT);
         transition(contract, ContractStatus.CANCELLED, CANCELLED, reason);
         return new Result(store.find(contractId).orElseThrow(), List.of());
+    }
+
+    /**
+     * Bản hợp đồng PDF để in, ký (Q-482). Hợp đồng Nháp chỉ xuất được khi đã đạt các điều kiện của Ghi nhận đã ký trừ giường
+     * và bản scan (409 {@code CONDITION_NOT_MET}), để bản đem ký trùng nội dung sẽ ghi nhận; hợp đồng đã ký xuất lại được;
+     * hợp đồng Đã hủy thì 409 {@code INVALID_TRANSITION}. Chỉ Hành chính.
+     */
+    @RequiresPermission(function = Function.ADMISSION_CONTRACT_DEPOSIT, operation = Operation.VIEW)
+    @Transactional(readOnly = true)
+    public byte[] document(Target target, long contractId) {
+        requireOffice();
+        Contract contract = store.find(contractId).orElseThrow(NotFoundException::new);
+        if (contract.status() == ContractStatus.CANCELLED) {
+            throw invalidTransition(contract);
+        }
+        if (contract.status() == ContractStatus.DRAFT) {
+            List<UnmetCondition> unmet = signConditions(contract);
+            if (!unmet.isEmpty()) {
+                throw new ConditionNotMetException(unmet);
+            }
+        }
+        return ContractDocument.pdf(documentData.of(contract, recordPrices(contract, false)));
     }
 
     // ---- Chi tiết -------------------------------------------------------------------------------------------------
@@ -573,7 +572,7 @@ public class ContractService {
     }
 
     /** Điều kiện chặn Gửi ký (FR-019, FR-025, FR-025a). */
-    private List<UnmetCondition> sendConditions(Contract contract) {
+    private List<UnmetCondition> signConditions(Contract contract) {
         ContractContent content = contract.content();
         List<UnmetCondition> unmet = new ArrayList<>();
         boolean inpatient = content.residenceType() != ResidenceType.DAY_CARE;
@@ -662,7 +661,8 @@ public class ContractService {
      * Đơn giá ghi lúc ký (FR-036): giá riêng nếu có, không thì đơn giá chuẩn tại ngày bắt đầu, và đánh dấu phiên bản giá đã
      * tham chiếu. Dịch vụ không có giá hiệu lực ngày đó thì chặn.
      */
-    private Map<Long, BigDecimal> recordPrices(Contract contract) {
+    /** {@code markReferenced}: Ghi nhận đã ký đánh dấu phiên bản giá đã tham chiếu; xuất PDF chỉ đọc (Q-482). */
+    private Map<Long, BigDecimal> recordPrices(Contract contract, boolean markReferenced) {
         LocalDate start = contract.content().startDate();
         Map<Long, BigDecimal> recorded = new LinkedHashMap<>();
         List<UnmetCondition> missing = new ArrayList<>();
@@ -671,7 +671,7 @@ public class ContractService {
                 recorded.put(line.serviceId(), line.customUnitPrice());
                 continue;
             }
-            Optional<UnitPriceView> price = prices.unitPriceAt(line.serviceId(), start, true);
+            Optional<UnitPriceView> price = prices.unitPriceAt(line.serviceId(), start, markReferenced);
             if (price.isEmpty()) {
                 missing.add(condition(
                         "SERVICE_PRICE_MISSING",

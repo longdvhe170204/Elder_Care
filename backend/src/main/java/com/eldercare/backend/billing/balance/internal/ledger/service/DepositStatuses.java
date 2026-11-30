@@ -28,13 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Trạng thái đặt cọc dẫn xuất (tên logic {@code TrangThaiDatCocPort}; FR-006, research E-05): tính lúc gọi từ khoản cọc
- * của hợp đồng và số dư cọc, kèm giao dịch cọc gần nhất và Kế toán lập. Mỗi lần kết quả của hợp đồng hiện hành (Chờ ký
- * hoặc Hiệu lực) đổi, phát {@link DepositStatusChanged} cho 004 trong transaction làm đổi.
+ * của hợp đồng và số dư cọc, kèm giao dịch cọc gần nhất và Kế toán lập. Mỗi lần kết quả của hợp đồng hiện hành (Hiệu
+ * lực, Q-482) đổi, phát {@link DepositStatusChanged} cho 004 trong transaction làm đổi.
  */
 @Service
 public class DepositStatuses implements DepositStatusPort {
 
-    private static final Set<ContractStatus> CURRENT = Set.of(ContractStatus.PENDING_SIGNATURE, ContractStatus.ACTIVE);
+    private static final Set<ContractStatus> CURRENT = Set.of(ContractStatus.ACTIVE);
 
     private final ContractReadApi contracts;
     private final LedgerStore ledgers;
@@ -69,14 +69,14 @@ public class DepositStatuses implements DepositStatusPort {
                 last.map(BalanceTransactionRow::createdBy).orElse(null));
     }
 
-    /** Hợp đồng Chờ ký hoặc Hiệu lực mới nhất của người cao tuổi. */
+    /** Hợp đồng Hiệu lực mới nhất của người cao tuổi. */
     public Optional<ContractView> currentContract(long residentId) {
         return contracts.ofResident(residentId).stream()
                 .filter(c -> CURRENT.contains(c.status()))
                 .max(Comparator.comparingLong(ContractView::id));
     }
 
-    /** Trạng thái đặt cọc của hợp đồng hiện hành; rỗng khi không có hợp đồng Chờ ký, Hiệu lực. */
+    /** Trạng thái đặt cọc của hợp đồng hiện hành; rỗng khi không có hợp đồng Hiệu lực. */
     public Optional<DepositStatus> current(long residentId, long depositBalance) {
         return currentContract(residentId).map(c -> compute(c.id(), depositBalance));
     }

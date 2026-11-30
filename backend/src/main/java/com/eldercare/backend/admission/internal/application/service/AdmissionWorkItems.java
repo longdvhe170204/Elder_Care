@@ -119,7 +119,8 @@ class AdmissionWorkItems implements WorkItemSource {
                 && office
                 && (can(user, WRITE_CONTRACT, onApplication) || can(user, UPDATE_CONTRACT, onApplication)))
             steps.add(WorkStep.CONTRACT);
-        // Sổ cọc mở khi hợp đồng Chờ ký (Q-225); điều kiện (c) chỉ xét hợp đồng Hiệu lực nên đọc trạng thái đặt cọc của
+        // Sổ cọc mở khi hợp đồng Hiệu lực (Q-482); điều kiện (c) chỉ xét hợp đồng Hiệu lực nên đọc trạng thái đặt cọc
+        // của
         // chính hợp đồng đang mở
         if (depositOutstanding(residentId) && can(user, DEPOSIT, onResident)) steps.add(WorkStep.DEPOSIT);
         if (lines.stream().noneMatch(l -> l.status() == ConditionStatus.NOT_MET)
@@ -148,9 +149,8 @@ class AdmissionWorkItems implements WorkItemSource {
 
     private boolean depositOutstanding(long residentId) {
         DepositStatusPort port = deposits.getIfAvailable();
-        Optional<ContractView> contract = contracts
-                .latestContract(residentId)
-                .filter(c -> c.status() == ContractStatus.PENDING_SIGNATURE || c.status() == ContractStatus.ACTIVE);
+        Optional<ContractView> contract =
+                contracts.latestContract(residentId).filter(c -> c.status() == ContractStatus.ACTIVE);
         return port != null
                 && contract.isPresent()
                 && port.status(contract.get().id()).status() == DepositStatus.NOT_SATISFIED;

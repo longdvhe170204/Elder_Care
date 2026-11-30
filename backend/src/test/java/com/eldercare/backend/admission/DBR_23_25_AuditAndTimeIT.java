@@ -36,14 +36,10 @@ class DBR_23_25_AuditAndTimeIT extends AbsenceTestBase {
         int afterDraft = m02AuditRows(residentId);
         assertThat(afterDraft).as("lập hợp đồng Nháp").isGreaterThan(start);
 
-        send(contractId);
-        int afterSend = m02AuditRows(residentId);
-        assertThat(afterSend).as("gửi ký").isGreaterThan(afterDraft);
-
         bedForSigning(residentId);
         recordSignedRaw(contractId, signedBody(residentId, today())).andExpect(status().isOk());
         int afterSign = m02AuditRows(residentId);
-        assertThat(afterSign).as("ghi nhận đã ký").isGreaterThan(afterSend);
+        assertThat(afterSign).as("ghi nhận đã ký").isGreaterThan(afterDraft);
 
         setStatus(residentId, "IN_RESIDENCE");
         clockAt(d0, 10, 0);

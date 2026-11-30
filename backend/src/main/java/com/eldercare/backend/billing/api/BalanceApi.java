@@ -12,7 +12,7 @@ import java.util.Optional;
  */
 public interface BalanceApi {
 
-    /** Rỗng khi người cao tuổi chưa có sổ (hợp đồng đầu tiên chưa Chờ ký, FR-001). */
+    /** Rỗng khi người cao tuổi chưa có sổ (hợp đồng đầu tiên chưa Hiệu lực, FR-001, Q-482). */
     Optional<BalanceView> balance(long residentId);
 
     /** FR-022: hai mã điều kiện kết thúc lưu trú dòng (h) kèm lý do và phiên bản bảng quyết toán hiện hành. */
