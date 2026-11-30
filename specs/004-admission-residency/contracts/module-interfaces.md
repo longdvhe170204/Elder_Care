@@ -41,6 +41,7 @@ Optional<NoiDungHopDongView> noiDungTaiNgay(long nctId, LocalDate ngay);     // 
 Optional<HopDongView> hopDong(long hopDongId);                              // kèm trạng thái, dấu quá hạn
 List<HopDongView> cuaNguoiCaoTuoi(long nctId);
 Optional<KhoanDatCocView> khoanDatCoc(long hopDongId);                      // 017 (FR-030)
+Optional<BigDecimal> ungTruocThangDau(long hopDongId);                      // 017 (Q-484, Q-485, thêm 2026-12-01): số cần thu ban đầu trên sổ số dư; rỗng khi thiếu đơn giá
 List<LichDenView> lichDenTaiNgay(long nctId, LocalDate ngay);               // 005 điểm danh, 011 suất
 ```
 

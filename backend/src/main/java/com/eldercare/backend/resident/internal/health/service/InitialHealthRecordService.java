@@ -90,6 +90,12 @@ public class InitialHealthRecordService implements HealthRecordApi {
         this.currentUser = currentUser;
     }
 
+    /** Đã có hồ sơ sức khỏe ban đầu (cờ của hồ sơ người cao tuổi, không lộ nội dung). */
+    @Transactional(readOnly = true)
+    public boolean exists(long residentId) {
+        return records.findByResidentId(residentId).isPresent();
+    }
+
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public Optional<RecordView> get(Target target) {

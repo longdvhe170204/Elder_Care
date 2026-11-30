@@ -482,6 +482,8 @@ components:
         daysCovered: { type: [integer, 'null'] }
         unfinalizedTotal: { type: integer, format: int64 }
         depositStatus: { type: string, enum: [NOT_REQUIRED, SATISFIED, NOT_SATISFIED] }
+        depositRequired: { type: [integer, 'null'], format: int64, description: 'Q-485: khoản cọc của hợp đồng Hiệu lực (004); null khi không có hợp đồng Hiệu lực hoặc không yêu cầu cọc. Kế toán không đọc hợp đồng, lấy số cần thu ban đầu ở đây' }
+        advanceRequired: { type: [integer, 'null'], format: int64, description: 'Q-484, Q-485: ứng trước tháng đầu của hợp đồng Hiệu lực (004); null khi không có hợp đồng Hiệu lực hoặc thiếu đơn giá' }
         remindersStopped: { type: boolean }
         paymentInstructions: { $ref: '#/components/schemas/PaymentInstructions' }
         representative: { $ref: '#/components/schemas/BalanceRepresentative' }

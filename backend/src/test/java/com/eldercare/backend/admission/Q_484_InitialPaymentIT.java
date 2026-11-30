@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.eldercare.backend.admission.api.ContractReadApi;
 import com.eldercare.backend.admission.api.dto.DepositStatus;
 import com.eldercare.backend.admission.internal.application.service.AdmissionContractConditions;
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.resident.api.dto.Condition;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,9 @@ class Q_484_InitialPaymentIT extends ContractTestBase {
 
     @Autowired
     AdmissionContractConditions conditions;
+
+    @Autowired
+    ContractReadApi contractReads;
 
     @Test
     void Q_484_admission_needsDepositAndAdvance() throws Exception {
@@ -59,5 +64,19 @@ class Q_484_InitialPaymentIT extends ContractTestBase {
                 .filteredOn(c -> AdmissionContractConditions.DEPOSIT.equals(c.code()))
                 .extracting(Condition::description)
                 .containsExactly("Đặt cọc chưa đáp ứng");
+    }
+
+    /** Q-485: Kế toán không đọc hợp đồng; ứng trước đưa sang 017 qua {@link ContractReadApi#advanceAmount}. */
+    @Test
+    void Q_485_accountant_cannotReadContract_advanceFromReadApi() throws Exception {
+        long residentId = residentWithRepresentative();
+        long id = activeContract(residentId, body(residentId));
+
+        user.set(users.staff(Role.ACCOUNTANT).user());
+        mvc.perform(get("/api/v1/contracts/" + id + "/deposit")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/contracts?residentId=" + residentId)).andExpect(status().isForbidden());
+
+        assertThat(contractReads.advanceAmount(id))
+                .hasValueSatisfying(a -> assertThat(a.longValueExact()).isEqualTo(5_000_000L));
     }
 }

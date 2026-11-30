@@ -16,6 +16,7 @@ import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import com.eldercare.backend.resident.api.dto.StatusCommand;
 import com.eldercare.backend.resident.internal.health.service.HealthItemService;
 import com.eldercare.backend.resident.internal.health.service.HealthItemService.StatusFilter;
+import com.eldercare.backend.resident.internal.health.service.InitialHealthRecordService;
 import com.eldercare.backend.resident.internal.health.service.SelfReportedHealth;
 import com.eldercare.backend.resident.internal.profile.service.ResidentProfileService;
 import com.eldercare.backend.resident.internal.profile.service.ResidentProfileService.CreateResult;
@@ -117,6 +118,7 @@ class ResidentController {
     private final EndOfLifeWishService endOfLifeWishes;
     private final TreatmentWishService treatmentWishes;
     private final HealthItemService healthItems;
+    private final InitialHealthRecordService initialHealth;
     private final AssessmentApi assessments;
     private final org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.spi.ContractApi>
             contracts;
@@ -130,6 +132,7 @@ class ResidentController {
             EndOfLifeWishService endOfLifeWishes,
             TreatmentWishService treatmentWishes,
             HealthItemService healthItems,
+            InitialHealthRecordService initialHealth,
             AssessmentApi assessments,
             org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.spi.ContractApi>
                     contracts,
@@ -137,6 +140,7 @@ class ResidentController {
         this.contracts = contracts;
         this.time = time;
         this.healthItems = healthItems;
+        this.initialHealth = initialHealth;
         this.assessments = assessments;
         this.profiles = profiles;
         this.permissions = permissions;
@@ -277,6 +281,8 @@ class ResidentController {
                 consents.current(view.id()).isPresent(),
                 endOfLifeWishes.hasActive(view.id()),
                 sees ? treatmentWishes.hasActive(view.id()) : null,
+                // Cờ có hồ sơ sức khỏe ban đầu cho nhân viên (Hành chính không đọc nội dung sau tiếp nhận, Q-400)
+                isFamilyViewer() ? null : initialHealth.exists(view.id()),
                 isFamilyViewer());
     }
 

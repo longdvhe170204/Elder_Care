@@ -16,6 +16,7 @@ import com.eldercare.backend.billing.balance.internal.ledger.persistence.Balance
 import com.eldercare.backend.billing.balance.internal.ledger.persistence.LedgerStore;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.Ledger;
 import com.eldercare.backend.common.time.BusinessTime;
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -85,6 +86,28 @@ public class DepositStatuses implements DepositStatusPort {
     /** Trạng thái đặt cọc của hợp đồng hiện hành; rỗng khi không có hợp đồng Hiệu lực. */
     public Optional<DepositStatus> current(long residentId, long depositBalance) {
         return currentContract(residentId).map(c -> compute(c.id(), depositBalance));
+    }
+
+    /** Số cần thu ban đầu của hợp đồng Hiệu lực (Q-485); trường rỗng khi không áp dụng. */
+    public record Required(Long deposit, Long advance) {}
+
+    /**
+     * Khoản cọc (rỗng khi không yêu cầu cọc) và ứng trước tháng đầu (rỗng khi thiếu đơn giá) của hợp đồng Hiệu lực; cả
+     * hai rỗng khi không có hợp đồng Hiệu lực.
+     */
+    public Required required(long residentId) {
+        return currentContract(residentId)
+                .map(c -> new Required(
+                        contracts
+                                .depositAmount(c.id())
+                                .filter(a -> !a.notRequired())
+                                .map(a -> a.amount().longValueExact())
+                                .orElse(null),
+                        contracts
+                                .advanceAmount(c.id())
+                                .map(BigDecimal::longValueExact)
+                                .orElse(null)))
+                .orElse(new Required(null, null));
     }
 
     /** Ghi trạng thái ban đầu khi mở sổ, không báo (chưa có lần đổi nào). */

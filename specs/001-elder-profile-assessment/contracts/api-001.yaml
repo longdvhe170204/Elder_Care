@@ -918,6 +918,7 @@ components:
         hasActiveConsent: { type: boolean }
         hasEndOfLifeWish: { type: boolean }
         hasTreatmentWish: { type: boolean, description: 'Bổ sung 2026-10-22 (FR-023m): Hành chính chỉ thấy cờ này, không thấy nội dung phiếu; Kế toán không có trường này (hiddenFields)' }
+        hasInitialHealthRecord: { type: [boolean, 'null'], description: 'Bổ sung 2026-12-01: đã có hồ sơ sức khỏe ban đầu; cờ có/không cho nhân viên để Hồ sơ tiếp nhận ghi bước sức khỏe Xong, Hành chính không đọc được nội dung sau tiếp nhận (Q-400); null với người thân' }
         previousProfileId: { type: [integer, 'null'], format: int64 }
         allowedCommands: { type: array, items: { type: string }, description: 'Chỉ để client ẩn hiện nút (002 FR-042)' }
         hiddenFields: { type: array, items: { type: string } }
