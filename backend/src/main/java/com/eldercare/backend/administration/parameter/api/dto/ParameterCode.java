@@ -120,6 +120,8 @@ public enum ParameterCode {
     CFG_M07_10,
     /** Nhắc ghi hiệu quả sau lần dùng thuốc khi cần (mặc định: 60 phút) */
     CFG_M07_11,
+    /** Báo trước giờ thuốc khi người cao tuổi chưa được phân công Điều dưỡng (mặc định: 30 phút) */
+    CFG_M07_12,
     /** Mốc Nhân viên bếp được chốt suất ăn (mặc định: 2 giờ trước bữa) */
     CFG_M08_01,
     /** Giờ bữa dự kiến / ngưỡng giao trễ (mặc định: Theo cơ sở / 30 phút) */

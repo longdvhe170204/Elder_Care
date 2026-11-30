@@ -4,6 +4,8 @@ import com.eldercare.backend.common.scheduling.ScheduledJob;
 import com.eldercare.backend.common.scheduling.SchedulerRuns;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.schedule.service.M07JobService;
+import com.eldercare.backend.medication.internal.schedule.service.ResidentWithoutNurseWarning;
+import java.time.Instant;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -16,11 +18,17 @@ import org.springframework.stereotype.Component;
 public class M07MinuteJob implements ScheduledJob {
 
     private final M07JobService jobService;
+    private final ResidentWithoutNurseWarning residentWithoutNurse;
     private final BusinessTime businessTime;
     private final SchedulerRuns runs;
 
-    public M07MinuteJob(M07JobService jobService, BusinessTime businessTime, SchedulerRuns runs) {
+    public M07MinuteJob(
+            M07JobService jobService,
+            ResidentWithoutNurseWarning residentWithoutNurse,
+            BusinessTime businessTime,
+            SchedulerRuns runs) {
         this.jobService = jobService;
+        this.residentWithoutNurse = residentWithoutNurse;
         this.businessTime = businessTime;
         this.runs = runs;
     }
@@ -40,7 +48,9 @@ public class M07MinuteJob implements ScheduledJob {
     public void runNow() {
         String runId = runs.start(name());
         try {
-            jobService.runMinuteTasks(businessTime.now());
+            Instant now = businessTime.now();
+            jobService.runMinuteTasks(now);
+            residentWithoutNurse.run(now);
             runs.finish(runId, SchedulerRuns.Result.SUCCEEDED, 0);
         } catch (RuntimeException error) {
             runs.finish(runId, SchedulerRuns.Result.FAILED, 0);
