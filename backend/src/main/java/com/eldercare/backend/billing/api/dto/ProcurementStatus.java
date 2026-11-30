@@ -7,6 +7,8 @@ public enum ProcurementStatus {
     APPROVED,
     PENDING_RECONCILIATION,
     DISCREPANCY,
+    /** Tự ứng: đã đối chiếu, chờ Kế toán thanh toán cho người mua (BR-M11-25, Q-470). */
+    AWAITING_REIMBURSEMENT,
     RECONCILED,
     REJECTED,
     CANCELLED

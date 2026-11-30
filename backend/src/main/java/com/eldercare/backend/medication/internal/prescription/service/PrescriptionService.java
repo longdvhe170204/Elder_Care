@@ -403,15 +403,16 @@ public class PrescriptionService implements PrescriptionApi {
             }
         }
 
-        MedicationSource medSource = MedicationSource.FACILITY;
+        // Viện không cấp thuốc (Q-461): không chỉ định nguồn thì là thuốc gia đình gửi
+        MedicationSource medSource = MedicationSource.FAMILY_SENT;
         if (body.getMedicationSource() != null) {
             String src = body.getMedicationSource().toUpperCase();
-            if ("GIA_DINH_GUI".equals(src) || "FAMILY_SENT".equals(src)) {
-                medSource = MedicationSource.FAMILY_SENT;
+            if ("VIEN".equals(src) || "FACILITY".equals(src)) {
+                medSource = MedicationSource.FACILITY;
             }
         }
 
-        PrescriberType prescriberType = PrescriberType.INTERNAL;
+        PrescriberType prescriberType = PrescriberType.EXTERNAL;
         String facilityName = null;
         String prescriberName = null;
         Long prescriberId = currentUserId;
@@ -422,6 +423,12 @@ public class PrescriptionService implements PrescriptionApi {
             if ("EXTERNAL".equalsIgnoreCase(body.getPrescriber().getType())
                     || "BEN_NGOAI".equalsIgnoreCase(body.getPrescriber().getType())) {
                 prescriberType = PrescriberType.EXTERNAL;
+            } else if ("FAMILY".equalsIgnoreCase(body.getPrescriber().getType())
+                    || "GIA_DINH".equalsIgnoreCase(body.getPrescriber().getType())) {
+                prescriberType = PrescriberType.FAMILY;
+            } else if ("INTERNAL".equalsIgnoreCase(body.getPrescriber().getType())
+                    || "NOI_BO".equalsIgnoreCase(body.getPrescriber().getType())) {
+                prescriberType = PrescriberType.INTERNAL;
             }
             facilityName = body.getPrescriber().getFacilityName();
             prescriberName = body.getPrescriber().getPrescriberName();
@@ -557,9 +564,23 @@ public class PrescriptionService implements PrescriptionApi {
                     "Người cao tuổi đang có phiếu đối chiếu thuốc chưa hoàn tất (FR-037)");
         }
 
-        // 3. Kiểm tra thẩm quyền kê đơn (BR-M07-05, BR-M06-05)
-        if (cmd.prescriberType() == PrescriberType.INTERNAL) {
-            requirePrescribingDoctor(residentId);
+        // 3. Viện không kê đơn và không cấp thuốc (Q-461, BR-M07-05)
+        rejectFacilityPrescribingAndSupply(cmd);
+        if (cmd.prescriberType() == PrescriberType.FAMILY) {
+            // Thuốc dùng khi cần do gia đình chuẩn bị: căn cứ là hướng dẫn của người đại diện, không có toa
+            if (cmd.prescriptionType() != PrescriptionType.PRN) {
+                throw conditionNotMet(
+                        "FAMILY_GUIDANCE_PRN_ONLY", "Hướng dẫn của gia đình chỉ áp cho thuốc dùng khi cần (Q-461)");
+            }
+            if (cmd.indication() == null || cmd.indication().isBlank()) {
+                throw conditionNotMet("INDICATION_REQUIRED", "Phải ghi chỉ định dùng theo hướng dẫn của gia đình");
+            }
+            if (cmd.prescriberName() == null || cmd.prescriberName().isBlank() || cmd.prescribedAt() == null) {
+                throw new BusinessException(
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "INVALID_VALUE",
+                        "Bắt buộc ghi người đại diện hướng dẫn và ngày hướng dẫn (Q-461)");
+            }
         } else {
             // Đơn bên ngoài bắt buộc có tên cơ sở, người kê và ngày kê (BR-M07-05)
             if (cmd.facilityName() == null
@@ -580,20 +601,17 @@ public class PrescriptionService implements PrescriptionApi {
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("MEDICATION_INACTIVE", "Thuốc đã ngừng hiệu lực trong danh mục")));
         }
-        if (outsideTicket && cmd.prescriberType() == PrescriberType.INTERNAL) {
+        if (cmd.prescriberType() == PrescriberType.FAMILY) {
+            // Cờ allowInternalPrescribe của danh mục nay là "thuốc không kê đơn được dùng theo hướng dẫn gia đình"
             if (med.isSpecialControl()) {
                 throw new ConditionNotMetException(List.of(new UnmetCondition(
-                        "SPECIAL_CONTROL_PRESCRIPTION_BLOCKED",
-                        "Thuốc kiểm soát đặc biệt không được kê trên luồng kê đơn nội bộ")));
+                        "SPECIAL_CONTROL_FAMILY_GUIDANCE_BLOCKED",
+                        "Thuốc kiểm soát đặc biệt không dùng theo hướng dẫn của gia đình")));
             }
             if (!med.isAllowInternalPrescribe()) {
                 throw new ConditionNotMetException(List.of(new UnmetCondition(
-                        "OUTSIDE_INTERNAL_PRESCRIBING_SCOPE",
-                        "Thuốc ngoài phạm vi kê đơn nội bộ của viện, chỉ tiếp nhận qua đơn bệnh viện ngoài")));
-            }
-            if (cmd.indication() == null || cmd.indication().isBlank()) {
-                throw new ConditionNotMetException(List.of(new UnmetCondition(
-                        "INDICATION_REQUIRED", "Đơn nội bộ bắt buộc phải có chẩn đoán / chỉ định lâm sàng")));
+                        "NOT_OVER_THE_COUNTER",
+                        "Thuốc không thuộc danh mục thuốc không kê đơn, chỉ dùng khi có toa của cơ sở y tế")));
             }
         }
 
@@ -609,14 +627,6 @@ public class PrescriptionService implements PrescriptionApi {
             if (cmd.endedAt().isBefore(startDate)) {
                 throw new ConditionNotMetException(List.of(
                         new UnmetCondition("INVALID_DATE_RANGE", "Ngày kết thúc không được trước ngày bắt đầu")));
-            }
-            if (outsideTicket && cmd.prescriberType() == PrescriberType.INTERNAL) {
-                long days = java.time.temporal.ChronoUnit.DAYS.between(startDate, cmd.endedAt()) + 1;
-                long maxDays = cmd.chronicDisease() ? 90L : 30L;
-                if (days > maxDays) {
-                    throw new ConditionNotMetException(List.of(new UnmetCondition(
-                            "PRESCRIPTION_DURATION_EXCEEDED", "Thời hạn kê đơn nội bộ tối đa " + maxDays + " ngày")));
-                }
             }
         }
         if (cmd.prescriptionType() == PrescriptionType.PERIODIC) {
@@ -772,6 +782,23 @@ public class PrescriptionService implements PrescriptionApi {
      * Đơn nội bộ chỉ do Bác sĩ có quyền kê đơn hợp lệ tại thời điểm lệnh (FR-005, BR-M07-05, BR-M06-05): lớp pháp lý của
      * 002 qua {@link PrescribingAuthority}, không chỉ vai trò.
      */
+    /** Viện không kê đơn nội bộ và không cấp thuốc (Q-461): chặn tạo mới, đơn cũ chỉ còn để xem và ngừng. */
+    private static void rejectFacilityPrescribingAndSupply(CreatePrescriptionCommand cmd) {
+        if (cmd.prescriberType() == PrescriberType.INTERNAL) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "INTERNAL_PRESCRIBING_DISABLED",
+                    "Viện không kê đơn nội bộ: thuốc theo toa nhập từ cơ sở bên ngoài qua phiếu đối chiếu, thuốc nhẹ theo"
+                            + " hướng dẫn của gia đình (Q-461)");
+        }
+        if (cmd.medicationSource() == MedicationSource.FACILITY) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "FACILITY_SUPPLY_DISABLED",
+                    "Viện không cấp thuốc: nguồn thuốc luôn là gia đình gửi (Q-461)");
+        }
+    }
+
     private void requirePrescribingDoctor(long residentId) {
         if (!prescribingAuthority.canPrescribe(residentId)) {
             throw new BusinessException(
@@ -1008,9 +1035,7 @@ public class PrescriptionService implements PrescriptionApi {
         // Chuyển đổi và kiểm tra đơn thuốc mới (bỏ qua trùng hoạt chất với chính oldPrescription - BR-M07-06 scenario
         // 4)
         CreatePrescriptionCommand cmd = toCommand(body.getNewPrescription(), currentUserId);
-        if (cmd.prescriberType() == PrescriberType.INTERNAL) {
-            requirePrescribingDoctor(oldPrescription.getResidentId());
-        }
+        rejectFacilityPrescribingAndSupply(cmd);
         PrescriptionCheckResult checkResult =
                 check(target, oldPrescription.getResidentId(), cmd, oldPrescription.getId());
 

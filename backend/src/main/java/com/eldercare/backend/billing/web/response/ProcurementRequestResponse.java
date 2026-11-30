@@ -32,6 +32,16 @@ public record ProcurementRequestResponse(
         Long estimatedTotal,
         Long approvedAmount,
         Long actualAmount,
+
+        @Schema(description = "Lý do vượt số được duyệt quá CFG-M11-07 (BR-M11-18); có khi Phụ trách bộ phận ghi vượt")
+        String excessReason,
+
+        @Schema(description = "Quản lý viện đã chấp nhận phần vượt")
+        Boolean excessApproved,
+
+        @Schema(allowableValues = {"ACCEPT_DISCREPANCY", "REQUEST_REFUND"})
+        String discrepancyResolution,
+
         ProcurementStatus status,
         Long linkedSourceTotal,
         @Schema(accessMode = Schema.AccessMode.READ_ONLY) Boolean received,
@@ -41,8 +51,45 @@ public record ProcurementRequestResponse(
 
         @Schema(accessMode = Schema.AccessMode.READ_ONLY) Long createdByStaffId,
 
+        @Schema(
+                allowableValues = {"MANAGER", "URGENT_LIST"},
+                description = "URGENT_LIST: mua gấp theo bảng Hàng được phép mua gấp, mặc nhiên được duyệt (Q-469)")
+        String approvalBasis,
+
+        @Schema(description = "Lý do không chờ duyệt được; chỉ khi approvalBasis = URGENT_LIST")
+        String urgentReason,
+
+        @Schema(description = "Người mua tự ứng tiền túi (Q-470)")
+        Boolean selfAdvanced,
+
+        @Schema(description = "Đã đưa tiền cho bộ phận (Q-470); chỉ có khi đã ghi")
+        AdvanceBody advance,
+
+        @Schema(description = "Đã thanh toán cho người mua (Q-470); chỉ có khi đã ghi")
+        ReimbursementBody reimbursement,
+
         @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "Chỉ để hiện nút")
         List<String> allowedCommands) {
+
+    @Schema(name = "ProcurementAdvance")
+    public record AdvanceBody(
+            Long amount,
+            LocalDate date,
+
+            @Schema(allowableValues = {"CASH", "BANK_TRANSFER"})
+            String method,
+
+            Long recipientStaffId) {}
+
+    @Schema(name = "ProcurementReimbursement")
+    public record ReimbursementBody(
+            Long amount,
+            LocalDate date,
+
+            @Schema(allowableValues = {"CASH", "BANK_TRANSFER"})
+            String method,
+
+            String reason) {}
 
     public static ProcurementRequestResponse of(
             ProcurementRequestRow row, Boolean received, List<String> allowedCommands) {
@@ -64,11 +111,31 @@ public record ProcurementRequestResponse(
                 row.estimatedTotal(),
                 row.approvedAmount(),
                 row.actualAmount(),
+                row.excessReason(),
+                row.excessReason() == null ? null : row.excessApprovedAt() != null,
+                row.discrepancyResolution(),
                 row.status(),
                 row.linkedSourceTotal(),
                 received,
                 row.version(),
                 row.createdByStaffId(),
+                row.approvalBasis(),
+                row.urgentReason(),
+                row.selfAdvanced(),
+                row.advance() == null
+                        ? null
+                        : new AdvanceBody(
+                                row.advance().amount(),
+                                row.advance().on(),
+                                row.advance().method(),
+                                row.advance().recipientStaffId()),
+                row.reimbursement() == null
+                        ? null
+                        : new ReimbursementBody(
+                                row.reimbursement().amount(),
+                                row.reimbursement().on(),
+                                row.reimbursement().method(),
+                                row.reimbursement().reason()),
                 allowedCommands);
     }
 }

@@ -42,6 +42,7 @@ public class CostStatementService {
     private final com.eldercare.backend.billing.internal.item.service.CostItemHistory itemHistory;
     private final org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.ResidentApi>
             residents;
+    private final com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states;
 
     public CostStatementService(
             CostStatementStore store,
@@ -55,8 +56,9 @@ public class CostStatementService {
             ApplicationEventPublisher events,
             CostNotifications notifications,
             com.eldercare.backend.billing.internal.item.service.CostItemHistory itemHistory,
-            org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.ResidentApi>
-                    residents) {
+            org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.ResidentApi> residents,
+            com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states) {
+        this.states = states;
         this.store = store;
         this.items = items;
         this.locks = locks;
@@ -83,43 +85,18 @@ public class CostStatementService {
         var s = locked(id, Role.OFFICE_STAFF, Operation.UPDATE);
         if (!s.status().equals("OPEN"))
             throw invalid("CONDITION_NOT_MET", "Bảng không ở trạng thái đang mở", List.of());
-        if (s.statementType().equals("REGULAR")
-                && !s.finalPeriod()
-                && !time.today().isAfter(s.month().atEndOfMonth()))
-            throw invalid("PERIOD_NOT_ENDED", "Chưa qua ngày cuối của bảng", List.of());
+        // Góp ý demo BF-10 (2026-11-29): người có kỳ cuối chốt các bảng từ ngày kết thúc dự kiến (ngày qua đời)
+        var stop = states.get(BillingResidentState.KIND, s.residentId())
+                .map(BillingResidentState::throughDate)
+                .orElse(s.throughDate());
+        String blocked =
+                StatementSubmitWindow.blockedReason(s.statementType(), s.finalPeriod(), s.month(), stop, time.today());
+        if (blocked != null) throw invalid("PERIOD_NOT_ENDED", blocked, List.of());
         var drafts = items.lockItems(id).stream()
                 .filter(i -> i.status().equals("DRAFT"))
                 .map(i -> i.id())
                 .toList();
         if (!drafts.isEmpty()) throw invalid("DRAFT_ITEMS_REMAIN", "Bảng còn khoản nháp", drafts);
-        // Demo 2026-11-25 (E, chờ chủ dự án duyệt khi review PR): bảng kỳ cuối do Hành chính chốt luôn khi gửi chốt,
-        // Quản
-        // lý viện chỉ được báo. Khoản nhập tay, mua hộ, điều chỉnh vẫn phải được Quản lý viện duyệt riêng trước
-        // (BR-M11-04); còn khoản như vậy chưa duyệt thì bảng đi đường cũ (Chờ chốt, Quản lý viện duyệt, chốt).
-        // Demo 2026-11-26: bảng bổ sung của kết thúc lưu trú (mọi khoản mang cờ AFFECTS_TERMINATION, thường do đổi ngày
-        // kết thúc sau khi đã chốt kỳ cuối) cũng chốt luôn như bảng kỳ cuối, để không chặn quyết toán.
-        var all = items.lockItems(id);
-        boolean terminationSupplement = s.statementType().equals("SUPPLEMENTARY")
-                && all.stream()
-                        .filter(i -> !i.status().equals("CANCELLED"))
-                        .allMatch(i -> i.flags().contains("AFFECTS_TERMINATION"));
-        if (s.finalPeriod() || terminationSupplement) {
-            if (!items.hasCheckedItemsAwaitingManager(id)) {
-                finalizeLocked(s, all);
-                notifications.staff(
-                        "COST_STATEMENT_FINALIZED_BY_OFFICE",
-                        id,
-                        s.residentId(),
-                        "M11:OFFICE_FINALIZED:" + id,
-                        s.finalPeriod()
-                                ? "Bảng chi phí kỳ cuối đã được Hành chính chốt"
-                                : "Bảng chi phí bổ sung khi kết thúc lưu trú đã được Hành chính chốt",
-                        Role.NURSING_HOME_MANAGER,
-                        time.now(),
-                        access.user().accountId());
-                return Optional.empty();
-            }
-        }
         var warning = warning(s);
         store.submit(id, access.user().accountId(), time.now(), warning.orElse(null));
         log("COST_STATEMENT_SUBMITTED", s, "AWAITING_FINALIZATION", null);
@@ -204,21 +181,48 @@ public class CostStatementService {
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Bảng chưa được gửi chốt", List.of());
         var all = items.lockItems(id);
+        // Bảng kỳ cuối, bảng bổ sung khi kết thúc lưu trú: Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã kiểm
+        // tra
+        // được duyệt cùng lệnh; khoản nhập tay, mua hộ, điều chỉnh vẫn phải duyệt riêng trước (BR-M11-04, BR-M11-08).
+        var ownApproval =
+                closesWithoutItemApproval(s, all) ? new HashSet<>(items.checkedItemsNeedingOwnApproval(id)) : null;
         var blocked = all.stream()
                 .filter(i -> !Set.of("APPROVED", "CANCELLED").contains(i.status()))
+                .filter(i -> ownApproval == null || !i.status().equals("CHECKED") || ownApproval.contains(i.id()))
                 .map(i -> i.id())
                 .toList();
         if (!blocked.isEmpty()) throw invalid("UNAPPROVED_ITEMS_REMAIN", "Bảng còn khoản chưa duyệt", blocked);
         finalizeLocked(s, all);
     }
 
+    private static boolean closesWithoutItemApproval(CostStatementRecord s, List<CostItemRecord> all) {
+        return s.finalPeriod()
+                || s.statementType().equals("SUPPLEMENTARY")
+                        && all.stream()
+                                .filter(i -> !i.status().equals("CANCELLED"))
+                                .allMatch(i -> i.flags().contains("AFFECTS_TERMINATION"));
+    }
+
     /**
-     * Chốt bảng đã khóa: khoản Đã duyệt (và, với bảng kỳ cuối Hành chính chốt, khoản theo sự kiện Đã kiểm tra) chuyển Đã
+     * Chốt bảng đã khóa: khoản Đã duyệt (và, với bảng kỳ cuối, khoản theo sự kiện Đã kiểm tra) chuyển Đã
      * chốt; lưu tổng; chốt kỳ nếu đủ; báo người thân có quyền xem chi phí; phát sự kiện cho 017, 004.
      */
     private void finalizeLocked(CostStatementRecord s, List<CostItemRecord> all) {
         long id = s.id();
         var at = time.now();
+        // Góp ý demo BF-10: bảng chốt thì nhắc, gửi chốt, mốc kỳ cuối của bảng đã xử lý
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                "M11.COST_STATEMENT",
+                String.valueOf(id),
+                java.util.Set.of(
+                        "COST_STATEMENT_SUBMITTED",
+                        "COST_STATEMENT_RETURNED",
+                        "COST_FINALIZATION_DUE",
+                        "COST_STATEMENT_MISSING",
+                        "FINAL_PERIOD_CHANGED",
+                        "FINAL_PERIOD_CONDITION_UNMET",
+                        "FINAL_PERIOD_OVERDUE"),
+                at));
         var totals = totals(all, false);
         for (var item : all)
             if (Set.of("APPROVED", "CHECKED").contains(item.status())) {
@@ -262,21 +266,51 @@ public class CostStatementService {
                 at,
                 List.of(request)));
         events.publishEvent(new CostItemChanged(s.residentId(), s.periodId()));
-        // Demo 2026-11-26 (E): bảng kỳ cuối chốt thì Kế toán được báo việc tiếp theo; nguồn là số dư của người cao tuổi
-        // (M11.BALANCE) để nút Xử lý ở web mở thẳng số dư
-        if (s.finalPeriod())
-            notifications.staff(
-                    "COST_FINAL_STATEMENT_FOR_ACCOUNTANT",
-                    "M11.BALANCE",
-                    s.residentId(),
-                    s.residentId(),
-                    "M11:FINAL_FOR_ACCOUNTANT:" + id,
-                    "Bảng chi phí kỳ cuối của " + residentName(s.residentId()) + " đã chốt: tổng " + vnd(total)
-                            + ", đã trừ vào số dư. Kiểm tra số dư: lập hoàn số dư, hoàn tiền cọc hoặc ghi nhận"
-                            + " tiền nộp, rồi xác nhận quyết toán.",
-                    Role.ACCOUNTANT,
-                    at,
-                    access.user().accountId());
+        tellAccountantWhenEndingCostsFinalized(s, at);
+    }
+
+    /**
+     * Demo 2026-11-26 (E): Kế toán được báo việc tiếp theo; nguồn là số dư của người cao tuổi (M11.BALANCE) để nút Xử lý
+     * ở web mở thẳng số dư. Góp ý demo BF-10 (2026-11-29): báo khi mọi bảng thường tới tháng chứa mốc dừng đã chốt (không
+     * chỉ bảng kỳ cuối), nêu từng bảng chốt trong ngày và tổng đã trừ vào số dư.
+     */
+    private void tellAccountantWhenEndingCostsFinalized(CostStatementRecord s, java.time.Instant at) {
+        long residentId = s.residentId();
+        var state = states.get(BillingResidentState.KIND, residentId).orElse(null);
+        boolean tracked = state != null && state.finalStatementId() != null && state.throughDate() != null;
+        // Chưa có trạng thái kỳ cuối thì chỉ bảng kỳ cuối được báo, tính tới kỳ của chính bảng đó
+        if (!tracked && !s.finalPeriod()) return;
+        var stop = tracked ? java.time.YearMonth.from(state.throughDate()) : s.month();
+        long finalStatement = tracked ? state.finalStatementId() : s.id();
+        boolean allFinalized = store.list(null, residentId, null).stream()
+                .filter(o -> o.statementType().equals("REGULAR") && !o.month().isAfter(stop))
+                .allMatch(o -> o.status().equals("FINALIZED"));
+        if (!allFinalized) return;
+        var today = time.today().atStartOfDay(BusinessTime.ZONE).toInstant();
+        var finalized = store.regularFinalizedSince(residentId, today).stream()
+                .filter(o -> !o.month().isAfter(stop))
+                .toList();
+        long sum = finalized.stream()
+                .mapToLong(o -> o.total() == null ? 0 : o.total())
+                .sum();
+        String detail = finalized.stream()
+                .map(o -> "bảng " + (o.finalPeriod() ? "kỳ cuối " : "")
+                        + "%02d/%d"
+                                .formatted(o.month().getMonthValue(), o.month().getYear()) + ": "
+                        + vnd(o.total() == null ? 0 : o.total()))
+                .collect(java.util.stream.Collectors.joining("; "));
+        notifications.staff(
+                "COST_FINAL_STATEMENT_FOR_ACCOUNTANT",
+                "M11.BALANCE",
+                residentId,
+                residentId,
+                "M11:FINAL_FOR_ACCOUNTANT:" + finalStatement,
+                "Chi phí tới ngày kết thúc của " + residentName(residentId) + " đã chốt hết (" + detail + "); tổng "
+                        + vnd(sum) + ", đã trừ vào số dư. Kiểm tra số dư: lập hoàn số dư, hoàn tiền cọc hoặc ghi nhận"
+                        + " tiền nộp, rồi xác nhận quyết toán.",
+                Role.ACCOUNTANT,
+                at,
+                access.user().accountId());
     }
 
     // Tên người cao tuổi cho thông báo; không đọc được thì nêu mã

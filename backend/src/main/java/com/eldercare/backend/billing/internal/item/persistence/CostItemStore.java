@@ -41,15 +41,15 @@ public class CostItemStore {
     }
 
     /**
-     * Bảng còn khoản Đã kiểm tra phải chờ Quản lý viện duyệt riêng (BR-M11-04): mọi khoản trừ khoản theo sự kiện và khoản
-     * bổ sung muộn do gom từ nguồn (có nguồn, không trỏ về khoản gốc). Demo 2026-11-26.
+     * Khoản Đã kiểm tra phải được Quản lý viện duyệt riêng (BR-M11-04): mọi khoản trừ khoản theo sự kiện và khoản bổ sung
+     * muộn do gom từ nguồn (có nguồn, không trỏ về khoản gốc). Khoản còn lại của bảng kỳ cuối được duyệt cùng lệnh chốt.
      */
-    public boolean hasCheckedItemsAwaitingManager(long statement) {
-        return jdbc.queryForObject("""
-                SELECT COUNT(*) FROM cost_item WHERE statement_id=? AND status='CHECKED'
+    public List<Long> checkedItemsNeedingOwnApproval(long statement) {
+        return jdbc.queryForList("""
+                SELECT id FROM cost_item WHERE statement_id=? AND status='CHECKED'
                   AND NOT (origin='EVENT_BASED'
                     OR (adjustment_type='LATE_ADDITION' AND source_id IS NOT NULL AND original_item_id IS NULL))
-                """, Long.class, statement) > 0;
+                """, Long.class, statement);
     }
 
     public List<CostItemRecord> ofStatement(long id) {

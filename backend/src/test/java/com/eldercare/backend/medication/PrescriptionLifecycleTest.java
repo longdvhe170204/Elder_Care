@@ -189,30 +189,36 @@ class PrescriptionLifecycleTest {
                 });
     }
 
-    @Test
-    @DisplayName(
-            "FR-005, BR-M06-05: bác sĩ không có quyền kê đơn hợp lệ (giấy phép, phạm vi cơ sở) không tạo được đơn nội bộ")
-    void createInternal_withoutValidPrescribingLicense_isBlocked() {
-        when(prescribingAuthority.canPrescribe(residentId)).thenReturn(false);
+    private static void assertInternalPrescribingDisabled(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        org.assertj.core.api.Assertions.assertThatThrownBy(call)
+                .isInstanceOf(com.eldercare.backend.common.error.BusinessException.class)
+                .satisfies(e -> {
+                    var be = (com.eldercare.backend.common.error.BusinessException) e;
+                    assertThat(be.status()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+                    assertThat(be.errorCode()).isEqualTo("INTERNAL_PRESCRIBING_DISABLED");
+                });
+    }
 
-        assertLegalConditionNotMet(() -> prescriptionService.create(
+    @Test
+    @DisplayName("FR-005, Q-461: viện không kê đơn nội bộ, kể cả Bác sĩ có giấy phép hợp lệ")
+    void createInternal_isBlocked() {
+        assertInternalPrescribingDisabled(() -> prescriptionService.create(
                 PrescriptionService.target(residentId), residentId, internalPrescription(medId), 1L, true));
         verify(prescriptionRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName(
-            "FR-005, FR-016: đổi liều sang đơn thay thế nội bộ cần quyền kê đơn hợp lệ; chặn thì đơn cũ giữ nguyên (DBR-14)")
-    void changeDosageToInternal_withoutValidPrescribingLicense_isBlocked() {
+    @DisplayName("FR-005, FR-016, Q-461: đổi liều sang đơn thay thế nội bộ bị chặn; đơn cũ giữ nguyên (DBR-14)")
+    void changeDosageToInternal_isBlocked() {
         Prescription oldPrescription =
                 createSamplePrescription(1003L, PrescriptionStatus.ACTIVE, PrescriberType.INTERNAL);
         when(prescriptionRepository.findById(1003L)).thenReturn(Optional.of(oldPrescription));
-        when(prescribingAuthority.canPrescribe(residentId)).thenReturn(false);
         ChangeDosageBody body = new ChangeDosageBody();
         body.setEffectiveFrom(Instant.now());
         body.setNewPrescription(internalPrescription(medId));
 
-        assertLegalConditionNotMet(() -> prescriptionService.changeDosage(Target.UNSPECIFIED, 1003L, body, 1L, true));
+        assertInternalPrescribingDisabled(
+                () -> prescriptionService.changeDosage(Target.UNSPECIFIED, 1003L, body, 1L, true));
         assertThat(oldPrescription.getStatus()).isEqualTo(PrescriptionStatus.ACTIVE);
     }
 
@@ -254,10 +260,12 @@ class PrescriptionLifecycleTest {
         freq.setType("TIMED_SLOTS");
         freq.setTimedSlots(List.of("08:00"));
         newPresc.setFrequency(freq);
-        newPresc.setMedicationSource("FACILITY");
+        newPresc.setMedicationSource("FAMILY_SENT");
         PrescriberBody prescriber = new PrescriberBody();
-        prescriber.setType("INTERNAL");
-        prescriber.setPrescriberId(101L);
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(LocalDate.now());
         newPresc.setPrescriber(prescriber);
         newPresc.setStartedAt(Instant.now());
         body.setNewPrescription(newPresc);
@@ -408,26 +416,39 @@ class PrescriptionLifecycleTest {
     }
 
     @Test
-    @DisplayName(
-            "M07-02: Phạm vi kê đơn nội bộ chặn thuốc kiểm soát đặc biệt, ngoài phạm vi, thiếu chỉ định và quá 30/90 ngày")
-    void M07_02_internalScope_enforcesRules() {
-        var missingIndication = cmdWith(medId, LocalDate.now().plusDays(5), null, false);
+    @DisplayName("FR-006, Q-461: hướng dẫn gia đình chỉ cho thuốc PRN không kê đơn, có chỉ định và người hướng dẫn")
+    void family_guidance_enforcesRules() {
+        var notPrn = familyGuidance(medId, PrescriptionType.PERIODIC, "Sốt", "Người nhà A");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> prescriptionService.create(PrescriptionService.target(residentId), residentId, notPrn))
+                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
+
+        var missingIndication = familyGuidance(medId, PrescriptionType.PRN, null, "Người nhà A");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> prescriptionService.create(
                         PrescriptionService.target(residentId), residentId, missingIndication))
                 .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
 
-        var over30Days = cmdWith(medId, LocalDate.now().plusDays(40), "Tăng huyết áp", false);
+        var missingGuide = familyGuidance(medId, PrescriptionType.PRN, "Sốt", null);
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                        prescriptionService.create(PrescriptionService.target(residentId), residentId, over30Days))
+                        prescriptionService.create(PrescriptionService.target(residentId), residentId, missingGuide))
+                .isInstanceOf(com.eldercare.backend.common.error.BusinessException.class);
+
+        Medication controlled = new Medication("Morphine", "10mg", "Ống", "Tiêm", "ống", 30, 30, true, Set.of(102L));
+        setId(controlled, 502L);
+        when(medicationRepository.findById(502L)).thenReturn(Optional.of(controlled));
+        var specialControl = familyGuidance(502L, PrescriptionType.PRN, "Đau", "Người nhà A");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        prescriptionService.create(PrescriptionService.target(residentId), residentId, specialControl))
                 .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
 
-        Medication blockedMed = new Medication("Morphine", "10mg", "Ống", "Tiêm", "ống", 30, 30, true, Set.of(102L));
-        blockedMed.setAllowInternalPrescribe(false);
-        setId(blockedMed, 502L);
-        when(medicationRepository.findById(502L)).thenReturn(Optional.of(blockedMed));
-        var outsideScope = cmdWith(502L, LocalDate.now().plusDays(5), "Tăng huyết áp", false);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                        prescriptionService.create(PrescriptionService.target(residentId), residentId, outsideScope))
+        Medication prescriptionOnly =
+                new Medication("Amlodipin", "5mg", "Viên", "Uống", "viên", 30, 30, false, Set.of(103L));
+        prescriptionOnly.setAllowInternalPrescribe(false);
+        setId(prescriptionOnly, 503L);
+        when(medicationRepository.findById(503L)).thenReturn(Optional.of(prescriptionOnly));
+        var notOtc = familyGuidance(503L, PrescriptionType.PRN, "Sốt", "Người nhà A");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> prescriptionService.create(PrescriptionService.target(residentId), residentId, notOtc))
                 .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
 
         when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> {
@@ -435,10 +456,11 @@ class PrescriptionLifecycleTest {
             setId(saved, 555L);
             return saved;
         });
-        var chronicOk = cmdWith(medId, LocalDate.now().plusDays(60), "Tăng huyết áp", true);
-        PrescriptionResponse saved =
-                prescriptionService.create(PrescriptionService.target(residentId), residentId, chronicOk);
-        assertThat(saved.chronicDisease()).isTrue();
+        PrescriptionResponse saved = prescriptionService.create(
+                PrescriptionService.target(residentId),
+                residentId,
+                familyGuidance(medId, PrescriptionType.PRN, "Sốt", "Người nhà A"));
+        assertThat(saved).isNotNull();
     }
 
     private PrescriptionService.CreatePrescriptionCommand internalWithEnd(Long mId, LocalDate endedAt) {
@@ -462,10 +484,10 @@ class PrescriptionLifecycleTest {
                 null,
                 Instant.now(),
                 endedAt,
-                MedicationSource.FACILITY,
-                PrescriberType.INTERNAL,
-                null,
-                null,
+                MedicationSource.FAMILY_SENT,
+                PrescriberType.EXTERNAL,
+                "Bệnh viện A",
+                "BS. B",
                 1L,
                 LocalDate.now(),
                 null,
@@ -477,5 +499,40 @@ class PrescriptionLifecycleTest {
                 indication,
                 null,
                 chronicDisease);
+    }
+
+    /** Hướng dẫn của người đại diện cho thuốc dùng khi cần (Q-461). */
+    private PrescriptionService.CreatePrescriptionCommand familyGuidance(
+            Long mId, PrescriptionType type, String indication, String guidedBy) {
+        return new PrescriptionService.CreatePrescriptionCommand(
+                mId,
+                BigDecimal.ONE,
+                "viên",
+                "Uống",
+                type,
+                null,
+                null,
+                null,
+                null,
+                null,
+                360,
+                3,
+                Instant.now(),
+                LocalDate.now().plusDays(7),
+                MedicationSource.FAMILY_SENT,
+                PrescriberType.FAMILY,
+                null,
+                guidedBy,
+                1L,
+                LocalDate.now(),
+                null,
+                null,
+                false,
+                java.util.Map.of(),
+                null,
+                List.of(),
+                indication,
+                null,
+                false);
     }
 }

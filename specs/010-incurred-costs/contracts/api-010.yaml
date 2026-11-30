@@ -55,7 +55,7 @@ paths:
     post:
       tags: [items]
       summary: Lập khoản nhập tay (mục ngoài danh mục; lý do bắt buộc)
-      x-fr: [FR-021, FR-013]
+      x-fr: [FR-021, FR-021b, FR-013]
       x-br: [BR-M11-04]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ManualCostItem' } } } }
@@ -150,6 +150,24 @@ paths:
       x-br: [BR-M11-06, BR-M11-07]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { changeWarning: { $ref: '#/components/schemas/CostChangeWarning' } } } } } }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+  /costs/statements/batch-submit-for-finalization:
+    post:
+      tags: [statements]
+      summary: Gửi chốt nhiều bảng một lệnh (Hành chính); bảng không đủ điều kiện bị bỏ qua kèm lý do, không chặn bảng khác (Q-469)
+      x-fr: [FR-030]
+      x-br: [BR-M11-06]
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CostStatementSubmitBatch' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CostStatementBatchResult' } } } } }
+  /costs/statements/batch-finalize:
+    post:
+      tags: [statements]
+      summary: Chốt nhiều bảng một lệnh (Quản lý viện); tổng bảng khác lúc xem thì bỏ qua STATEMENT_CHANGED (Q-469)
+      x-fr: [FR-030]
+      x-br: [BR-M11-06]
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CostStatementFinalizeBatch' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CostStatementBatchResult' } } } } }
   /costs/statements/{id}/return:
     post:
       tags: [statements]
@@ -343,8 +361,8 @@ components:
         skipped: { type: array, items: { type: object, properties: { source: { type: string }, itemId: { type: integer, format: int64 }, errorCode: { type: string }, reason: { type: string } } } }
     ManualCostItem:
       type: object
-      required: [residentId, description, incurredOn, quantity, unit, unitPrice, reason]
-      properties: { residentId: { type: integer, format: int64 }, description: { type: string }, incurredOn: { type: string, format: date }, quantity: { type: number }, unit: { type: string }, unitPrice: { type: integer, format: int64 }, reason: { $ref: '#/components/schemas/Reason' }, fileIds: { type: array, items: { type: integer, format: int64 } } }
+      required: [residentId, description, incurredOn, quantity, unit, reason]
+      properties: { residentId: { type: integer, format: int64 }, description: { type: string }, incurredOn: { type: string, format: date }, quantity: { type: number }, unit: { type: string }, unitPrice: { type: integer, format: int64, description: 'Bắt buộc khi không có depositPercent' }, depositPercent: { type: number, exclusiveMinimum: 0, maximum: 100, description: 'Q-472, FR-021b: phạt theo % tiền cọc đang giữ, chỉ khi có hồ sơ kết thúc lưu trú hoặc danh sách việc sau qua đời; không gửi cùng unitPrice' }, reason: { $ref: '#/components/schemas/Reason' }, fileIds: { type: array, items: { type: integer, format: int64 } } }
     PostFinalizationChange:
       type: object
       properties:
@@ -402,6 +420,26 @@ components:
         totalsByType: { type: array, items: { type: object, properties: { type: { $ref: '#/components/schemas/CostType' }, total: { type: integer, format: int64 } } } }
         total: { type: integer, format: int64 }
         items: { type: array, items: { $ref: '#/components/schemas/CostItem' } }
+    CostStatementSubmitBatch:
+      type: object
+      required: [statementIds]
+      properties: { statementIds: { type: array, minItems: 1, maxItems: 200, items: { type: integer, format: int64 } } }
+    CostStatementFinalizeBatch:
+      type: object
+      required: [statements]
+      properties: { statements: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/CostStatementFinalizeTarget' } } }
+    CostStatementFinalizeTarget:
+      type: object
+      required: [statementId, expectedTotal]
+      properties: { statementId: { type: integer, format: int64 }, expectedTotal: { type: integer, format: int64, description: 'Tổng bảng người dùng đã thấy; khác tổng hiện tại thì bỏ qua' } }
+    CostStatementBatchResult:
+      type: object
+      properties:
+        succeededIds: { type: array, items: { type: integer, format: int64 } }
+        skipped: { type: array, items: { $ref: '#/components/schemas/CostStatementBatchSkipped' } }
+    CostStatementBatchSkipped:
+      type: object
+      properties: { statementId: { type: integer, format: int64 }, errorCode: { type: string }, reason: { type: string } }
     CostPeriod:
       type: object
       description: 'Hình dạng CostPeriodView đã công bố; kỳ của viện, không phải bảng của một người.'

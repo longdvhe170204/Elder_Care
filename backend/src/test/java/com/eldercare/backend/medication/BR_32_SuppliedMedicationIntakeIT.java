@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
-import com.eldercare.backend.medication.api.events.SuppliedMedicationIntakeFailed;
 import com.eldercare.backend.medication.api.spi.ProcurementMedicationLineView;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
@@ -15,7 +14,6 @@ import com.eldercare.backend.medication.internal.prescription.domain.Prescriptio
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
-import com.eldercare.backend.medication.internal.procurement.domain.SuppliedMedicationIntake;
 import com.eldercare.backend.medication.internal.procurement.domain.SuppliedMedicationIntake.IntakeResult;
 import com.eldercare.backend.medication.internal.procurement.service.SuppliedMedicationIntakeService;
 import com.eldercare.backend.medication.internal.procurement.service.SuppliedMedicationIntakeService.RecordIntake;
@@ -141,27 +139,11 @@ class BR_32_SuppliedMedicationIntakeIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void US9_2_notPassed_requiresDiscrepancyAndReason_thenNotifiesCreatorAndDepartmentLead() {
-        assertThatThrownBy(() -> service.record(
-                        service.targetOfLine(lineId), intake(lineId, IntakeResult.NOT_PASSED, "thiếu 10 viên", null)))
+    void facilitySupplyIsDisabled_recordIsRejected_q461() {
+        assertThatThrownBy(() ->
+                        service.record(service.targetOfLine(lineId), intake(lineId, IntakeResult.PASSED, null, null)))
                 .isInstanceOf(BusinessException.class)
-                .satisfies(e -> assertThat(((BusinessException) e).errorCode()).isEqualTo("INVALID_VALUE"));
-
-        SuppliedMedicationIntake saved = service.record(
-                service.targetOfLine(lineId),
-                intake(lineId, IntakeResult.NOT_PASSED, "thiếu 10 viên", "Nhà cung cấp giao thiếu"));
-
-        assertThat(events.stream(SuppliedMedicationIntakeFailed.class))
-                .singleElement()
-                .satisfies(e -> {
-                    assertThat(e.intakeId()).isEqualTo(saved.getId());
-                    assertThat(e.creatorStaffId()).isEqualTo(777L);
-                    assertThat(e.departmentId()).isEqualTo(55L);
-                    assertThat(e.discrepancy()).isEqualTo("thiếu 10 viên");
-                });
-
-        // giao bù: lần tiếp nhận mới cho cùng dòng
-        service.record(service.targetOfLine(lineId), intake(lineId, IntakeResult.PASSED, null, null));
-        assertThat(service.byProcurementRequest(requestId)).hasSize(2);
+                .satisfies(e -> assertThat(((BusinessException) e).errorCode()).isEqualTo("FACILITY_SUPPLY_DISABLED"));
+        assertThat(service.byProcurementRequest(requestId)).isEmpty();
     }
 }

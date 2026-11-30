@@ -64,6 +64,7 @@ public class CostSourceLookup {
     private List<CostSourceCandidate> residencyFees(long resident, LocalDate from, LocalDate to) {
         var result = new ArrayList<CostSourceCandidate>();
         var inRange = residencyDays(resident, from, to);
+        var stop = inRange.isEmpty() ? null : window.stopDate(resident).orElse(null);
         for (var month :
                 inRange.stream().map(c -> YearMonth.from(c.date())).distinct().toList()) {
             var whole = residencyDays(resident, month.atDay(1), month.atEndOfMonth());
@@ -94,12 +95,35 @@ public class CostSourceLookup {
                         groupWhole,
                         groupInRange,
                         monthItems.get(new BillingSourceKey(monthId, monthUnit)),
+                        stop,
                         monthUnit,
                         residency ? "Phí lưu trú" : groupWhole.getFirst().description(),
                         residency || groupWhole.size() == residencyDayCount));
             }
         }
-        return result;
+        if (result.isEmpty()) return result;
+        // Q-472: ngắn ngày giá tháng gom theo gói 1 tháng
+        var terms = new HashMap<Long, ResidencyPackageFee.Term>();
+        java.util.function.Function<Long, ResidencyPackageFee.Term> term = contract -> terms.computeIfAbsent(
+                contract,
+                id -> contracts
+                        .contract(id)
+                        .map(c -> new ResidencyPackageFee.Term(c.startDate(), c.currentEndDate()))
+                        .orElse(null));
+        return ResidencyPackageFee.group(
+                result,
+                term,
+                (contract, start) -> {
+                    String packageId = resident + ":P:" + start;
+                    Long item = index.effectiveItems(resident, "RESIDENCY_DAY", List.of(packageId))
+                            .get(new BillingSourceKey(packageId, ResidencyPackageFee.UNIT));
+                    var end =
+                            ResidencyPackageFee.packageEnd(term.apply(contract).start(), start);
+                    boolean daily = residential.between(resident, start, end).stream()
+                            .anyMatch(s -> s.existingItemId() != null);
+                    return new ResidencyPackageFee.Package(item, daily);
+                },
+                window.deathDate(resident).orElse(null));
     }
 
     /** Ngày lưu trú: nguồn phí lưu trú (đơn vị {@code DAY}), kèm nguồn của mỗi dòng phí dịch vụ tháng (Q-464). */

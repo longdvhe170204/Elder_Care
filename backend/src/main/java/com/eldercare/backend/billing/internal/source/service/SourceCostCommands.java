@@ -16,6 +16,7 @@ import com.eldercare.backend.billing.internal.source.domain.*;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.error.InvalidValueException;
+import com.eldercare.backend.common.scheduling.SchedulerRuns;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.*;
 import java.util.*;
@@ -26,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class SourceCostCommands {
+    /** Người tạo của khoản do hệ thống lập (cột created_by không khóa ngoại tới tài khoản). */
+    public static final long SYSTEM_ACTOR = 0L;
+
     private final CostSourceLookup lookup;
     private final BillingSourceSelection selection;
     private final CostAccess access;
@@ -80,6 +84,19 @@ public class SourceCostCommands {
                 "M01.RESIDENT",
                 request.residentId(),
                 request.residentId());
+        return createFor(request, actor);
+    }
+
+    /**
+     * Q-306 (sửa 2026-11-29): job cuối ngày tự lập khoản Nháp từ nguồn đã kết thúc; người tạo là hệ thống, các bước kiểm
+     * tra, duyệt, chốt vẫn do Hành chính, Quản lý viện làm.
+     */
+    public SourceCostResult createBySystem(SourceCostSelection request) {
+        validate(request);
+        return createFor(request, SYSTEM_ACTOR);
+    }
+
+    private SourceCostResult createFor(SourceCostSelection request, long actor) {
         locks.resident(request.residentId());
         var skipped = new ArrayList<SourceCostResult.Skipped>();
         var sources = selected(request, skipped);
@@ -140,6 +157,10 @@ public class SourceCostCommands {
                     .entity("M11.COST_ITEM", id)
                     .resident(source.residentId())
                     .after(Map.of("source", key, "calculation", cost))
+                    .basis(
+                            actor == SYSTEM_ACTOR
+                                    ? new Basis("010.FR-005", null, null, org.slf4j.MDC.get(SchedulerRuns.MDC_KEY))
+                                    : null)
                     .build());
             if (flags.contains("MISSING_UNIT_PRICE"))
                 notifications.staff(
@@ -174,15 +195,18 @@ public class SourceCostCommands {
                     // Q-459: phí lưu trú cả tháng có mã residentId:yyyy-MM, đơn vị MONTH
                     boolean monthly = r.sourceType().equals("RESIDENCY_DAY")
                             && key.sourceId().matches("\\d+:\\d{4}-\\d{2}");
-                    String expected = monthly ? ResidencyMonthFee.UNIT : unit;
-                    // Mã tháng gửi theo danh sách sourceIds nhận đơn vị mặc định DAY: đổi sang MONTH
-                    String billingUnit = monthly && r.sourceUnits() == null ? expected : key.billingUnit();
+                    // Q-472: phí gói ngắn ngày có mã residentId:P:yyyy-MM-dd, đơn vị PACKAGE
+                    boolean pack = r.sourceType().equals("RESIDENCY_DAY")
+                            && key.sourceId().matches("\\d+:P:\\d{4}-\\d{2}-\\d{2}");
+                    String expected = monthly ? ResidencyMonthFee.UNIT : pack ? ResidencyPackageFee.UNIT : unit;
+                    // Mã tháng, mã gói gửi theo danh sách sourceIds nhận đơn vị mặc định DAY: đổi sang MONTH, PACKAGE
+                    String billingUnit = (monthly || pack) && r.sourceUnits() == null ? expected : key.billingUnit();
                     // Q-464: đơn vị phí dịch vụ tháng là <đơn vị nguồn>:<dịch vụ>; chọn theo mã nguồn thì lấy mọi khoản
                     // của nguồn đó (phí lưu trú hoặc phí buổi cùng phí chăm sóc, phụ phí)
                     if (!key.sourceId().startsWith(r.residentId() + ":")
                             || !expected.equals(ContractServiceFees.baseUnit(billingUnit)))
                         throw new IllegalArgumentException();
-                    String period = key.sourceId().split(":")[1];
+                    String period = key.sourceId().split(":")[pack ? 2 : 1];
                     var date = monthly ? YearMonth.parse(period).atDay(1) : LocalDate.parse(period);
                     var last = monthly ? YearMonth.parse(period).atEndOfMonth() : date;
                     boolean wholeSource = r.sourceUnits() == null;
