@@ -1780,6 +1780,8 @@ components:
           type: string
         buildingName:
           type: string
+        careLevel:
+          $ref: "#/components/schemas/CareLevelCode"
         status:
           type: string
     FloorWrite:
@@ -1788,6 +1790,7 @@ components:
         - areaId
         - code
         - name
+        - careLevel
       properties:
         areaId:
           type: integer
@@ -1798,6 +1801,8 @@ components:
           type: string
         buildingName:
           type: string
+        careLevel:
+          $ref: "#/components/schemas/CareLevelCode"
     RoomType:
       type: object
       properties:

@@ -229,7 +229,7 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
         floor = body(mvc.perform(post("/api/v1/floors")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"areaId\":" + area + ",\"code\":\"F" + (resident % 1_000_000)
-                                        + "\",\"name\":\"Tầng kiểm thử\"}"))
+                                        + "\",\"name\":\"Tầng kiểm thử\",\"careLevel\":\"BASIC\"}"))
                         .andExpect(status().isCreated()))
                 .get("id")
                 .asLong();

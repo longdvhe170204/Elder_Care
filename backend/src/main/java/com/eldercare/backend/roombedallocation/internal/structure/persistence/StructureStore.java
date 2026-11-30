@@ -134,6 +134,11 @@ public class StructureStore {
         jdbc.queryForList("SELECT id FROM bed WHERE room_id=? ORDER BY id FOR UPDATE", Long.class, roomId);
     }
 
+    /** Q-480: mọi phòng của tầng, kể cả phòng đã ngừng hiệu lực, để mức của phòng luôn theo tầng. */
+    public List<Long> roomIds(long floorId) {
+        return jdbc.queryForList("SELECT id FROM room WHERE floor_id=? ORDER BY id", Long.class, floorId);
+    }
+
     public List<Long> allocatedResidents(long roomId) {
         if (!tableExists("bed_allocation")) return List.of();
         return jdbc.queryForList(
