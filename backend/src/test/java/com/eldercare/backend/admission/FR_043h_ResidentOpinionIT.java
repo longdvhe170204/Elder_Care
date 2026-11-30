@@ -154,16 +154,6 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
     }
 
     @Test
-    void R11_minorChange_noWarning() throws Exception {
-        Setup s = activeSetup();
-        String removeMeal = "{\"services\": [{\"serviceId\": " + meal + ", \"action\": \"REMOVE\"}]}";
-        long id = createChange(request(s.contractId(), "[\"SERVICE\"]", removeMeal, today().plusDays(3)))
-                .get("approvalRequestId")
-                .asLong();
-        assertThat(warnings(id)).isEmpty();
-    }
-
-    @Test
     void R18_substantiveChangeAfterOpinion_outdated_reasonOnlyNot() throws Exception {
         Setup s = activeSetup();
         long extra = service("ACTIVITY", "Giặt là riêng " + System.nanoTime(), null, 300_000);

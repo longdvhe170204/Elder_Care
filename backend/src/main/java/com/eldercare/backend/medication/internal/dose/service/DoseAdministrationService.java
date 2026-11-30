@@ -102,6 +102,19 @@ public class DoseAdministrationService {
     }
 
     /**
+     * Kiểm phân công Điều dưỡng (FR-026) luôn chạy, kể cả bản ghi sau mất kết nối hoặc đồng bộ ngoại tuyến; các bản
+     * này kiểm theo giờ cho uống của liều, không theo giờ hiện tại.
+     */
+    private void requireAssigned(
+            MedicationDose dose, Long floorAreaId, Long recorderId, boolean recordedLater, Instant now) {
+        assigneeResolver.requireAuthorizedNurse(
+                dose.getResidentId(),
+                dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
+                recorderId,
+                recordedLater ? dose.getScheduledTime() : now);
+    }
+
+    /**
      * Xác nhận Đã dùng liều thuốc (FR-020, FR-026, FR-033).
      */
     @Transactional
@@ -113,14 +126,7 @@ public class DoseAdministrationService {
 
         MedicationDose dose = getOrMaterializeDose(parsed, now, floorAreaId);
         rejectIfClosed(dose, administeredContent(request));
-        if (!request.offlineFlag()
-                && (request.reportedByType() == null || request.reportedByType().isBlank())) {
-            assigneeResolver.requireAuthorizedNurse(
-                    dose.getResidentId(),
-                    dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
-                    recorderId,
-                    now);
-        }
+        requireAssigned(dose, floorAreaId, recorderId, request.offlineFlag(), now);
         if ((request.reportedByType() == null || request.reportedByType().isBlank())
                 && request.leaveHandoverId() == null) {
             requireReceiptFor(dose, recorderId, request.offlineFlag());
@@ -150,7 +156,7 @@ public class DoseAdministrationService {
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("ADMINISTERED_AT_IN_FUTURE", "Thời điểm dùng không được sau hiện tại")));
         }
-        // Q-463: cho uống sau khi Nhận thuốc; so theo phút vì màn ghi nhận nhập giờ đến phút
+        // Q-490: cho uống sau khi Nhận thuốc; so theo phút vì màn ghi nhận nhập giờ đến phút
         if (dose.getReceivedAt() != null
                 && administeredAt.isBefore(dose.getReceivedAt().truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
             throw new ConditionNotMetException(List.of(new UnmetCondition(
@@ -250,13 +256,7 @@ public class DoseAdministrationService {
 
         MedicationDose dose = getOrMaterializeDose(parsed, now, floorAreaId);
         rejectIfClosed(dose, reasonContent(request.reason(), request.note(), request.offlineFlag()));
-        if (!request.offlineFlag()) {
-            assigneeResolver.requireAuthorizedNurse(
-                    dose.getResidentId(),
-                    dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
-                    recorderId,
-                    now);
-        }
+        requireAssigned(dose, floorAreaId, recorderId, request.offlineFlag(), now);
 
         requireReceiptFor(dose, recorderId, request.offlineFlag());
 
@@ -309,13 +309,7 @@ public class DoseAdministrationService {
 
         MedicationDose dose = getOrMaterializeDose(parsed, now, floorAreaId);
         rejectIfClosed(dose, reasonContent(request.reason(), request.note(), request.offlineFlag()));
-        if (!request.offlineFlag()) {
-            assigneeResolver.requireAuthorizedNurse(
-                    dose.getResidentId(),
-                    dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
-                    recorderId,
-                    now);
-        }
+        requireAssigned(dose, floorAreaId, recorderId, request.offlineFlag(), now);
 
         dose.closeNotAdministered(recorderId, "EMPLOYEE", floorAreaId, now);
         doseRepository.save(dose);
@@ -637,7 +631,7 @@ public class DoseAdministrationService {
     }
 
     /**
-     * Đã dùng, Từ chối cần chính người ghi đã Nhận thuốc (BR-M07-26, Q-463): chưa nhận thì 409 {@code DOSE_NOT_RECEIVED},
+     * Đã dùng, Từ chối cần chính người ghi đã Nhận thuốc (BR-M07-26, Q-490): chưa nhận thì 409 {@code DOSE_NOT_RECEIVED},
      * người khác nhận thì 409 {@code DOSE_RECEIVED_BY_OTHER}.
      */
     public static void requireReceivedBy(MedicationDose dose, Long recorderId) {
@@ -651,7 +645,7 @@ public class DoseAdministrationService {
 
     /**
      * Ghi sau mất kết nối (thuốc kiểm soát đặc biệt, FR-029) và đồng bộ ngoại tuyến không đòi đã nhận trực tuyến, nhưng
-     * liều người khác đã nhận vẫn bị chặn (Q-463).
+     * liều người khác đã nhận vẫn bị chặn (Q-490).
      */
     private static void requireReceiptFor(MedicationDose dose, Long recorderId, boolean afterDisconnect) {
         if (!afterDisconnect) {

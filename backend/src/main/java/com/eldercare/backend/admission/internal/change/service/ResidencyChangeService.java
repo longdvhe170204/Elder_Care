@@ -77,7 +77,6 @@ public class ResidencyChangeService {
     public record View(
             ApprovalRequestDetails details,
             ResidencyChangeContent content,
-            boolean minorChange,
             Long addendumId,
             String requestedBy,
             boolean financeVisible,
@@ -256,8 +255,8 @@ public class ResidencyChangeService {
 
     /**
      * Gửi yêu cầu ở Nháp cho người đại diện xác nhận trên ứng dụng (FR-043c): chỉ Hành chính, Quản lý viện (403); yêu cầu
-     * phải Nháp (409 {@code REQUEST_NOT_DRAFT}), cần xác nhận (409 {@code CONFIRMATION_NOT_REQUIRED} với thay đổi nhỏ, yêu
-     * cầu người đại diện tự gửi), người cao tuổi có người đại diện (409 {@code NO_REPRESENTATIVE}); {@code If-Match} là
+     * phải Nháp (409 {@code REQUEST_NOT_DRAFT}), cần xác nhận (409 {@code CONFIRMATION_NOT_REQUIRED} với yêu cầu
+     * người đại diện tự gửi), người cao tuổi có người đại diện (409 {@code NO_REPRESENTATIVE}); {@code If-Match} là
      * ETag của yêu cầu. Lần gửi trước còn chờ hoặc đã đồng ý thành Bị thay thế; người đại diện được báo.
      */
     @BusinessCommand(requiresReason = false)
@@ -282,7 +281,7 @@ public class ResidencyChangeService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "CONFIRMATION_NOT_REQUIRED",
-                    "Yêu cầu này không cần xác nhận với người đại diện (thay đổi nhỏ hoặc người đại diện tự gửi)");
+                    "Yêu cầu này không cần xác nhận với người đại diện (người đại diện tự gửi)");
         }
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
         long residentId = contracts
@@ -717,7 +716,6 @@ public class ResidencyChangeService {
         return new View(
                 details,
                 content,
-                handler.isMinor(request),
                 addendum.map(Addendum::id).orElse(null),
                 accounts.getObject().fullName(request.requesterId()).orElse(null),
                 financeVisible(request.target()),

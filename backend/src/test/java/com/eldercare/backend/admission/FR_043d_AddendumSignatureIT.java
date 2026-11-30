@@ -104,18 +104,6 @@ class FR_043d_AddendumSignatureIT extends ChangeTestBase {
     }
 
     @Test
-    void R3_minorChange_pendingEffectiveWithoutSignature() throws Exception {
-        Setup s = activeSetup();
-        String removeMeal = "{\"services\": [{\"serviceId\": " + meal + ", \"action\": \"REMOVE\"}]}";
-        long id = createApproveUnsigned(request(s.contractId(), "[\"SERVICE\"]", removeMeal, today().plusDays(2)));
-
-        assertThat(addendumStatus(id)).isEqualTo("PENDING_EFFECTIVE");
-        sign(id, today())
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("ADDENDUM_NOT_PENDING_SIGNATURE"));
-    }
-
-    @Test
     void R5_invalidSigner_futureDate_secondSignature_rejected() throws Exception {
         Setup s = activeSetup();
         long id = approvedNonMinor(s, today().plusDays(2));

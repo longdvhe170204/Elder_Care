@@ -22,8 +22,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * Yêu cầu thay đổi lưu trú (contracts/api-004.yaml, schema {@code ResidencyChangeRequest}; FR-038, FR-043). {@code
  * costImpact} là nội dung tài chính (FR-028): chỉ người xem được phần tài chính của hợp đồng thấy, người khác bị bỏ trường
- * và tên ghi vào {@code hiddenFields} ({@link SelfHiddenFields}). {@code minorChange} tính lúc đọc trên hợp đồng hiện hành,
- * không lưu (research T-06).
+ * và tên ghi vào {@code hiddenFields} ({@link SelfHiddenFields}). Không còn trường {@code minorChange}
+ * (Q-492, bỏ "thay đổi nhỏ").
  */
 @Schema(name = "ResidencyChangeRequest")
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -41,7 +41,6 @@ public record ResidencyChangeRequestBody(
 
         @FieldGroup(InfoGroup.FINANCE) List<CostImpactItem> costImpact,
 
-        @Schema(accessMode = Schema.AccessMode.READ_ONLY) boolean minorChange,
         String status,
         Long addendumId,
         @Schema(accessMode = Schema.AccessMode.READ_ONLY) AddendumSummary addendum,
@@ -90,7 +89,6 @@ public record ResidencyChangeRequestBody(
                 request.id(),
                 content.get("previousValue"),
                 view.financeVisible() ? CostImpactItem.of(content.get("costImpact")) : null,
-                view.minorChange(),
                 request.status(),
                 view.addendumId(),
                 view.addendum().map(AddendumSummary::of).orElse(null),

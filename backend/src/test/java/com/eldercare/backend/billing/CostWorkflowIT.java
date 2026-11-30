@@ -453,7 +453,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
     }
 
-    // Q-469: gửi chốt nhiều bảng một lệnh, bảng còn khoản nháp bị bỏ qua kèm lý do, không chặn bảng khác
+    // Q-486: gửi chốt nhiều bảng một lệnh, bảng còn khoản nháp bị bỏ qua kèm lý do, không chặn bảng khác
     @Test
     void batchSubmit_submitsEligibleStatementsAndSkipsTheOthersWithReason() {
         long ok = item("EVENT_BASED", 300L, "");
@@ -471,7 +471,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(status("cost_statement", other)).isEqualTo("OPEN");
     }
 
-    // Q-469: chốt nhiều bảng một lệnh, tổng khác lúc người dùng xem thì bỏ qua (STATEMENT_CHANGED)
+    // Q-486: chốt nhiều bảng một lệnh, tổng khác lúc người dùng xem thì bỏ qua (STATEMENT_CHANGED)
     @Test
     void batchFinalize_finalizesMatchingTotalsAndSkipsChangedOnes() {
         long first = item("EVENT_BASED", 300L, "");

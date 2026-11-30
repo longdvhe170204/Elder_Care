@@ -347,8 +347,8 @@ class MedicationReconciliationTest {
 
     @Test
     @DisplayName(
-            "FR-005, FR-038: xác nhận phiếu có dòng tạo đơn nội bộ cần Bác sĩ có quyền kê đơn hợp lệ, không chỉ vai trò")
-    void confirmWithInternalPrescriptionLineNeedsValidPrescriber() throws Exception {
+            "BF-07 bước 8 (Q-461): chỉ Bác sĩ xác nhận phiếu đối chiếu; Điều dưỡng bị 403, Bác sĩ tự xác nhận phiếu mình lập")
+    void onlyDoctorConfirms_andMayConfirmOwnTicket() throws Exception {
         MedicationReconciliation ticket = new MedicationReconciliation(
                 100L, ReconciliationReason.HOSPITAL_RETURN, null, null, 10L, Instant.now(), Instant.now());
         setId(ticket, 3L);
@@ -364,25 +364,24 @@ class MedicationReconciliationTest {
                 ReconciliationDecision.ADD_NEW,
                 null,
                 objectMapper.writeValueAsString(Map.of("prescriber", Map.of("type", "INTERNAL"))),
-                11L,
+                10L,
                 Instant.now(),
                 Instant.now());
         when(itemRepo.findByReconciliationIdOrderByItemOrderAsc(3L)).thenReturn(List.of(addNew));
-        when(prescribingAuthority.canPrescribe(100L)).thenReturn(false);
 
-        assertThatThrownBy(() -> reconciliationService.confirm(3L, 30L, true))
+        assertThatThrownBy(() -> reconciliationService.confirm(3L, 30L, false))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(e -> {
                     assertThat(((BusinessException) e).status()).isEqualTo(HttpStatus.FORBIDDEN);
-                    assertThat(((BusinessException) e).errorCode()).isEqualTo("PRESCRIBING_DOCTOR_REQUIRED");
+                    assertThat(((BusinessException) e).errorCode()).isEqualTo("DOCTOR_REQUIRED");
                 });
 
-        when(prescribingAuthority.canPrescribe(100L)).thenReturn(true);
+        when(prescribingAuthority.canPrescribe(100L)).thenReturn(false);
         when(reconciliationRepo.save(any(MedicationReconciliation.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(prescriptionService.createFromReconciliation(any(), eq(100L), any(), eq(30L)))
+        when(prescriptionService.createFromReconciliation(any(), eq(100L), any(), eq(10L)))
                 .thenReturn(
                         mock(com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse.class));
-        assertThat(reconciliationService.confirm(3L, 30L, true).getStatus()).isEqualTo("CONFIRMED");
+        assertThat(reconciliationService.confirm(3L, 10L, true).getStatus()).isEqualTo("CONFIRMED");
     }
 
     @Test
