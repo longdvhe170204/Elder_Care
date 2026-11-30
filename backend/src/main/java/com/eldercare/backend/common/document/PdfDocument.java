@@ -52,6 +52,7 @@ public final class PdfDocument {
             float headingAfter,
             float fieldAfter,
             float cellPadding,
+            float tableBefore,
             float tableAfter,
             float signatureBefore,
             float signatureHeight) {}
@@ -68,6 +69,7 @@ public final class PdfDocument {
             6,
             6,
             4,
+            8,
             10,
             16,
             90);
@@ -84,6 +86,7 @@ public final class PdfDocument {
             3,
             3,
             3,
+            0,
             4,
             6,
             44);
@@ -268,6 +271,8 @@ public final class PdfDocument {
         PdfPTable table = relativeWidths == null ? new PdfPTable(headers.size()) : new PdfPTable(relativeWidths);
         table.setWidthPercentage(100);
         table.setHeaderRows(1);
+        // Cách đoạn chữ ngay trên (demo 2026-11-27: dòng tổng của báo cáo thu chi dính sát bảng); kiểu gọn giữ 0
+        table.setSpacingBefore(style.tableBefore());
         table.setSpacingAfter(style.tableAfter());
         for (String header : headers) {
             PdfPCell cell = new PdfPCell(new Phrase(header, style.bold()));

@@ -55,7 +55,7 @@ paths:
     post:
       tags: [items]
       summary: Lập khoản nhập tay (mục ngoài danh mục; lý do bắt buộc)
-      x-fr: [FR-021, FR-013]
+      x-fr: [FR-021, FR-021b, FR-013]
       x-br: [BR-M11-04]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ManualCostItem' } } } }
@@ -361,8 +361,8 @@ components:
         skipped: { type: array, items: { type: object, properties: { source: { type: string }, itemId: { type: integer, format: int64 }, errorCode: { type: string }, reason: { type: string } } } }
     ManualCostItem:
       type: object
-      required: [residentId, description, incurredOn, quantity, unit, unitPrice, reason]
-      properties: { residentId: { type: integer, format: int64 }, description: { type: string }, incurredOn: { type: string, format: date }, quantity: { type: number }, unit: { type: string }, unitPrice: { type: integer, format: int64 }, reason: { $ref: '#/components/schemas/Reason' }, fileIds: { type: array, items: { type: integer, format: int64 } } }
+      required: [residentId, description, incurredOn, quantity, unit, reason]
+      properties: { residentId: { type: integer, format: int64 }, description: { type: string }, incurredOn: { type: string, format: date }, quantity: { type: number }, unit: { type: string }, unitPrice: { type: integer, format: int64, description: 'Bắt buộc khi không có depositPercent' }, depositPercent: { type: number, exclusiveMinimum: 0, maximum: 100, description: 'Q-472, FR-021b: phạt theo % tiền cọc đang giữ, chỉ khi có hồ sơ kết thúc lưu trú hoặc danh sách việc sau qua đời; không gửi cùng unitPrice' }, reason: { $ref: '#/components/schemas/Reason' }, fileIds: { type: array, items: { type: integer, format: int64 } } }
     PostFinalizationChange:
       type: object
       properties:

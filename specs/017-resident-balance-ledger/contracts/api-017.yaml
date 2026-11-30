@@ -604,6 +604,7 @@ components:
         date: { type: string, format: date }
         period: { type: [string, 'null'] }
         formats: { type: array, items: { type: string, enum: [PDF, XLSX] } }
+        costStatementId: { type: [integer, 'null'], format: int64, description: 'Bảng chi phí của phiếu báo phí; rỗng với bảng quyết toán (bổ sung 2026-11-29, góp ý demo BF-10: app nối dòng Thanh toán bảng chi phí với phiếu)' }
     BalanceExport:
       type: object
       properties:

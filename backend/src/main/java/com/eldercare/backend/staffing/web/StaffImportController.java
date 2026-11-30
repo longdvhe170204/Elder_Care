@@ -103,12 +103,19 @@ class StaffImportController {
                                 mediaType = "application/problem+json",
                                 schema = @Schema(implementation = M09ProblemBody.class)))
     })
-    ResponseEntity<?> confirm(@RequestHeader("Idempotency-Key") UUID key, @RequestPart("file") MultipartFile file)
+    ResponseEntity<?> confirm(
+            @RequestHeader("Idempotency-Key") UUID key,
+            @RequestPart("file") MultipartFile file,
+            // Q-474: phần form chữ "true"/"false"; không có thì không gửi tin
+            @RequestPart(value = "sendSms", required = false) @Schema(type = "boolean") String sendSms)
             throws IOException {
         try {
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(StaffImportResponses.Result.of(
-                            service.confirm(file.getOriginalFilename(), file.getContentType(), file.getBytes())));
+                    .body(StaffImportResponses.Result.of(service.confirm(
+                            file.getOriginalFilename(),
+                            file.getContentType(),
+                            file.getBytes(),
+                            Boolean.parseBoolean(sendSms))));
         } catch (StaffImportRejected rejected) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(StaffImportResponses.Preview.of(rejected.preview()));
         }

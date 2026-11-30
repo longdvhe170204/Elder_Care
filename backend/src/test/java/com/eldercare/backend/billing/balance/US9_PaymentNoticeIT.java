@@ -121,6 +121,7 @@ class US9_PaymentNoticeIT extends BalanceTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].type").value("PAYMENT_NOTICE"))
+                .andExpect(jsonPath("$[0].costStatementId").value(statement))
                 .andExpect(jsonPath("$[0].code").value(code))
                 .andExpect(jsonPath("$[0].formats[1]").value("XLSX"));
         String file = "/api/v1/family-portal/documents/PAYMENT_NOTICE/" + notice.id() + "/file";

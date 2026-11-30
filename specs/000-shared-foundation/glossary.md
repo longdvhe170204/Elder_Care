@@ -570,6 +570,7 @@ Bảng, cột, lớp của 002 bổ sung vào mục này cùng thay đổi với
 | dịch vụ, quy tắc, mã còn dùng được | `internal.auth.service.PasswordResetService`, `internal.auth.domain.PasswordResetRules`, `internal.auth.domain.PasswordResetCode`, `internal.auth.persistence.PasswordResetCodes` |
 | `ma_dat_lai_mat_khau` (bảng kỹ thuật) | `password_reset_code` (`code_hash`, `requested_at`, `expires_at`, `failed_attempts`, `used_at`, `revoked_at`; `V002_18`) |
 | hành động nhật ký gửi mã, tự đặt lại | `PASSWORD_RESET_CODE_SENT`, `PASSWORD_SELF_RESET` |
+| hành động nhật ký gửi tài khoản nhân viên mới qua tin nhắn (Q-474) | `ACCOUNT_CREDENTIALS_SENT` |
 | `KENH_TIN_NHAN_CHUA_CAU_HINH` (404 của `/auth/password-reset/request`, `/confirm`) | `PASSWORD_RESET_UNAVAILABLE` |
 | thân, phản hồi HTTP | `web.request.PasswordResetRequestBody`, `web.request.PasswordResetConfirmBody`, `web.response.PasswordResetAvailability` |
 | màn quên mật khẩu | web `features/auth/ForgotPassword.jsx` (trên `LoginPage`); app `lib/common/auth/forgot_password_screen.dart` (trên `LoginScreen`) |
@@ -3252,6 +3253,15 @@ Chưa nghiệm thu; phần thiếu nguồn và phương án tại specs/010-incu
 | Xuất kế toán | CostAccountingExport, CostExportStore, CostExportFile; billing.internal.export; COST_ACCOUNTING_EXPORT, COST_STATEMENT_EXPORTED |
 | Màn xuất / chi phí người thân | AccountingExport, FamilyCosts trong frontend/src/features/charges; FamilyCostsScreen trong mobile/lib/family/charges |
 
+### 16.19. Phí lưu trú và chốt kỳ cuối — Q-472, góp ý BF-10
+
+| Tiếng Việt | Tên tiếng Anh / vị trí |
+| --- | --- |
+| Nguồn phí lưu trú theo tháng, gói một tháng | `ResidencyMonthFee`, `ResidencyPackageFee`; `billing.internal.source.domain`; đơn vị nguồn `PACKAGE`, mã `<residentId>:P:<yyyy-MM-dd>` |
+| Phần trăm tiền cọc dùng tính khoản phạt | `ManualCostItem.depositPercent`; FR-021b; không gửi cùng `unitPrice` |
+| Số ngày thu phí của tháng hoặc gói | `chargedDays`, `daysInMonth`, `packageDays`; dữ kiện nguồn dùng cho `SourceCostPricing` |
+| Điều kiện thời điểm gửi chốt bảng | `StatementSubmitWindow`; `billing.internal.period.domain`; thời gian từ `BusinessTime` |
+
 ## 17. Feature 011 (`011-nutrition-management`, D)
 
 *Bản dịch `contracts/api-011.yaml` và `module-interfaces.md` (bổ sung 2026-11-06, D; chờ chủ dự án duyệt trước khi viết mã). Không thêm bớt endpoint, trường. Gói chức năng trong `nutrition.internal`: danh mục `catalog`, bản gán `assignment`, đối chiếu `conflict`, thực đơn `menu`, chốt suất `closing`, phiếu `slip`, phục vụ `serving`, đồ ăn gia đình `familyfood`, xem lại `review`, lưu mẫu `sample`; job ở `nutrition.scheduling`.*
@@ -4147,7 +4157,7 @@ Tag: `so-du → balance`, `nop-tien → payments`, `giao-dich → balance-transa
 | thân bản ký (`tepId`) | (`fileId`) |
 | `BangChoPhatHanh` (`bangChiPhiId`, `nctId`, `hoTen`, `ky`, `loaiBang`, `tong`, `chotLuc`) | `StatementPendingNotice` (`costStatementId`, `residentId`, `fullName`, `period`, `statementType`, `total`, `finalizedAt`) |
 | `PhieuBaoPhi` (`maPhieu`, `soDuTruoc`, `soDuSau`, `phatHanhBoi`, `phatHanhLuc`) | `PaymentNotice` (`noticeCode`, `balanceBefore`, `balanceAfter`, `issuedBy`, `issuedAt`) |
-| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`) |
+| `ChungTu` (`loai`, `ma`, `ngay`, `ky`, `dinhDang[]`, `bangChiPhiId`) | `BalanceDocument` (`type`, `code`, `date`, `period`, `formats[]`, `costStatementId`); mã bảng của phiếu báo phí, rỗng với quyết toán; app nối giao dịch thanh toán với phiếu đã phát hành (2026-11-30, BR-M11-21) |
 | `LanXuat` (`loai`, `dinhDang`, `tu`, `den`, `soDong`, `luc`) | `BalanceExport` (`type`, `format`, `from`, `to`, `rowCount`, `at`) |
 | thân xuất (`nctIds`, `tu`, `den`, `dinhDang`) | (`residentIds`, `from`, `to`, `format`) |
 | enum tách thành schema riêng (cùng giá trị) | `Ledger`, `TransactionStatus`, `ExportFormat`, `DocumentType`, `StatementType` |
