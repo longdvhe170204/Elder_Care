@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -175,7 +176,7 @@ class BR_29_PrnLimitTest {
     }
 
     @Test
-    void BR_M07_04_recordPrn_requiresAssignedNurseOnline_andSkipsWhenOfflineOrReported() {
+    void BR_M07_04_recordPrn_requiresAssignedNurse_alsoWhenOfflineOrReported() {
         Prescription p = createPrnPrescription(301L, 100L, 240, 4);
         when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
         ResidentLocationApi locations = mock(ResidentLocationApi.class);
@@ -214,20 +215,26 @@ class BR_29_PrnLimitTest {
                     assertThat(be.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
                 });
 
+        // BF-07 B1: bản ghi sau mất kết nối và bản ghi theo báo lại cũng phải do Điều dưỡng được phân công (kiểm theo
+        // giờ dùng)
         RecordPrnBody offline = new RecordPrnBody();
         offline.setDosage(new BigDecimal("500.0"));
         offline.setReason("Sốt 38.6");
         offline.setAdministeredAt(now);
         offline.setRecordedAfterDisconnect(true);
-        guarded.recordPrn(301L, offline, 88L);
+        assertThatThrownBy(() -> guarded.recordPrn(301L, offline, 88L))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).errorCode()).isEqualTo("NURSE_NOT_ASSIGNED"));
 
         RecordPrnBody reported = new RecordPrnBody();
         reported.setDosage(new BigDecimal("500.0"));
         reported.setReason("Đau");
         reported.setAdministeredAt(now);
         reported.setReportedBy("Bác sĩ ngoài");
-        guarded.recordPrn(301L, reported, 88L);
+        assertThatThrownBy(() -> guarded.recordPrn(301L, reported, 88L))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).errorCode()).isEqualTo("NURSE_NOT_ASSIGNED"));
 
-        verify(resolver).requireAuthorizedNurse(100L, 9L, 88L, now);
+        verify(resolver, times(3)).requireAuthorizedNurse(100L, 9L, 88L, now);
     }
 }
