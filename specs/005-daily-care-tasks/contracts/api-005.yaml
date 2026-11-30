@@ -1263,6 +1263,7 @@ components:
         medicationDoses: { type: array, items: { type: object, additionalProperties: true }, description: 'Chỉ điều dưỡng; từ 006, chỉ hiển thị' }
         openAlerts: { type: array, items: { type: object, additionalProperties: true } }
         handoverTasks: { type: object, additionalProperties: true }
+        commonSchedule: { type: array, description: 'Lịch chung của viện trong giờ ca, chỉ để xem (bổ sung 2026-11-30): mốc sinh hoạt cố định đang dùng (FR-056) và buổi hoạt động mở cho toàn viện (014)', items: { type: object, properties: { at: { type: string, format: date-time }, kind: { type: string, enum: [ROUTINE, ACTIVITY] }, name: { type: string } } } }
     DuLieuNguonCa:
       type: object
       properties:

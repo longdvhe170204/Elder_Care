@@ -16,6 +16,7 @@ import com.eldercare.backend.care.internal.catalog.domain.*;
 import com.eldercare.backend.care.internal.catalog.persistence.*;
 import com.eldercare.backend.care.internal.checklist.domain.CareChecklist;
 import com.eldercare.backend.care.internal.checklist.persistence.CareChecklistStore;
+import com.eldercare.backend.care.internal.dailyschedule.service.DailyCareSchedule;
 import com.eldercare.backend.care.internal.status.persistence.CareLockStore;
 import com.eldercare.backend.care.internal.task.domain.*;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
@@ -56,6 +57,7 @@ public class CareChecklistService {
     private final BusinessTime time;
     private final AuditLogApi audit;
     private final StatusHistoryApi history;
+    private final DailyCareSchedule schedule;
 
     public CareChecklistService(
             CareTaskStore tasks,
@@ -76,7 +78,8 @@ public class CareChecklistService {
             ParameterApi parameters,
             BusinessTime time,
             AuditLogApi audit,
-            StatusHistoryApi history) {
+            StatusHistoryApi history,
+            DailyCareSchedule schedule) {
         this.tasks = tasks;
         this.commands = commands;
         this.locks = locks;
@@ -96,6 +99,7 @@ public class CareChecklistService {
         this.time = time;
         this.audit = audit;
         this.history = history;
+        this.schedule = schedule;
     }
 
     @Transactional(readOnly = true)
@@ -192,7 +196,10 @@ public class CareChecklistService {
                         .toList(),
                 doses,
                 open,
-                handover);
+                handover,
+                // Lịch chung của viện trong giờ ca: mọi người xem checklist đều thấy, kể cả người cao tuổi theo lịch
+                // chung.
+                schedule.facilityBetween(shift.startsAt(), shift.endsAt()));
     }
 
     @RequiresPermission(function = Function.TASK_CHECKLIST, operation = Operation.CONFIRM)

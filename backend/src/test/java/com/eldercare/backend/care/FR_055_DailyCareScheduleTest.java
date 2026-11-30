@@ -162,6 +162,28 @@ class FR_055_DailyCareScheduleTest {
     }
 
     @Test
+    void checklistCommonScheduleKeepsRoutinesAndFacilitySessionsWithinShift() {
+        var schedule = schedule();
+        when(store.facilitySessions(DAY.plusDays(1))).thenReturn(List.of());
+        var items = schedule.facilityBetween(at(6, 0), at(12, 0));
+        assertThat(items).extracting(DailyScheduleEntry::name).containsExactly("Thức dậy", "Hát karaoke");
+        assertThat(items).extracting(DailyScheduleEntry::kind).containsExactly("ROUTINE", "ACTIVITY");
+        assertThat(items).extracting(DailyScheduleEntry::status).containsOnlyNulls();
+    }
+
+    @Test
+    void checklistCommonScheduleSpansMidnightForNightShift() {
+        var schedule = schedule();
+        when(store.facilitySessions(DAY.plusDays(1))).thenReturn(List.of());
+        var items = schedule.facilityBetween(at(22, 0), at(22, 0).plus(Duration.ofHours(9)));
+        // Ca đêm sang ngày sau: lấy mốc của ngày sau theo phiên bản ngày đó (Ngủ trưa 13:00 nằm ngoài ca).
+        assertThat(items).extracting(DailyScheduleEntry::name).containsExactly("Thức dậy");
+        assertThat(items.getFirst().at())
+                .isEqualTo(
+                        DAY.plusDays(1).atTime(6, 0).atZone(BusinessTime.ZONE).toInstant());
+    }
+
+    @Test
     void FR_056_sameDayEditsKeepOnlyTheLastVersion() {
         var tomorrow = DAY.plusDays(1);
         var attributes = new DailyRoutineAttributes(List.of(new Version(DAY, "Thức dậy", LocalTime.of(6, 0), true)))

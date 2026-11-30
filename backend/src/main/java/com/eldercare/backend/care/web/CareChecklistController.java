@@ -151,7 +151,10 @@ public class CareChecklistController {
                         .toList(),
                 data.medicationDoses(),
                 data.openAlerts(),
-                handover);
+                handover,
+                data.commonSchedule().stream()
+                        .map(i -> new CareChecklistResponse.CommonScheduleItem(i.at(), i.kind(), i.name()))
+                        .toList());
     }
 
     private String etag(CareChecklistResponse response) {

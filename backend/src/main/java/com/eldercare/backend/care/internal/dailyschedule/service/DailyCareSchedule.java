@@ -93,6 +93,34 @@ public class DailyCareSchedule implements DailyCareScheduleApi {
                 .toList();
     }
 
+    /**
+     * Lịch chung của viện trong [from, to] cho checklist nhân viên: mốc sinh hoạt cố định đang dùng (FR-056) và buổi hoạt
+     * động mở cho toàn viện (014); chỉ để xem, không tạo công việc.
+     */
+    @Transactional(readOnly = true)
+    public List<DailyScheduleEntry> facilityBetween(Instant from, Instant to) {
+        var items = new ArrayList<DailyScheduleEntry>();
+        var routines = catalogs.list(DAILY_ROUTINES);
+        var seen = new HashSet<String>();
+        var last = LocalDate.ofInstant(to, BusinessTime.ZONE);
+        for (var date = LocalDate.ofInstant(from, BusinessTime.ZONE); !date.isAfter(last); date = date.plusDays(1)) {
+            var day = date;
+            for (var routine : routines)
+                routine.attributes()
+                        .on(day)
+                        .filter(v -> v.active())
+                        .ifPresent(v -> items.add(entry(at(day, v.time()), ROUTINE, v.name())));
+            for (var s : store.facilitySessions(day))
+                if (seen.add(s.at() + "|" + s.name())) items.add(entry(s.at(), ACTIVITY, s.name()));
+        }
+        return items.stream()
+                .filter(i -> !i.at().isBefore(from) && !i.at().isAfter(to))
+                .sorted(Comparator.comparing(DailyScheduleEntry::at)
+                        .thenComparing(i -> order(i.kind()))
+                        .thenComparing(DailyScheduleEntry::name, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
     /** Hoàn thành, Chưa hoàn thành, Không thực hiện; Đã hủy không hiện. */
     static String status(TaskStatus status) {
         return switch (status) {
