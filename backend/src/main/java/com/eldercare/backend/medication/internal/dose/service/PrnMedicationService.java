@@ -141,9 +141,13 @@ public class PrnMedicationService {
                 .at(prescription.getResidentId(), adminTime)
                 .map(location -> location.floorId())
                 .orElse(null);
-        // Điều dưỡng phụ trách trực tiếp (trừ ghi ngoại tuyến và ghi theo báo lại khi đang vắng)
-        if (assigneeResolver != null && !body.isRecordedAfterDisconnect() && !body.isReported()) {
-            assigneeResolver.requireAuthorizedNurse(prescription.getResidentId(), floorAreaId, currentUserId, now);
+        // Điều dưỡng phụ trách trực tiếp (kể cả ghi ngoại tuyến, ghi theo báo lại: các bản này kiểm theo giờ dùng)
+        if (assigneeResolver != null) {
+            assigneeResolver.requireAuthorizedNurse(
+                    prescription.getResidentId(),
+                    floorAreaId,
+                    currentUserId,
+                    body.isRecordedAfterDisconnect() ? adminTime : now);
         }
 
         // Collect all prescription IDs in the replacement chain (BR-M07-04)

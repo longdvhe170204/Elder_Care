@@ -1,12 +1,17 @@
 package com.eldercare.backend.medication.internal.dose.service;
 
+import com.eldercare.backend.administration.account.api.ProfessionalActivityApi;
+import com.eldercare.backend.administration.account.api.spi.LicenseApi;
 import com.eldercare.backend.common.error.BusinessException;
+import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.medication.api.dto.NursingShiftView;
 import com.eldercare.backend.medication.api.spi.NursingShiftPort;
 import com.eldercare.backend.medication.internal.dose.domain.TemporaryFloorNurseAssignment;
 import com.eldercare.backend.medication.internal.dose.persistence.TemporaryFloorNurseAssignmentRepository;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +25,18 @@ public class TemporaryNurseAssignmentService {
 
     private final TemporaryFloorNurseAssignmentRepository assignments;
     private final NursingShiftPort shifts;
+    private final ProfessionalActivityApi activities;
+    private final LicenseApi licenses;
 
     public TemporaryNurseAssignmentService(
-            TemporaryFloorNurseAssignmentRepository assignments, NursingShiftPort shifts) {
+            TemporaryFloorNurseAssignmentRepository assignments,
+            NursingShiftPort shifts,
+            ProfessionalActivityApi activities,
+            LicenseApi licenses) {
         this.assignments = assignments;
         this.shifts = shifts;
+        this.activities = activities;
+        this.licenses = licenses;
     }
 
     @Transactional
@@ -44,6 +56,7 @@ public class TemporaryNurseAssignmentService {
                     "NURSE_NOT_ON_SHIFT",
                     "Điều dưỡng được chỉ định phải đang có ca ở tầng khác (BR-M07-31)");
         }
+        requireValidLicense(nurseAccountId, now);
         for (TemporaryFloorNurseAssignment existing : assignments.findActive(floorAreaId, now)) {
             if (existing.getNurseAccountId().equals(nurseAccountId)) {
                 return existing;
@@ -51,6 +64,22 @@ public class TemporaryNurseAssignmentService {
         }
         return assignments.save(new TemporaryFloorNurseAssignment(
                 floorAreaId, shift.id(), nurseAccountId, assignedById, now, shift.endsAt()));
+    }
+
+    /** BR-M07-31: người được chỉ định có giấy phép còn hiệu lực cho hoạt động phát thuốc, như khi tự xác nhận liều. */
+    private void requireValidLicense(long nurseId, Instant now) {
+        var required = activities.requiredLicenseType(ProfessionalActivityApi.MEDICATION_ADMINISTRATION);
+        if (required.isEmpty()
+                || licenses.valid(
+                                nurseId,
+                                required.get(),
+                                now.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate())
+                        .isEmpty()) {
+            throw new PermissionDeniedException(
+                    "LEGAL_CONDITION_NOT_MET",
+                    "Điều dưỡng được chỉ định thiếu giấy phép còn hiệu lực để phát thuốc (BR-M07-31)",
+                    Map.of("failedLayer", "LEGAL"));
+        }
     }
 
     @Transactional(readOnly = true)

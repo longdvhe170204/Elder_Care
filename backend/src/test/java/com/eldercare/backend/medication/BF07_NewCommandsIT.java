@@ -9,6 +9,8 @@ import com.eldercare.backend.medication.api.dto.AdministerDoseRequest;
 import com.eldercare.backend.medication.api.dto.DoseMeasurement;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.dto.NursingShiftView;
+import com.eldercare.backend.medication.api.dto.RefuseDoseRequest;
+import com.eldercare.backend.medication.api.dto.SkipDoseRequest;
 import com.eldercare.backend.medication.api.events.PrnEffectivenessReminder;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
@@ -102,6 +104,9 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
 
     @Autowired
     com.eldercare.backend.administration.account.api.CurrentUser currentUser;
+
+    @Autowired
+    com.eldercare.backend.administration.account.api.ProfessionalActivityApi activities;
 
     private final long residentId = TestUsers.nextId();
     private Long medicationId;
@@ -217,6 +222,53 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
                 () -> administration.administerDose(key, administer(now, null), TestUsers.nextId(), null, now));
         assertThat(forbidden).isNotNull();
         assertThat(forbidden.status()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(forbidden.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
+    }
+
+    @Test
+    void recordedAfterDisconnect_stillBlocksUnassignedNurseWith403() {
+        Prescription p = prescription(PrescriptionType.PERIODIC, TimeCriticality.NORMAL, null, PrescriberType.INTERNAL);
+        Instant scheduled = now.minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        openDose(p, scheduled);
+        String key = MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
+        shiftNurses.assignNurse(residentId, TestUsers.nextId());
+        long other = TestUsers.nextId();
+
+        AdministerDoseRequest offline =
+                new AdministerDoseRequest(now, null, null, null, null, null, null, null, true, null, null);
+        BusinessException administer = catchThrowableOfType(
+                BusinessException.class, () -> administration.administerDose(key, offline, other, null, now));
+        assertThat(administer).isNotNull();
+        assertThat(administer.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
+
+        BusinessException refuse = catchThrowableOfType(
+                BusinessException.class,
+                () -> administration.refuseDose(
+                        key, new RefuseDoseRequest("Từ chối", null, null, true), other, null, now));
+        assertThat(refuse).isNotNull();
+        assertThat(refuse.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
+
+        BusinessException skip = catchThrowableOfType(
+                BusinessException.class,
+                () -> administration.skipDose(key, new SkipDoseRequest("Lý do", null, null, true), other, null, now));
+        assertThat(skip).isNotNull();
+        assertThat(skip.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
+    }
+
+    @Test
+    void reportedBy_stillBlocksUnassignedNurseWith403() {
+        Prescription p = prescription(PrescriptionType.PERIODIC, TimeCriticality.NORMAL, null, PrescriberType.INTERNAL);
+        Instant scheduled = now.minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        openDose(p, scheduled);
+        String key = MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
+        shiftNurses.assignNurse(residentId, TestUsers.nextId());
+
+        AdministerDoseRequest reported =
+                new AdministerDoseRequest(now, null, "FAMILY", 1L, "Người nhà", "Con", null, null, false, null, null);
+        BusinessException forbidden = catchThrowableOfType(
+                BusinessException.class,
+                () -> administration.administerDose(key, reported, TestUsers.nextId(), null, now));
+        assertThat(forbidden).isNotNull();
         assertThat(forbidden.errorCode()).isEqualTo("NURSE_NOT_ASSIGNED");
     }
 
@@ -369,14 +421,32 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         long floor = TestUsers.nextId();
         long otherFloor = TestUsers.nextId();
         long lender = TestUsers.nextId();
+        long unlicensed = TestUsers.nextId();
         shifts.shift(
                 new NursingShiftView(TestUsers.nextId(), floor, now.minusSeconds(3600), now.plusSeconds(3600)),
                 List.of());
         shifts.shift(
                 new NursingShiftView(TestUsers.nextId(), otherFloor, now.minusSeconds(3600), now.plusSeconds(7200)),
-                List.of(lender));
-        TemporaryNurseAssignmentService service = new TemporaryNurseAssignmentService(assignmentRepository, shifts);
+                List.of(lender, unlicensed));
+        TemporaryNurseAssignmentService service =
+                new TemporaryNurseAssignmentService(assignmentRepository, shifts, activities, licenses);
         long manager = TestUsers.nextId();
+        // Chỉ định có giấy phép phát thuốc còn hiệu lực (BR-M07-31); người không có giấy phép bị 403
+        jdbc.update(
+                "UPDATE catalog_item SET attributes = JSON_SET(attributes, '$.requiredLicenseType', ?)"
+                        + " WHERE catalog_type = 'M15.PROFESSIONAL_ACTIVITY' AND code = ?",
+                PRESCRIBING_LICENSE,
+                com.eldercare.backend.administration.account.api.ProfessionalActivityApi.MEDICATION_ADMINISTRATION);
+        licenses.license(
+                lender,
+                PRESCRIBING_LICENSE,
+                new com.eldercare.backend.administration.account.api.spi.LicenseValidity(
+                        TestUsers.nextId(), "Giấy phép hành nghề", time.today().plusYears(1), java.util.Set.of()));
+        assertThat(catchThrowableOfType(
+                                com.eldercare.backend.common.error.PermissionDeniedException.class,
+                                () -> service.assign(floor, unlicensed, manager, now))
+                        .errorCode())
+                .isEqualTo("LEGAL_CONDITION_NOT_MET");
 
         var assigned = service.assign(floor, lender, manager, now);
         assertThat(assigned.getExpiresAt()).isEqualTo(now.plusSeconds(3600));
