@@ -1240,6 +1240,7 @@ components:
                 initialHealthRecord: { $ref: '#/components/schemas/InitialHealthRecord' }
                 activeHealthItems: { type: array, items: { $ref: '#/components/schemas/HealthItem' } }
                 latestVitalSigns: { type: array, items: { type: object }, description: 'Từ 007' }
+                familyChosenCareLevel: { $ref: '#/components/schemas/CareLevelCode', description: 'Q-468, Q-469: mức gia đình chọn (mức dự kiến của lượt đăng ký đang mở, 004); chỉ với đánh giá đầu vào, không có thì null; không chọn sẵn mức (Q-307)' }
     ConfirmAssessmentResult:
       type: object
       properties:

@@ -5,9 +5,12 @@ import com.eldercare.backend.administration.correction.api.CorrectionApi;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
+import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.CareLevelAtDate;
 import com.eldercare.backend.resident.api.dto.LatestVitalSign;
+import com.eldercare.backend.resident.api.spi.ContractApi;
 import com.eldercare.backend.resident.api.spi.LatestVitalSignSource;
+import com.eldercare.backend.resident.internal.assessment.domain.AssessmentType;
 import com.eldercare.backend.resident.internal.assessment.service.AssessmentService;
 import com.eldercare.backend.resident.internal.assessment.service.AssessmentService.AssessmentView;
 import com.eldercare.backend.resident.internal.assessment.service.CareLevelQueryService;
@@ -66,6 +69,7 @@ class AssessmentController {
     private final HealthItemService items;
     private final CorrectionApi corrections;
     private final ObjectProvider<LatestVitalSignSource> vitalSigns;
+    private final ObjectProvider<ContractApi> contracts;
 
     AssessmentController(
             AssessmentService assessments,
@@ -73,8 +77,10 @@ class AssessmentController {
             InitialHealthRecordService records,
             HealthItemService items,
             CorrectionApi corrections,
-            ObjectProvider<LatestVitalSignSource> vitalSigns) {
+            ObjectProvider<LatestVitalSignSource> vitalSigns,
+            ObjectProvider<ContractApi> contracts) {
         this.vitalSigns = vitalSigns;
+        this.contracts = contracts;
         this.assessments = assessments;
         this.careLevels = careLevels;
         this.records = records;
@@ -202,6 +208,14 @@ class AssessmentController {
                 .toList();
         List<LatestVitalSign> latestVitalSigns =
                 vitalSigns.getIfAvailable(() -> residentId -> List.of()).latest(target.residentId());
-        return AssessmentDetailBody.of(AssessmentBody.of(view), new Reference(initial, active, latestVitalSigns));
+        // Mức gia đình chọn chỉ với đánh giá đầu vào (Q-468, Q-469); chưa có bản cài của 004 thì không có
+        CareLevel familyChosen = view.type() == AssessmentType.INITIAL
+                ? contracts.stream()
+                        .findFirst()
+                        .flatMap(c -> c.familyChosenCareLevel(target.residentId()))
+                        .orElse(null)
+                : null;
+        return AssessmentDetailBody.of(
+                AssessmentBody.of(view), new Reference(initial, active, latestVitalSigns, familyChosen));
     }
 }

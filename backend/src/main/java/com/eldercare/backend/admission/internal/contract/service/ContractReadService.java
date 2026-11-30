@@ -10,6 +10,8 @@ import com.eldercare.backend.admission.api.dto.ContractContentView;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositAmountView;
+import com.eldercare.backend.admission.internal.application.domain.AdmissionApplication;
+import com.eldercare.backend.admission.internal.application.persistence.AdmissionApplicationStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
@@ -37,7 +39,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Đọc nội dung hợp đồng cho module khác và cho endpoint {@code /contracts/{id}/content} (FR-024, BR-M02-09; research T-04):
  * nội dung tại ngày D là phiên bản có {@code effective_from} lớn nhất không muộn hơn D của hợp đồng đã ký (Hiệu lực, Kết
  * thúc, Chấm dứt), nên không phải ghép phụ lục mỗi lần đọc. Hợp đồng Hiệu lực qua ngày kết thúc vẫn dùng điều khoản cuối cùng
- * (FR-029). Cài thêm {@link ContractApi} của 001 (loại lưu trú theo hợp đồng, FR-009, FR-052, FR-053).
+ * (FR-029). Cài thêm {@link ContractApi} của 001 (loại lưu trú theo hợp đồng, FR-009, FR-052, FR-053; mức gia đình chọn của lượt đăng ký đang mở, Q-468).
  */
 @Service
 public class ContractReadService implements ContractReadApi, ContractApi {
@@ -46,9 +48,11 @@ public class ContractReadService implements ContractReadApi, ContractApi {
             Set.of(ContractStatus.ACTIVE, ContractStatus.ENDED, ContractStatus.TERMINATED);
 
     private final ContractStore store;
+    private final AdmissionApplicationStore applications;
 
-    ContractReadService(ContractStore store) {
+    ContractReadService(ContractStore store, AdmissionApplicationStore applications) {
         this.store = store;
+        this.applications = applications;
     }
 
     /** Nội dung của một hợp đồng đã ký tại ngày; hợp đồng chưa ký hoặc ngày trước ngày bắt đầu thì 404. */
@@ -139,6 +143,12 @@ public class ContractReadService implements ContractReadApi, ContractApi {
     }
 
     // ---- ContractApi của 001 --------------------------------------------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CareLevel> familyChosenCareLevel(long residentId) {
+        return applications.findOpen(residentId).map(AdmissionApplication::expectedCareLevel);
+    }
 
     @Override
     @Transactional(readOnly = true)

@@ -1,5 +1,6 @@
 package com.eldercare.backend.support.fake.resident;
 
+import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.resident.api.dto.ResidenceTypePeriod;
 import com.eldercare.backend.resident.api.spi.ContractApi;
@@ -14,6 +15,7 @@ import java.util.Optional;
 public class FakeContracts implements ContractApi {
 
     private final Map<Long, List<ResidenceTypePeriod>> periods = new HashMap<>();
+    private final Map<Long, CareLevel> familyChosen = new HashMap<>();
 
     public FakeContracts period(long residentId, ResidenceTypePeriod period) {
         periods.computeIfAbsent(residentId, id -> new ArrayList<>()).add(period);
@@ -27,6 +29,16 @@ public class FakeContracts implements ContractApi {
                         !date.isBefore(p.from()) && p.to().map(date::isBefore).orElse(true))
                 .map(ResidenceTypePeriod::type)
                 .findFirst();
+    }
+
+    public FakeContracts familyChosen(long residentId, CareLevel level) {
+        familyChosen.put(residentId, level);
+        return this;
+    }
+
+    @Override
+    public Optional<CareLevel> familyChosenCareLevel(long residentId) {
+        return Optional.ofNullable(familyChosen.get(residentId));
     }
 
     @Override
