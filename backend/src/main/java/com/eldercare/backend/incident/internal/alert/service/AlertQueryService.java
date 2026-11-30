@@ -116,7 +116,22 @@ public class AlertQueryService {
         boolean mine = Long.valueOf(user.accountId()).equals(alert.requesterId())
                 && EmergencyAssistService.ALERT_TYPE.equals(alert.type());
         var view = permissions.hasPermission(user, VIEW, target(alert));
-        if (!view.allowed() && !mine) {
+        // SOS: nhân viên tầng người cao tuổi báo đang ở (tầng báo thêm) xem được để tới giúp
+        boolean viaExtraFloor = !view.allowed()
+                && !mine
+                && alerts.extraFloor(alertId)
+                        .filter(f -> permissions
+                                .hasPermission(
+                                        user,
+                                        VIEW,
+                                        new Target(
+                                                AlertNotices.SOURCE_TYPE,
+                                                Long.toString(alert.id()),
+                                                alert.residentId(),
+                                                f))
+                                .allowed())
+                        .isPresent();
+        if (!view.allowed() && !mine && !viaExtraFloor) {
             if (view.failedLayer().orElse(null) == FailedLayer.SCOPE) throw new NotFoundException();
             throw new PermissionDeniedException("Không có quyền xem cảnh báo");
         }
@@ -241,6 +256,10 @@ public class AlertQueryService {
         boolean handler = !manager
                 && permissions.hasPermission(user, HANDLING, target(alert)).allowed();
         var status = alert.status();
+        // Tầng báo thêm của SOS: người ở đó tiếp nhận và ghi tới nơi được (ai tới trước thì nhận)
+        boolean extraHandler = !manager
+                && !handler
+                && AlertExtraFloorAccess.canHandle(alerts, permissions, alert.id(), alert.residentId(), user);
         boolean open = Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED, AlertStatus.IN_PROGRESS)
                 .contains(status);
         var commands = new LinkedHashSet<String>();
@@ -253,7 +272,9 @@ public class AlertQueryService {
         // 2026-11-23)
         if ((status == AlertStatus.NEW || status == AlertStatus.ESCALATED)
                 && !sender
-                && (handler || (manager && status == AlertStatus.ESCALATED && alert.escalationLevel() >= 2))) {
+                && (handler
+                        || extraHandler
+                        || (manager && status == AlertStatus.ESCALATED && alert.escalationLevel() >= 2))) {
             commands.add("receive");
         }
         if (sender && open) {
@@ -300,7 +321,7 @@ public class AlertQueryService {
         boolean pressed =
                 SosService.ALERT_TYPE.equals(alert.type()) || EmergencyAssistService.ALERT_TYPE.equals(alert.type());
         if (pressed
-                && handler
+                && (handler || extraHandler)
                 && alert.arrivedAt() == null
                 && (status == AlertStatus.RECEIVED || status == AlertStatus.IN_PROGRESS)
                 && (Objects.equals(alert.assigneeId(), user.accountId())

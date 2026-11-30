@@ -141,7 +141,7 @@ public class AlertHandlingService {
      */
     @Transactional
     public void markArrived(long alertId, CurrentUser user) {
-        var alert = lockForHandler(alertId, user);
+        var alert = lockForArrival(alertId, user);
         if (!Set.of("RESIDENT_HELP_REQUEST", "STAFF_ASSIST_REQUEST").contains(alert.type())) {
             throw blocked("FR-047j", "Chỉ cảnh báo từ nút SOS hoặc nút hỗ trợ khẩn cấp có mốc tới nơi");
         }
@@ -359,6 +359,16 @@ public class AlertHandlingService {
         alerts.startHandling(alert.id(), user.accountId(), version++);
         history.add(alert.id(), "HANDLING_STARTED", Map.of("by", user.accountId()), now);
         return version;
+    }
+
+    /** Như {@link #lockForHandler}, nhưng người của tầng báo thêm (SOS) cũng được ghi Đã tới nơi. */
+    private AlertRecord lockForArrival(long alertId, CurrentUser user) {
+        var alert = alerts.lock(alertId).orElseThrow(NotFoundException::new);
+        if (!user.roles().contains(Role.NURSING_HOME_MANAGER)
+                && AlertExtraFloorAccess.canHandle(alerts, permissions, alertId, alert.residentId(), user)) {
+            return alert;
+        }
+        return lockForHandler(alertId, user);
     }
 
     AlertRecord lockForHandler(long alertId, CurrentUser user) {

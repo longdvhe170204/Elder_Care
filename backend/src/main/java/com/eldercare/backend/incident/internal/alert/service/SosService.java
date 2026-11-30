@@ -219,6 +219,12 @@ public class SosService {
                 .orElseThrow(() -> refused(
                         HttpStatus.CONFLICT, "NOT_AT_FACILITY", "Người cao tuổi không ở viện, hãy gọi số liên hệ"));
         if (alert.occurrenceCount() == 1 && noOnDutyDoctor) store.markNoOnDutyDoctor(alert.id());
+        // Bấm lại khi cảnh báo cũ còn mở mà chưa ai tiếp nhận: báo lại, không chỉ tăng số lần bấm
+        if (alert.occurrenceCount() > 1
+                && (alert.status() == AlertStatus.NEW || alert.status() == AlertStatus.ESCALATED)) {
+            events.publishEvent(
+                    new AlertNoticeRequested(alert.id(), SosNotices.repeated(alert, alert.occurrenceCount(), now)));
+        }
         return status(press.id(), alert);
     }
 
@@ -278,18 +284,21 @@ public class SosService {
                         now,
                         press.floorAreaId(),
                         uniqueKey));
-        // Cụ báo đang ở tầng khác tầng của giường: cảnh báo chuyển sang tầng đó để nhân viên ở đó xem và tiếp nhận được
-        // (như
-        // đổi tầng của nút hỗ trợ); người phụ trách của cụ và quản lý, bác sĩ vẫn thấy. Báo nhóm tầng mới và nhóm tầng
-        // cũ.
+        // Cụ báo đang ở tầng khác tầng của giường: tầng đó được báo thêm và xem được cảnh báo để tới giúp; người chịu
+        // trách
+        // nhiệm vẫn là tầng giường (cảnh báo không chuyển tầng). Chọn lại đúng tầng giường thì bỏ phần báo thêm.
         if (floorId != null) {
             var alert = store.lock(alertOf(pressId)).orElseThrow();
-            if (OPEN.contains(alert.status()) && !floorId.equals(alert.floorAreaId())) {
-                Long oldFloor = alert.floorAreaId();
-                store.changeFloor(alert.id(), floorId, alert.assigneeId(), alert.version());
-                var updated = store.findById(alert.id()).orElseThrow();
-                events.publishEvent(new AlertNoticeRequested(
-                        alert.id(), SosNotices.floorChosen(updated, oldFloor, floorText, now)));
+            if (OPEN.contains(alert.status())) {
+                Long previous = store.extraFloor(alert.id()).orElse(null);
+                Long extra = floorId.equals(alert.floorAreaId()) ? null : floorId;
+                if (!java.util.Objects.equals(previous, extra)) {
+                    store.setExtraFloor(alert.id(), extra);
+                    if (extra != null) {
+                        events.publishEvent(new AlertNoticeRequested(
+                                alert.id(), SosNotices.floorChosen(alert, extra, floorText, now)));
+                    }
+                }
             }
         }
     }

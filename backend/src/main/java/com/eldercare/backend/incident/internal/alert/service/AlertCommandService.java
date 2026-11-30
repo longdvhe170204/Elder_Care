@@ -56,7 +56,10 @@ public class AlertCommandService {
         boolean managerAtLevelTwo = user.roles().contains(Role.NURSING_HOME_MANAGER)
                 && alert.status() == AlertStatus.ESCALATED
                 && alert.escalationLevel() >= MANAGER_ESCALATION_LEVEL;
-        if (!managerAtLevelTwo) requireHandling(alert, user);
+        // Nhân viên tầng người cao tuổi báo đang ở (SOS) cũng được tiếp nhận: ai tới trước thì nhận
+        boolean viaExtraFloor = !managerAtLevelTwo
+                && AlertExtraFloorAccess.canHandle(alerts, permissions, alertId, alert.residentId(), user);
+        if (!managerAtLevelTwo && !viaExtraFloor) requireHandling(alert, user);
         if (alert.status() == AlertStatus.RECEIVED || alert.status() == AlertStatus.IN_PROGRESS) {
             var receiver = new HashMap<String, Object>();
             if (alert.receiverId() != null)
