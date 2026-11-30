@@ -5,7 +5,6 @@ import com.eldercare.backend.billing.balance.internal.ledger.service.BalanceQuer
 import com.eldercare.backend.billing.balance.internal.ledger.service.PaymentService;
 import com.eldercare.backend.billing.balance.web.request.BankTransferPaymentRequest;
 import com.eldercare.backend.billing.balance.web.request.CashPaymentRequest;
-import com.eldercare.backend.billing.balance.web.response.DuplicateCodeProblemBody;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -70,11 +69,8 @@ class PaymentController {
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
         @ApiResponse(
                 responseCode = "409",
-                description = "BANK_TRANSACTION_CODE_USED (kèm duplicateTransactions), NO_LEDGER",
-                content =
-                        @Content(
-                                mediaType = PROBLEM,
-                                schema = @Schema(implementation = DuplicateCodeProblemBody.class))),
+                description = "NO_LEDGER",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
         @ApiResponse(
                 responseCode = "422",
                 description = "INVALID_VALUE",

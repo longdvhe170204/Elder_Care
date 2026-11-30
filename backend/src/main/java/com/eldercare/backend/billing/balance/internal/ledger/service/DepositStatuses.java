@@ -69,6 +69,12 @@ public class DepositStatuses implements DepositStatusPort {
                 last.map(BalanceTransactionRow::createdBy).orElse(null));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public long balance(long residentId) {
+        return ledgers.find(residentId).map(LedgerState::balance).orElse(0L);
+    }
+
     /** Hợp đồng Hiệu lực mới nhất của người cao tuổi. */
     public Optional<ContractView> currentContract(long residentId) {
         return contracts.ofResident(residentId).stream()

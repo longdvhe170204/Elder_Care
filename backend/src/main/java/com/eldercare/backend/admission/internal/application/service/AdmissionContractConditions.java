@@ -5,10 +5,12 @@ import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositStatus;
 import com.eldercare.backend.admission.api.spi.DepositStatusPort;
+import com.eldercare.backend.admission.internal.contract.service.ContractAdvance;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.CareLevelApi;
 import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.Condition;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -19,7 +21,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Ba điều kiện tiếp nhận do 004 kiểm (FR-004 (b), (c), (e); FR-075; BR-M02-22): hợp đồng Hiệu lực và thời điểm tiếp
- * nhận không sớm hơn ngày bắt đầu; đặt cọc Đã đáp ứng hoặc Không yêu cầu (theo 017); mức chăm sóc của hợp đồng trùng
+ * nhận không sớm hơn ngày bắt đầu; đặt cọc Đã đáp ứng hoặc Không yêu cầu (theo 017) và, từ Q-484, số dư không nhỏ hơn
+ * ứng trước tháng đầu ({@link ContractAdvance}); mức chăm sóc của hợp đồng trùng
  * mức hiện hành của 001. Một nguồn cho bean tham gia lệnh Hoàn tất tiếp nhận và danh sách điều kiện (research T-09).
  * Hợp đồng đọc qua {@link ContractReadApi} (bản cài ở user story hợp đồng) nên chưa có hợp đồng thì (b), (c), (e) Chưa
  * đạt; chưa có bản cài đặt cọc của 017 thì (c) Chưa đạt.
@@ -34,14 +37,17 @@ public class AdmissionContractConditions {
     private final ObjectProvider<ContractReadApi> contracts;
     private final ObjectProvider<DepositStatusPort> deposits;
     private final CareLevelApi careLevels;
+    private final ContractAdvance advances;
 
     AdmissionContractConditions(
             ObjectProvider<ContractReadApi> contracts,
             ObjectProvider<DepositStatusPort> deposits,
-            CareLevelApi careLevels) {
+            CareLevelApi careLevels,
+            ContractAdvance advances) {
         this.contracts = contracts;
         this.deposits = deposits;
         this.careLevels = careLevels;
+        this.advances = advances;
     }
 
     /** Hợp đồng Hiệu lực của người cao tuổi, nếu có. */
@@ -86,6 +92,12 @@ public class AdmissionContractConditions {
             if (!depositSatisfied(contract.get().id())) {
                 unmet.add(new Condition(DEPOSIT, "Đặt cọc chưa đáp ứng", "FR-004 (c)", false));
             }
+            advanceShortfall(residentId, contract.get().id())
+                    .ifPresent(missing -> unmet.add(new Condition(
+                            DEPOSIT,
+                            "Số dư còn thiếu " + AdmissionTexts.money(missing) + " tiền ứng trước tháng đầu",
+                            "FR-004 (c), Q-484",
+                            false)));
         }
         Optional<CareLevel> current = careLevels.current(residentId);
         if (current.isEmpty()) {
@@ -102,6 +114,18 @@ public class AdmissionContractConditions {
                     false));
         }
         return unmet;
+    }
+
+    /** Tiền ứng trước tháng đầu còn thiếu (ứng trước − số dư) khi lớn hơn 0 (Q-484). */
+    public Optional<BigDecimal> advanceShortfall(long residentId, long contractId) {
+        DepositStatusPort port = deposits.getIfAvailable();
+        Optional<BigDecimal> advance = advances.of(contractId);
+        if (advance.isEmpty() || advance.get().signum() <= 0) {
+            return Optional.empty();
+        }
+        long balance = port == null ? 0 : port.balance(residentId);
+        BigDecimal missing = advance.get().subtract(BigDecimal.valueOf(balance));
+        return missing.signum() > 0 ? Optional.of(missing) : Optional.empty();
     }
 
     private boolean depositSatisfied(long contractId) {

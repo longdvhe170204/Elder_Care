@@ -1107,6 +1107,7 @@ components:
         notRequired: { type: boolean }
         requiredAmount: { type: integer, format: int64 }
         status: { type: string, enum: [NOT_SATISFIED, SATISFIED, NOT_REQUIRED], description: 'NOT_REQUIRED chỉ còn ở hợp đồng trước Q-479' }
+        advanceAmount: { type: [integer, 'null'], format: int64, description: 'Ứng trước tháng đầu (Q-484): một tháng phí cố định không gồm phụ phí chăm sóc; null khi thiếu đơn giá. Hoàn tất tiếp nhận cần số dư không nhỏ hơn số này' }
         basis: { type: object, properties: { at: { type: string, format: date-time }, transactionId: { type: integer, format: int64 }, accountant: { type: string }, receiptNumber: { type: string } } }
     ServiceInput:
       type: object

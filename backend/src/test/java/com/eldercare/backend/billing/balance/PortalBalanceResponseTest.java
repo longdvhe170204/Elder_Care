@@ -30,6 +30,7 @@ class PortalBalanceResponseTest {
                 null,
                 null,
                 null,
+                null,
                 "Ngô Văn Kiên",
                 null,
                 "Ghi thừa",

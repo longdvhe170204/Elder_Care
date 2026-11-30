@@ -69,6 +69,7 @@ paths:
     post:
       tags: [payments]
       summary: Kế toán ghi nhận khoản nộp tiền mặt vào số dư hoặc sổ cọc; Đã xác nhận ngay; không cấp số phiếu
+      description: 'Q-484 (bổ sung 2026-12-01): gửi lines (một dòng số dư, một dòng cọc) để ghi hai dòng trong một lệnh như chuyển khoản; có lines thì bỏ qua ledger, amount. Không có lines thì bắt buộc ledger, amount như cũ.'
       x-fr: [FR-005, FR-006, FR-018]
       x-br: [BR-M11-16]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -78,10 +79,20 @@ paths:
           application/json:
             schema:
               type: object
-              required: [ledger, amount, payerName, receivedAt]
+              required: [payerName, receivedAt]
               properties:
                 ledger: { $ref: '#/components/schemas/Ledger' }
                 amount: { type: integer, format: int64, minimum: 1 }
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items:
+                    type: object
+                    required: [ledger, amount]
+                    properties:
+                      ledger: { $ref: '#/components/schemas/Ledger' }
+                      amount: { type: integer, format: int64, minimum: 1 }
                 payerName: { type: string, minLength: 1 }
                 receivedAt: { type: string, format: date-time }
                 note: { type: string, description: 'Ghi được số chứng từ của phần mềm kế toán' }
@@ -93,8 +104,8 @@ paths:
   /residents/{residentId}/bank-transfer-payments:
     post:
       tags: [payments]
-      summary: Kế toán ghi nhận khoản chuyển khoản đã về tài khoản của viện; nhiều dòng (khác sổ) cùng mã giao dịch ngân hàng
-      description: 'Mã giao dịch ngân hàng đã dùng ở giao dịch khác → 409 BANK_TRANSACTION_CODE_USED kèm giao dịch trước; gửi lại với confirmDuplicateCode = true thì lưu (DBR-29). Không nhập file sao kê, không tự khớp.'
+      summary: Kế toán ghi nhận khoản chuyển khoản đã về tài khoản của viện kèm bill; nhiều dòng (khác sổ) cùng bill
+      description: 'Q-483 (sửa 2026-12-01): bắt buộc billFileId (ảnh chụp hoặc bản scan bill, PDF/JPG/PNG, tải lên qua FileApi), không còn mã giao dịch ngân hàng và cảnh báo trùng mã. Bill gắn với giao dịch đầu của lệnh (chủ sở hữu M11.TRANSFER_BILL), mọi dòng của lệnh ghi cùng billFileId. Không nhập file sao kê, không tự khớp.'
       x-fr: [FR-007, FR-006, FR-018]
       x-br: [BR-M11-12]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -104,7 +115,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [lines, receivedOn, bankTransactionCode]
+              required: [lines, receivedOn, billFileId]
               properties:
                 lines:
                   type: array
@@ -117,14 +128,13 @@ paths:
                       ledger: { $ref: '#/components/schemas/Ledger' }
                       amount: { type: integer, format: int64, minimum: 1 }
                 receivedOn: { type: string, format: date }
-                bankTransactionCode: { type: string, minLength: 1 }
+                billFileId: { type: integer, format: int64, description: 'Tệp bill chuyển khoản đã tải lên, chưa gắn (Q-483)' }
                 payerName: { type: string }
                 note: { type: string }
-                confirmDuplicateCode: { type: boolean, default: false }
       responses:
         '201': { description: Các giao dịch và tình trạng sau khi nộp, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentResult' } } } }
         '403': { $ref: '#/components/responses/Problem' }
-        '409': { description: 'BANK_TRANSACTION_CODE_USED (kèm duplicateTransactions), NO_LEDGER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/DuplicateCodeProblem' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
 
   # ---------------- Giao dịch cần duyệt, cấn trừ ----------------
@@ -440,12 +450,6 @@ components:
         failedLayer: { type: string, enum: [ROLE, SCOPE, LEGAL, SOURCE_DATA] }
         license: { type: object, properties: { name: { type: string }, expiryDate: { type: string, format: date } } }
         unlocksAt: { type: string, format: date-time, description: 'Khi 423 ACCOUNT_TEMPORARILY_LOCKED (FR-014)' }
-    DuplicateCodeProblem:
-      allOf:
-        - { $ref: '#/components/schemas/Problem' }
-        - type: object
-          properties:
-            duplicateTransactions: { type: array, items: { $ref: '#/components/schemas/BalanceTransaction' } }
     Ledger: { type: string, enum: [BALANCE, DEPOSIT], description: 'Sổ: số dư hoặc sổ cọc' }
     TransactionStatus: { type: string, enum: [PENDING_APPROVAL, CONFIRMED, REJECTED, CANCELLED] }
     ExportFormat: { type: string, enum: [XLSX, PDF] }
@@ -505,7 +509,8 @@ components:
         amount: { type: integer, format: int64 }
         at: { type: string, format: date-time }
         method: { type: string, enum: [CASH, BANK_TRANSFER, INTERNAL, OTHER] }
-        bankTransactionCode: { type: [string, 'null'] }
+        bankTransactionCode: { type: [string, 'null'], description: 'Chỉ giao dịch trước Q-483' }
+        billFileId: { type: [integer, 'null'], format: int64, description: 'Bill chuyển khoản (Q-483)' }
         costStatementId: { type: [integer, 'null'], format: int64 }
         originalTransactionId: { type: [integer, 'null'], format: int64 }
         linkedTransactionId: { type: [integer, 'null'], format: int64 }

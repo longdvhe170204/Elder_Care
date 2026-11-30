@@ -186,8 +186,9 @@ class Q_464_CareFeesIT extends ChangeTestBase {
         jdbc.update(
                 "INSERT INTO price_version (service_id, unit_price, effective_from) VALUES (?, 3500000, '2020-01-01')",
                 dayCare);
-        // Ngày đầu tháng: buổi đầu tiên có lịch, không phải buổi cuối tháng (buổi cuối nhận phần dư làm tròn)
-        LocalDate start = today().withDayOfMonth(1);
+        // Ngày đầu tháng: buổi đầu tiên có lịch, không phải buổi cuối tháng (buổi cuối nhận phần dư làm tròn).
+        // Hôm nay là ngày 1 thì buổi chưa kết thúc, chưa có nguồn phí: lấy ngày đầu tháng trước.
+        LocalDate start = today().minusDays(1).withDayOfMonth(1);
         ObjectNode body = body(residentId);
         body.put("residenceType", "DAY_CARE");
         body.remove("roomTypeId");

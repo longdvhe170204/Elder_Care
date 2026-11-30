@@ -151,9 +151,13 @@ class AdmissionWorkItems implements WorkItemSource {
         DepositStatusPort port = deposits.getIfAvailable();
         Optional<ContractView> contract =
                 contracts.latestContract(residentId).filter(c -> c.status() == ContractStatus.ACTIVE);
+        // Q-484: còn thiếu cọc hoặc tiền ứng trước tháng đầu thì Kế toán còn việc thu tiền ban đầu
         return port != null
                 && contract.isPresent()
-                && port.status(contract.get().id()).status() == DepositStatus.NOT_SATISFIED;
+                && (port.status(contract.get().id()).status() == DepositStatus.NOT_SATISFIED
+                        || contracts
+                                .advanceShortfall(residentId, contract.get().id())
+                                .isPresent());
     }
 
     private boolean can(CurrentUser user, PermissionKey key, Target target) {

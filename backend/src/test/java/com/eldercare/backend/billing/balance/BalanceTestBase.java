@@ -9,6 +9,8 @@ import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositAmountView;
 import com.eldercare.backend.admission.api.events.ContractStatusChanged;
 import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.file.FileApi;
+import com.eldercare.backend.common.file.FileTypes;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
@@ -98,6 +100,9 @@ abstract class BalanceTestBase extends MySqlIntegrationTestBase {
     @Autowired
     TestClockControl clock;
 
+    @Autowired
+    FileApi files;
+
     TestUsers users;
     TestUsers.TestUser accountant, office, manager, nurse;
 
@@ -137,6 +142,15 @@ abstract class BalanceTestBase extends MySqlIntegrationTestBase {
                         contractId, deposit == null, deposit == null ? BigDecimal.ZERO : BigDecimal.valueOf(deposit)));
         changeContract(contractId, resident, ContractStatus.DRAFT, ContractStatus.ACTIVE);
         return resident;
+    }
+
+    /** Bill chuyển khoản vừa tải lên, chưa gắn (Q-483). */
+    long bill() {
+        return files.upload(
+                "bill.pdf",
+                FileTypes.PDF,
+                "%PDF-1.4 bill".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                accountant.accountId());
     }
 
     /** Người cao tuổi Đang lưu trú mới trong {@link FakeResidents}. */

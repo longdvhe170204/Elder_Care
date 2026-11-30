@@ -72,6 +72,7 @@ class StatementPayments {
                 event.finalizedAt(),
                 PaymentMethod.INTERNAL,
                 null,
+                null,
                 event.statementId(),
                 null,
                 null,

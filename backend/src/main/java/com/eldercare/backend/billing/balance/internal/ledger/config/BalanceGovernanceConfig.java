@@ -62,6 +62,7 @@ class BalanceGovernanceConfig {
                         "amount",
                         "method",
                         "bankTransactionCode",
+                        "billFileId",
                         "costStatementId",
                         "payerName",
                         "recipient",
