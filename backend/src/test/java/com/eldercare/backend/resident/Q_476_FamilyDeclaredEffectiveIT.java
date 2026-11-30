@@ -2,6 +2,9 @@ package com.eldercare.backend.resident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.PermissionDeniedException;
@@ -22,6 +25,9 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Q-476 (chủ dự án chốt 2026-11-30; FR-017, FR-018b, FR-023n, FR-023r): phần Hành chính ghi theo lời gia đình khi người
@@ -29,10 +35,15 @@ import org.springframework.beans.factory.annotation.Autowired;
  * khỏe ban đầu không có bước xác nhận, Bác sĩ sửa trực tiếp; Hoàn tất tiếp nhận không còn cảnh báo chưa xác nhận, chưa
  * kiểm chứng.
  */
+@AutoConfigureMockMvc
+@WithMockUser
 class Q_476_FamilyDeclaredEffectiveIT extends WishTestBase {
 
     @Autowired
     InitialHealthRecordService records;
+
+    @Autowired
+    MockMvc mvc;
 
     @Autowired
     List<StatusTransitionParticipant> participants;
@@ -123,6 +134,24 @@ class Q_476_FamilyDeclaredEffectiveIT extends WishTestBase {
                 .toList();
 
         assertThat(codes).noneMatch(c -> c.startsWith("UNVERIFIED") || c.startsWith("UNCONFIRMED"));
+    }
+
+    /**
+     * Hành chính không đọc hồ sơ sức khỏe ban đầu sau tiếp nhận (Q-400) nhưng hồ sơ người cao tuổi có cờ
+     * {@code hasInitialHealthRecord} để Hồ sơ tiếp nhận ghi bước sức khỏe Xong (lỗi demo 2026-12-01: hiện "Chưa làm").
+     */
+    @Test
+    void Q_400_officeSeesInitialHealthFlag_afterAdmission() throws Exception {
+        long residentId = admittingResident();
+        user.set(doctor.user());
+        records.saveDraft(target(residentId), null, content("Tự đi lại", null));
+        setStatus(residentId, "IN_RESIDENCE");
+
+        user.set(office.user());
+        assertThat(records.get(target(residentId))).isEmpty();
+        mvc.perform(get("/api/v1/residents/" + residentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasInitialHealthRecord").value(true));
     }
 
     private static InitialHealthRecordContent content(String mobility, String needsNote) {

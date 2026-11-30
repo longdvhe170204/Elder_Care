@@ -95,8 +95,8 @@ class BR_12_ResidenceRegistrationIT extends RegistrationTestBase {
     // ---- FR-001a: bán trú chuyển nội trú bằng hợp đồng mới ------------------------------------------------------
 
     private void contractActivated(long contractId, long residentId) {
-        transaction.executeWithoutResult(status -> publisher.publishEvent(new ContractStatusChanged(
-                contractId, residentId, ContractStatus.PENDING_SIGNATURE, ContractStatus.ACTIVE, null)));
+        transaction.executeWithoutResult(status -> publisher.publishEvent(
+                new ContractStatusChanged(contractId, residentId, ContractStatus.DRAFT, ContractStatus.ACTIVE, null)));
     }
 
     // ---- FR-009: quyền ------------------------------------------------------------------------------------------

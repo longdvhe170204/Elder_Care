@@ -49,10 +49,12 @@ public class ContractReadService implements ContractReadApi, ContractApi {
 
     private final ContractStore store;
     private final AdmissionApplicationStore applications;
+    private final ContractAdvance advances;
 
-    ContractReadService(ContractStore store, AdmissionApplicationStore applications) {
+    ContractReadService(ContractStore store, AdmissionApplicationStore applications, ContractAdvance advances) {
         this.store = store;
         this.applications = applications;
+        this.advances = advances;
     }
 
     /** Nội dung của một hợp đồng đã ký tại ngày; hợp đồng chưa ký hoặc ngày trước ngày bắt đầu thì 404. */
@@ -108,6 +110,12 @@ public class ContractReadService implements ContractReadApi, ContractApi {
                             ? BigDecimal.ZERO
                             : c.content().depositAmount());
         });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> advanceAmount(long contractId) {
+        return advances.of(contractId);
     }
 
     @Override

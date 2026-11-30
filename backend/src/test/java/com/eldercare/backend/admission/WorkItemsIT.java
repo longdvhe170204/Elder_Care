@@ -86,20 +86,18 @@ class WorkItemsIT extends M02TestBase {
     }
 
     @Test
-    void T115_accountant_seesDepositStep_onlyWhilePendingContractNotSatisfied() throws Exception {
+    void T115_accountant_seesDepositStep_onlyWhileActiveContractNotSatisfied() throws Exception {
         long residentId = admissionResident();
         application(residentId);
         long contractId = contracts.contract(
-                residentId,
-                ContractStatus.PENDING_SIGNATURE,
-                ResidenceType.LONG_TERM_RESIDENTIAL,
-                CareLevel.BASIC,
-                today());
+                residentId, ContractStatus.ACTIVE, ResidenceType.LONG_TERM_RESIDENTIAL, CareLevel.BASIC, today());
         deposits.status(contractId, DepositStatus.NOT_SATISFIED);
         TestUser accountant = users.staff(Role.ACCOUNTANT);
 
-        assertThat(steps(itemOf(workItems(accountant), residentId).orElseThrow()))
-                .containsExactly("DEPOSIT");
+        JsonNode item = itemOf(workItems(accountant), residentId).orElseThrow();
+        assertThat(steps(item)).containsExactly("DEPOSIT");
+        // Q-485: Kế toán không xem lượt đăng ký, việc trỏ về người cao tuổi
+        assertThat(item.get("subject").get("type").asString()).isEqualTo("RESIDENT");
 
         deposits.status(contractId, DepositStatus.SATISFIED);
         assertThat(itemOf(workItems(accountant), residentId)).isEmpty();

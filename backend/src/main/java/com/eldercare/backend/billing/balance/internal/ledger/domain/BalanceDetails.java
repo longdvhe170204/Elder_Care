@@ -6,7 +6,9 @@ import java.util.List;
 
 /**
  * Sổ theo schema {@code Balance} của api-017 (FR-002 → FR-004, FR-006): {@code debt} khi số dư âm; người xem là Hành
- * chính thì các trường ngoài số dư, số dư cọc, trạng thái đặt cọc để rỗng và liệt kê ở {@code hiddenFields}.
+ * chính thì các trường ngoài số dư, số dư cọc, trạng thái đặt cọc, số cần thu ban đầu (Hành chính vẫn xem hợp đồng) để rỗng và liệt kê ở
+ * {@code hiddenFields}. {@code depositRequired}, {@code advanceRequired}: khoản cọc, ứng trước tháng đầu của hợp đồng Hiệu
+ * lực (Q-485: Kế toán không xem hợp đồng, lấy số cần thu ban đầu ở sổ).
  */
 public record BalanceDetails(
         long residentId,
@@ -18,6 +20,8 @@ public record BalanceDetails(
         Integer daysCovered,
         Long unfinalizedTotal,
         DepositStatus depositStatus,
+        Long depositRequired,
+        Long advanceRequired,
         Boolean remindersStopped,
         PaymentInstructions paymentInstructions,
         Representative representative,
@@ -48,6 +52,8 @@ public record BalanceDetails(
                 null,
                 null,
                 depositStatus,
+                depositRequired,
+                advanceRequired,
                 null,
                 null,
                 null,

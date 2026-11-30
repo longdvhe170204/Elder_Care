@@ -65,7 +65,7 @@ public class BedService {
         var room = (Room) structures.find(StructureKind.ROOM, roomId, true);
         if (!room.isActive())
             throw new ConditionNotMetException(List.of(new UnmetCondition("FR-004", "Phòng đã ngừng hiệu lực")));
-        var type = (RoomType) structures.find(StructureKind.ROOM_TYPE, room.roomTypeId(), false);
+        requireCapacity(room);
         var asset = assets.getIfAvailable();
         if (asset == null)
             throw new BusinessException(
@@ -95,10 +95,8 @@ public class BedService {
                         false));
         asset.recordIncreaseForBed(bed.id());
         beds.refresh(bed);
-        var warnings = beds.usableBeds(roomId) > type.standardBeds()
-                ? List.of(new BedWarning(
-                        "STANDARD_BED_COUNT_EXCEEDED", "Số giường đang sử dụng của phòng vượt số giường tiêu chuẩn"))
-                : List.<BedWarning>of();
+        // Q-481 thay cảnh báo BR-M03-22 bằng chặn ở requireCapacity, nên lệnh tạo không còn cảnh báo
+        var warnings = List.<BedWarning>of();
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction("M03_STRUCTURE_CREATED", false))
                 .entity("M03.BED", bed.id())
@@ -107,6 +105,20 @@ public class BedService {
                 .details(Map.of("warnings", warnings))
                 .build());
         return new BedCreation(bed, warnings);
+    }
+
+    /**
+     * Q-481 (chủ dự án 2026-11-30, thay BR-M03-22): phòng có tối đa số giường tiêu chuẩn của loại phòng; giường Không sử
+     * dụng (đã thanh lý) không tính. Gọi khi đã khóa phòng để hai lệnh thêm giường cùng lúc không vượt.
+     */
+    private void requireCapacity(Room room) {
+        var type = (RoomType) structures.find(StructureKind.ROOM_TYPE, room.roomTypeId(), false);
+        long used = beds.usableBeds(room.getId());
+        if (used >= type.standardBeds())
+            throw new ConditionNotMetException(List.of(new UnmetCondition(
+                    "Q-481",
+                    room.getName() + " (" + type.getName() + ") tối đa " + type.standardBeds() + " giường, đã có "
+                            + used + " giường")));
     }
 
     @RequiresPermission(function = Function.ROOM_BED_CONFIGURATION, operation = Operation.UPDATE)
@@ -172,8 +184,10 @@ public class BedService {
             if (structures.bedEverAllocated(id))
                 throw new ConditionNotMetException(
                         List.of(new UnmetCondition("FR-007", "Không đổi phòng của giường đã có lịch sử phân bổ")));
-            if (!((Room) structures.find(StructureKind.ROOM, roomId, true)).isActive())
+            var target = (Room) structures.find(StructureKind.ROOM, roomId, true);
+            if (!target.isActive())
                 throw new ConditionNotMetException(List.of(new UnmetCondition("FR-004", "Phòng đã ngừng hiệu lực")));
+            requireCapacity(target);
         }
         if (code == null || code.isBlank() || code.length() > 20)
             throw new BusinessException(

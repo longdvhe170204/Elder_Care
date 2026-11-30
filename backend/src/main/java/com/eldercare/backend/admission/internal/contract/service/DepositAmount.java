@@ -25,6 +25,9 @@ import tools.jackson.databind.JsonNode;
 public final class DepositAmount {
 
     static final Set<String> FIXED_TYPES = Set.of("CARE", "RESIDENCY_FEE", "DAY_CARE_SESSION", "CARE_SUPPLEMENT");
+    /** Ứng trước tháng đầu (Q-484): phí cố định trừ phụ phí chăm sóc (tính vào bảng chi phí cuối kỳ). */
+    static final Set<String> ADVANCE_TYPES = Set.of("CARE", "RESIDENCY_FEE", "DAY_CARE_SESSION");
+
     static final int DAYS_PER_MONTH = 30;
     static final int WEEKS_PER_MONTH = 4;
 
@@ -84,10 +87,30 @@ public final class DepositAmount {
             int months,
             Function<Long, ServiceKind> kinds,
             Function<Long, Optional<BigDecimal>> standardPrice) {
+        BigDecimal monthly = monthly(content, FIXED_TYPES, kinds, standardPrice);
+        return monthly == null ? null : monthly.multiply(BigDecimal.valueOf(months));
+    }
+
+    /**
+     * Ứng trước tháng đầu (Q-484): một tháng phí lưu trú hoặc buổi bán trú và phí chăm sóc theo mức, quy đổi giá ngày, giá
+     * buổi như khoản cọc; {@code null} khi thiếu đơn giá.
+     */
+    static BigDecimal advance(
+            ContractContent content,
+            Function<Long, ServiceKind> kinds,
+            Function<Long, Optional<BigDecimal>> standardPrice) {
+        return monthly(content, ADVANCE_TYPES, kinds, standardPrice);
+    }
+
+    private static BigDecimal monthly(
+            ContractContent content,
+            Set<String> types,
+            Function<Long, ServiceKind> kinds,
+            Function<Long, Optional<BigDecimal>> standardPrice) {
         BigDecimal monthly = BigDecimal.ZERO;
         for (ServiceLine line : content.services()) {
             ServiceKind kind = kinds.apply(line.serviceId());
-            if (!FIXED_TYPES.contains(kind.type())) {
+            if (!types.contains(kind.type())) {
                 continue;
             }
             BigDecimal price = line.customUnitPrice() != null
@@ -100,7 +123,7 @@ public final class DepositAmount {
             monthly = monthly.add(price.multiply(quantity)
                     .multiply(BigDecimal.valueOf(unitsPerMonth(content, kind.billingPeriod()))));
         }
-        return monthly.multiply(BigDecimal.valueOf(months));
+        return monthly;
     }
 
     private static long unitsPerMonth(ContractContent content, BillingPeriod period) {

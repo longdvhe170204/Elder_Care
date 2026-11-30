@@ -19,6 +19,7 @@ public record BalanceTransactionRow(
         Instant at,
         PaymentMethod method,
         String bankTransactionCode,
+        Long billFileId,
         Long costStatementId,
         Long originalTransactionId,
         Long linkedTransactionId,

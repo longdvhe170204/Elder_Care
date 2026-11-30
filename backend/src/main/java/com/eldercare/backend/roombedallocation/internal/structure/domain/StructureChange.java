@@ -23,8 +23,27 @@ public record StructureChange(
         return new StructureChange(code, name, null, null, null, null, null, null, null, null, null, null);
     }
 
-    public static StructureChange floor(long areaId, String code, String name, String buildingName) {
-        return new StructureChange(code, name, areaId, null, buildingName, null, null, null, null, null, null, null);
+    /** Q-480: careLevels của tầng là đúng một mức (null khi thân lệnh thiếu, validate chặn). */
+    public static StructureChange floor(
+            long areaId, String code, String name, String buildingName, CareLevelCode careLevel) {
+        return new StructureChange(
+                code,
+                name,
+                areaId,
+                null,
+                buildingName,
+                null,
+                null,
+                careLevel == null ? null : Set.of(careLevel),
+                null,
+                null,
+                null,
+                null);
+    }
+
+    /** Mức duy nhất của tầng (Q-480); chỉ gọi sau validate. */
+    public CareLevelCode floorCareLevel() {
+        return careLevels.iterator().next();
     }
 
     public static StructureChange roomType(

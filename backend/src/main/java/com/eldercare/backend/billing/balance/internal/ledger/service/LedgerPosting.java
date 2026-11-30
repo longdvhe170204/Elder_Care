@@ -29,7 +29,7 @@ public class LedgerPosting {
         this.time = time;
     }
 
-    /** 409 {@code NO_LEDGER} khi hồ sơ chưa có sổ (hợp đồng đầu tiên chưa Chờ ký). */
+    /** 409 {@code NO_LEDGER} khi hồ sơ chưa có sổ (hợp đồng đầu tiên chưa Hiệu lực, Q-482). */
     @Transactional(propagation = Propagation.MANDATORY)
     public LedgerState lock(long residentId) {
         return ledgers.lock(residentId)

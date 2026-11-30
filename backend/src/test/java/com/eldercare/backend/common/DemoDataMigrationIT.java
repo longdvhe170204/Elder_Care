@@ -13,7 +13,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /**
  * Dữ liệu demo (quickstart 002 mục 1; {@code db/demo/V900_01}, {@code V900_02}, chủ dự án chọn 2026-11-17): migration của
  * profile demo chạy được trên schema mới cùng mọi migration chính; A (9001), B (9002) Đang lưu trú có phân bổ giường Đang
- * hiệu lực ở tầng 1, tầng 2; ca ngày tầng 1 có Người phụ trách ca, phân công A; Trưởng tầng giao tầng 1.
+ * hiệu lực ở Tầng 3 (mức cơ bản, V900_29 dời theo mức của tầng, Q-480); ca ngày tầng 1 có Người phụ trách ca, phân công A;
+ * Trưởng tầng giao tầng 1.
  */
 class DemoDataMigrationIT extends MySqlIntegrationTestBase {
 
@@ -48,7 +49,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " r.id=b.room_id WHERE a.status='ACTIVE' AND a.resident_id IN (9001,9002)"
                                 + " ORDER BY a.resident_id",
                         Long.class))
-                .containsExactly(9001L, 9002L);
+                .containsExactly(9003L, 9003L);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM work_shift WHERE template_id=9001 AND scope_id=9001", Integer.class))
                 .isEqualTo(days);
@@ -93,12 +94,12 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                         String.class))
                 .isEqualTo("REGULAR");
         // V900_07: phòng demo có danh sách mức chăm sóc được phép khởi tạo từ loại phòng (003 FR-004); V900_01 để trống
-        // nên mọi giường trượt FR-018(a) và không phân bổ được giường cho người mới (BF-01 bước 8)
+        // nên mọi giường trượt FR-018(a) và không phân bổ được giường cho người mới (BF-01 bước 8). V900_29 (Q-480) đặt
+        // lại theo mức của tầng
         assertThat(jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM room r JOIN room_type t ON t.id=r.room_type_id WHERE r.id IN"
-                                + " (9001,9002,9003,9004) AND JSON_LENGTH(r.allowed_care_levels)>0"
-                                + " AND JSON_CONTAINS(r.allowed_care_levels, t.allowed_care_levels)"
-                                + " AND JSON_CONTAINS(t.allowed_care_levels, r.allowed_care_levels)",
+                        "SELECT COUNT(*) FROM room r JOIN floor f ON f.id=r.floor_id WHERE r.id IN"
+                                + " (9001,9002,9003,9004) AND JSON_LENGTH(r.allowed_care_levels)=1"
+                                + " AND JSON_CONTAINS(r.allowed_care_levels, JSON_QUOTE(f.care_level))",
                         Integer.class))
                 .isEqualTo(4);
         // V900_08: Bác sĩ thứ hai (demo.bacsi2, hồ sơ 9010, giấy phép DOCTOR_LICENSE) để thử quy tắc hai người của
@@ -140,6 +141,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                         Integer.class))
                 .isEqualTo(1);
         // V900_22 (Q-453): mỗi tài khoản Trưởng tầng được phân công đúng một tầng để lập công việc tháng.
+        // V900_29 (Q-480) kết thúc phân công của hai tầng Khu B (9004, 9005) ngừng hoạt động.
         assertThat(jdbc.queryForList(
                         "SELECT CONCAT(s.staff_id,':',s.floor_area_id) FROM staff_assignment s"
                                 + " JOIN account a ON a.staff_id=s.staff_id AND a.status='ACTIVE'"
@@ -148,7 +150,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " WHERE s.kind='FLOOR_MANAGER' AND s.status='ACTIVE'"
                                 + " AND s.staff_id IN (9003,9013,9023,9024,9025) ORDER BY s.staff_id",
                         String.class))
-                .containsExactly("9003:9001", "9013:9002", "9023:9003", "9024:9004", "9025:9005");
+                .containsExactly("9003:9001", "9013:9002", "9023:9003");
         // V900_10: nghiệp vụ Phát thuốc có loại giấy phép NURSING_LICENSE để Trưởng tầng đặt được Điều dưỡng phụ trách
         // (008 AssignmentService, BF-01 bước 16; F17); Điều dưỡng demo 9005, 9011 có giấy phép đó
         assertThat(jdbc.queryForObject(
@@ -197,14 +199,15 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " AND attributes->>'$.medicalSafety'='true'",
                         Integer.class))
                 .isGreaterThanOrEqualTo(2);
-        // V900_14: Khu B, năm tầng, 17 phòng; mỗi phòng đủ giường chuẩn của loại phòng và có mức chăm sóc được phép
+        // V900_14: Khu B, năm tầng, 17 phòng; mỗi phòng đủ giường chuẩn của loại phòng và có mức chăm sóc được phép.
+        // V900_29 (Q-480): còn Khu A ba tầng, 19 phòng (Khu B, tầng 9004, 9005 Ngừng hiệu lực, ca của hai tầng Hủy)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM floor WHERE status='ACTIVE'", Integer.class))
-                .isEqualTo(5);
+                .isEqualTo(3);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM room r JOIN room_type t ON t.id=r.room_type_id WHERE JSON_LENGTH(r.allowed_care_levels)>0"
                                 + " AND (SELECT COUNT(*) FROM bed b WHERE b.room_id=r.id)=t.standard_beds",
                         Integer.class))
-                .isEqualTo(17);
+                .isEqualTo(19);
         // V900_15: Phụ trách bộ phận đủ bốn bộ phận; mọi tầng có ca đã công bố tới hết tháng sau, mỗi ca có người phụ
         // trách
         assertThat(jdbc.queryForObject(
@@ -217,7 +220,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " AND lead_staff_id IS NOT NULL GROUP BY scope_id ORDER BY scope_id",
                         Integer.class))
                 .containsOnly(2 * days)
-                .hasSize(5);
+                .hasSize(3);
         // V900_16: mốc sinh hoạt, nhóm sở thích; mọi giường đã ghi tăng tài sản; có xe cho Lịch xe
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM catalog_item WHERE catalog_type='M04.DAILY_ROUTINE'", Integer.class))

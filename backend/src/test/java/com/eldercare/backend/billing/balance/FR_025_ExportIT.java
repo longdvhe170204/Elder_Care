@@ -28,8 +28,8 @@ class FR_025_ExportIT extends BalanceTestBase {
 
     @Test
     void Q29_Q33_statementAndReport_storedOnce_sameFigures_rangeLimited_portalByRight() throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), null);
-        long b = sentForSignature(TestUsers.nextId(), null);
+        long a = signedContract(TestUsers.nextId(), null);
+        long b = signedContract(TestUsers.nextId(), null);
         cash(a, 4_000_000);
         cash(b, 1_000_000);
         finalized(b, 1_700_000);

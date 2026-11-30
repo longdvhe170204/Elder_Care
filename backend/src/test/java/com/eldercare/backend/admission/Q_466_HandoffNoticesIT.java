@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.eldercare.backend.admission.api.events.AdmissionHandoffNotice;
-import com.eldercare.backend.admission.api.events.ContractSentForSignature;
+import com.eldercare.backend.admission.api.events.ContractSigned;
 import com.eldercare.backend.common.notification.RecipientGroup;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -41,15 +41,16 @@ class Q_466_HandoffNoticesIT extends ContractTestBase {
     }
 
     @Test
-    void Q_466_sendForSignature_carriesDepositRequired() throws Exception {
+    void Q_466_recordSigned_carriesDepositRequired() throws Exception {
         // Q-479: mọi hợp đồng mới đều đặt cọc, khoản cọc hệ thống tính; "không yêu cầu đặt cọc" gửi lên bị bỏ qua
         long resident = residentWithRepresentative();
         ObjectNode body = body(resident);
         body.put("noDepositRequired", true);
         long contract = create(body).get("contract").get("id").asLong();
-        send(contract);
+        bedForSigning(resident);
+        recordSignedRaw(contract, signedBody(resident, today())).andExpect(status().isOk());
 
-        assertThat(events.stream(ContractSentForSignature.class)
+        assertThat(events.stream(ContractSigned.class)
                         .filter(e -> e.contractId() == contract)
                         .findFirst()
                         .orElseThrow()

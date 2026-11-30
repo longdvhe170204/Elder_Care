@@ -229,7 +229,7 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
         floor = body(mvc.perform(post("/api/v1/floors")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"areaId\":" + area + ",\"code\":\"F" + (resident % 1_000_000)
-                                        + "\",\"name\":\"Tầng kiểm thử\"}"))
+                                        + "\",\"name\":\"Tầng kiểm thử\",\"careLevel\":\"BASIC\"}"))
                         .andExpect(status().isCreated()))
                 .get("id")
                 .asLong();
@@ -267,10 +267,6 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
                 .get("contract")
                 .get("id")
                 .asLong();
-        mvc.perform(post("/api/v1/contracts/" + id + "/send-for-signature")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isOk());
         long scan = files.upload(
                 "hop-dong.pdf", FileTypes.PDF, SIGN_PDF.getBytes(StandardCharsets.UTF_8), office.accountId());
         mvc.perform(post("/api/v1/contracts/" + id + "/record-signed")
