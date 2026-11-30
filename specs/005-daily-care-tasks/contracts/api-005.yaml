@@ -690,6 +690,15 @@ paths:
       parameters: [ { name: shiftId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekPlanRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
+  /shifts/{shiftId}/care-tasks/plan-from-care-plans:
+    post:
+      x-implementation-phase: 11
+      operationId: planShiftFromCarePlans
+      tags: [cong-viec]
+      summary: Gửi phân công, lập việc của ca từ kế hoạch (Trưởng tầng; Q-478)
+      description: 'Tạo công việc đã công bố cho mọi mốc của mục kế hoạch Hiệu lực và mỗi bữa (việc Hỗ trợ ăn) của người cao tuổi trong ca, giao theo vai trò cho người phụ trách đã phân trong ca (không có thì là việc chung). Mốc đã qua, đã có công việc hoặc không đạt kiểm tra FR-017 thì bỏ qua và đếm; gửi lại chỉ lập mốc còn thiếu.'
+      parameters: [ { name: shiftId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
   /shifts/{shiftId}/care-tasks/plan:
     post:
       tags:
@@ -1294,6 +1303,7 @@ components:
         upperLimit: { type: integer }
         vitalSignType: { type: string }
         certificates: { type: array, items: { type: string } }
+        estimatedMinutes: { type: integer, minimum: 1, maximum: 600, description: 'Thời lượng dự kiến (phút) của một lần làm; màn Phân công chăm sóc cộng để so tải nhân viên (Q-478)' }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
     ResultValue:
       type: object
@@ -1559,6 +1569,17 @@ components:
             floorAreaId:
               type: integer
               format: int64
+        members:
+          type: array
+          description: Nhân viên còn có mặt trong ca kèm vai trò công việc (Q-478, màn Phân công chăm sóc trong ca).
+          items:
+            type: object
+            properties:
+              staffId:
+                type: integer
+                format: int64
+              role:
+                type: string
         residents:
           type: array
           items:

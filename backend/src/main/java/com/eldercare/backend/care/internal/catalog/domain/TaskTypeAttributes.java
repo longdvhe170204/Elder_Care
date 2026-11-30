@@ -29,6 +29,8 @@ public record TaskTypeAttributes(
         Integer upperLimit,
         @Size(max = 100) String vitalSignType,
         Set<@NotNull @Size(max = 100) String> certificates,
+        // Q-478: thời lượng dự kiến (phút) của một lần làm, để Trưởng tầng so tải nhân viên ở màn Phân công chăm sóc
+        @Min(1) @Max(600) Integer estimatedMinutes,
         LegacyCatalogId legacy) {
     public TaskTypeAttributes {
         certificates = certificates == null ? Set.of() : Set.copyOf(certificates);

@@ -129,64 +129,9 @@ public class CareWeekPlanning {
                 .toList();
         int created = 0, skipped = 0;
         for (var shift : shifts) {
-            CareShiftSources sources = queries.sources(commands.shiftTarget(shift.id()), shift.id());
-            for (var resident : sources.residents()) {
-                Map<Long, CarePlanItemView> items = new java.util.HashMap<>();
-                resident.planItems().forEach(item -> items.put(item.id(), item));
-                for (var occurrence : resident.planOccurrences()) {
-                    var item = items.get(occurrence.itemId());
-                    // Chỉ chép mốc từ bây giờ trở đi: mốc đã qua mà công bố thì thành Quá hạn ngay
-                    if (item == null
-                            || occurrence.plannedAt().isBefore(from)
-                            || !occurrence.plannedAt().isBefore(to)
-                            || occurrence.plannedAt().isBefore(now)) continue;
-                    var performer = performer(resident.assignments(), item.performerRole());
-                    var draft = new CareTaskDraft(
-                            resident.residentId(),
-                            null,
-                            null,
-                            item.taskTypeId(),
-                            SourceType.CARE_PLAN_ITEM,
-                            item.id(),
-                            null,
-                            occurrence.plannedAt(),
-                            item.windowBeforeMinutes(),
-                            item.windowAfterMinutes(),
-                            item.importance(),
-                            performer.orElse(null),
-                            performer.isEmpty());
-                    if (insertDraft(draft, shift, now)) created++;
-                    else skipped++;
-                }
-                // Bữa của người cao tuổi thành việc "Hỗ trợ ăn" (Q-475); mục kế hoạch đã có việc hỗ trợ ăn trong ca
-                // (vd. mốc sinh hoạt "Ăn sáng") thì không lập thêm để một bữa không có hai việc.
-                if (eating.isEmpty() || hasEatingItemInShift(resident, items)) continue;
-                var type = eating.get();
-                for (var source : resident.otherSources()) {
-                    if (source.type() != SourceType.MEAL
-                            || source.at().isBefore(from)
-                            || !source.at().isBefore(to)
-                            || source.at().isBefore(now)) continue;
-                    var performer =
-                            performer(resident.assignments(), type.attributes().defaultRole());
-                    var draft = new CareTaskDraft(
-                            resident.residentId(),
-                            null,
-                            null,
-                            type.id(),
-                            SourceType.MEAL,
-                            source.id(),
-                            null,
-                            source.at(),
-                            null,
-                            null,
-                            Importance.valueOf(type.attributes().defaultImportance()),
-                            performer.orElse(null),
-                            performer.isEmpty());
-                    if (insertDraft(draft, shift, now)) created++;
-                    else skipped++;
-                }
-            }
+            var counts = copyShift(shift, from, to, now, eating, true);
+            created += counts[0];
+            skipped += counts[1];
         }
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction("CARE_TASK_WEEK_COPIED", false))
@@ -196,12 +141,110 @@ public class CareWeekPlanning {
         return new CopyResult(created, skipped, shifts.size());
     }
 
-    /** Lưu việc Nháp khi đạt kiểm tra FR-017 và chưa có việc cùng căn cứ; trả false khi bỏ qua. */
-    private boolean insertDraft(CareTaskDraft draft, ShiftStaffPort.ShiftView shift, Instant now) {
+    /**
+     * Q-478: Trưởng tầng bấm "Gửi" ở màn Phân công chăm sóc trong ca: lập việc đã công bố cho mọi mốc của mục kế hoạch
+     * Hiệu lực và mỗi bữa (việc "Hỗ trợ ăn") của người cao tuổi trong ca, giao theo vai trò cho người phụ trách đã phân
+     * trong ca. Mốc đã qua, đã có công việc hoặc không đạt kiểm tra FR-017 thì bỏ qua; gửi lại chỉ lập mốc còn thiếu.
+     */
+    @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.CREATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CopyResult planShift(Target target, long shiftId) {
+        floorManager();
+        var shift = commands.shift(shiftId);
+        if (!shift.published()) throw new BusinessException(HttpStatus.CONFLICT, "OUTSIDE_SHIFT", "Ca chưa công bố");
+        var counts = copyShift(shift, shift.startsAt(), shift.endsAt(), time.now(), eatingType(), false);
+        audit.write(AuditLogEntry.builder()
+                .action(new AuditAction("CARE_TASK_SHIFT_PLANNED", false))
+                .entity("M04.FLOOR", shift.floorAreaId())
+                .after(Map.of("shiftId", shiftId, "created", counts[0], "skipped", counts[1]))
+                .build());
+        return new CopyResult(counts[0], counts[1], 1);
+    }
+
+    /** Chép mốc kế hoạch và bữa trong [from, to) của một ca; asDraft: lưu Nháp, không thì lưu đã công bố. */
+    private int[] copyShift(
+            ShiftStaffPort.ShiftView shift,
+            Instant from,
+            Instant to,
+            Instant now,
+            Optional<
+                            com.eldercare.backend.administration.shared.api.dto.CatalogItem<
+                                    com.eldercare.backend.care.internal.catalog.domain.TaskTypeAttributes>>
+                    eating,
+            boolean asDraft) {
+        int created = 0, skipped = 0;
+        CareShiftSources sources = queries.sources(commands.shiftTarget(shift.id()), shift.id());
+        for (var resident : sources.residents()) {
+            Map<Long, CarePlanItemView> items = new java.util.HashMap<>();
+            resident.planItems().forEach(item -> items.put(item.id(), item));
+            for (var occurrence : resident.planOccurrences()) {
+                var item = items.get(occurrence.itemId());
+                // Chỉ chép mốc từ bây giờ trở đi: mốc đã qua mà công bố thì thành Quá hạn ngay
+                if (item == null
+                        || occurrence.plannedAt().isBefore(from)
+                        || !occurrence.plannedAt().isBefore(to)
+                        || occurrence.plannedAt().isBefore(now)) continue;
+                var performer = performer(resident.assignments(), item.performerRole());
+                var draft = new CareTaskDraft(
+                        resident.residentId(),
+                        null,
+                        null,
+                        item.taskTypeId(),
+                        SourceType.CARE_PLAN_ITEM,
+                        item.id(),
+                        null,
+                        occurrence.plannedAt(),
+                        item.windowBeforeMinutes(),
+                        item.windowAfterMinutes(),
+                        item.importance(),
+                        performer.orElse(null),
+                        performer.isEmpty());
+                if (insert(draft, shift, now, asDraft)) created++;
+                else skipped++;
+            }
+            // Bữa của người cao tuổi thành việc "Hỗ trợ ăn" (Q-475); mục kế hoạch đã có việc hỗ trợ ăn trong ca
+            // (vd. mốc sinh hoạt "Ăn sáng") thì không lập thêm để một bữa không có hai việc.
+            if (eating.isEmpty() || hasEatingItemInShift(resident, items)) continue;
+            var type = eating.get();
+            for (var source : resident.otherSources()) {
+                if (source.type() != SourceType.MEAL
+                        || source.at().isBefore(from)
+                        || !source.at().isBefore(to)
+                        || source.at().isBefore(now)) continue;
+                var performer =
+                        performer(resident.assignments(), type.attributes().defaultRole());
+                var draft = new CareTaskDraft(
+                        resident.residentId(),
+                        null,
+                        null,
+                        type.id(),
+                        SourceType.MEAL,
+                        source.id(),
+                        null,
+                        source.at(),
+                        null,
+                        null,
+                        Importance.valueOf(type.attributes().defaultImportance()),
+                        performer.orElse(null),
+                        performer.isEmpty());
+                if (insert(draft, shift, now, asDraft)) created++;
+                else skipped++;
+            }
+        }
+        return new int[] {created, skipped};
+    }
+
+    /**
+     * Lưu việc (Nháp, hoặc đã công bố kèm lịch sử CREATED) khi đạt kiểm tra FR-017 và chưa có việc cùng căn cứ; trả false
+     * khi bỏ qua.
+     */
+    private boolean insert(CareTaskDraft draft, ShiftStaffPort.ShiftView shift, Instant now, boolean asDraft) {
         var result = validator.validate(draft, shift, now, user.accountId(), null);
         if (!result.codes().isEmpty()) return false;
         try {
-            tasks.insert(asDraft(result.task()));
+            if (asDraft) tasks.insert(asDraft(result.task()));
+            else commands.record(null, tasks.insert(result.task()), "CREATED", null, false);
             return true;
         } catch (DuplicateKeyException duplicate) {
             return false;

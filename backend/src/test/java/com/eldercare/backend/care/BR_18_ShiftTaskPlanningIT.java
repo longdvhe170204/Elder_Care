@@ -464,6 +464,47 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isZero();
     }
 
+    ResultActions planShift() throws Exception {
+        return mvc.perform(post("/api/v1/shifts/" + shiftId + "/care-tasks/plan-from-care-plans")
+                .header("Idempotency-Key", "shift-" + TestUsers.nextId()));
+    }
+
+    @Test
+    void Q478_sendCreatesPublishedShiftTasksAssignedByRoleOnlyOnce() throws Exception {
+        planShift().andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE shift_id=? AND resident_id=?",
+                        Long.class,
+                        shiftId,
+                        residentId))
+                .isEqualTo(caregiver.staffId());
+        // Gửi lại chỉ lập mốc còn thiếu
+        planShift().andExpect(status().isOk()).andExpect(jsonPath("$.created").value(0));
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+    }
+
+    @Test
+    void Q478_onlyFloorManagerSendsShiftAssignment() throws Exception {
+        user.set(caregiver.user());
+        planShift().andExpect(status().isForbidden());
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isZero();
+    }
+
+    @Test
+    void Q478_sourceDataListsShiftMembersAndTaskTypeMinutes() throws Exception {
+        mvc.perform(get("/api/v1/shifts/" + shiftId + "/source-data"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].staffId").value(caregiver.staffId()))
+                .andExpect(jsonPath("$.members[0].role").value("CAREGIVER"));
+        jdbc.update(
+                "UPDATE catalog_item SET attributes=JSON_SET(attributes,'$.estimatedMinutes',15) WHERE id=?", typeId);
+        mvc.perform(get("/api/v1/task-types"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$[?(@.id==" + typeId + ")].estimatedMinutes").value(15));
+    }
+
     private long effectiveItem(int revision, LocalDate effectiveFrom, LocalTime... due) {
         long planId = TestUsers.nextId(), itemId = TestUsers.nextId();
         var data = new com.eldercare.backend.care.internal.careplan.domain.CarePlanItemData(
