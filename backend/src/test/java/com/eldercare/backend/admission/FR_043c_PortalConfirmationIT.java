@@ -187,8 +187,12 @@ class FR_043c_PortalConfirmationIT extends ChangeTestBase {
     @Test
     void FR_043c_noAnswerAfterThreshold_remindedOnce() throws Exception {
         Setup s = activeSetup();
+        // Lập thân yêu cầu (kèm đánh giá lại ra mức mới) trước khi đặt đồng hồ về trưa: đặt trước thì lần đánh giá lại
+        // mang
+        // giờ sớm hơn đánh giá đầu vào của activeSetup (Q-478) và không còn là lần gần nhất
+        ObjectNode body = unconfirmedCareLevel(s);
         noonOf(today());
-        long id = createChange(unconfirmedCareLevel(s)).get("approvalRequestId").asLong();
+        long id = createChange(body).get("approvalRequestId").asLong();
         sendRaw(id).andExpect(status().isOk());
 
         noonOf(today().plusDays(1));
