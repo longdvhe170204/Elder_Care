@@ -120,6 +120,15 @@ public class DefaultAlertHandoverApi implements AlertHandoverApi {
 
     @Override
     @Transactional(readOnly = true)
+    public List<SourceRef> heldBy(long accountId, long floorAreaId) {
+        return items.openHeldBy(accountId, false).stream()
+                .filter(item -> Objects.equals(item.floorAreaId(), floorAreaId))
+                .map(item -> new SourceRef(item.group(), item.id()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<String> takeoverProblems(Collection<SourceRef> sources, long toAccountId) {
         var found = items.byIds(ids(sources, HandoverItem.ALERT), ids(sources, HandoverItem.INCIDENT));
         var open = found.stream().filter(DefaultAlertHandoverApi::isOpen).toList();
@@ -144,11 +153,14 @@ public class DefaultAlertHandoverApi implements AlertHandoverApi {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void transferHeld(Collection<SourceRef> sources, long fromAccountId, long toAccountId, String note) {
-        var wanted = Set.copyOf(sources);
         var now = time.now();
-        for (var item : items.openHeldBy(fromAccountId, true)) {
-            if (wanted.contains(new SourceRef(item.group(), item.id())))
-                transfer.personal(item, toAccountId, note, now);
+        for (var item : items.byIds(ids(sources, HandoverItem.ALERT), ids(sources, HandoverItem.INCIDENT), true)) {
+            if (!isOpen(item)) continue;
+            if (!Objects.equals(item.assigneeId(), fromAccountId))
+                throw new com.eldercare.backend.common.error.ConditionNotMetException(
+                        List.of(new com.eldercare.backend.common.error.UnmetCondition(
+                                "Q-476", "Sự cố hoặc cảnh báo đã đổi người phụ trách; lập lại đơn bàn giao")));
+            transfer.personal(item, toAccountId, note, now);
         }
     }
 

@@ -15,7 +15,30 @@ public record PersonalHandoverBody(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long floorAreaId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant givenAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean mine,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Item> items) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Item> items,
+
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                allowableValues = {"PENDING_APPROVAL", "APPROVED"})
+        String status,
+
+        Long assignedStaffId,
+        String assignedName,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> allowedCommands,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Recipient> recipients) {
+
+    @Schema(name = "PersonalHandoverRecipient")
+    public record Recipient(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            long staffId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String fullName,
+
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"NURSING_STAFF", "CAREGIVER"})
+            String role) {}
 
     @Schema(name = "PersonalHandoverItem")
     public record Item(
@@ -44,6 +67,13 @@ public record PersonalHandoverBody(
                 v.mine(),
                 v.items().stream()
                         .map(i -> new Item(i.type(), i.id(), i.title(), i.status()))
+                        .toList(),
+                v.status(),
+                v.assignedStaffId(),
+                v.assignedName(),
+                v.allowedCommands(),
+                v.recipients().stream()
+                        .map(r -> new Recipient(r.staffId(), r.fullName(), r.role()))
                         .toList());
     }
 }

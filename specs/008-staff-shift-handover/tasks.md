@@ -302,3 +302,13 @@ Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nh�
 - [x] T118 [P] Test trước (đỏ): `StaffImportIT` gửi cho từng tài khoản sau khi lưu, `accounts[].smsSent`
 - [x] T119 Cài gửi tin ở xác nhận import per FR-001e
 - [x] T120 Web: form thêm nhân viên trong `Dialog` (DESIGN.md mục 0 ghi lệch mẫu chờ duyệt), chức danh là ô chọn có "Khác", ô "Gửi tài khoản qua tin nhắn" khi kênh đã cấu hình, kết quả gửi ở form và bảng mật khẩu tạm của import
+
+
+## Phase 13 — Q-476: chỉ giữ bàn giao việc còn lại có duyệt
+
+- [x] T121 Đồng bộ nghiệp vụ, spec, hợp đồng và glossary; thêm trạng thái/lệnh duyệt, chỉ định, nhận.
+- [x] T122 Test trước và cài backend: Trưởng tầng đúng tầng duyệt, người được chỉ định nhận; Điều dưỡng nhận thay Nhân viên chăm sóc; kiểm lại và chuyển nguyên tử.
+- [x] T123 Ngừng luồng bàn giao cuối ca, điều kiện đóng ca, checklist và nhắc cũ; giữ lịch sử.
+- [x] T124 Web: lập đơn, Trưởng tầng duyệt/chỉ định, người được chỉ định nhận; kiểm thử, lint/build.
+- [x] T125 Mobile: cùng luồng và quyền, trực tuyến; analyze/test.
+- [x] T126 Chạy kiểm tra phù hợp, ghi kết quả và giới hạn ở progress.md.

@@ -216,3 +216,8 @@ Chủ dự án chốt ca/phân công/phạm vi/vai trò/chứng chỉ của ngư
 Giữ nguyên chữ ký005 mục2.1. prepareAtEnd là việc lập còn cần làm của người có trách nhiệm, từ cửa sổ CFG-M09-04 khi chưa có bàn giao/Bản nháp/Có ý kiến và còn được phép xử lý; Đã lập/Đã xác nhận trả false. receiveAtStart là việc nhận của người đủ quyền thuộc đúng ca sau đã xếp khi bản trước Đã lập; Có ý kiến/Đã xác nhận trả false, gửi lại Đã lập thì có thể true. Các giá trị false là kết quả đọc trạng thái và kiểm quyền thật, không phải mặc định thay cho nguồn chưa làm. Truy vấn không sinh bản ghi.
 
 members(shiftId) lấy thành viên còn có mặt theo các mốc vắng/rút/rời/nghỉ đã duyệt của lịch đã công bố và vai trò tài khoản thật; không suy vai trò từ chức danh tự do. CareShiftPort cũ giữ tương thích. Mốc nhận việc tồn đã chốt riêng ở trên; C vẫn phải sửa lệnh/allowedCommands và chạy lại với nguồn thật.
+
+
+## Q-476 — 2026-12-01
+
+Đổi hợp đồng HTTP 008: PersonalHandover thêm status, assignedStaffId, assignedName, allowedCommands, recipients; thêm POST /personal-handovers/{key}/approve với staffId. Bổ sung overload TaskHandoverApi.transfer có receivingShiftId và AlertHandoverApi.heldBy có floorAreaId, giữ các chữ ký cũ; dùng takeoverProblems của hai cổng để kiểm lại. Ngừng lệnh bàn giao cuối ca, giữ đọc lịch sử. Ca đóng theo giờ không phụ thuộc bàn giao.

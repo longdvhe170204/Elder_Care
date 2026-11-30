@@ -307,3 +307,8 @@ Các hàm "tại thời điểm t" đọc dữ liệu lịch sử (`nguoi_phu_tr
 - Gửi lại các dòng đã chuẩn hóa dạng JSON khi xác nhận: client sửa được dữ liệu giữa hai bước mà không qua kiểm tra file; vẫn phải kiểm lại nên không gọn hơn.
 - Đọc CSV thay Excel: spec ghi Excel (.xlsx) theo mẫu.
 - `UNIQUE` trên số điện thoại: chặn cả tạo tay, vượt spec (plan điểm báo lại 7).
+
+
+## Q-476 — 2026-12-01
+
+Tái sử dụng sự kiện reminder_marker chỉ thêm dòng của PersonalHandover cho quyết định APPROVED; không tạo bảng hoặc sửa dữ liệu đã ghi. Dùng DutyApi.assignedFloorManager cho quyền duyệt đúng tầng và AccountApi/ShiftStore cho ứng viên, TaskHandoverApi/AlertHandoverApi cho kiểm tra và chuyển nguồn. Luồng cuối ca ngừng vận hành; dữ liệu cũ giữ để tra cứu.

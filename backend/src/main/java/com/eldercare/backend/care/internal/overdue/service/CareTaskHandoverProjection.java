@@ -129,10 +129,26 @@ public class CareTaskHandoverProjection implements TaskHandoverApi {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void transfer(Collection<Long> ids, long fromStaffId, long toStaffId) {
+        transfer(ids, fromStaffId, toStaffId, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void transfer(Collection<Long> ids, long fromStaffId, long toStaffId, long receivingShiftId) {
+        transfer(ids, fromStaffId, toStaffId, Long.valueOf(receivingShiftId));
+    }
+
+    private void transfer(Collection<Long> ids, long fromStaffId, long toStaffId, Long receivingShiftId) {
         for (long id : new TreeSet<>(ids)) {
             var before = tasks.get(id, true);
-            if (!OPEN.contains(before.status()) || !Objects.equals(before.performerId(), fromStaffId)) continue;
-            var after = tasks.claim(before, toStaffId);
+            if (!OPEN.contains(before.status())) continue;
+            if (!Objects.equals(before.performerId(), fromStaffId))
+                throw new com.eldercare.backend.common.error.ConditionNotMetException(
+                        List.of(new com.eldercare.backend.common.error.UnmetCondition(
+                                "Q-476", "Công việc đã đổi người phụ trách; lập lại đơn bàn giao")));
+            var after = receivingShiftId != null && before.shiftId() != receivingShiftId
+                    ? tasks.carry(before, receivingShiftId, toStaffId, "FROM_PREVIOUS_SHIFT")
+                    : tasks.claim(before, toStaffId);
             history.add(
                     CareTaskService.HISTORY,
                     id,

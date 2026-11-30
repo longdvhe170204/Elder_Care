@@ -24,4 +24,8 @@ public interface TaskHandoverApi {
 
     /** Q-467, MANDATORY: đổi người làm; bỏ qua việc đã đóng hoặc không còn của người giao. */
     default void transfer(Collection<Long> taskIds, long fromStaffId, long toStaffId) {}
+    /** Q-476: chuyển cả ca sở hữu để người nhận ở ca sau thấy việc trên checklist; giữ giờ dự kiến. */
+    default void transfer(Collection<Long> ids, long fromStaffId, long toStaffId, long receivingShiftId) {
+        transfer(ids, fromStaffId, toStaffId);
+    }
 }

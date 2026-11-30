@@ -12,11 +12,20 @@ public record PersonalHandoverView(
         long floorAreaId,
         Instant givenAt,
         boolean mine,
-        List<Item> items) {
+        List<Item> items,
+        String status,
+        Long assignedStaffId,
+        String assignedName,
+        List<String> allowedCommands,
+        List<Recipient> recipients) {
     public PersonalHandoverView {
         items = List.copyOf(items);
+        allowedCommands = List.copyOf(allowedCommands);
+        recipients = List.copyOf(recipients);
     }
 
     /** {@code type}: CARE_TASK, INCIDENT, ALERT. */
     public record Item(String type, long id, String title, String status) {}
+
+    public record Recipient(long staffId, String fullName, String role) {}
 }

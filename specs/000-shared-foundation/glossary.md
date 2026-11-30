@@ -4654,3 +4654,10 @@ Các tên mã trên đã có implementation; task chỉ đánh sau kiểm cuối
 | Luồng yêu cầu phê duyệt; đối tượng yêu cầu; bước Duyệt (FR-075a) | `APPROVAL`; `APPROVAL_REQUEST`; `APPROVE` |
 | Luồng, đối tượng có nguồn việc riêng (FR-075b): đổi ca, bàn giao ca, mua sắm, kết thúc lưu trú, yêu cầu đổi quyền người thân, lượt ở lại, phản hồi, phiếu kiểm kê | `WorkFlow`: SHIFT_SWAP, HANDOVER, PROCUREMENT, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK; `WorkSubjectType`: SHIFT_SWAP, HANDOVER, PROCUREMENT_REQUEST, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK |
 | Bước của FR-075b | `WorkStep`: ACCEPT_SWAP, CONFIRM_HANDOVER, APPROVE_PURCHASE, RECORD_PURCHASE, RECONCILE_PURCHASE, RESOLVE_DISCREPANCY, ENDING_COSTS, ENDING_BELONGINGS, ENDING_MEDICATION, ENDING_HANDOVER, ENDING_SETTLEMENT, COMPLETE_ENDING, CONFIRM_FAMILY_REQUEST, CONFIRM_STAY, HANDLE_FEEDBACK, COUNT_INVENTORY |
+
+
+### Q-476 — bàn giao việc còn lại có duyệt (2026-12-01)
+
+`PersonalHandover`: PENDING_APPROVAL (Chờ Trưởng tầng duyệt), APPROVED (Đã duyệt, chờ nhận); `approve` duyệt/chỉ định, `receive` nhận và chuyển trách nhiệm. `assignedStaffId`, `assignedName`, `recipients`, `allowedCommands` do backend trả. Sự kiện APPROVED ghi nối tiếp GIVEN/RECEIVED/CANCELLED; bàn giao cuối ca cũ chỉ đọc lịch sử.
+
+Q-476: `createPersonalHandover` là lệnh lập đơn từ ca đang làm. `END_OF_SHIFT_HANDOVER_RETIRED` (HTTP 410) báo client cũ rằng lệnh bàn giao cuối ca đã ngừng. Nhật ký: `PERSONAL_HANDOVER_GIVEN`, `PERSONAL_HANDOVER_APPROVED`, `PERSONAL_HANDOVER_RECEIVED`, `PERSONAL_HANDOVER_CANCELLED`.

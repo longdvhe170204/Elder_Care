@@ -5,6 +5,8 @@ import com.eldercare.backend.staffing.web.response.M09ProblemBody;
 import com.eldercare.backend.staffing.web.response.PersonalHandoverBody;
 import io.swagger.v3.oas.annotations.media.*;
 import io.swagger.v3.oas.annotations.responses.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -72,6 +74,35 @@ class PersonalHandoverController {
     })
     List<PersonalHandoverBody> list() {
         return service.visible().stream().map(PersonalHandoverBody::of).toList();
+    }
+
+    @Schema(name = "PersonalHandoverApprovalInput")
+    record ApprovalInput(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @Min(1)
+            long staffId) {}
+
+    @PostMapping("/personal-handovers/{key}/approve")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", content = @Content),
+        @ApiResponse(
+                responseCode = "403",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class)))
+    })
+    ResponseEntity<Void> approve(
+            @PathVariable String key,
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+            @Valid @RequestBody ApprovalInput input) {
+        service.approve(key, input.staffId());
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/personal-handovers/{key}/receive")

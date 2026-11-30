@@ -51,7 +51,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     @Autowired
     FakeHeld held;
 
-    private CurrentUser giver, mate, carer, nextNurse, otherFloorNurse;
+    private CurrentUser giver, mate, carer, nextNurse, otherFloorNurse, manager;
     private long floor, shift, next, t1, t2, incident;
     private Instant starts, ends;
 
@@ -61,6 +61,12 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         ends = starts.plusSeconds(8 * 3600);
         floor = TestUsers.nextId();
         giver = person(Role.NURSING_STAFF);
+        manager = person(Role.FLOOR_MANAGER);
+        jdbc.update(
+                "INSERT INTO staff_assignment(kind,staff_id,floor_area_id,starts_at,assigned_by,reason,status) VALUES ('FLOOR_MANAGER',?,?,?,1,'[Q-476]','ACTIVE')",
+                staff(manager),
+                floor,
+                ShiftStore.sql(starts.minusSeconds(3600)));
         mate = person(Role.NURSING_STAFF);
         carer = person(Role.CAREGIVER);
         nextNurse = person(Role.NURSING_STAFF);
@@ -74,6 +80,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
                 "INSERT INTO shift_schedule(month,scope_type,scope_id,status) VALUES ('2036-02','FLOOR',?,'PUBLISHED')",
                 floor);
         shift = shift(schedule, template, floor, starts, ends, giver, mate, carer);
+        jdbc.update("UPDATE work_shift SET status='IN_PROGRESS' WHERE id=?", shift);
         next = shift(schedule, template, floor, ends, ends.plusSeconds(8 * 3600), nextNurse);
         long otherFloor = TestUsers.nextId();
         long otherSchedule = AssignmentFixtures.insert(
@@ -103,6 +110,8 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         var given = service.give(shift);
         assertThat(given.items()).extracting(PersonalHandoverView.Item::id).containsExactly(t1, t2, incident);
         current.set(mate);
+        assertThat(service.visible()).extracting(PersonalHandoverView::key).doesNotContain(given.key());
+        approve(given.key(), mate);
         assertThat(service.visible()).extracting(PersonalHandoverView::key).contains(given.key());
         service.receive(given.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(mate));
@@ -110,6 +119,15 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         assertThat(held.holder(incident)).isEqualTo(mate.accountId());
         assertThat(held.note(incident)).startsWith("Nhận bàn giao từ ");
         assertThat(service.visible()).extracting(PersonalHandoverView::key).doesNotContain(given.key());
+        // Q-476: Điều dưỡng cũng được Trưởng tầng chỉ định nhận việc của Nhân viên chăm sóc.
+        tasks.reset();
+        held.reset();
+        tasks.add(t1, shift, staff(carer));
+        current.set(carer);
+        var caregiverRequest = service.give(shift);
+        approve(caregiverRequest.key(), mate);
+        service.receive(caregiverRequest.key());
+        assertThat(tasks.performer(t1)).isEqualTo(staff(mate));
     }
 
     @Test
@@ -125,7 +143,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     @Test
     void nhan_haiLan_lanSau409() {
         var given = service.give(shift);
-        current.set(mate);
+        approve(given.key(), mate);
         service.receive(given.key());
         current.set(nextNurse);
         assertThatThrownBy(() -> service.receive(given.key()))
@@ -138,7 +156,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     void mucDaDong_boQua() {
         var given = service.give(shift);
         tasks.close(t2);
-        current.set(mate);
+        approve(given.key(), mate);
         service.receive(given.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(mate));
         assertThat(tasks.performer(t2)).isEqualTo(staff(giver));
@@ -152,7 +170,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         var second = service.give(shift);
         assertThat(second.key()).isNotEqualTo(first.key());
         assertThat(second.items()).extracting(PersonalHandoverView.Item::id).containsExactly(t1, t2, t3, incident);
-        current.set(mate);
+        approve(second.key(), mate);
         assertThat(service.visible())
                 .extracting(PersonalHandoverView::key)
                 .contains(second.key())
@@ -163,7 +181,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     @Test
     void nguoiCaSau_nhanTruocGio() {
         var given = service.give(shift);
-        current.set(nextNurse);
+        approve(given.key(), nextNurse);
         assertThat(service.visible()).extracting(PersonalHandoverView::key).contains(given.key());
         service.receive(given.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(nextNurse));
@@ -190,7 +208,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     void banGiaoCuoiCa_hienNhanChoNhan() {
         var given = service.give(shift);
         assertThat(service.pendingSources()).contains("TASK:" + t1, "INCIDENT:" + incident);
-        current.set(mate);
+        approve(given.key(), mate);
         service.receive(given.key());
         assertThat(service.pendingSources()).doesNotContain("TASK:" + t1, "INCIDENT:" + incident);
     }
@@ -200,6 +218,14 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         tasks.reset();
         held.reset();
         assertThatThrownBy(() -> service.give(shift)).isInstanceOf(BusinessException.class);
+    }
+
+    private void approve(String key, CurrentUser recipient) {
+        long before = tasks.performer(t1);
+        current.set(manager);
+        service.approve(key, staff(recipient));
+        assertThat(tasks.performer(t1)).isEqualTo(before);
+        current.set(recipient);
     }
 
     private static long staff(CurrentUser user) {

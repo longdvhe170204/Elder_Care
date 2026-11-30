@@ -5,7 +5,6 @@ import static org.mockito.Mockito.*;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.common.Role;
-import com.eldercare.backend.common.work.WorkStep;
 import com.eldercare.backend.staffing.internal.handover.domain.HandoverRecord;
 import com.eldercare.backend.staffing.internal.handover.persistence.HandoverStore;
 import com.eldercare.backend.support.FakePermissions;
@@ -53,10 +52,6 @@ class HandoverWorkItemsTest {
 
         var items = new HandoverWorkItems(store, service, provider).items();
 
-        assertThat(items).singleElement().satisfies(i -> {
-            assertThat(i.subject().id()).isEqualTo(1);
-            assertThat(i.steps()).containsExactly(WorkStep.CONFIRM_HANDOVER);
-            assertThat(i.since()).isEqualTo(Instant.parse("2026-11-29T10:30:00Z"));
-        });
+        assertThat(items).isEmpty(); // Q-476: không còn việc nhận bản bàn giao cuối ca.
     }
 }

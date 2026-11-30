@@ -2,6 +2,7 @@ package com.eldercare.backend.staffing.internal.handover.persistence;
 
 import com.eldercare.backend.common.data.ReminderMarkers;
 import com.eldercare.backend.staffing.internal.handover.domain.PersonalHandoverGiven;
+import com.eldercare.backend.staffing.internal.handover.domain.PersonalHandoverGiven.Approval;
 import com.eldercare.backend.staffing.internal.handover.domain.PersonalHandoverGiven.Details;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -45,6 +46,24 @@ public class PersonalHandoverStore {
 
     public void close(PersonalHandoverGiven given, boolean received, Map<String, Object> details) {
         markers.mark(KIND, ENTITY, given.staffId(), (received ? "RECEIVED:" : "CANCELLED:") + given.suffix(), details);
+    }
+
+    /** Q-476: quyết định chỉ thêm dòng; không đổi GIVEN và không chuyển nguồn khi duyệt. */
+    public void approve(PersonalHandoverGiven given, long recipient, long actor, Instant at) {
+        markers.mark(KIND, ENTITY, given.staffId(), "APPROVED:" + given.suffix(), new Approval(recipient, actor, at));
+    }
+
+    public Optional<Approval> approval(PersonalHandoverGiven given) {
+        return jdbc
+                .query(
+                        "SELECT details FROM reminder_marker WHERE kind=? AND entity_type=? AND entity_id=? AND marker=?",
+                        (rs, i) -> json.readValue(rs.getString(1), Approval.class),
+                        KIND,
+                        ENTITY,
+                        given.staffId(),
+                        "APPROVED:" + given.suffix())
+                .stream()
+                .findFirst();
     }
 
     /** Gói đang chờ của người giao trong ca. */

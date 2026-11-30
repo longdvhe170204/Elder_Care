@@ -2,6 +2,11 @@ package com.eldercare.backend.staffing.internal.handover.service;
 
 import com.eldercare.backend.administration.account.api.AccountApi;
 import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.dto.AccountStatus;
+import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.spi.DutyApi;
+import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
+import com.eldercare.backend.administration.auditlog.api.dto.*;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.care.api.TaskHandoverApi;
@@ -19,7 +24,6 @@ import com.eldercare.backend.staffing.internal.handover.persistence.PersonalHand
 import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,8 +33,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Q-467: bàn giao việc còn lại giữa ca. Người giao không chọn người nhận; người cùng vai trò, cùng tầng, có tên trong
- * ca này hoặc ca sau nhận một lần cả gói. Công việc (005), sự cố, cảnh báo (007) chuyển trong cùng transaction.
+ * Q-476: Trưởng tầng duyệt và chỉ định người nhận cùng vai trò (Điều dưỡng được nhận thay Nhân viên chăm sóc).
+ * Người được chỉ định trong ca này hoặc ca sau nhận cả gói; các nguồn 005/007 chuyển cùng transaction.
  */
 @Service
 public class PersonalHandoverService {
@@ -49,6 +53,8 @@ public class PersonalHandoverService {
     private final ApplicationEventPublisher events;
     private final BusinessTime time;
     private final ParameterApi parameters;
+    private final DutyApi duties;
+    private final AuditLogApi audit;
 
     public PersonalHandoverService(
             PersonalHandoverStore store,
@@ -62,7 +68,11 @@ public class PersonalHandoverService {
             HandoverNotifications notifications,
             ApplicationEventPublisher events,
             BusinessTime time,
-            ParameterApi parameters) {
+            ParameterApi parameters,
+            DutyApi duties,
+            AuditLogApi audit) {
+        this.duties = duties;
+        this.audit = audit;
         this.parameters = parameters;
         this.store = store;
         this.shifts = shifts;
@@ -77,17 +87,27 @@ public class PersonalHandoverService {
         this.time = time;
     }
 
+    public boolean canGive(WorkShift s) {
+        var user = users.getObject();
+        return !Collections.disjoint(user.roles(), CARE_ROLES)
+                && s.scopeId() != null
+                && "IN_PROGRESS".equals(s.status())
+                && access.present(s, user)
+                && access.inWindow(s)
+                && access.permitted(Operation.CREATE, s, true, user);
+    }
+
     @Transactional
     public PersonalHandoverView give(long shiftId) {
         var user = users.getObject();
         long me = user.staffId().orElseThrow(() -> new PermissionDeniedException("Chỉ nhân viên được bàn giao"));
         Role role = careRole(user);
-        var s = shifts.shift(shiftId, false);
-        if (s.scopeId() == null || !access.present(s, user) || !access.inWindow(s))
+        var s = shifts.shift(shiftId, true);
+        if (!canGive(s))
             throw new PermissionDeniedException("Chỉ người đang trong ca của tầng được bàn giao việc còn lại");
         var items = new ArrayList<Item>();
         tasks.openOf(shiftId, me).forEach(id -> items.add(new Item(TASK, id)));
-        alerts.heldBy(user.accountId()).forEach(r -> items.add(new Item(r.group(), r.id())));
+        alerts.heldBy(user.accountId(), s.scopeId()).forEach(r -> items.add(new Item(r.group(), r.id())));
         if (items.isEmpty()) throw blocked("Không còn việc, sự cố hay cảnh báo để bàn giao");
         var now = time.now();
         store.pendingOf(me, shiftId).ifPresent(old -> store.close(old, false, Map.of("replacedAt", now.toString())));
@@ -101,8 +121,9 @@ public class PersonalHandoverService {
                         given.key(),
                         s,
                         now,
-                        name(me) + " bàn giao " + items.size() + " việc còn lại, chờ người nhận",
+                        name(me) + " bàn giao " + items.size() + " việc còn lại, chờ Trưởng tầng duyệt",
                         null)));
+        log(given, "PERSONAL_HANDOVER_GIVEN", null);
         return view(given, me);
     }
 
@@ -110,8 +131,12 @@ public class PersonalHandoverService {
     public void cancel(long shiftId) {
         var user = users.getObject();
         long me = user.staffId().orElseThrow(() -> new PermissionDeniedException("Chỉ nhân viên được bàn giao"));
+        shifts.shift(shiftId, true);
         var given = store.pendingOf(me, shiftId).orElseThrow(NotFoundException::new);
+        if (!access.permitted(Operation.UPDATE, shifts.shift(shiftId, false), true, user))
+            throw new PermissionDeniedException("Không có quyền hủy đơn bàn giao");
         store.close(given, false, Map.of("by", me));
+        log(given, "PERSONAL_HANDOVER_CANCELLED", null);
     }
 
     @Transactional(readOnly = true)
@@ -119,8 +144,14 @@ public class PersonalHandoverService {
         var user = users.getObject();
         var me = user.staffId().orElse(null);
         if (me == null) return List.of();
-        return store.pending(time.now().minus(Duration.ofDays(2))).stream()
-                .filter(g -> g.staffId() == me || receivable(g, user, me))
+        return store.pending(Instant.EPOCH).stream()
+                .filter(g -> g.staffId() == me
+                        || user.roles().contains(Role.NURSING_HOME_MANAGER)
+                        || manager(g, user)
+                        || store.approval(g)
+                                .filter(a -> a.assignedStaffId() == me)
+                                .isPresent())
+                .filter(g -> access.permitted(Operation.VIEW, shifts.shift(g.shiftId(), false), true, user))
                 .map(g -> view(g, me))
                 .toList();
     }
@@ -129,7 +160,7 @@ public class PersonalHandoverService {
     @Transactional(readOnly = true)
     public Set<String> pendingSources() {
         var out = new HashSet<String>();
-        for (var g : store.pending(time.now().minus(Duration.ofDays(2))))
+        for (var g : store.pending(Instant.EPOCH))
             for (var i : g.details().items()) out.add((TASK.equals(i.type()) ? "TASK" : i.type()) + ":" + i.id());
         return out;
     }
@@ -142,9 +173,12 @@ public class PersonalHandoverService {
         shifts.shift(parts[1], true); // khóa dòng ca của gói: hai lệnh nhận cùng lúc xếp hàng, lệnh sau thấy RECEIVED
         var given = store.open(parts[0], parts[1], parts[2]).orElseThrow(() -> blocked("Gói đã được nhận hoặc đã hủy"));
         if (given.staffId() == me) throw blocked("Không tự nhận gói của mình");
-        if (!user.roles().contains(Role.valueOf(given.details().role())))
-            throw unmet("Người nhận phải cùng vai trò với người giao");
-        if (!receivable(given, user, me)) throw unmet("Người nhận phải cùng tầng và có tên trong ca này hoặc ca sau");
+        var approval = store.approval(given).orElseThrow(() -> unmet("Đơn chưa được Trưởng tầng duyệt"));
+        if (approval.assignedStaffId() != me)
+            throw new PermissionDeniedException("Chỉ người được Trưởng tầng chỉ định mới được nhận");
+        validateRecipient(given, me, user.roles());
+        if (!access.permitted(Operation.CONFIRM, receivingShift(given, user, me).orElseThrow(), true, user))
+            throw new PermissionDeniedException("Không có quyền nhận bàn giao");
         var taskIds = given.details().items().stream()
                 .filter(i -> TASK.equals(i.type()))
                 .map(Item::id)
@@ -158,15 +192,20 @@ public class PersonalHandoverService {
         problems.addAll(alerts.takeoverProblems(refs, user.accountId()));
         if (!problems.isEmpty())
             throw new ConditionNotMetException(
-                    problems.stream().map(p -> new UnmetCondition("Q-467", p)).toList());
+                    problems.stream().map(p -> new UnmetCondition("Q-476", p)).toList());
         String note = "Nhận bàn giao từ " + name(given.staffId());
-        tasks.transfer(taskIds, given.staffId(), me);
+        tasks.transfer(
+                taskIds,
+                given.staffId(),
+                me,
+                receivingShift(given, user, me).orElseThrow().id());
         long fromAccount = accounts.byStaff(given.staffId())
                 .orElseThrow(() -> blocked("Người giao chưa có tài khoản"))
                 .accountId();
         alerts.transferHeld(refs, fromAccount, user.accountId(), note);
         var now = time.now();
         store.close(given, true, Map.of("by", me, "at", now.toString()));
+        log(given, "PERSONAL_HANDOVER_RECEIVED", me);
         var s = shifts.shift(given.shiftId(), false);
         events.publishEvent(new PersonalHandoverChanged(
                 given.key(),
@@ -183,13 +222,17 @@ public class PersonalHandoverService {
 
     /** Cùng vai trò, cùng tầng; có mặt trong ca của gói hoặc có tên trong ca sau của tầng. */
     private boolean receivable(PersonalHandoverGiven g, CurrentUser user, long me) {
-        if (g.staffId() == me || !user.roles().contains(Role.valueOf(g.details().role()))) return false;
+        return g.staffId() != me
+                && roleAllowed(g, user.roles())
+                && receivingShift(g, user, me).isPresent();
+    }
+
+    private Optional<WorkShift> receivingShift(PersonalHandoverGiven g, CurrentUser user, long me) {
         var s = shifts.shift(g.shiftId(), false);
-        if (access.present(s, user) && access.inWindow(s)) return true;
+        if (!time.now().isAfter(s.endsAt()) && access.present(s, user) && access.inWindow(s)) return Optional.of(s);
         return nextShift(s)
-                .map(next -> shifts.members(next.id()).stream()
-                        .anyMatch(m -> m.staffId() == me && m.presentAt(later(time.now(), next.startsAt()))))
-                .orElse(false);
+                .filter(next -> shifts.members(next.id()).stream()
+                        .anyMatch(m -> m.staffId() == me && m.presentAt(later(time.now(), next.startsAt()))));
     }
 
     /** Ca sau: ca cùng tầng bắt đầu sớm nhất sau ca của gói, trong 24 giờ sau khi ca kết thúc (không xét cờ bàn giao). */
@@ -201,7 +244,9 @@ public class PersonalHandoverService {
                         s.endsAt()
                                 .plus(parameters.read(ParameterCode.CFG_M09_09).asDuration()))
                 .stream()
-                .filter(n -> n.id() != s.id() && n.startsAt().isAfter(s.startsAt()))
+                .filter(n -> n.id() != s.id()
+                        && n.startsAt().isAfter(s.startsAt())
+                        && Set.of("PUBLISHED", "IN_PROGRESS").contains(n.status()))
                 .min(Comparator.comparing(WorkShift::startsAt).thenComparingLong(WorkShift::id));
     }
 
@@ -234,6 +279,19 @@ public class PersonalHandoverService {
                 }
             }
         }
+        var approval = store.approval(g);
+        var commands = new ArrayList<String>();
+        var shift = shifts.shift(g.shiftId(), false);
+        if (g.staffId() == viewer && access.permitted(Operation.UPDATE, shift, true, users.getObject()))
+            commands.add("cancel");
+        boolean manages =
+                manager(g, users.getObject()) && access.permitted(Operation.APPROVE, shift, true, users.getObject());
+        if (manages && approval.isEmpty()) commands.add("approve");
+        if (approval.filter(a -> a.assignedStaffId() == viewer).isPresent()
+                && receivable(g, users.getObject(), viewer)
+                && receivingShift(g, users.getObject(), viewer)
+                        .filter(s -> access.permitted(Operation.CONFIRM, s, true, users.getObject()))
+                        .isPresent()) commands.add("receive");
         return new PersonalHandoverView(
                 g.key(),
                 g.staffId(),
@@ -242,7 +300,161 @@ public class PersonalHandoverService {
                 g.details().floorAreaId(),
                 g.givenAt(),
                 g.staffId() == viewer,
-                items);
+                items,
+                approval.isPresent() ? "APPROVED" : "PENDING_APPROVAL",
+                approval.map(PersonalHandoverGiven.Approval::assignedStaffId).orElse(null),
+                approval.map(a -> name(a.assignedStaffId())).orElse(null),
+                commands,
+                manages && approval.isEmpty() ? recipients(g) : List.of());
+    }
+
+    @Transactional
+    public void approve(String key, long recipient) {
+        var parts = parse(key);
+        shifts.shift(parts[1], true);
+        var g = store.open(parts[0], parts[1], parts[2]).orElseThrow(() -> blocked("Đơn đã nhận hoặc đã hủy"));
+        var user = users.getObject();
+        if (!manager(g, user) || !access.permitted(Operation.APPROVE, shifts.shift(g.shiftId(), false), true, user))
+            throw new PermissionDeniedException(
+                    "Chỉ Trưởng tầng được giao và có quyền duyệt bàn giao mới được duyệt đơn");
+        if (store.approval(g).isPresent()) throw blocked("Đơn đã được duyệt");
+        var account = accounts.byStaff(recipient)
+                .filter(a -> a.status() == AccountStatus.ACTIVE)
+                .orElseThrow(() -> unmet("Người nhận phải có tài khoản đang hoạt động"));
+        validateRecipient(g, recipient, account.roles());
+        var taskIds = g.details().items().stream()
+                .filter(i -> TASK.equals(i.type()))
+                .map(Item::id)
+                .toList();
+        var refs = g.details().items().stream()
+                .filter(i -> !TASK.equals(i.type()))
+                .map(i -> new SourceRef(i.type(), i.id()))
+                .toList();
+        var problems = new ArrayList<String>(tasks.takeoverProblems(taskIds, recipient, account.roles()));
+        problems.addAll(alerts.takeoverProblems(refs, account.accountId()));
+        if (!problems.isEmpty())
+            throw new ConditionNotMetException(
+                    problems.stream().map(p -> new UnmetCondition("Q-476", p)).toList());
+        var now = time.now();
+        store.approve(g, recipient, user.staffId().orElseThrow(), now);
+        log(g, "PERSONAL_HANDOVER_APPROVED", recipient);
+        var shift = shifts.shift(g.shiftId(), false);
+        var notices = notifications.personal(
+                "PERSONAL_HANDOVER_APPROVED",
+                key,
+                shift,
+                now,
+                "Đơn bàn giao của " + name(g.staffId()) + " đã được duyệt, chờ " + name(recipient) + " nhận",
+                recipient,
+                g.staffId());
+        events.publishEvent(new PersonalHandoverChanged(key, "APPROVED", now, notices));
+    }
+
+    private boolean manager(PersonalHandoverGiven g, CurrentUser u) {
+        return u.roles().contains(Role.FLOOR_MANAGER)
+                && u.staffId().isPresent()
+                && duties.assignedFloorManager(g.details().floorAreaId(), time.now())
+                        .filter(u.staffId().get()::equals)
+                        .isPresent();
+    }
+
+    private static boolean roleAllowed(PersonalHandoverGiven g, Set<Role> roles) {
+        return roles.contains(Role.valueOf(g.details().role()))
+                || "CAREGIVER".equals(g.details().role()) && roles.contains(Role.NURSING_STAFF);
+    }
+
+    private void validateRecipient(PersonalHandoverGiven g, long recipient, Set<Role> roles) {
+        if (!roleAllowed(g, roles))
+            throw unmet("Người nhận phải cùng vai trò; Điều dưỡng được nhận thay Nhân viên chăm sóc");
+        if (recipient == g.staffId()) throw unmet("Không tự nhận đơn của mình");
+        if (staff.find(recipient).filter(p -> "WORKING".equals(p.status())).isEmpty())
+            throw unmet("Người nhận không còn đang làm việc");
+        var account = accounts.byStaff(recipient)
+                .filter(a -> a.status() == AccountStatus.ACTIVE)
+                .orElseThrow(() -> unmet("Tài khoản người nhận không hoạt động"));
+        if (!receivable(g, participant(account.accountId(), recipient, roles), recipient))
+            throw unmet("Người nhận phải cùng tầng và có tên trong ca này hoặc ca sau");
+    }
+
+    private List<PersonalHandoverView.Recipient> recipients(PersonalHandoverGiven g) {
+        var s = shifts.shift(g.shiftId(), false);
+        var ids = new LinkedHashSet<Long>();
+        shifts.members(s.id()).forEach(m -> ids.add(m.staffId()));
+        nextShift(s).ifPresent(n -> shifts.members(n.id()).forEach(m -> ids.add(m.staffId())));
+        var result = new ArrayList<PersonalHandoverView.Recipient>();
+        for (long id : ids) {
+            var account = accounts.byStaff(id);
+            if (account.isEmpty()) continue;
+            try {
+                validateRecipient(g, id, account.get().roles());
+                var taskIds = g.details().items().stream()
+                        .filter(i -> TASK.equals(i.type()))
+                        .map(Item::id)
+                        .toList();
+                if (!tasks.takeoverProblems(taskIds, id, account.get().roles()).isEmpty()) continue;
+                var refs = g.details().items().stream()
+                        .filter(i -> !TASK.equals(i.type()))
+                        .map(i -> new SourceRef(i.type(), i.id()))
+                        .toList();
+                if (!alerts.takeoverProblems(refs, account.get().accountId()).isEmpty()) continue;
+                result.add(new PersonalHandoverView.Recipient(
+                        id,
+                        name(id),
+                        account.get().roles().contains(Role.NURSING_STAFF) ? "NURSING_STAFF" : "CAREGIVER"));
+            } catch (ConditionNotMetException ignored) {
+                // Chỉ hiển thị người có thể nhận; lệnh duyệt/nhận kiểm lại.
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static CurrentUser participant(long account, long person, Set<Role> roles) {
+        return new CurrentUser() {
+            public long accountId() {
+                return account;
+            }
+
+            public Optional<Long> staffId() {
+                return Optional.of(person);
+            }
+
+            public Set<Role> roles() {
+                return roles;
+            }
+
+            public com.eldercare.backend.administration.account.api.dto.AccountType type() {
+                return com.eldercare.backend.administration.account.api.dto.AccountType.STAFF;
+            }
+
+            public Optional<Long> familyMemberId() {
+                return Optional.empty();
+            }
+
+            public Optional<Long> residentId() {
+                return Optional.empty();
+            }
+
+            public boolean isScheduler() {
+                return false;
+            }
+
+            public String deviceId() {
+                return "";
+            }
+
+            public com.eldercare.backend.administration.account.api.dto.AccessChannel channel() {
+                return com.eldercare.backend.administration.account.api.dto.AccessChannel.STAFF_APP;
+            }
+        };
+    }
+
+    private void log(PersonalHandoverGiven g, String action, Long recipient) {
+        audit.write(AuditLogEntry.builder()
+                .action(new AuditAction(action, false))
+                .entity("M09.PERSONAL_HANDOVER", g.staffId())
+                .after(Map.of("key", g.key(), "recipient", recipient == null ? 0 : recipient))
+                .basis(new Basis("Q-476", null, g.shiftId(), null))
+                .build());
     }
 
     private static Role careRole(CurrentUser user) {
@@ -276,6 +488,6 @@ public class PersonalHandoverService {
     }
 
     private static ConditionNotMetException unmet(String message) {
-        return new ConditionNotMetException(List.of(new UnmetCondition("Q-467", message)));
+        return new ConditionNotMetException(List.of(new UnmetCondition("Q-476", message)));
     }
 }

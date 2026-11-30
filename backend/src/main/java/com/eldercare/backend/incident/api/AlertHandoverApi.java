@@ -20,6 +20,11 @@ public interface AlertHandoverApi {
         return List.of();
     }
 
+    /** Q-476: chỉ lấy mục của tầng mà đơn đang bàn giao. */
+    default List<SourceRef> heldBy(long accountId, long floorAreaId) {
+        return heldBy(accountId);
+    }
+
     /** Q-467: lý do tài khoản nhận không phụ trách được các mục còn mở; rỗng là được. */
     default List<String> takeoverProblems(Collection<SourceRef> sources, long toAccountId) {
         return List.of();

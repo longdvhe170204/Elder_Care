@@ -43,11 +43,11 @@ class Q_441_ConditionalHandoverTest {
     }
 
     @Test
-    void Q_441_outstandingWorkKeepsShiftAwaitingHandover() {
+    void Q476_outstandingWorkDoesNotBlockShiftClosing() {
         var lifecycle = lifecycle();
         when(state.prepared(SHIFT.id())).thenReturn(false);
         when(state.mandatory(SHIFT.id())).thenReturn(true);
         lifecycle.run(ENDS, ENDS);
-        verify(shifts).transition(SHIFT.id(), "AWAITING_HANDOVER");
+        verify(shifts).transition(SHIFT.id(), "CLOSED");
     }
 }

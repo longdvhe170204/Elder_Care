@@ -1,5 +1,7 @@
 # Hướng dẫn tự kiểm chức năng 008 trên web
 
+**Cập nhật Q-476, 2026-12-01:** bàn giao hiện hành dùng mục "Q-476 — Bàn giao việc còn lại có duyệt" ở cuối tài liệu. Các bước ghi/hoàn tất/xác nhận bàn giao cuối ca ở mục 11 và bảng endpoint cũ chỉ giữ làm lịch sử; lệnh ghi cũ trả 410, không còn là tiêu chí nghiệm thu luồng mới.
+
 Ngày 2026-10-26. Dùng cho nhánh đang làm của E sau khi đồng bộ develop và sửa lỗi biểu tượng BookOpen. Đây là hướng dẫn thao tác và kết quả mong đợi, **chưa phải biên bản đã chạy đạt**. Không tự đánh dấu nghiệm thu từ danh sách này.
 
 Nguồn: [quickstart](quickstart.md), [tasks](tasks.md), [validation](validation.md), [hợp đồng HTTP](contracts/api-008.yaml), [giao tiếp module](contracts/module-interfaces.md), [nghiệp vụ chung](../../docs/business/nghiep-vu.md). Hợp đồng hiện có 49 đường dẫn / 62 thao tác; kiểm giao diện không thay thế việc kiểm hợp đồng, SPI, transaction và trigger.
@@ -342,3 +344,16 @@ Danh mục dưới đây lấy từ api-008.yaml hiện tại; tiền tố là /
 | POST   | `/handovers/{id}/comments`                  | 11            |
 | POST   | `/handovers/{id}/supplement-and-resubmit`   | 11            |
 | GET    | `/duty-basis-audit-logs`                    | 9 (DC05)      |
+
+
+## Q-476 — Bàn giao việc còn lại có duyệt (2026-12-01)
+
+1. Chuẩn bị Nhân viên chăm sóc A, Điều dưỡng B cùng tầng và thuộc ca hiện tại/ca sau; Trưởng tầng được giao của tầng. A có công việc còn mở.
+2. A mở Bàn giao việc còn lại, gửi đơn. Trạng thái Chờ Trưởng tầng duyệt; B chưa có nút Nhận và chưa sở hữu việc. Trưởng tầng khác tầng không thấy/không duyệt được đơn.
+3. Trưởng tầng chọn B, bấm Duyệt và chỉ định. Đơn Đã duyệt, chờ nhận; việc vẫn của A. Chỉ B có nút Nhận.
+4. B bấm Nhận: cả gói chuyển, công việc vào checklist đúng ca B, giữ giờ dự kiến/trạng thái/lịch sử. Điều dưỡng nhận thay Nhân viên chăm sóc được; chiều ngược lại bị chặn.
+5. Đổi điều kiện ca/chứng chỉ sau duyệt: nhận bị chặn, không chuyển một phần. Mục đã đóng được bỏ qua. Ghi nhận nguồn đã đổi chủ trước lúc nhận: chặn cả gói, không lấy lại việc của người khác.
+6. A hủy trước khi nhận: không còn đơn để duyệt/nhận. Nhận/hủy đồng thời chỉ một kết quả hợp lệ.
+7. Không còn nút Chốt công việc ca hay hai việc lập/nhận bàn giao cuối ca trên checklist. Hết giờ ca đóng theo lịch; không tự đóng công việc quá hạn vì xác nhận bàn giao. Client cũ gọi lệnh bàn giao cuối ca nhận 410; API đọc lịch sử giữ nguyên.
+
+Chưa nghiệm thu thủ công trên môi trường đang chạy nếu chưa có biên bản riêng; các bước trên là kịch bản kiểm chứng.

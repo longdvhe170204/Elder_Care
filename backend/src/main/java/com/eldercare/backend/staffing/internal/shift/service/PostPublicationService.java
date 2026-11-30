@@ -298,11 +298,6 @@ public class PostPublicationService {
                 basis,
                 users.getObject().accountId(),
                 reason == null ? null : reason.value());
-        if (person != null)
-            store.reassignDraft(s.id(), person).ifPresent(h -> {
-                events.publishEvent(
-                        new HandoverReassigned(h, person, time.now(), notices.handover(s, h, person, time.now())));
-            });
         if (person == null)
             events.publishEvent(new ShiftLeadMissing(
                     s.id(), time.now(), notices.request("LEAD_MISSING", s, List.of(), time.now(), true)));

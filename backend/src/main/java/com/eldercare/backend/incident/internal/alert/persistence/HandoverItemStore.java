@@ -77,16 +77,21 @@ public class HandoverItemStore {
 
     /** Trạng thái hiện tại theo nhóm và mã, mọi trạng thái (008 đọc lại mục đã ghi vào bàn giao). */
     public List<HandoverItem> byIds(Collection<Long> alertIds, Collection<Long> incidentIds) {
+        return byIds(alertIds, incidentIds, false);
+    }
+
+    public List<HandoverItem> byIds(Collection<Long> alertIds, Collection<Long> incidentIds, boolean lock) {
+        String tail = lock ? " ORDER BY id FOR UPDATE" : " ORDER BY id";
         var result = new ArrayList<HandoverItem>();
         if (!alertIds.isEmpty()) {
             result.addAll(jdbc.query(
-                    "SELECT " + ALERT_COLUMNS + " FROM alert WHERE id IN (" + marks(alertIds) + ")",
+                    "SELECT " + ALERT_COLUMNS + " FROM alert WHERE id IN (" + marks(alertIds) + ")" + tail,
                     HandoverItemStore::map,
                     alertIds.toArray()));
         }
         if (!incidentIds.isEmpty()) {
             result.addAll(jdbc.query(
-                    "SELECT " + INCIDENT_COLUMNS + " FROM incident WHERE id IN (" + marks(incidentIds) + ")",
+                    "SELECT " + INCIDENT_COLUMNS + " FROM incident WHERE id IN (" + marks(incidentIds) + ")" + tail,
                     HandoverItemStore::map,
                     incidentIds.toArray()));
         }

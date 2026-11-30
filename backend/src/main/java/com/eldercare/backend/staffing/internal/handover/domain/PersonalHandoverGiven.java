@@ -8,6 +8,8 @@ public record PersonalHandoverGiven(long staffId, long shiftId, long millis, Ins
     /** {@code type}: CARE_TASK, INCIDENT, ALERT. */
     public record Item(String type, long id) {}
 
+    public record Approval(long assignedStaffId, long approvedBy, Instant approvedAt) {}
+
     /** Ghi vào {@code details}: vai trò người giao, tầng, ca, danh sách mục. */
     public record Details(String role, long floorAreaId, long shiftId, List<Item> items) {
         public Details {

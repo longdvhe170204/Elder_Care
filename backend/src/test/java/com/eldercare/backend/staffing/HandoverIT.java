@@ -235,7 +235,7 @@ class HandoverIT extends MySqlIntegrationTestBase {
     void createHandoverAnyTimeDuringShift() {
         // Chủ dự án 2026-11-28: bấm lập bàn giao được bất cứ lúc nào trong ca, không chờ mốc CFG-M09-04
         clock.setTo(starts.plusSeconds(3600));
-        assertThat(service.canCreate(shift)).isTrue();
+        assertThat(service.canCreate(shift)).isFalse(); // Q-476: chỉ giữ dữ liệu cuối ca cũ cho lịch sử.
         long id = draft();
         assertThat(service.record(id).status()).isEqualTo("DRAFT");
         // Hoàn tất sớm: bàn giao Đã lập, ca chưa đóng (còn ghi mục phát sinh sau khi lập tới hết ca)
@@ -276,7 +276,7 @@ class HandoverIT extends MySqlIntegrationTestBase {
         assertThat(notPrepared()).isZero();
         clock.setTo(ends);
         job.runNow();
-        assertThat(notPrepared()).isEqualTo(1);
+        assertThat(notPrepared()).isZero(); // Q-476: ngừng nhắc bàn giao cuối ca.
     }
 
     private long notPrepared() {

@@ -609,3 +609,14 @@ Người dùng cho phép đồng bộ; checkpointca179af1 đã push. Ghép14comm
 ### Checkpoint chung theo yêu cầu người dùng — 2026-11-06
 
 Tạm dừng triển khai để gom công việc hiện có lên develop; chi tiết ở publish-checkpoint-2026-11-06.md. Ghép menu mobile với bản A/B mới, giữ các mục theo quyền; khôi phục bản sửa fixture và test đổi kết nối từ hai worktree cũ vào package/bảng R-15 hiện tại. Các gate nguồn thật/nghiệm thu của 008 giữ mở.
+
+
+## Q-476 — 2026-12-01
+
+Triển khai đơn PersonalHandover có Trưởng tầng duyệt/chỉ định, người được chỉ định nhận mới chuyển việc. API thêm lệnh approve và danh sách ứng viên do backend kiểm; web/mobile dùng allowedCommands. Ngừng các lệnh, checklist, nhắc của bàn giao cuối ca; giữ API đọc dữ liệu lịch sử. Ca kết thúc không phụ thuộc bản bàn giao. Kiểm lại vai trò/ca/chứng chỉ và chủ nguồn khi nhận; giữ cùng transaction. Kiểm thử: quyền duyệt theo tầng, chặn nhận sớm/sai người, Điều dưỡng nhận thay Nhân viên chăm sóc, kiểm lại điều kiện, hủy/nhận đồng thời; UI lỗi/mất mạng, duyệt rồi nhận.
+
+Q-476: migration V008_97 cấp CREATE/UPDATE/CONFIRM của SHIFT_HANDOVER cho Nhân viên chăm sóc và APPROVE cho Trưởng tầng. Các lệnh và allowedCommands kiểm qua HandoverAccess.permitted, giữ hiệu lực thu hẹp quyền theo vai trò/tài khoản. Người quản lý viện chỉ đọc danh sách để giám sát, không duyệt thay Trưởng tầng.
+
+Kiểm chứng 2026-12-01: backend 8 unit liên quan, 30 IT liên quan (hợp đồng API, quyền, bàn giao cá nhân, ca/lịch, nguồn 005/007/006) và 74 kiểm tra kiến trúc / 28 lớp xanh; lượt cuối `verify` chạy 8 unit + 11 IT (PersonalHandoverIT, PermissionMatrixMatchesSourceIT), gồm Spotless, xanh. Chạy trên bản sao nguồn và schema `eldercare_test_handover_q476` để tránh trùng target/schema với công việc song song. ArchUnit dùng JVM riêng từng lớp do giới hạn bộ nhớ, giữ nguyên các luật kiểm tra. Web 1.604 test / 212 file xanh, sau thay đổi cuối kiểm lại nhóm liên quan 73 test / 14 file; lint và build xanh. Không chạy `clean verify` toàn backend hoặc nghiệm thu thủ công trên demo.
+
+Mobile: `flutter analyze` sạch; lượt cuối 69 kiểm thử các màn bị ảnh hưởng (handover, checklist, trang chủ chăm sóc, staff_root) xanh. Lượt toàn bộ chạy tuần tự qua 618 test rồi Dart hết bộ nhớ; không xác nhận toàn bộ mobile xanh. Không đổi/tắt kiểm thử để né lỗi tài nguyên. `git diff --check` cả ba kho sạch. Chưa commit/push hoặc triển khai demo.

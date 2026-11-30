@@ -364,3 +364,8 @@ Yêu cầu module sau phát: `AlertRequested(residentId, type, level, sourceType
 ### 2.9. Nguồn thống kê chỉ số thật cho 016 (2026-11-01)
 
 `DefaultVitalSignStatistics` cài `VitalSignStatisticsApi.readings`: chỉ dòng `CONFIRMED` trong `[from,to)`, kể cả nhãn `NOT_REMEASURED`; không đếm bản đầu `REMEASURED`, bản đang chờ hoặc bản đã hủy qua `CorrectionApi.current`. Giữ mức lúc đo theo FR-081. Phạm vi theo mã người cao tuổi hoặc tầng/phòng tại lúc đo từ `ResidentLocationApi.at`; phạm vi rỗng không trả dữ liệu. Không tự tạo bản ghi hoặc đọc SQL của module khác.
+
+
+## Q-476 — 2026-12-01
+
+Theo quyết định chủ dự án, AlertHandoverApi thêm overload heldBy(accountId, floorAreaId) để đơn chỉ chứa cảnh báo/sự cố người giao đang phụ trách tại đúng tầng. Giữ chữ ký cũ cho nơi đang dùng. transferHeld khóa từng nguồn, bỏ qua mục đã đóng, chặn giao dịch nếu mục còn mở đã đổi người phụ trách. Trưởng tầng duyệt/chỉ định chưa chuyển trách nhiệm; người được chỉ định nhận mới chuyển trong cùng transaction với công việc 005.

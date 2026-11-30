@@ -35,7 +35,7 @@ class NursingShiftLookup implements NursingShiftPort, com.eldercare.backend.medi
     }
 
     public boolean handoverConfirmed(long id) {
-        return handovers.confirmed(id);
+        return true; // Q-476: không còn bước xác nhận bàn giao cuối ca để chặn ghi liều.
     }
 
     private final ShiftQueries query;

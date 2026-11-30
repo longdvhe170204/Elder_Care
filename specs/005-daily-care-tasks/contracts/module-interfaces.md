@@ -376,3 +376,8 @@ Provider thực hiện DayCareAttendanceApi là AttendanceQueries @Fallback; d�
 Giữ toàn bộ chữ ký công khai. CareHandoverQueries cài HandoverTaskApi đầy đủ005; CareTaskHandoverProjection cài TaskHandoverApi tương thích008. Projection đầy đủ đọc reminderCount từ StatusHistoryApi và alertIds từ AlertReadPort, lọc floor/shift/trạng thái cuối. recordedInHandover dùng marker chống lặp và history có căn cứ M09.HANDOVER. CareTaskHandover cài onHandoverConfirmed MANDATORY; chỉ tự đóng NORMAL OVERDUE còn mở có trong taskIds của bàn giao; người đã nhận lúc chờ được giữ, task còn lại chuyển ca/dấu tồn, xét chứng chỉ hiện hành. nextShiftId null giữ id ca gốc, không tạo id/ca giả, marker bảo đảm replay không đóng lại việc đã nhận.
 
 Chưa đủ để nói008 đã tích hợp: ShiftStaffPort production chờE; primitive residentId của TaskHandoverView cũ không hỗ trợ vị trí (guard503, không id0), E cần thống nhất dùng HandoverTaskApi Optional/adapter trước nghiệm thu đủ nguồn. Năm callback vắng/đổi phân công T038 vẫn503; claim tồn ca sau vẫn chờ quy tắcE đã chọn hoãn. MANDATORY vị trí chờD007; dữ liệu nguồn cho MeasurementTaskMissed quá hạn hết ca (measurementScheduleId/vitalSignIds) chưa có trong SPI đọc nguồn hiện hành, chưa phát payload suy đoán. Không sửa API/DTO nguồnD hoặc coi thiếu event này đã hoàn thành.
+
+
+## Q-476 — 2026-12-01
+
+Chủ dự án yêu cầu đổi luồng bàn giao ở cả ba nền tảng. TaskHandoverApi.transfer thêm overload receivingShiftId để công việc vào đúng checklist người nhận; AlertHandoverApi.heldBy thêm overload floorAreaId để đơn chỉ gồm nguồn của tầng. Giữ chữ ký cũ cho nơi đang dùng. Khi chuyển, khóa nguồn và chặn cả giao dịch nếu mục còn mở đã đổi người phụ trách.

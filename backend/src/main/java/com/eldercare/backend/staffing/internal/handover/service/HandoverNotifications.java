@@ -86,10 +86,15 @@ public class HandoverNotifications {
     /** Q-467: giao gói báo Người phụ trách ca và Trưởng tầng; nhận gói báo người giao. */
     public List<NotificationRequest> personal(
             String event, String key, WorkShift s, Instant at, String title, Long giverStaffId) {
+        return personal(event, key, s, at, title, giverStaffId, null);
+    }
+
+    public List<NotificationRequest> personal(
+            String event, String key, WorkShift s, Instant at, String title, Long giverStaffId, Long alsoStaffId) {
         var recipients = new ArrayList<RecipientGroup>();
+        if (alsoStaffId != null) recipients.add(new RecipientGroup.Staff(alsoStaffId, event));
         if (giverStaffId != null) recipients.add(new RecipientGroup.Staff(giverStaffId, event));
         else {
-            recipients.add(floorRole(s, true));
             recipients.add(floorRole(s, false));
         }
         return List.of(new NotificationRequest(
