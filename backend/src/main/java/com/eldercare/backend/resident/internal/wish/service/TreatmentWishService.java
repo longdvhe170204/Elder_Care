@@ -124,13 +124,32 @@ public class TreatmentWishService {
         }
     }
 
-    /** Tệp gắn vào phiếu: Hành chính chỉ tải tệp của bản Nháp do chính mình lập (Q-412, FR-023q). */
+    /** Hành chính chỉ ghi phiếu khi người cao tuổi còn Đang tiếp nhận (Q-476, chú thích 52). */
+    private void requireOfficeAdmitting(long residentId) {
+        if (SelfReportedHealth.isOfficeOnly(currentUser.getObject()) && !guard.isAdmitting(residentId)) {
+            throw SelfReportedHealth.deniedForOffice(
+                    "Hành chính chỉ ghi phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận (Q-476)");
+        }
+    }
+
+    /**
+     * Tệp gắn vào phiếu: Hành chính chỉ tải tệp của phiếu do chính mình ghi khi người cao tuổi còn Đang tiếp nhận (Q-476,
+     * FR-023q), hoặc của bản Nháp cũ do chính mình lập.
+     */
     @Transactional(readOnly = true)
     public boolean officeMayDownload(long wishId, CurrentUser user) {
-        return !SelfReportedHealth.isOfficeOnly(user)
-                || drafts.draftWriterOf(wishId)
-                        .filter(w -> w == user.accountId())
-                        .isPresent();
+        if (!SelfReportedHealth.isOfficeOnly(user)) {
+            return true;
+        }
+        if (drafts.draftWriterOf(wishId).filter(w -> w == user.accountId()).isPresent()) {
+            return true;
+        }
+        return store.residentIdOf(wishId)
+                .filter(guard::isAdmitting)
+                .flatMap(residentId -> store.listByResident(residentId).stream()
+                        .filter(w -> w.id() == wishId && w.recordedBy() == user.accountId())
+                        .findFirst())
+                .isPresent();
     }
 
     public Target targetOf(long wishId) {
@@ -140,8 +159,20 @@ public class TreatmentWishService {
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public Summary get(Target target) {
-        requireNotOfficeOnly();
-        return new Summary(store.findActive(target.residentId()), store.listByResident(target.residentId()));
+        long residentId = target.residentId();
+        CurrentUser user = currentUser.getObject();
+        if (SelfReportedHealth.isOfficeOnly(user)) {
+            // Q-476, FR-023q: Hành chính chỉ thấy phiếu do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận
+            if (!guard.isAdmitting(residentId)) {
+                requireNotOfficeOnly();
+            }
+            return new Summary(
+                    store.findActive(residentId).filter(w -> w.recordedBy() == user.accountId()),
+                    store.listByResident(residentId).stream()
+                            .filter(w -> w.recordedBy() == user.accountId())
+                            .toList());
+        }
+        return new Summary(store.findActive(residentId), store.listByResident(residentId));
     }
 
     /** Cờ "đã có phiếu Hiệu lực" cho hồ sơ (FR-023m); người gọi tự quyết định ai được thấy cờ. */
@@ -154,8 +185,8 @@ public class TreatmentWishService {
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.CREATE)
     @Transactional
     public Result record(Target target, RecordCommand command) {
-        requireNotOfficeOnly();
         long residentId = target.residentId();
+        requireOfficeAdmitting(residentId);
         residents.lockById(residentId).orElseThrow(NotFoundException::new);
         guard.requireOpen(residentId);
         if (drafts.findTreatment(residentId).isPresent()) {

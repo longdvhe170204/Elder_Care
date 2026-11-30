@@ -42,29 +42,18 @@ class Q_466_HandoffNoticesIT extends ContractTestBase {
 
     @Test
     void Q_466_sendForSignature_carriesDepositRequired() throws Exception {
-        long withDeposit = residentWithRepresentative();
-        ObjectNode body = body(withDeposit);
-        body.put("noDepositRequired", false);
-        body.put("depositAmount", 3_000_000);
-        long contractWithDeposit = create(body).get("contract").get("id").asLong();
-        send(contractWithDeposit);
-
-        long noDeposit = residentWithRepresentative();
-        long contractNoDeposit =
-                create(body(noDeposit)).get("contract").get("id").asLong();
-        send(contractNoDeposit);
+        // Q-479: mọi hợp đồng mới đều đặt cọc, khoản cọc hệ thống tính; "không yêu cầu đặt cọc" gửi lên bị bỏ qua
+        long resident = residentWithRepresentative();
+        ObjectNode body = body(resident);
+        body.put("noDepositRequired", true);
+        long contract = create(body).get("contract").get("id").asLong();
+        send(contract);
 
         assertThat(events.stream(ContractSentForSignature.class)
-                        .filter(e -> e.contractId() == contractWithDeposit)
+                        .filter(e -> e.contractId() == contract)
                         .findFirst()
                         .orElseThrow()
                         .depositRequired())
                 .isTrue();
-        assertThat(events.stream(ContractSentForSignature.class)
-                        .filter(e -> e.contractId() == contractNoDeposit)
-                        .findFirst()
-                        .orElseThrow()
-                        .depositRequired())
-                .isFalse();
     }
 }

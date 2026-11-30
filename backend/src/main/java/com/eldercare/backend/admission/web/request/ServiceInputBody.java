@@ -7,6 +7,7 @@ import com.eldercare.backend.resident.api.dto.CareLevel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /** Thân tạo, sửa dịch vụ (contracts/api-004.yaml, schema {@code ServiceInput}; FR-034). */
 @Schema(name = "ServiceInput")
@@ -25,10 +26,13 @@ public record ServiceInputBody(
 
         CareLevel careLevelCode,
         Long roomTypeId,
-        Long medicationId) {
+        Long medicationId,
+
+        @Size(max = 2000) @Schema(description = "Danh sách việc của mức, mỗi dòng một việc; chỉ với type CARE (Q-477)")
+        String includedTasks) {
 
     public ServiceCatalogService.Input toInput() {
         return new ServiceCatalogService.Input(
-                type, name, unit, billingPeriod, careLevelCode, roomTypeId, medicationId);
+                type, name, unit, billingPeriod, careLevelCode, roomTypeId, medicationId, includedTasks);
     }
 }

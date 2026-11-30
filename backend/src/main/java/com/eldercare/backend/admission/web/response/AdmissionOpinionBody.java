@@ -14,6 +14,7 @@ public record AdmissionOpinionBody(
         OpinionChoice opinion,
         OpinionSourceBody source,
         String note,
+        Long evidenceFileId,
         String recordedBy,
         Instant at,
         OpinionStatus status) {
@@ -24,6 +25,7 @@ public record AdmissionOpinionBody(
                 opinion.opinion(),
                 OpinionSourceBody.of(opinion.source()),
                 opinion.note(),
+                opinion.evidenceFileId(),
                 names.apply(opinion.recordedBy()),
                 opinion.recordedAt(),
                 opinion.status());

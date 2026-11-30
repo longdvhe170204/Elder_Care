@@ -31,7 +31,7 @@ public abstract class WishTestBase extends ConsentTestBase {
     protected WishReminderService wishReminders;
 
     protected WishCommandBuilder command(long residentId) {
-        return new WishCommandBuilder(residentId, doctor.accountId(), evidence());
+        return new WishCommandBuilder(residentId, evidence());
     }
 
     /** Điều dưỡng được phân công ghi phiếu. */

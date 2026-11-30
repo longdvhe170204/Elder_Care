@@ -17,15 +17,8 @@ import com.eldercare.backend.resident.internal.assessment.persistence.Assessment
 import com.eldercare.backend.resident.internal.assessment.service.ReassessmentNoticeService;
 import com.eldercare.backend.resident.internal.consent.persistence.ConsentStore;
 import com.eldercare.backend.resident.internal.consent.service.MissingConsentReminderService;
-import com.eldercare.backend.resident.internal.health.domain.HealthItemStatus;
-import com.eldercare.backend.resident.internal.health.domain.InitialHealthRecord;
-import com.eldercare.backend.resident.internal.health.persistence.HealthItemRepository;
-import com.eldercare.backend.resident.internal.health.persistence.InitialHealthRecordStore;
-import com.eldercare.backend.resident.internal.health.service.UnconfirmedHealthRecordReminderService;
 import com.eldercare.backend.resident.internal.wish.service.EndOfLifeWishService;
 import com.eldercare.backend.resident.internal.wish.service.TreatmentWishService;
-import com.eldercare.backend.resident.internal.wish.service.UnverifiedWishDraftReminderService;
-import com.eldercare.backend.resident.internal.wish.service.WishDraftService;
 import com.eldercare.backend.resident.internal.wish.service.WishReminderService;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -40,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Điều kiện và tác động riêng của M01 trong lệnh trạng thái (research H-02 mục 4): Hoàn tất tiếp nhận cần đánh giá đầu
  * vào Đã xác nhận và lần đánh giá Đã xác nhận gần nhất chưa quá CFG-M01-02 (FR-034a). Thiếu bản đồng ý Hiệu lực thì không
  * chặn nhưng cảnh báo và bắt đầu nhắc Hành chính (FR-012); thiếu phiếu nguyện vọng cuối đời thì cảnh báo và bắt đầu
- * nhắc Bác sĩ, Điều dưỡng (FR-023d); thiếu phiếu nguyện vọng khi điều trị thì chỉ cảnh báo (FR-023l). Ghi nhận trở về từ Điều trị tại bệnh viện tính hạn đánh giá
+ * nhắc Bác sĩ, Điều dưỡng (FR-023d); thiếu phiếu nguyện vọng khi điều trị thì chỉ cảnh báo (FR-023l). Q-476 (2026-11-30)
+ * bỏ cảnh báo, nhắc hồ sơ sức khỏe chưa xác nhận và phiếu tự khai chưa kiểm chứng. Ghi nhận trở về từ Điều trị tại bệnh viện tính hạn đánh giá
  * lại từ lúc trở về và thêm lần báo căn cứ trở về (FR-041; T048). Chạy trước các module khác.
  */
 @Component
@@ -52,9 +46,6 @@ class M01StatusParticipant implements StatusTransitionParticipant {
     static final String MISSING_CONSENT = "MISSING_CONSENT";
     static final String MISSING_END_OF_LIFE_WISH = "MISSING_END_OF_LIFE_WISH";
     static final String MISSING_TREATMENT_WISH = "MISSING_TREATMENT_WISH";
-    static final String UNCONFIRMED_HEALTH_RECORD = "UNCONFIRMED_HEALTH_RECORD";
-    static final String UNVERIFIED_END_OF_LIFE_WISH_DRAFT = "UNVERIFIED_END_OF_LIFE_WISH_DRAFT";
-    static final String UNVERIFIED_TREATMENT_WISH_DRAFT = "UNVERIFIED_TREATMENT_WISH_DRAFT";
 
     private final AssessmentRepository assessments;
     private final ParameterApi parameters;
@@ -65,11 +56,6 @@ class M01StatusParticipant implements StatusTransitionParticipant {
     private final EndOfLifeWishService endOfLifeWishes;
     private final TreatmentWishService treatmentWishes;
     private final WishReminderService wishReminders;
-    private final InitialHealthRecordStore healthRecords;
-    private final HealthItemRepository healthItems;
-    private final UnconfirmedHealthRecordReminderService healthReminders;
-    private final WishDraftService wishDrafts;
-    private final UnverifiedWishDraftReminderService draftReminders;
 
     M01StatusParticipant(
             AssessmentRepository assessments,
@@ -80,17 +66,7 @@ class M01StatusParticipant implements StatusTransitionParticipant {
             ReassessmentNoticeService reassessmentNotices,
             EndOfLifeWishService endOfLifeWishes,
             TreatmentWishService treatmentWishes,
-            WishReminderService wishReminders,
-            InitialHealthRecordStore healthRecords,
-            HealthItemRepository healthItems,
-            UnconfirmedHealthRecordReminderService healthReminders,
-            WishDraftService wishDrafts,
-            UnverifiedWishDraftReminderService draftReminders) {
-        this.wishDrafts = wishDrafts;
-        this.draftReminders = draftReminders;
-        this.healthReminders = healthReminders;
-        this.healthRecords = healthRecords;
-        this.healthItems = healthItems;
+            WishReminderService wishReminders) {
         this.assessments = assessments;
         this.parameters = parameters;
         this.time = time;
@@ -151,16 +127,6 @@ class M01StatusParticipant implements StatusTransitionParticipant {
             warnings.add(new Warning(
                     MISSING_CONSENT, "Chưa có bản đồng ý chia sẻ dữ liệu Hiệu lực; Hành chính sẽ được nhắc ghi nhận"));
         }
-        boolean recordConfirmed = healthRecords
-                .findByResidentId(residentId)
-                .map(InitialHealthRecord::isConfirmed)
-                .orElse(false);
-        if (!recordConfirmed
-                || healthItems.existsByResidentIdAndStatusAndUnverifiedTrue(residentId, HealthItemStatus.ACTIVE)) {
-            warnings.add(new Warning(
-                    UNCONFIRMED_HEALTH_RECORD,
-                    "Hồ sơ sức khỏe ban đầu chưa được Bác sĩ xác nhận hoặc còn mục tự khai chưa kiểm chứng"));
-        }
         if (!endOfLifeWishes.hasActive(residentId)) {
             warnings.add(new Warning(
                     MISSING_END_OF_LIFE_WISH,
@@ -168,17 +134,6 @@ class M01StatusParticipant implements StatusTransitionParticipant {
         }
         if (!treatmentWishes.hasActive(residentId)) {
             warnings.add(new Warning(MISSING_TREATMENT_WISH, "Chưa có nguyện vọng khi điều trị; không nhắc định kỳ"));
-        }
-        List<String> drafts = wishDrafts.openDraftKinds(residentId);
-        if (drafts.contains("END_OF_LIFE")) {
-            warnings.add(new Warning(
-                    UNVERIFIED_END_OF_LIFE_WISH_DRAFT,
-                    "Phiếu nguyện vọng cuối đời tự khai chưa được kiểm chứng; Bác sĩ, Điều dưỡng sẽ được nhắc"));
-        }
-        if (drafts.contains("TREATMENT")) {
-            warnings.add(new Warning(
-                    UNVERIFIED_TREATMENT_WISH_DRAFT,
-                    "Phiếu nguyện vọng khi điều trị tự khai chưa được kiểm chứng; Bác sĩ, Điều dưỡng sẽ được nhắc"));
         }
         return warnings;
     }
@@ -194,12 +149,6 @@ class M01StatusParticipant implements StatusTransitionParticipant {
             }
             if (!endOfLifeWishes.hasActive(result.residentId())) {
                 wishReminders.startReminding(result.residentId());
-            }
-            if (healthReminders.needsReminding(result.residentId())) {
-                healthReminders.startReminding(result.residentId());
-            }
-            if (draftReminders.needsReminding(result.residentId())) {
-                draftReminders.startReminding(result.residentId());
             }
         }
     }

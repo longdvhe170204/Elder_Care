@@ -98,12 +98,14 @@ public class ServiceCatalogStore {
                                         service.billingPeriod(),
                                         service.careLevel(),
                                         service.roomTypeId(),
-                                        service.medicationId())))
+                                        service.medicationId(),
+                                        service.includedTasks())))
                 .id();
     }
 
-    /** Đổi tên, đơn vị tính, kỳ tính; 412 nếu {@code version} không còn là phiên bản hiện tại. */
-    public void update(long id, long version, String name, String unit, BillingPeriod billingPeriod) {
+    /** Đổi tên, đơn vị tính, kỳ tính, danh sách việc; 412 nếu {@code version} không còn là phiên bản hiện tại. */
+    public void update(
+            long id, long version, String name, String unit, BillingPeriod billingPeriod, String includedTasks) {
         CatalogItem<ServiceAttributes> current = catalog.require(ServiceAttributes.KIND, id);
         ServiceAttributes a = current.attributes();
         catalog.update(
@@ -113,7 +115,13 @@ public class ServiceCatalogStore {
                 name,
                 current.sortOrder(),
                 new ServiceAttributes(
-                        a.type(), unit, billingPeriod, a.careLevelCode(), a.roomTypeId(), a.medicationId()));
+                        a.type(),
+                        unit,
+                        billingPeriod,
+                        a.careLevelCode(),
+                        a.roomTypeId(),
+                        a.medicationId(),
+                        includedTasks));
     }
 
     public void deactivate(long id, long version) {
@@ -197,6 +205,7 @@ public class ServiceCatalogStore {
                 a.careLevelCode(),
                 a.roomTypeId(),
                 a.medicationId(),
+                a.includedTasks(),
                 item.status() == CatalogStatus.ACTIVE,
                 item.version());
     }

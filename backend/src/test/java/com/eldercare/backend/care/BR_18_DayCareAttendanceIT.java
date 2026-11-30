@@ -20,7 +20,9 @@ import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.family.RelationshipFixtures;
 import com.eldercare.backend.family.internal.relationship.persistence.RelationshipHistoryStore;
+import com.eldercare.backend.resident.api.CareLevelApi;
 import com.eldercare.backend.resident.api.dto.*;
+import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.support.*;
 import com.eldercare.backend.support.SwitchableUserConfig;
 import com.eldercare.backend.support.fake.file.FakeFileConfig;
@@ -114,6 +116,13 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     ParameterApi parameters;
 
+    /**
+     * Q-478: hợp đồng chỉ lập được khi người cao tuổi đã có mức chăm sóc hiện hành (đánh giá đầu vào Đã xác nhận); người cao
+     * tuổi của test là bản giả {@link FakeResidents} nên mức hiện hành đặt qua spy.
+     */
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    CareLevelApi careLevels;
+
     long resident, floor, contract, representative;
     Instant at;
     LocalDate date;
@@ -139,6 +148,9 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
                 date.minusDays(30).atStartOfDay(BusinessTime.ZONE).toInstant());
         representative = family.familyMember("[Người đại diện kiểm thử]", "0900" + (resident % 1_000_000));
         family.relate(representative, resident, 1, true, true);
+        org.mockito.Mockito.doReturn(java.util.Optional.of(CareLevel.BASIC))
+                .when(careLevels)
+                .current(resident);
         contract = dayCareContract(schedule(
                 line(date.getDayOfWeek(), "08:00", "17:00"),
                 line(date.plusDays(1).getDayOfWeek(), "08:00", "17:00")));

@@ -159,7 +159,8 @@ class AdmissionApplicationController {
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
             @Valid @RequestBody RecordAdmissionOpinionBody body) {
         Target target = applications.targetOf(id);
-        var saved = opinions.record(target, id, body.opinion(), body.source().toSource(), body.note());
+        var saved = opinions.record(
+                target, id, body.opinion(), body.source().toSource(), body.note(), body.evidenceFileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(AdmissionOpinionBody.of(saved, names::of));
     }
 

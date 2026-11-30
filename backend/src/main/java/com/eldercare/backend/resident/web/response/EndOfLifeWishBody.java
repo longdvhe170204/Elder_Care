@@ -21,7 +21,6 @@ public record EndOfLifeWishBody(
         WishChoice choice,
         String firstContact,
         String note,
-        SelfDeterminationAssessmentBody selfDeterminationAssessment,
         String signer,
         WishSignerType signerType,
         RepresentativeSelection representativeSelection,
@@ -48,8 +47,6 @@ public record EndOfLifeWishBody(
                 wish.choice(),
                 wish.firstContact(),
                 wish.note(),
-                new SelfDeterminationAssessmentBody(
-                        wish.canSelfDetermine(), wish.assessedAt(), wish.supportMethod(), wish.reviewDate()),
                 service.signerName(wish),
                 wish.signerType(),
                 wish.representativeSelection(),
@@ -66,7 +63,7 @@ public record EndOfLifeWishBody(
                 null);
     }
 
-    /** Bản Nháp tự khai (Q-412, FR-023n): chưa có nhận định tự quyết, nguồn ghi khi kiểm chứng. */
+    /** Bản Nháp tự khai lập trước Q-476 (FR-023p): nguồn ghi khi kiểm chứng. */
     public static EndOfLifeWishBody ofDraft(EndOfLifeWishDraft draft, EndOfLifeWishService service) {
         EndOfLifeDraftContent c = draft.content();
         return new EndOfLifeWishBody(
@@ -74,7 +71,6 @@ public record EndOfLifeWishBody(
                 c.choice(),
                 c.firstContact(),
                 c.note(),
-                null,
                 c.signerType() == null ? null : service.signerName(c.signerFamilyMemberId(), draft.residentId()),
                 c.signerType(),
                 c.representativeSelection(),

@@ -39,7 +39,8 @@ class EndOfLifeWishVersionIT extends WishTestBase {
         assertThat(wish.choice()).isEqualTo(WishChoice.TRANSFER_TO_HOSPITAL);
         assertThat(wish.recordedBy()).isEqualTo(nurse.accountId());
         assertThat(wish.source()).isEqualTo(WishRecordSource.ADMISSION);
-        assertThat(wish.assessingDoctorId()).isEqualTo(doctor.accountId());
+        // Q-476: phiên bản mới không có nhận định tự quyết
+        assertThat(wish.assessingDoctorId()).isNull();
         assertThat(activeWishCount(residentId)).isEqualTo(1);
         assertThat(wishAuditActions(wish.id())).contains("END_OF_LIFE_WISH_RECORDED");
     }
