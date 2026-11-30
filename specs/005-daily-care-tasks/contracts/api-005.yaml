@@ -668,34 +668,35 @@ paths:
                   $ref: "#/components/schemas/CareTask"
       operationId: listShiftCareTasks
       x-implementation-phase: 4
-  /care-tasks/month-drafts:
+  /care-tasks/week-drafts:
     post:
       x-implementation-phase: 11
-      operationId: copyCareTaskMonthFromPlans
+      operationId: copyCareTaskWeekFromPlans
       tags: [cong-viec]
-      summary: Chép từ kế hoạch cho cả tháng của tầng, tạo công việc Nháp (Trưởng tầng; Q-453, FR-054)
+      summary: Chép từ kế hoạch cho một tuần của tầng, tạo công việc Nháp (Trưởng tầng; Q-475, FR-054)
+      description: 'Q-475: mỗi mốc của mục kế hoạch Hiệu lực và mỗi bữa của người cao tuổi (việc Hỗ trợ ăn) trong các ca đã công bố của tầng từ thứ Hai tới Chủ nhật; người thực hiện tự giao theo vai trò. Liều thuốc không sinh công việc.'
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthRequest' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekDraftRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
     get:
       x-implementation-phase: 11
-      operationId: listCareTaskMonthDrafts
+      operationId: listCareTaskWeekDrafts
       tags: [cong-viec]
-      summary: Công việc Nháp của tầng trong tháng (Q-453)
+      summary: Công việc Nháp của tầng trong tuần (Q-475)
       parameters:
         - { name: floorAreaId, in: query, required: true, schema: { type: integer, format: int64 } }
-        - { name: month, in: query, required: true, schema: { type: string, example: '2026-12' } }
+        - { name: weekStart, in: query, required: true, schema: { type: string, format: date } }
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CareMonthDraft' } } } } } }
-  /care-tasks/month-drafts/publish:
+  /care-tasks/week-drafts/publish:
     post:
       x-implementation-phase: 11
-      operationId: publishCareTaskMonth
+      operationId: publishCareTaskWeek
       tags: [cong-viec]
-      summary: Công bố công việc tháng, Nháp sang Chưa đến hạn (Trưởng tầng; Q-453)
+      summary: Công bố công việc tuần, Nháp sang Chưa đến hạn (Trưởng tầng; Q-475)
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthRequest' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekDraftRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthPublishResult' } } } } }
-  /care-tasks/month-drafts/{id}/discard:
+  /care-tasks/week-drafts/{id}/discard:
     post:
       x-implementation-phase: 11
       operationId: discardCareTaskDraft
@@ -1635,12 +1636,12 @@ components:
         - REWORK
         # Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28: việc tiếp theo của sự cố đang mở (007 FR-045b)
         - INCIDENT_FOLLOW_UP
-    CareMonthRequest:
+    CareWeekDraftRequest:
       type: object
-      required: [floorAreaId, month]
+      required: [floorAreaId, weekStart]
       properties:
         floorAreaId: { type: integer, format: int64 }
-        month: { type: string, example: '2026-12' }
+        weekStart: { type: string, format: date, description: 'Ngày thứ Hai của tuần' }
     CareWeekPlanRequest:
       type: object
       required: [residentId, planItemId, plannedAt]

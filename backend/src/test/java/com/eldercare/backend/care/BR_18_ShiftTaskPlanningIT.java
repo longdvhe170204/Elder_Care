@@ -230,15 +230,19 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     ResultActions monthCommand(String path, String body) throws Exception {
-        return mvc.perform(post("/api/v1/care-tasks/month-drafts" + path)
-                .header("Idempotency-Key", "month-" + TestUsers.nextId())
+        return mvc.perform(post("/api/v1/care-tasks/week-drafts" + path)
+                .header("Idempotency-Key", "week-" + TestUsers.nextId())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
 
+    /** Q-475: thứ Hai của tuần chứa hôm nay. */
+    LocalDate weekStart() {
+        return time.today().with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
     String month() {
-        return "{\"floorAreaId\":" + floor + ",\"month\":\""
-                + time.today().toString().substring(0, 7) + "\"}";
+        return "{\"floorAreaId\":" + floor + ",\"weekStart\":\"" + weekStart() + "\"}";
     }
 
     int countStatus(String status) {
@@ -262,9 +266,9 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(0));
         assertThat(countStatus("DRAFT")).isEqualTo(1);
-        mvc.perform(get("/api/v1/care-tasks/month-drafts")
+        mvc.perform(get("/api/v1/care-tasks/week-drafts")
                         .param("floorAreaId", Long.toString(floor))
-                        .param("month", time.today().toString().substring(0, 7)))
+                        .param("weekStart", weekStart().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.residentId==" + residentId + ")]").isNotEmpty());
         // Nhân viên không thấy việc Nháp trên checklist
@@ -287,7 +291,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         monthCommand("", month()).andExpect(status().isOk());
         long id = jdbc.queryForObject(
                 "SELECT id FROM care_task WHERE resident_id=? AND status='DRAFT'", Long.class, residentId);
-        mvc.perform(post("/api/v1/care-tasks/month-drafts/" + id + "/discard").header("Idempotency-Key", "del-" + id))
+        mvc.perform(post("/api/v1/care-tasks/week-drafts/" + id + "/discard").header("Idempotency-Key", "del-" + id))
                 .andExpect(status().isOk());
         assertThat(countStatus("DRAFT")).isZero();
         monthCommand("/publish", month()).andExpect(jsonPath("$.published").value(0));
@@ -301,6 +305,56 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(0));
         assertThat(countStatus("DRAFT")).isZero();
+    }
+
+    @Test
+    void Q475_weekMustStartOnMonday() throws Exception {
+        monthCommand(
+                        "",
+                        "{\"floorAreaId\":" + floor + ",\"weekStart\":\""
+                                + weekStart().plusDays(1) + "\"}")
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void Q475_weekCopyCreatesEatingTaskFromMealUnlessPlanHasEatingItem() throws Exception {
+        // Chỉ một loại Hỗ trợ ăn hiệu lực trong giao dịch test
+        jdbc.update("UPDATE catalog_item SET status='INACTIVE' WHERE catalog_type='M04.TASK_TYPE'"
+                + " AND JSON_UNQUOTE(JSON_EXTRACT(attributes,'$.group'))='EATING_ASSISTANCE'");
+        long eating = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.TASK_TYPE','M04','Hỗ trợ ăn kiểm thử','ACTIVE',?)",
+                eating,
+                "{\"group\":\"EATING_ASSISTANCE\",\"professional\":false,\"resultType\":\"EATING\",\"defaultRole\":\"CAREGIVER\",\"defaultImportance\":\"IMPORTANT\",\"billable\":false,\"certificates\":[]}");
+        long dailyMeal = TestUsers.nextId();
+        var mealAt = planned.plusSeconds(3600);
+        org.mockito.Mockito.when(meals.mealsOnDate(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(new com.eldercare.backend.nutrition.api.dto.DailyMealView(
+                        dailyMeal, 1, mealAt.atZone(BusinessTime.ZONE).toLocalDate(), mealAt, false)));
+        org.mockito.Mockito.when(meals.isInMealSchedule(dailyMeal, residentId)).thenReturn(true);
+        shifts.onShift(caregiver.staffId(), mealAt, true);
+
+        monthCommand("", month())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2));
+        var meal = jdbc.queryForMap(
+                "SELECT task_type_id, performer_id, importance FROM care_task WHERE resident_id=? AND basis_type='MEAL'",
+                residentId);
+        assertThat(((Number) meal.get("task_type_id")).longValue()).isEqualTo(eating);
+        assertThat(((Number) meal.get("performer_id")).longValue()).isEqualTo(caregiver.staffId());
+        assertThat(meal.get("importance")).isEqualTo("IMPORTANT");
+
+        // Mục kế hoạch đã là việc hỗ trợ ăn (vd. mốc "Ăn sáng"): không lập thêm việc theo bữa
+        jdbc.update("UPDATE care_task SET status='CANCELLED' WHERE resident_id=?", residentId);
+        jdbc.update(
+                "UPDATE catalog_item SET attributes=JSON_SET(attributes,'$.group','EATING_ASSISTANCE') WHERE id=?",
+                typeId);
+        monthCommand("", month()).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE resident_id=? AND basis_type='MEAL' AND status<>'CANCELLED'",
+                        Integer.class,
+                        residentId))
+                .isZero();
     }
 
     @Test
@@ -418,4 +472,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
 
     @Autowired
     FakeM04Switches fakeSwitches;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.eldercare.backend.nutrition.api.MealScheduleApi meals;
 }

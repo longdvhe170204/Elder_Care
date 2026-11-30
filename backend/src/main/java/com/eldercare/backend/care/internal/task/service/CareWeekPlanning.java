@@ -9,21 +9,26 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.care.api.dto.CarePlanItemView;
+import com.eldercare.backend.care.api.dto.Importance;
 import com.eldercare.backend.care.api.dto.TaskStatus;
 import com.eldercare.backend.care.api.spi.ShiftStaffPort;
 import com.eldercare.backend.care.api.spi.TaskSourcePort.SourceType;
+import com.eldercare.backend.care.internal.catalog.domain.CareCatalogKinds;
+import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.care.internal.task.domain.CareShiftSources;
 import com.eldercare.backend.care.internal.task.domain.CareTask;
 import com.eldercare.backend.care.internal.task.domain.CareTaskDraft;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
+import com.eldercare.backend.common.data.CatalogStatus;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.time.BusinessTime;
+import java.time.DayOfWeek;
 import java.time.Instant;
-import java.time.YearMonth;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -36,12 +41,13 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Q-453 (mở lại Q-439, FR-054): Trưởng tầng lập công việc cho cả tháng. "Chép từ kế hoạch" tạo việc Nháp cho mỗi mốc của
- * mục kế hoạch Hiệu lực trong các ca đã công bố của tầng; "Công bố công việc tháng" chuyển Nháp sang Chưa đến hạn. Chỉ chạy
- * khi Trưởng tầng bấm. Mốc đã có công việc (trùng căn cứ) hoặc không đạt kiểm tra của FR-017 thì bỏ qua và đếm.
+ * Q-475 (sửa Q-453, FR-054): Trưởng tầng lập công việc mỗi tuần một lần (thứ Hai → Chủ nhật). "Chép từ kế hoạch" tạo việc
+ * Nháp cho mỗi mốc của mục kế hoạch Hiệu lực và mỗi bữa của người cao tuổi (việc "Hỗ trợ ăn") trong các ca đã công bố của
+ * tầng; "Công bố công việc tuần" chuyển Nháp sang Chưa đến hạn. Chỉ chạy khi Trưởng tầng bấm. Mốc đã có công việc (trùng căn
+ * cứ) hoặc không đạt kiểm tra của FR-017 thì bỏ qua và đếm. Liều thuốc không sinh công việc.
  */
 @Service
-public class CareMonthPlanning {
+public class CareWeekPlanning {
     private final CareTaskService commands;
     private final CareTaskQueries queries;
     private final CareTaskValidator validator;
@@ -49,15 +55,18 @@ public class CareMonthPlanning {
     private final CurrentUser user;
     private final AuditLogApi audit;
     private final BusinessTime time;
+    private final CareCatalogStore catalogs;
 
-    public CareMonthPlanning(
+    public CareWeekPlanning(
             CareTaskService commands,
             CareTaskQueries queries,
             CareTaskValidator validator,
             CareTaskStore tasks,
             CurrentUser user,
             AuditLogApi audit,
-            BusinessTime time) {
+            BusinessTime time,
+            CareCatalogStore catalogs) {
+        this.catalogs = catalogs;
         this.commands = commands;
         this.queries = queries;
         this.validator = validator;
@@ -74,25 +83,45 @@ public class CareMonthPlanning {
         return new Target("M04.TASK", "0", null, floorAreaId);
     }
 
-    private static Instant start(YearMonth month) {
-        return month.atDay(1).atStartOfDay(BusinessTime.ZONE).toInstant();
+    /** Tuần bắt đầu từ thứ Hai; ngày khác thứ Hai thì không hợp lệ. */
+    public static LocalDate monday(LocalDate weekStart) {
+        if (weekStart.getDayOfWeek() != DayOfWeek.MONDAY)
+            throw new com.eldercare.backend.common.error.InvalidValueException("Tuần phải bắt đầu từ thứ Hai");
+        return weekStart;
     }
 
-    private static Instant end(YearMonth month) {
-        return start(month.plusMonths(1));
+    private static Instant start(LocalDate monday) {
+        return monday.atStartOfDay(BusinessTime.ZONE).toInstant();
+    }
+
+    private static Instant end(LocalDate monday) {
+        return start(monday.plusWeeks(1));
     }
 
     private void floorManager() {
         if (!user.roles().contains(Role.FLOOR_MANAGER))
-            throw new PermissionDeniedException("Chỉ Trưởng tầng được lập công việc tháng");
+            throw new PermissionDeniedException("Chỉ Trưởng tầng được lập công việc tuần");
+    }
+
+    /** Loại công việc "Hỗ trợ ăn" dùng cho việc theo bữa: loại hiệu lực đầu tiên của nhóm hỗ trợ ăn. */
+    private Optional<
+                    com.eldercare.backend.administration.shared.api.dto.CatalogItem<
+                            com.eldercare.backend.care.internal.catalog.domain.TaskTypeAttributes>>
+            eatingType() {
+        return catalogs.list(CareCatalogKinds.TASK_TYPES).stream()
+                .filter(t -> t.status() == CatalogStatus.ACTIVE
+                        && "EATING_ASSISTANCE".equals(t.attributes().group()))
+                .min(Comparator.comparingLong(t -> t.id()));
     }
 
     @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.CREATE)
     @BusinessCommand(requiresReason = false)
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CopyResult copyFromPlans(Target target, long floorAreaId, YearMonth month) {
+    public CopyResult copyFromPlans(Target target, long floorAreaId, LocalDate weekStart) {
         floorManager();
-        Instant from = start(month), to = end(month), now = time.now();
+        var monday = monday(weekStart);
+        Instant from = start(monday), to = end(monday), now = time.now();
+        var eating = eatingType();
         var shifts = commands.staff().publishedShifts(floorAreaId, from, to).stream()
                 // Ca đã kết thúc không còn mốc nào để chép
                 .filter(s -> s.endsAt().isAfter(now))
@@ -126,26 +155,66 @@ public class CareMonthPlanning {
                             item.importance(),
                             performer.orElse(null),
                             performer.isEmpty());
-                    var result = validator.validate(draft, shift, now, user.accountId(), null);
-                    if (!result.codes().isEmpty()) {
-                        skipped++;
-                        continue;
-                    }
-                    try {
-                        tasks.insert(asDraft(result.task()));
-                        created++;
-                    } catch (DuplicateKeyException duplicate) {
-                        skipped++;
-                    }
+                    if (insertDraft(draft, shift, now)) created++;
+                    else skipped++;
+                }
+                // Bữa của người cao tuổi thành việc "Hỗ trợ ăn" (Q-475); mục kế hoạch đã có việc hỗ trợ ăn trong ca
+                // (vd. mốc sinh hoạt "Ăn sáng") thì không lập thêm để một bữa không có hai việc.
+                if (eating.isEmpty() || hasEatingItemInShift(resident, items)) continue;
+                var type = eating.get();
+                for (var source : resident.otherSources()) {
+                    if (source.type() != SourceType.MEAL
+                            || source.at().isBefore(from)
+                            || !source.at().isBefore(to)
+                            || source.at().isBefore(now)) continue;
+                    var performer =
+                            performer(resident.assignments(), type.attributes().defaultRole());
+                    var draft = new CareTaskDraft(
+                            resident.residentId(),
+                            null,
+                            null,
+                            type.id(),
+                            SourceType.MEAL,
+                            source.id(),
+                            null,
+                            source.at(),
+                            null,
+                            null,
+                            Importance.valueOf(type.attributes().defaultImportance()),
+                            performer.orElse(null),
+                            performer.isEmpty());
+                    if (insertDraft(draft, shift, now)) created++;
+                    else skipped++;
                 }
             }
         }
         audit.write(AuditLogEntry.builder()
-                .action(new AuditAction("CARE_TASK_MONTH_COPIED", false))
+                .action(new AuditAction("CARE_TASK_WEEK_COPIED", false))
                 .entity("M04.FLOOR", floorAreaId)
-                .after(Map.of("month", month.toString(), "created", created, "skipped", skipped))
+                .after(Map.of("week", monday.toString(), "created", created, "skipped", skipped))
                 .build());
         return new CopyResult(created, skipped, shifts.size());
+    }
+
+    /** Lưu việc Nháp khi đạt kiểm tra FR-017 và chưa có việc cùng căn cứ; trả false khi bỏ qua. */
+    private boolean insertDraft(CareTaskDraft draft, ShiftStaffPort.ShiftView shift, Instant now) {
+        var result = validator.validate(draft, shift, now, user.accountId(), null);
+        if (!result.codes().isEmpty()) return false;
+        try {
+            tasks.insert(asDraft(result.task()));
+            return true;
+        } catch (DuplicateKeyException duplicate) {
+            return false;
+        }
+    }
+
+    private boolean hasEatingItemInShift(CareShiftSources.ResidentSources resident, Map<Long, CarePlanItemView> items) {
+        return resident.planOccurrences().stream()
+                .map(o -> items.get(o.itemId()))
+                .filter(Objects::nonNull)
+                .anyMatch(item -> catalogs.list(CareCatalogKinds.TASK_TYPES).stream()
+                        .anyMatch(t -> t.id() == item.taskTypeId()
+                                && "EATING_ASSISTANCE".equals(t.attributes().group())));
     }
 
     /**
@@ -288,20 +357,22 @@ public class CareMonthPlanning {
 
     @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.VIEW)
     @Transactional(readOnly = true)
-    public List<CareTask> drafts(Target target, long floorAreaId, YearMonth month) {
-        return tasks.drafts(floorAreaId, start(month), end(month));
+    public List<CareTask> drafts(Target target, long floorAreaId, LocalDate weekStart) {
+        var monday = monday(weekStart);
+        return tasks.drafts(floorAreaId, start(monday), end(monday));
     }
 
     @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.CREATE)
     @BusinessCommand(requiresReason = false)
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public int publish(Target target, long floorAreaId, YearMonth month) {
+    public int publish(Target target, long floorAreaId, LocalDate weekStart) {
         floorManager();
-        int published = tasks.publishDrafts(floorAreaId, start(month), end(month));
+        var monday = monday(weekStart);
+        int published = tasks.publishDrafts(floorAreaId, start(monday), end(monday));
         audit.write(AuditLogEntry.builder()
-                .action(new AuditAction("CARE_TASK_MONTH_PUBLISHED", false))
+                .action(new AuditAction("CARE_TASK_WEEK_PUBLISHED", false))
                 .entity("M04.FLOOR", floorAreaId)
-                .after(Map.of("month", month.toString(), "published", published))
+                .after(Map.of("week", monday.toString(), "published", published))
                 .build());
         return published;
     }

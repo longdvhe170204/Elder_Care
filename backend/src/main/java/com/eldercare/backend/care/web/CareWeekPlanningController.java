@@ -1,7 +1,7 @@
 package com.eldercare.backend.care.web;
 
-import com.eldercare.backend.care.internal.task.service.CareMonthPlanning;
 import com.eldercare.backend.care.internal.task.service.CareTaskService;
+import com.eldercare.backend.care.internal.task.service.CareWeekPlanning;
 import com.eldercare.backend.care.web.request.CareWeekPlanRequest;
 import com.eldercare.backend.care.web.response.CareMonthCopyResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/shifts/{shiftId}/care-tasks/plan-week")
 public class CareWeekPlanningController {
-    private final CareMonthPlanning planning;
+    private final CareWeekPlanning planning;
     private final CareTaskService commands;
 
-    public CareWeekPlanningController(CareMonthPlanning planning, CareTaskService commands) {
+    public CareWeekPlanningController(CareWeekPlanning planning, CareTaskService commands) {
         this.planning = planning;
         this.commands = commands;
     }
