@@ -33,6 +33,8 @@ final class SosNotices {
 
     static final String FALSE_ALARM_EVENT_TYPE = "SOS_ALERT_FALSE_ALARM";
 
+    static final String CANCELLED_EVENT_TYPE = "SOS_ALERT_CANCELLED";
+
     private SosNotices() {}
 
     /**
@@ -73,6 +75,32 @@ final class SosNotices {
                         "Người cao tuổi bấm SOS lại (lần thứ " + pressCount
                                 + "), chưa có ai tiếp nhận. Mở cảnh báo để tiếp nhận và tới ngay.")),
                 Optional.of("Người cao tuổi bấm SOS lại"),
+                Optional.of("Cảnh báo Khẩn cấp"),
+                Optional.empty(),
+                false,
+                at,
+                Map.of("alertId", alert.id()),
+                false,
+                Optional.empty(),
+                Optional.empty()));
+    }
+
+    /** Cụ tự hủy ngay sau khi bấm (bấm nhầm): người đã nhận tin SOS biết không cần tới nữa. */
+    static List<NotificationRequest> cancelled(AlertRecord alert, Instant at) {
+        var groups = sosGroups(alert, alert.noOnDutyDoctor());
+        return List.of(new NotificationRequest(
+                "M05",
+                CANCELLED_EVENT_TYPE,
+                SourceGroup.HEALTH_ALERT,
+                new SourceRecord(AlertNotices.SOURCE_TYPE, Long.toString(alert.id())),
+                AlertNotices.SOURCE_TYPE + ":" + alert.id() + ":SOS_CANCELLED",
+                Optional.of(NotificationLevel.MEDIUM),
+                Optional.of(alert.residentId()),
+                Optional.ofNullable(alert.floorAreaId()),
+                List.copyOf(groups),
+                List.of(new ContentPart(
+                        InformationType.HEALTH, "Người cao tuổi vừa hủy SOS vì bấm nhầm, không cần tới nữa.")),
+                Optional.of("Cụ hủy SOS"),
                 Optional.of("Cảnh báo Khẩn cấp"),
                 Optional.empty(),
                 false,

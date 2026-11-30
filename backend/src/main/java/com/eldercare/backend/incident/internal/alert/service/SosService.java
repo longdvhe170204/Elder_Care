@@ -274,6 +274,33 @@ public class SosService {
         return status(press.id(), alert);
     }
 
+    /** Cụ được hủy trong thời gian này sau lần bấm đầu; app chỉ hiện nút Hủy vài giây, máy chủ cho dư để lệch đồng hồ. */
+    static final java.time.Duration CANCEL_WINDOW = java.time.Duration.ofSeconds(30);
+
+    /**
+     * Cụ bấm nhầm, hủy ngay sau khi gửi (chỉ khi chưa ai tiếp nhận, lần bấm đầu, trong {@link #CANCEL_WINDOW}): cảnh báo
+     * đóng với kết quả "Cụ tự hủy", nhân viên đã được báo nhận thêm tin cụ đã hủy, không cần tới.
+     */
+    @Transactional
+    public void cancel(long residentId, long pressId) {
+        RecordEvent<SosPressContent> press = records.require(PRESS, pressId);
+        if (press.content().residentId() != residentId) throw new NotFoundException();
+        var alert = store.lock(alertOf(pressId)).orElseThrow(NotFoundException::new);
+        Instant now = time.now();
+        if (alert.receiverId() != null
+                || !(alert.status() == AlertStatus.NEW || alert.status() == AlertStatus.ESCALATED)) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT, "ALREADY_RECEIVED", "Đã có nhân viên tiếp nhận, không hủy được nữa");
+        }
+        if (alert.occurrenceCount() > 1 || now.isAfter(alert.firstAt().plus(CANCEL_WINDOW))) {
+            throw new BusinessException(HttpStatus.CONFLICT, "CANCEL_WINDOW_PASSED", "Đã quá thời gian tự hủy");
+        }
+        store.withdraw(alert.id(), "Cụ tự hủy, bấm nhầm", press.content().accountId(), now, alert.version());
+        events.publishEvent(new AlertNoticeRequested(alert.id(), SosNotices.cancelled(alert, now)));
+        events.publishEvent(
+                new com.eldercare.backend.incident.internal.governance.domain.ResidentItemClosed(residentId));
+    }
+
     /** Cảnh báo SOS đang mở gần nhất của người cao tuổi; rỗng khi không có (FR-047f). */
     @Transactional(readOnly = true)
     public Optional<SosStatusView> current(long residentId) {

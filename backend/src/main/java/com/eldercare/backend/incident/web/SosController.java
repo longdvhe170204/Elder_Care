@@ -153,6 +153,21 @@ public class SosController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Cụ bấm nhầm, hủy ngay sau khi gửi; chỉ khi chưa ai tiếp nhận và còn trong thời gian cho phép (409 nếu không). */
+    @PostMapping("/{id}/cancel")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Đã hủy"),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = M05ProblemBody.class)))
+    })
+    public ResponseEntity<Void> cancel(
+            @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token,
+            @PathVariable long id) {
+        sos.cancel(device(token).residentId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Vị trí GPS cho lần bấm (FR-047h, BR-M05-28); đã tới nơi hoặc cảnh báo kết thúc thì 409 để app dừng gửi. */
     @PostMapping("/{id}/location")
     @ApiResponses({

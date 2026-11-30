@@ -749,6 +749,17 @@ paths:
         required: true
         content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" }, floorId: { type: integer, format: int64, description: "Tầng cụ chọn trong GET /sos/floors, không bắt buộc; khác tầng của giường thì người chịu trách nhiệm vẫn là tầng giường (cảnh báo không chuyển tầng); tầng cụ chọn được báo thêm và xem được cảnh báo, tầng giường cũng được báo; floorName kèm tòa nhà (Đổi api 2026-11-29, chờ chủ dự án duyệt)" }, roomId: { type: integer, format: int64, description: "Phòng cụ chọn trong danh sách phòng của tầng, không bắt buộc, phải thuộc floorId; tên tầng và phòng hiện ở placeNote của cảnh báo (Đổi api 2026-11-29, chờ chủ dự án duyệt)" } } } } }
       responses: { '204': { description: Đã ghi }, '409': { $ref: '#/components/responses/Problem' } }
+  /sos/{id}/cancel:
+    post:
+      tags: [alerts]
+      summary: Người cao tuổi bấm nhầm, hủy ngay sau khi gửi (chỉ khi chưa ai tiếp nhận và trong 30 giây)
+      description: Đề xuất 2026-12-01; cảnh báo đóng với kết quả "Cụ tự hủy", người đã nhận tin SOS nhận thêm tin cụ đã hủy.
+      x-fr: [FR-047d]
+      security: [ { deviceToken: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '204': { description: Đã hủy }
+        '409': { $ref: '#/components/responses/Problem' }
   /sos/{id}/location:
     post:
       tags: [alerts]
