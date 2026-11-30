@@ -721,6 +721,15 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SosStatus' } } } }
         '204': { description: Không có cảnh báo SOS đang mở }
+  /sos/contacts:
+    get:
+      tags: [alerts]
+      summary: Số để người cao tuổi gọi (viện, 115, người đại diện); app lưu sẵn trong máy để dùng khi mất mạng
+      description: Đề xuất 2026-12-01 cùng với đề xuất gửi vị trí cho người nhà; cần chủ dự án duyệt.
+      x-fr: [FR-047d]
+      security: [ { deviceToken: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { facilityPhone: { type: [string, 'null'] }, emergencyNumber: { type: string }, familyName: { type: [string, 'null'] }, familyPhone: { type: [string, 'null'] } } } } } }
   /sos/floors:
     get:
       tags: [alerts]

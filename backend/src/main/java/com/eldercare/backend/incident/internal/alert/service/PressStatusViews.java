@@ -81,6 +81,16 @@ class PressStatusViews {
         return new BusinessException(status, code, detail, Map.of("contacts", contacts));
     }
 
+    /** Số để cụ gọi: viện, 115 và người đại diện (khi có số). */
+    Map<String, Object> contactsWith(String familyName, String familyPhone) {
+        var contacts = contacts();
+        if (familyPhone != null) {
+            contacts.put("familyPhone", familyPhone);
+            if (familyName != null) contacts.put("familyName", familyName);
+        }
+        return contacts;
+    }
+
     private HashMap<String, Object> contacts() {
         var contacts = new HashMap<String, Object>();
         contacts.put("facilityPhone", facilityContact.current().phoneNumber());

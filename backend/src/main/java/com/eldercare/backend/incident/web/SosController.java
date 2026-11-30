@@ -82,6 +82,24 @@ public class SosController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** Số để cụ gọi (viện, 115, người đại diện); app lưu sẵn trong máy để dùng khi mất mạng. */
+    @GetMapping("/contacts")
+    @ApiResponse(responseCode = "200", description = "OK")
+    public SosContactsResponse contacts(
+            @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token) {
+        var contacts = sos.contacts(device(token).residentId());
+        return new SosContactsResponse(
+                (String) contacts.get("facilityPhone"), "115", (String) contacts.get("familyName"), (String)
+                        contacts.get("familyPhone"));
+    }
+
+    /** Số để cụ gọi; họ tên và số người đại diện rỗng khi chưa có. */
+    public record SosContactsResponse(
+            @Schema(types = {"string", "null"}) String facilityPhone,
+            String emergencyNumber,
+            @Schema(types = {"string", "null"}) String familyName,
+            @Schema(types = {"string", "null"}) String familyPhone) {}
+
     /** Tầng và phòng để người cao tuổi chọn bằng nút lớn, thay cho gõ chữ; kèm tầng và phòng của giường cụ. */
     @GetMapping("/floors")
     @ApiResponse(responseCode = "200", description = "Tầng đang hoạt động kèm phòng")

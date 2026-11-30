@@ -77,7 +77,12 @@ class SosOutsideService {
     }
 
     /** Người liên hệ chính (họ tên, số điện thoại) để màn "Chưa gửi được" hiện nút gọi. */
-    Optional<EmergencyFamilyContactView> primaryContact(long residentId) {
-        return family.flatMap(port -> port.primaryContact(residentId));
+    Optional<EmergencyFamilyContactView> callContact(long residentId) {
+        // Số để cụ gọi là của người đại diện (người thứ nhất có số điện thoại); chưa có người đại diện thì dùng người
+        // liên hệ chính
+        return family.flatMap(port -> port.representatives(residentId).stream()
+                .filter(c -> c.phoneNumber().filter(p -> !p.isBlank()).isPresent())
+                .findFirst()
+                .or(() -> port.primaryContact(residentId)));
     }
 }

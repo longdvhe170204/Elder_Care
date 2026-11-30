@@ -203,7 +203,7 @@ public class SosService {
                         place,
                         staff.map(port -> port.onDutyDoctors(now).isEmpty()).orElse(true),
                         now);
-                contact = outside.primaryContact(residentId);
+                contact = outside.callContact(residentId);
             }
             throw views.refused(
                     HttpStatus.CONFLICT,
@@ -365,6 +365,18 @@ public class SosService {
     public record SosFloors(Long ownFloorId, Long ownRoomId, List<Floor> floors) {
         /** Một tầng kèm phòng đang hoạt động. */
         public record Floor(long id, String name, String buildingName, List<RoomView> rooms) {}
+    }
+
+    /**
+     * Số để cụ gọi, app lưu sẵn trong máy để dùng khi mất mạng: viện, 115 và người đại diện (có số điện thoại; chưa có
+     * thì người liên hệ chính).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> contacts(long residentId) {
+        var contact = outside.callContact(residentId);
+        return views.contactsWith(
+                contact.map(c -> c.fullName()).orElse(null),
+                contact.flatMap(c -> c.phoneNumber()).orElse(null));
     }
 
     /** Lỗi kèm số liên hệ của viện và 115 để app hiện (FR-047d, 012 FR-085). */
