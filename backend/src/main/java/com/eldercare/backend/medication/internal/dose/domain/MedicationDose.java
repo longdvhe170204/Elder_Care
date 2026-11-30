@@ -284,14 +284,14 @@ public class MedicationDose {
         this.updatedAt = now;
     }
 
-    /** Nhận thuốc (BR-M07-26, Q-463): lưu người nhận, giờ nhận; không đổi trạng thái, không hết hạn. */
+    /** Nhận thuốc (BR-M07-26, Q-475): lưu người nhận, giờ nhận; không đổi trạng thái, không hết hạn. */
     public void receive(Long nurseId, Instant at) {
         this.receivedById = nurseId;
         this.receivedAt = at;
         this.updatedAt = at;
     }
 
-    /** Trả lại thuốc (Q-463): liều về chưa có người nhận; nhật ký giữ lần nhận. */
+    /** Trả lại thuốc (Q-475): liều về chưa có người nhận; nhật ký giữ lần nhận. */
     public void returnReceipt(Instant now) {
         this.receivedById = null;
         this.receivedAt = null;

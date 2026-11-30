@@ -149,7 +149,7 @@ public final class DoseBodies {
 
             String postponedReason,
 
-            @Schema(description = "Điều dưỡng đã Nhận thuốc của liều (BR-M07-26, Q-463)")
+            @Schema(description = "Điều dưỡng đã Nhận thuốc của liều (BR-M07-26, Q-475)")
             Long receivedBy,
 
             String receivedByName,

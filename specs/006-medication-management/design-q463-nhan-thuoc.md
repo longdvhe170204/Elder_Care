@@ -1,4 +1,4 @@
-# Thiết kế: Nhận thuốc bắt buộc trước khi cho uống (đề xuất Q-463)
+# Thiết kế: Nhận thuốc bắt buộc trước khi cho uống (đề xuất Q-475)
 
 Ngày: 2026-11-29. Trạng thái: chờ chủ dự án duyệt.
 
@@ -11,7 +11,7 @@ Ngày: 2026-11-29. Trạng thái: chờ chủ dự án duyệt.
 - Nghiệp vụ còn bước 3a "Nhận liều" (Q-428, BR-M07-26): không bắt buộc, tự hết sau 15 phút (CFG-M07-08), không lưu lại.
 - Commit `3c773dde` (2026-11-26, BF-07 Đợt 1 → 6) bỏ API `claim`/`release` và nút trên app; spec 006 ghi "Bỏ Nhận liều & Liều chung tầng". Tài liệu nghiệp vụ chưa sửa theo.
 - Còn sót: cột `claimed_by_id`, `claim_expires_at` và hàm `claim()`, `clearClaim()` trong `MedicationDose`; `claimedBy`, `claimExpiresAt`, `DOSE_CLAIMED` trong api-006.
-- Q-463 thay Q-428 và làm hết lệch giữa nghiệp vụ, spec và mã.
+- Q-475 thay Q-428 và làm hết lệch giữa nghiệp vụ, spec và mã.
 
 ## Mục tiêu
 
@@ -66,7 +66,7 @@ Nguyễn Thị Lan · P.203-A · dị ứng penicillin
 
 ## Việc phải sửa
 
-- Tài liệu nghiệp vụ: Q-463 ở bảng Q, BR-M07-26, BF-07 bước 3a, 4 (bỏ chữ "liều chung của tầng" ở bước 4 theo đợt sửa 26/11); bỏ CFG-M07-08 nếu không còn dùng.
+- Tài liệu nghiệp vụ: Q-475 ở bảng Q, BR-M07-26, BF-07 bước 3a, 4 (bỏ chữ "liều chung của tầng" ở bước 4 theo đợt sửa 26/11); bỏ CFG-M07-08 nếu không còn dùng.
 - Spec 006 (Session 2026-11-29, FR xác nhận liều, US2), data-model, api-006, tasks.
 - Backend: lệnh nhận, trả lại; chặn ở lệnh ghi kết quả; ghi ngoại tuyến; test đơn vị, IT, `ApiContractIT`.
 - App: `dose_sheet.dart`, `medication_round_screen.dart`, hàng đợi ngoại tuyến, dòng liều trên Checklist ca; sửa chú thích cũ về "Nhận liều 15 phút".

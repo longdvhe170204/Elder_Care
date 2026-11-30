@@ -196,7 +196,7 @@ public class DoseResultOfflineHandler implements OfflineHandler<DoseResultOfflin
     }
 
     /**
-     * Nhận thuốc ghi trên thiết bị (Q-463): chưa ai nhận thì ghi lần nhận theo giờ trên thiết bị; người khác đã nhận thì
+     * Nhận thuốc ghi trên thiết bị (Q-475): chưa ai nhận thì ghi lần nhận theo giờ trên thiết bị; người khác đã nhận thì
      * từ chối (bản tới trước thắng, như BR-M07-20); không có giờ nhận thì từ chối DOSE_NOT_RECEIVED.
      */
     private void recordReceipt(DoseResultOfflineContent content, MedicationDose dose) {
