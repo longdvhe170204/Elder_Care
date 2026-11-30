@@ -32,8 +32,7 @@ class InitialHealthRecordCorrectionProvider implements CorrectableRecordProvider
             "cognition",
             "initialNeedsNote",
             "nutritionNeeds",
-            "currentMedications",
-            "rehabilitationNeeds");
+            "currentMedications");
 
     private final InitialHealthRecordStore records;
     private final ResidentApi residents;

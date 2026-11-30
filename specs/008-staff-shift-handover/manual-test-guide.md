@@ -1,6 +1,6 @@
 # Hướng dẫn tự kiểm chức năng 008 trên web
 
-**Cập nhật Q-476, 2026-12-01:** bàn giao hiện hành dùng mục "Q-476 — Bàn giao việc còn lại có duyệt" ở cuối tài liệu. Các bước ghi/hoàn tất/xác nhận bàn giao cuối ca ở mục 11 và bảng endpoint cũ chỉ giữ làm lịch sử; lệnh ghi cũ trả 410, không còn là tiêu chí nghiệm thu luồng mới.
+**Cập nhật Q-494, 2026-12-01:** bàn giao hiện hành dùng mục "Q-494 — Bàn giao việc còn lại có duyệt" ở cuối tài liệu. Các bước ghi/hoàn tất/xác nhận bàn giao cuối ca ở mục 11 và bảng endpoint cũ chỉ giữ làm lịch sử; lệnh ghi cũ trả 410, không còn là tiêu chí nghiệm thu luồng mới.
 
 Ngày 2026-10-26. Dùng cho nhánh đang làm của E sau khi đồng bộ develop và sửa lỗi biểu tượng BookOpen. Đây là hướng dẫn thao tác và kết quả mong đợi, **chưa phải biên bản đã chạy đạt**. Không tự đánh dấu nghiệm thu từ danh sách này.
 
@@ -346,7 +346,7 @@ Danh mục dưới đây lấy từ api-008.yaml hiện tại; tiền tố là /
 | GET    | `/duty-basis-audit-logs`                    | 9 (DC05)      |
 
 
-## Q-476 — Bàn giao việc còn lại có duyệt (2026-12-01)
+## Q-494 — Bàn giao việc còn lại có duyệt (2026-12-01)
 
 1. Chuẩn bị Nhân viên chăm sóc A, Điều dưỡng B cùng tầng và thuộc ca hiện tại/ca sau; Trưởng tầng được giao của tầng. A có công việc còn mở.
 2. A mở Bàn giao việc còn lại, gửi đơn. Trạng thái Chờ Trưởng tầng duyệt; B chưa có nút Nhận và chưa sở hữu việc. Trưởng tầng khác tầng không thấy/không duyệt được đơn.

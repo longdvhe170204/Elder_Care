@@ -30,6 +30,7 @@ class PortalBalanceResponseTest {
                 null,
                 null,
                 null,
+                null,
                 "Ngô Văn Kiên",
                 null,
                 "Ghi thừa",
@@ -38,7 +39,7 @@ class PortalBalanceResponseTest {
                 false,
                 null);
         BalanceDetails balance = new BalanceDetails(
-                9004, "NCTPKFCFCN", 3_000_000, 0, null, null, null, null, null, null, null, null, null);
+                9004, "NCTPKFCFCN", 3_000_000, 0, null, null, null, null, null, null, null, null, null, null, null);
 
         PortalBalanceResponse response = PortalBalanceResponse.of(new BalanceQueries.Portal(balance, List.of(cash)));
 

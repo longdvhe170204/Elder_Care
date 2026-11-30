@@ -1,7 +1,6 @@
 package com.eldercare.backend.resident.web.response;
 
 import com.eldercare.backend.resident.api.dto.CareLevel;
-import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.resident.internal.assessment.domain.AssessmentStatus;
 import com.eldercare.backend.resident.internal.assessment.domain.AssessmentType;
 import com.eldercare.backend.resident.internal.assessment.service.AssessmentService.AssessmentView;
@@ -20,14 +19,10 @@ public record AssessmentBody(
         String careNote,
         CareLevel careLevel,
         List<CatalogItemBody> careNeeds,
-        ResidenceType proposedResidenceType,
         AssessmentStatus status,
         String confirmedBy,
         Instant confirmedAt,
-        boolean corrected,
-
-        @Schema(description = "Phần Gia đình khai (Q-412, FR-025a): chỉ lần đánh giá đầu vào; Hành chính ghi")
-        List<FamilyDeclaredEntryBody> familyDeclared) {
+        boolean corrected) {
 
     public static AssessmentBody of(AssessmentView v) {
         return new AssessmentBody(
@@ -41,11 +36,9 @@ public record AssessmentBody(
                 v.careNeeds().stream()
                         .map(n -> new CatalogItemBody(n.id(), n.name(), null, null, null, null))
                         .toList(),
-                v.proposedResidenceType(),
                 v.status(),
                 v.confirmedBy(),
                 v.confirmedAt(),
-                v.corrected(),
-                v.familyDeclared().stream().map(FamilyDeclaredEntryBody::of).toList());
+                v.corrected());
     }
 }

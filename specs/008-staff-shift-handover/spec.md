@@ -674,8 +674,8 @@ Theo quyết định mục13.5/24.2 nguồn nghiệp vụ, việc lập bàn gia
 Triển khai trực tuyến trước cho FR020 theo13.2/24.2: người dùng chọn nhân viên có mặt trong ca, người thay khi cần và lý do; backend kiểm điều kiện. Không tự đặt mốc hiệu lực hoặc lưu vào hàng đợi ngoại tuyến. Khi chưa nhận được xác nhận máy chủ, giữ nội dung để người dùng thử lại, chống lặp cùng lệnh. Đây là phạm vi triển khai giai đoạn hiện tại, không phải tuyên bố đã có luồng đồng bộ vắng ca.
 
 
-## Quyết định thay thế Q-476 — 2026-12-01
+## Quyết định thay thế Q-494 — 2026-12-01
 
-Q-476 thay các yêu cầu bàn giao cuối ca ở US1, FR-038 → FR-046 và các phần checklist bàn giao cũ. Chỉ giữ đơn bàn giao việc còn lại: nhân viên lập; Trưởng tầng được giao duyệt, chỉ định một người cùng tầng thuộc ca hiện tại hoặc ca sau; cùng vai trò, hoặc Điều dưỡng nhận đơn của Nhân viên chăm sóc. Chỉ người được chỉ định nhận sau duyệt; duyệt chưa chuyển trách nhiệm. Kiểm điều kiện khi duyệt và khi nhận, chuyển cả gói nguyên tử, bỏ qua mục đã đóng. Người giao hủy trước khi nhận; thay đơn phải duyệt lại. Hết ca đóng theo giờ, không chặn vì bàn giao; không tự đóng công việc vì nhận bàn giao. Bản bàn giao cuối ca cũ chỉ đọc lịch sử.
+Q-494 thay các yêu cầu bàn giao cuối ca ở US1, FR-038 → FR-046 và các phần checklist bàn giao cũ. Chỉ giữ đơn bàn giao việc còn lại: nhân viên lập; Trưởng tầng được giao duyệt, chỉ định một người cùng tầng thuộc ca hiện tại hoặc ca sau; cùng vai trò, hoặc Điều dưỡng nhận đơn của Nhân viên chăm sóc. Chỉ người được chỉ định nhận sau duyệt; duyệt chưa chuyển trách nhiệm. Kiểm điều kiện khi duyệt và khi nhận, chuyển cả gói nguyên tử, bỏ qua mục đã đóng. Người giao hủy trước khi nhận; thay đơn phải duyệt lại. Hết ca đóng theo giờ, không chặn vì bàn giao; không tự đóng công việc vì nhận bàn giao. Bản bàn giao cuối ca cũ chỉ đọc lịch sử.
 
 Chấp nhận: nhận trước duyệt/nhận sai người/duyệt khác tầng bị chặn; duyệt đúng người không đổi chủ việc; người được chỉ định nhận mới chuyển; Điều dưỡng nhận được gói của Nhân viên chăm sóc, chiều ngược lại bị chặn; không còn nút/việc/nhắc bàn giao cuối ca.

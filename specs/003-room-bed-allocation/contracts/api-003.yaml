@@ -803,7 +803,7 @@ paths:
       summary: Tạo giường (Quản lý viện)
       description: |
         Giường ở Trống; trong cùng một lần ghi tăng tài sản loại "giường" (019, Q-238).
-        Vượt số giường tiêu chuẩn của loại phòng: 201 kèm canhBao VUOT_SO_GIUONG_TIEU_CHUAN (BR-M03-22).
+        Q-481 (thay cảnh báo BR-M03-22): phòng đã đủ số giường tiêu chuẩn của loại phòng (giường chưa thanh lý) thì 409 CONDITION_NOT_MET mã Q-481; warnings luôn rỗng.
       x-fr:
         - FR-001
         - FR-003
@@ -1780,6 +1780,8 @@ components:
           type: string
         buildingName:
           type: string
+        careLevel:
+          $ref: "#/components/schemas/CareLevelCode"
         status:
           type: string
     FloorWrite:
@@ -1788,6 +1790,7 @@ components:
         - areaId
         - code
         - name
+        - careLevel
       properties:
         areaId:
           type: integer
@@ -1798,6 +1801,8 @@ components:
           type: string
         buildingName:
           type: string
+        careLevel:
+          $ref: "#/components/schemas/CareLevelCode"
     RoomType:
       type: object
       properties:

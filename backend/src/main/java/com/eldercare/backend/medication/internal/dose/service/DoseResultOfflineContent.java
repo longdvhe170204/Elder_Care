@@ -5,7 +5,7 @@ import java.time.Instant;
 
 /**
  * Payload content for offline dose result synchronization (M07.DOSE_RESULT; research D-11). {@code receivedAt}: lúc
- * Nhận thuốc trên thiết bị (Q-463), bắt buộc với Đã dùng, Từ chối.
+ * Nhận thuốc trên thiết bị (Q-490), bắt buộc với Đã dùng, Từ chối.
  */
 public record DoseResultOfflineContent(
         String doseKey,

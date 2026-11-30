@@ -2,7 +2,6 @@ package com.eldercare.backend.resident.internal.assessment.domain;
 
 import com.eldercare.backend.common.data.DataGroup;
 import com.eldercare.backend.resident.api.dto.CareLevel;
-import com.eldercare.backend.resident.api.dto.ResidenceType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -50,9 +49,6 @@ public class Assessment {
     private CareLevel careLevel;
 
     @Enumerated(EnumType.STRING)
-    private ResidenceType proposedResidenceType;
-
-    @Enumerated(EnumType.STRING)
     private AssessmentStatus status = AssessmentStatus.DRAFT;
 
     private Long confirmedBy;
@@ -84,18 +80,11 @@ public class Assessment {
     }
 
     /** Sửa bản nháp; kiểm trạng thái ở dịch vụ, trigger chặn thêm một lớp. */
-    public void editDraft(
-            String basis,
-            String comment,
-            String careNote,
-            CareLevel careLevel,
-            Set<Long> careNeedIds,
-            ResidenceType proposedResidenceType) {
+    public void editDraft(String basis, String comment, String careNote, CareLevel careLevel, Set<Long> careNeedIds) {
         this.basis = basis;
         this.comment = comment;
         this.careNote = careNote;
         this.careLevel = careLevel;
-        this.proposedResidenceType = proposedResidenceType;
         this.careNeedIds.retainAll(careNeedIds);
         this.careNeedIds.addAll(careNeedIds);
     }
@@ -151,10 +140,6 @@ public class Assessment {
 
     public CareLevel getCareLevel() {
         return careLevel;
-    }
-
-    public ResidenceType getProposedResidenceType() {
-        return proposedResidenceType;
     }
 
     public AssessmentStatus getStatus() {

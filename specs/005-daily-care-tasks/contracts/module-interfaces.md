@@ -378,6 +378,6 @@ Giữ toàn bộ chữ ký công khai. CareHandoverQueries cài HandoverTaskApi 
 Chưa đủ để nói008 đã tích hợp: ShiftStaffPort production chờE; primitive residentId của TaskHandoverView cũ không hỗ trợ vị trí (guard503, không id0), E cần thống nhất dùng HandoverTaskApi Optional/adapter trước nghiệm thu đủ nguồn. Năm callback vắng/đổi phân công T038 vẫn503; claim tồn ca sau vẫn chờ quy tắcE đã chọn hoãn. MANDATORY vị trí chờD007; dữ liệu nguồn cho MeasurementTaskMissed quá hạn hết ca (measurementScheduleId/vitalSignIds) chưa có trong SPI đọc nguồn hiện hành, chưa phát payload suy đoán. Không sửa API/DTO nguồnD hoặc coi thiếu event này đã hoàn thành.
 
 
-## Q-476 — 2026-12-01
+## Q-494 — 2026-12-01
 
 Chủ dự án yêu cầu đổi luồng bàn giao ở cả ba nền tảng. TaskHandoverApi.transfer thêm overload receivingShiftId để công việc vào đúng checklist người nhận; AlertHandoverApi.heldBy thêm overload floorAreaId để đơn chỉ gồm nguồn của tầng. Giữ chữ ký cũ cho nơi đang dùng. Khi chuyển, khóa nguồn và chặn cả giao dịch nếu mục còn mở đã đổi người phụ trách.

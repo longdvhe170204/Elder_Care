@@ -42,6 +42,8 @@ public enum ParameterCode {
     CFG_M02_17,
     /** Báo Quản lý viện khi phụ lục chưa ký sau ngày duyệt (mặc định: 7 ngày; Q-420) */
     CFG_M02_18,
+    /** Số tháng phí cố định của khoản cần đặt cọc (mặc định: 1; Q-479) */
+    CFG_M02_19,
     /** Sức chứa khu nghỉ bán trú mỗi buổi (mặc định: Theo cơ sở) */
     CFG_M03_01,
     /** Chu kỳ nhắc chuyển giường khi phòng không còn phù hợp mức chăm sóc (mặc định: 1 ngày) */
@@ -120,6 +122,8 @@ public enum ParameterCode {
     CFG_M07_10,
     /** Nhắc ghi hiệu quả sau lần dùng thuốc khi cần (mặc định: 60 phút) */
     CFG_M07_11,
+    /** Báo trước giờ thuốc khi người cao tuổi chưa được phân công Điều dưỡng (mặc định: 30 phút) */
+    CFG_M07_12,
     /** Mốc Nhân viên bếp được chốt suất ăn (mặc định: 2 giờ trước bữa) */
     CFG_M08_01,
     /** Giờ bữa dự kiến / ngưỡng giao trễ (mặc định: Theo cơ sở / 30 phút) */

@@ -53,6 +53,10 @@ Chủ dự án chốt Q-377 → Q-379, Q-381 rồi thu gọn phần tài chính 
 - **Thông báo yêu cầu duyệt giao dịch (cùng ngày)**: nội dung gửi Quản lý viện nêu loại, số tiền, người cao tuổi ("Hoàn số dư 500.000 đ cho …", `submittedNoticeSummary`); tiêu đề thông báo yêu cầu phê duyệt của mọi loại là tên chức năng thay "Yêu cầu YC-…" (sửa `Notices` của 000, chờ A duyệt; loại chưa có nhãn giữ cách cũ). Web màn Yêu cầu phê duyệt ghi tên chức năng, mã yêu cầu thành dòng phụ. Test: `NoticesTitleTest`, `US6_BalanceTransactionIT`.
 - Web (form hoàn tiền): mặc định "Hoàn số dư và tiền cọc", điền sẵn số còn hoàn được, vượt báo đỏ tại ô, "Hoàn tiền" đổi tên "Hoàn số dư", bỏ phương thức "Khác"; Quản lý viện vẫn duyệt (BR-M11-14 giữ). Hành chính không thấy Tình trạng số dư, Giao dịch chờ duyệt (đã chỉ Kế toán, Quản lý viện xem được).
 
+### Cập nhật 2026-11-30 (đồng bộ Q-479)
+
+- **Q-479**: hợp đồng mới luôn đặt cọc, khoản cần đặt cọc do feature 004 tính khi lưu hợp đồng. Trạng thái "Không yêu cầu" (FR-006) chỉ còn cho hợp đồng ghi không yêu cầu cọc trước ngày này; US1 kịch bản 3 chỉ còn cho hợp đồng đó. Cách thu, hoàn, cấn trừ cọc không đổi.
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 11, mục 15.9, 15.9a; 6.5; 6.8 phần quyết toán; UC-12, UC-85 → UC-88, UC-100, UC-101; BF-16):
@@ -80,20 +84,20 @@ Chủ dự án chốt Q-377 → Q-379, Q-381 rồi thu gọn phần tài chính 
 
 ### User Story 1 - Mở sổ số dư, cấp mã nộp tiền, người thân xem số dư và thông tin nộp tiền (Priority: P1)
 
-Khi hợp đồng đầu tiên của một người cao tuổi chuyển Chờ ký, hệ thống mở sổ số dư và sổ tiền cọc, số dư ban đầu bằng 0, và cấp một mã nộp tiền không đổi. Người thân có quyền xem chi phí mở cổng thấy số dư, lịch sử giao dịch, số tài khoản của viện, mã nộp tiền và mã QR có sẵn nội dung chuyển khoản. Kế toán, Hành chính, Quản lý viện thấy số dư trên hồ sơ người cao tuổi. Nhân viên chăm sóc, Điều dưỡng, Bác sĩ không thấy số dư.
+Khi hợp đồng đầu tiên của một người cao tuổi chuyển Hiệu lực (Q-482), hệ thống mở sổ số dư và sổ tiền cọc, số dư ban đầu bằng 0, và cấp một mã nộp tiền không đổi. Người thân có quyền xem chi phí mở cổng thấy số dư, lịch sử giao dịch, số tài khoản của viện, mã nộp tiền và mã QR có sẵn nội dung chuyển khoản. Kế toán, Hành chính, Quản lý viện thấy số dư trên hồ sơ người cao tuổi. Nhân viên chăm sóc, Điều dưỡng, Bác sĩ không thấy số dư.
 
 **Why this priority**: Không có sổ và mã nộp tiền thì không thể ghi thu hay trừ tiền. Đây là yêu cầu trực tiếp của góp ý "trong hồ sơ nên có bao nhiêu tiền" (Q-211).
 
-**Independent Test**: Cho hợp đồng của A chuyển Chờ ký. Kiểm tra sổ, mã nộp tiền, và hiển thị theo từng vai trò.
+**Independent Test**: Cho hợp đồng của A chuyển Hiệu lực (Q-482). Kiểm tra sổ, mã nộp tiền, và hiển thị theo từng vai trò.
 
 **Acceptance Scenarios**:
 
-1. **Given** A chưa có hợp đồng nào từng ở Chờ ký, **When** hợp đồng đầu tiên của A chuyển Chờ ký (feature 004), **Then** A có đúng một sổ số dư (số dư 0) và một sổ tiền cọc (số dư cọc 0), và một mã nộp tiền duy nhất (DBR-28, DBR-29).
-2. **Given** A đã có sổ, **When** hợp đồng Chờ ký bị Trả về nháp rồi gửi ký lại, hợp đồng chuyển Hiệu lực, hoặc A có phụ lục, hợp đồng mới (gia hạn), **Then** không có sổ mới; mã nộp tiền không đổi.
+1. **Given** A chưa có sổ, **When** hợp đồng đầu tiên của A chuyển Hiệu lực (feature 004, Q-482), **Then** A có đúng một sổ số dư (số dư 0) và một sổ tiền cọc (số dư cọc 0), và một mã nộp tiền duy nhất (DBR-28, DBR-29).
+2. **Given** A đã có sổ, **When** A có phụ lục, hợp đồng mới (gia hạn), **Then** không có sổ mới; mã nộp tiền không đổi.
 3. **Given** người thân R của A có quyền xem chi phí, **When** R mở cổng, **Then** R thấy số dư, lịch sử giao dịch, số tài khoản thu của viện, mã nộp tiền và mã QR có nội dung chuyển khoản chứa mã nộp tiền (15.9, 23).
 4. **Given** người thân S của A không có quyền xem chi phí, **When** S mở cổng, **Then** S không thấy số dư hay thông tin nộp tiền.
 5. **Given** Điều dưỡng D mở hồ sơ A, **When** hồ sơ hiển thị, **Then** không có số dư (19.3).
-6. **Given** A từng kết thúc lưu trú và quay lại với hồ sơ mới (Q-12), **When** hợp đồng đầu tiên của hồ sơ mới chuyển Chờ ký, **Then** hồ sơ mới có sổ mới và mã nộp tiền mới; sổ cũ giữ nguyên chỉ đọc.
+6. **Given** A từng kết thúc lưu trú và quay lại với hồ sơ mới (Q-12), **When** hợp đồng đầu tiên của hồ sơ mới chuyển Hiệu lực, **Then** hồ sơ mới có sổ mới và mã nộp tiền mới; sổ cũ giữ nguyên chỉ đọc.
 
 ---
 
@@ -107,19 +111,19 @@ Gia đình nộp tiền mặt tại quầy hoặc chuyển khoản. Kế toán g
 
 **Acceptance Scenarios**:
 
-1. **Given** hợp đồng của A đang Chờ ký, cần cọc 20.000.000 đồng, **When** Kế toán ghi thu cọc tiền mặt 10.000.000 đồng, **Then** sổ cọc là 10.000.000 đồng, đặt cọc vẫn "Chưa đáp ứng" (6.5).
+1. **Given** hợp đồng của A Hiệu lực (Q-482), cần cọc 20.000.000 đồng, **When** Kế toán ghi thu cọc tiền mặt 10.000.000 đồng, **Then** sổ cọc là 10.000.000 đồng, đặt cọc vẫn "Chưa đáp ứng" (6.5).
 2. **Given** tiếp theo, **When** Kế toán ghi nhận chuyển khoản 10.000.000 đồng vào sổ cọc với mã giao dịch ngân hàng NH001 (User Story 3), **Then** sổ cọc là 20.000.000 đồng, đặt cọc chuyển "Đã đáp ứng", feature 004 nhận trạng thái mới.
-3. **Given** hợp đồng không yêu cầu đặt cọc, **When** hợp đồng chuyển Chờ ký, **Then** đặt cọc ở "Không yêu cầu", được coi là đạt, không cần giao dịch nào (feature 004 FR-031).
+3. *(Chỉ hợp đồng trước Q-479)* **Given** hợp đồng không yêu cầu đặt cọc, **When** hợp đồng chuyển Chờ ký, **Then** đặt cọc ở "Không yêu cầu", được coi là đạt, không cần giao dịch nào (feature 004 FR-031).
 4. **Given** Kế toán ghi nộp tiền mặt 5.000.000 đồng vào số dư của A, ghi chú "PT 0123 phần mềm kế toán", **When** lưu, **Then** giao dịch "Nộp tiền mặt" Đã xác nhận, số dư tăng 5.000.000 đồng; giao dịch không sửa, không xóa được; hệ thống không cấp số phiếu, không in phiếu (BR-M11-10, BR-M11-16).
 5. **Given** Hành chính H, **When** H tìm cách ghi thu tiền, **Then** hệ thống chặn; H chỉ xem được số dư và trạng thái đặt cọc (Phụ lục 27 ²⁶).
 6. **Given** số tiền 0 hoặc âm, **When** lưu, **Then** hệ thống chặn.
-7. **Given** A đã nộp cọc 20.000.000 đồng khi hợp đồng Chờ ký, **When** hợp đồng chuyển Đã hủy (hoặc A Hủy tiếp nhận) trước khi Hiệu lực, **Then** Kế toán được nhắc lập hoàn cọc cho người đại diện; hoàn cọc chỉ có hiệu lực khi Quản lý viện duyệt; nhắc mỗi CFG-M02-09 mặc định \[1 ngày\] tới khi số dư cọc về 0 (FR-015a).
+7. **Given** A đã nộp cọc 20.000.000 đồng khi hợp đồng Chờ ký (trước Q-482; hợp đồng đó đã về Nháp), **When** hợp đồng chuyển Đã hủy (hoặc A Hủy tiếp nhận) trước khi Hiệu lực, **Then** Kế toán được nhắc lập hoàn cọc cho người đại diện; hoàn cọc chỉ có hiệu lực khi Quản lý viện duyệt; nhắc mỗi CFG-M02-09 mặc định \[1 ngày\] tới khi số dư cọc về 0 (FR-015a).
 
 ---
 
 ### User Story 3 - Kế toán ghi nhận chuyển khoản (Priority: P1) *(viết lại 2026-10-22, Q-385)*
 
-Khi thấy tiền chuyển về tài khoản của viện (trên ứng dụng ngân hàng hoặc phần mềm kế toán), Kế toán ghi nhận khoản nộp: người cao tuổi (nhận ra theo mã nộp tiền trong nội dung), sổ, số tiền, ngày nhận, mã giao dịch ngân hàng, người nộp. Hệ thống không nhập file sao kê và không tự khớp; đối soát với ngân hàng làm ở phần mềm kế toán.
+Khi thấy tiền chuyển về tài khoản của viện (trên ứng dụng ngân hàng hoặc phần mềm kế toán), Kế toán ghi nhận khoản nộp: người cao tuổi (nhận ra theo mã nộp tiền trong nội dung), sổ, số tiền, ngày nhận, ảnh chụp hoặc bản scan bill chuyển khoản (Q-483; trước đó là mã giao dịch ngân hàng), người nộp. Hệ thống không nhập file sao kê và không tự khớp; đối soát với ngân hàng làm ở phần mềm kế toán.
 
 **Why this priority**: Chuyển khoản là kênh nộp tiền chính; không ghi nhận thì số dư sai (Q-211).
 
@@ -271,7 +275,7 @@ Khi phần tiền của điều kiện quyết toán đã đạt (hoặc có ngo
 
 ### Edge Cases
 
-- Gia đình chuyển khoản trước khi có sổ (chưa có hợp đồng Chờ ký): Kế toán chưa ghi nhận được; ghi khi sổ được mở (FR-001). Hệ thống không giữ danh sách chờ.
+- Gia đình chuyển khoản trước khi có sổ (chưa có hợp đồng Hiệu lực, Q-482): Kế toán chưa ghi nhận được; ghi khi sổ được mở (FR-001). Hệ thống không giữ danh sách chờ.
 - Hai khoản chuyển khoản cùng ngày cùng số tiền: mỗi khoản có mã giao dịch ngân hàng riêng nên được ghi riêng; nhập trùng mã thì có cảnh báo (DBR-29).
 - Một lần chuyển khoản gồm cả tiền cọc và tiền nộp, hoặc cho hai người cao tuổi: ghi thành nhiều giao dịch cùng mã giao dịch ngân hàng (FR-007).
 - Ghi nhầm người hoặc nhầm sổ: sửa bằng điều chỉnh có duyệt trỏ giao dịch sai (FR-011).
@@ -298,18 +302,18 @@ Mọi yêu cầu dưới đây kế thừa feature 000. Phân nhóm dữ liệu 
 
 #### A. Sổ, mã nộp tiền, hiển thị
 
-- **FR-001**: Khi hợp đồng đầu tiên của một hồ sơ người cao tuổi chuyển Chờ ký, hệ thống MUST mở đúng một sổ số dư và một sổ tiền cọc với số dư 0, và cấp một mã nộp tiền duy nhất, không đổi, không dùng lại cho hồ sơ khác. Hồ sơ mới của người quay lại (Q-12) MUST có sổ và mã mới. *(Nguồn: 15.9, DBR-28, DBR-29, UC-85)*
+- **FR-001** *(sửa 2026-11-30, Q-482: 004 bỏ Chờ ký)*: Khi hợp đồng đầu tiên của một hồ sơ người cao tuổi chuyển Hiệu lực (trước Q-482: Chờ ký; sổ đã mở khi đó được giữ), hệ thống MUST mở đúng một sổ số dư và một sổ tiền cọc với số dư 0, và cấp một mã nộp tiền duy nhất, không đổi, không dùng lại cho hồ sơ khác. Hồ sơ mới của người quay lại (Q-12) MUST có sổ và mã mới. *(Nguồn: 15.9, DBR-28, DBR-29, UC-85)*
 - **FR-002**: Số dư MUST luôn bằng tổng các giao dịch số dư Đã xác nhận; số dư cọc MUST luôn bằng tổng các giao dịch tiền cọc Đã xác nhận. Số dư được phép âm; số dư âm MUST hiển thị là "còn nợ" kèm số tiền. *(Nguồn: BR-M11-10, BR-M11-11, DBR-28)*
 - **FR-003**: Hệ thống MUST cung cấp cho feature 012: số dư, số dư cọc, lịch sử giao dịch Đã xác nhận, số tài khoản thu của viện (CFG-M11-10, Q-335), mã nộp tiền, mã QR theo chuẩn VietQR có nội dung chuyển khoản chứa mã nộp tiền (không kèm số tiền), sao kê tải được. Mọi thông tin này thuộc loại thông tin **"chi phí"** của cổng (feature 012 FR-046); chỉ người thân có quyền xem chi phí được thấy. *(Nguồn: 15.9, 23, 19.3, Phụ lục 27 dòng "Số dư, thu chi")*
-- **FR-004**: Số dư MUST hiển thị trên hồ sơ người cao tuổi cho Kế toán, Hành chính, Quản lý viện; MUST NOT hiển thị cho vai trò khác. Giao dịch loại thanh toán bảng chi phí chỉ hiện tổng bảng, không hiện tên thuốc (Q-133). *(Nguồn: 15.9, 19.3)*
+- **FR-004**: Số dư MUST hiển thị trên hồ sơ người cao tuổi cho Kế toán, Hành chính, Quản lý viện; MUST NOT hiển thị cho vai trò khác. Giao dịch loại thanh toán bảng chi phí chỉ hiện tổng bảng, không hiện tên thuốc (Q-133). *(Nguồn: 15.9, 19.3)* *(Bổ sung 2026-12-01, Q-485: sổ MUST kèm số cần thu ban đầu của hợp đồng Hiệu lực (khoản cọc, ứng trước tháng đầu, đọc từ 004) vì Kế toán không còn quyền xem hợp đồng.)*
 
 #### B. Ghi nhận tiền nộp
 
-- **FR-005** *(sửa 2026-10-22, Q-385)*: Kế toán MUST ghi được khoản nộp tiền mặt vào số dư hoặc vào sổ tiền cọc: số tiền (lớn hơn 0), người nộp, thời điểm thu, ghi chú (ghi được số chứng từ của phần mềm kế toán). Giao dịch Đã xác nhận ngay. Hệ thống MUST NOT cấp số phiếu thu, phiếu chi và MUST NOT in phiếu. *(Nguồn: 15.9, BR-M11-16, UC-85, 6.5)*
+- **FR-005** *(sửa 2026-10-22, Q-385; bổ sung 2026-12-01, Q-484: một lệnh tiền mặt MAY gồm một dòng số dư và một dòng cọc, như chuyển khoản; web dùng một form chung cho tiền ban đầu và tiền hằng tháng, nhập một số tiền, lấp đủ cọc còn thiếu trước, còn lại vào số dư)*: Kế toán MUST ghi được khoản nộp tiền mặt vào số dư hoặc vào sổ tiền cọc: số tiền (lớn hơn 0), người nộp, thời điểm thu, ghi chú (ghi được số chứng từ của phần mềm kế toán). Giao dịch Đã xác nhận ngay. Hệ thống MUST NOT cấp số phiếu thu, phiếu chi và MUST NOT in phiếu. *(Nguồn: 15.9, BR-M11-16, UC-85, 6.5)*
 - **FR-005b** *(thêm 2026-11-27, Q-460)*: Với giao dịch nộp tiền mặt, nộp chuyển khoản hoặc thu tiền cọc Đã xác nhận, Kế toán, Quản lý viện và người thân có quyền xem chi phí MUST tải được biên nhận PDF: thông tin viện (CFG-M11-11), số "BN-" theo mã giao dịch, thời điểm nộp, người cao tuổi và mã hồ sơ, người nộp, hình thức, mã giao dịch ngân hàng nếu có, nội dung, số tiền bằng số và bằng chữ, ghi chú, chỗ ký, dòng "Chứng từ này không thay thế hóa đơn". File dựng khi tải từ giao dịch (giao dịch không sửa được); giao dịch đã có điều chỉnh MUST ghi rõ. Giao dịch loại khác hoặc chưa xác nhận không có biên nhận. *(Sửa cùng ngày)* Khoản hoàn tiền, hoàn cọc Đã xác nhận có biên nhận hoàn tiền (số "HT-", người nhận và giấy tờ nếu có, người chi, người duyệt, lý do). Kế toán, Quản lý viện MUST in được bảng kê các giao dịch Đã xác nhận đã chọn của một người cao tuổi, chia nhóm gia đình nộp, hoàn lại, trừ chi phí, điều chỉnh, kèm tổng từng nhóm và số dư hiện tại.
 - **FR-005a**: *(Bỏ 2026-10-22, Q-385: không còn chốt quỹ ngày; quỹ tiền mặt thuộc phần mềm kế toán.)*
-- **FR-006**: Trạng thái đặt cọc là **dẫn xuất**, không có lệnh "xác nhận" riêng. Với hợp đồng đang Chờ ký hoặc Hiệu lực: "Không yêu cầu" khi hợp đồng ghi không yêu cầu đặt cọc (được coi là đạt); "Đã đáp ứng" khi số dư cọc của hồ sơ không nhỏ hơn khoản cần đặt cọc; ngược lại "Chưa đáp ứng". Trạng thái được tính lại mỗi khi sổ cọc hoặc khoản cần đặt cọc đổi (kể cả phụ lục đổi khoản cọc, điều chỉnh một lần thu cọc). Mỗi lần trạng thái đổi, hệ thống MUST báo feature 004 kèm thời điểm, giao dịch làm thay đổi và Kế toán lập giao dịch đó (nguồn xác nhận). Feature 004 dùng trạng thái này cho điều kiện (c) của danh sách điều kiện tiếp nhận (feature 004 FR-004, FR-033). *(Nguồn: 6.5, 5.6, UC-12, Q-212)*
-- **FR-007** *(viết lại 2026-10-22, Q-385)*: Kế toán MUST ghi nhận được khoản nộp chuyển khoản vào số dư hoặc vào sổ tiền cọc: hồ sơ (tìm được theo mã nộp tiền), số tiền (lớn hơn 0), ngày nhận, mã giao dịch ngân hàng (bắt buộc), người nộp, ghi chú. Giao dịch Đã xác nhận ngay. Một lần chuyển khoản gộp nhiều khoản MAY được ghi thành nhiều giao dịch cùng mã giao dịch ngân hàng (khác sổ hoặc khác hồ sơ). Khi mã giao dịch ngân hàng đã có ở giao dịch khác, hệ thống MUST cảnh báo kèm giao dịch đó và chỉ lưu khi Kế toán xác nhận lại; MUST NOT chặn. Hệ thống MUST NOT nhập file sao kê hay tự khớp. *(Nguồn: BR-M11-12, DBR-29, UC-86, Q-227, Q-385)*
+- **FR-006**: Trạng thái đặt cọc là **dẫn xuất**, không có lệnh "xác nhận" riêng. Với hợp đồng đang Chờ ký hoặc Hiệu lực: "Không yêu cầu" khi hợp đồng ghi không yêu cầu đặt cọc (chỉ hợp đồng trước Q-479; được coi là đạt); "Đã đáp ứng" khi số dư cọc của hồ sơ không nhỏ hơn khoản cần đặt cọc; ngược lại "Chưa đáp ứng". Trạng thái được tính lại mỗi khi sổ cọc hoặc khoản cần đặt cọc đổi (kể cả phụ lục đổi khoản cọc, điều chỉnh một lần thu cọc). Mỗi lần trạng thái đổi, hệ thống MUST báo feature 004 kèm thời điểm, giao dịch làm thay đổi và Kế toán lập giao dịch đó (nguồn xác nhận). Feature 004 dùng trạng thái này cho điều kiện (c) của danh sách điều kiện tiếp nhận (feature 004 FR-004, FR-033). *(Nguồn: 6.5, 5.6, UC-12, Q-212)*
+- **FR-007** *(viết lại 2026-10-22, Q-385; sửa 2026-12-01, Q-483: bill thay mã giao dịch ngân hàng, câu cũ dưới đây về mã chỉ còn đúng với giao dịch trước Q-483)*: Kế toán MUST nộp ảnh chụp hoặc bản scan bill chuyển khoản (PDF, JPG, PNG; bắt buộc) thay cho mã giao dịch ngân hàng; hệ thống MUST NOT hỏi mã giao dịch ngân hàng hay cảnh báo trùng mã; một lệnh MAY gồm một dòng số dư và một dòng cọc cùng bill. Bản trước Q-483: Kế toán MUST ghi nhận được khoản nộp chuyển khoản vào số dư hoặc vào sổ tiền cọc: hồ sơ (tìm được theo mã nộp tiền), số tiền (lớn hơn 0), ngày nhận, mã giao dịch ngân hàng (bắt buộc), người nộp, ghi chú. Giao dịch Đã xác nhận ngay. Một lần chuyển khoản gộp nhiều khoản MAY được ghi thành nhiều giao dịch cùng mã giao dịch ngân hàng (khác sổ hoặc khác hồ sơ). Khi mã giao dịch ngân hàng đã có ở giao dịch khác, hệ thống MUST cảnh báo kèm giao dịch đó và chỉ lưu khi Kế toán xác nhận lại; MUST NOT chặn. Hệ thống MUST NOT nhập file sao kê hay tự khớp. *(Nguồn: BR-M11-12, DBR-29, UC-86, Q-227, Q-385)*
 - **FR-008**, **FR-009**: *(Bỏ 2026-10-22, Q-385: không còn khớp tự động và trạng thái dòng sao kê.)*
 - **FR-009a**: *(Bỏ 2026-10-22, Q-385: không còn cặp điều chỉnh chuyển tiền; thay bằng ghi nhiều giao dịch cùng mã ở FR-007.)*
 
@@ -437,7 +441,7 @@ Hồ sơ không có hợp đồng Hiệu lực và chưa ở trạng thái cuố
 
 - **SC-001**: Với bộ kiểm thử 3 tháng của 50 hồ sơ, 100% số dư và số dư cọc bằng tổng giao dịch Đã xác nhận tính tay; 0 giao dịch Đã xác nhận bị sửa, xóa.
 - **SC-002**: 100% bảng chi phí Đã chốt có đúng một giao dịch thanh toán với số tiền bằng tổng bảng; 0 giao dịch trùng khi sự kiện chốt được gửi lặp.
-- **SC-003** *(sửa 2026-10-22, Q-385)*: 100% lần ghi nhận chuyển khoản có mã giao dịch ngân hàng đã dùng hiện cảnh báo kèm giao dịch trước; Kế toán ghi nhận xong một khoản chuyển khoản trong không quá 1 phút kể từ lúc tìm người cao tuổi theo mã nộp tiền.
+- **SC-003** *(sửa 2026-10-22, Q-385; sửa 2026-12-01, Q-483: bỏ cảnh báo trùng mã, mọi lần ghi chuyển khoản có bill)*: Kế toán ghi nhận xong một khoản chuyển khoản trong không quá 1 phút kể từ lúc tìm người cao tuổi theo mã nộp tiền.
 - **SC-004**: *(Bỏ 2026-10-22, Q-385: không còn khớp tự động sao kê.)*
 - **SC-005**: 100% hồ sơ dưới ngưỡng CFG-M11-04 hoặc còn nợ được báo trong lần chạy đầu tiên của Bộ lập lịch sau khi chuyển tình trạng; 0 lần báo lặp sớm hơn CFG-M11-05.
 - **SC-006**: 0 lệnh chăm sóc, thuốc, suất ăn bị chặn vì số dư.

@@ -360,6 +360,6 @@ T054/T055 phục hồi từ hợp đồng29/10 đã duyệt,không thêm bảng/
 Mobile Phân công dùng dữ liệu danh mục thật được phép đọc; không tạo mẫu nghiệp vụ. HandoverScreen chưa lưu bền trên thiết bị vì chưa có hợp đồng hạn quyền theo FR060/002FR032;không thêm cột vào OfflineDatabase củaA hoặc tạo hàng đợi bàn giao.
 
 
-## Q-476 — đơn bàn giao có duyệt
+## Q-494 — đơn bàn giao có duyệt
 
 Giữ dữ liệu GIVEN/RECEIVED/CANCELLED của PersonalHandover trên reminder_marker, thêm sự kiện APPROVED có người duyệt, người nhận, thời điểm. Trạng thái được suy ra từ lịch sử: PENDING_APPROVAL → APPROVED → RECEIVED; CANCELLED trước RECEIVED. Không đổi dữ liệu gốc, không xóa lịch sử bàn giao cuối ca. View trả status, assignedStaffId, assignedName, allowedCommands và danh sách người nhận hợp lệ cho Trưởng tầng. Khóa ca và các mục nguồn để duyệt/nhận/hủy đồng thời không vượt kiểm trạng thái.

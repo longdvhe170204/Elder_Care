@@ -17,6 +17,8 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
+import com.eldercare.backend.administration.parameter.api.ParameterApi;
+import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ServiceView;
@@ -42,6 +44,7 @@ import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
 import com.eldercare.backend.admission.internal.contract.service.ContractService;
+import com.eldercare.backend.admission.internal.contract.service.DepositAmount;
 import com.eldercare.backend.admission.internal.domain.ResidencyFeeBillingPeriods;
 import com.eldercare.backend.admission.internal.transition.service.ResidencyLock;
 import com.eldercare.backend.common.Role;
@@ -75,12 +78,13 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Loại yêu cầu {@code M02.RESIDENCY_CHANGE} (FR-037 → FR-047, DBR-07; research T-06): thay đổi lưu trú qua yêu cầu có duyệt
  * thành phụ lục. Duyệt tạo phụ lục Chờ hiệu lực và khóa thuộc tính (FR-046); tới ngày hiệu lực {@link #apply} thêm phiên
  * bản nội dung, đổi mức chăm sóc qua 001, đổi ngày kết thúc và phát sự kiện trong một transaction (FR-042). Quản lý viện
- * duyệt mọi yêu cầu, Hành chính chỉ duyệt thay đổi nhỏ (FR-043, {@link IsMinorChange}); đổi mức chăm sóc của 001 chuyển yêu
+ * duyệt mọi yêu cầu, không còn thay đổi nhỏ (Q-492); đổi mức chăm sóc của 001 chuyển yêu
  * cầu sang {@code SUPERSEDED} qua chuyển mở rộng (FR-036a).
  */
 @Component
@@ -125,6 +129,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     private final ChangeConfirmations confirmations;
     private final ObjectProvider<AssessmentApi> assessments;
     private final ResidentOpinionStore opinions;
+    private final ParameterApi parameters;
     private final ObjectProvider<ResidentApi> residents;
 
     ResidencyChangeHandler(
@@ -147,7 +152,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ObjectProvider<CurrentUser> currentUser,
             ObjectProvider<RepresentativePort> representatives,
             ObjectProvider<AccountApi> accounts,
-            ObjectProvider<ResidentApi> residents) {
+            ObjectProvider<ResidentApi> residents,
+            ParameterApi parameters) {
+        this.parameters = parameters;
         this.confirmations = confirmations;
         this.assessments = assessments;
         this.opinions = opinions;
@@ -199,6 +206,10 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 throw new PermissionDeniedException(
                         "Chỉ người đại diện hợp pháp đang có hiệu lực mới được lập yêu cầu qua cổng thông tin gia đình.");
             }
+        }
+        if (user.type() == AccountType.FAMILY_MEMBER && change.has(ChangeType.SERVICE)) {
+            throw new PermissionDeniedException(
+                    "Người đại diện không lập yêu cầu thay đổi dịch vụ qua cổng; vui lòng liên hệ Hành chính (Q-492).");
         }
         List<UnmetCondition> serviceTypes = serviceTypeConditions(change);
         if (!serviceTypes.isEmpty()) {
@@ -371,6 +382,13 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         List<UnmetCondition> unmet = new ArrayList<>();
         for (ServiceChange line : change.services()) {
             if (line.action() != ServiceChange.Action.ADD) {
+                // Q-297, Q-492: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, không bớt trong loại Dịch vụ
+                contracts
+                        .serviceKind(line.serviceId())
+                        .filter(kind -> "CARE".equals(kind.type()))
+                        .ifPresent(kind -> unmet.add(new UnmetCondition(
+                                "CARE_SERVICE_NOT_ALLOWED",
+                                "Dịch vụ chăm sóc chỉ được thay đổi thông qua chức năng đổi mức chăm sóc.")));
                 continue;
             }
             contracts
@@ -464,7 +482,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         return new PermissionKey(Function.RESIDENCY_CHANGE_REQUEST, Operation.CREATE);
     }
 
-    /** Quản lý viện duyệt mọi yêu cầu; Hành chính chỉ thay đổi nhỏ (ô D, chú thích 42) qua {@link #approverRoleRestriction}. */
+    /** Chỉ Quản lý viện duyệt mọi yêu cầu điều chỉnh hợp đồng (Q-492: bỏ "thay đổi nhỏ" do Hành chính duyệt). */
     @Override
     public PermissionKey approvePermission() {
         return new PermissionKey(Function.RESIDENCY_CHANGE_REQUEST, Operation.APPROVE);
@@ -479,21 +497,10 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 .orElse(new Target(ContractService.ENTITY_TYPE, String.valueOf(contractId), null, null));
     }
 
-    /** Tính lại "thay đổi nhỏ" trên hợp đồng hiện hành ở mỗi lần xét (FR-043, FR-034a). */
+    /** Chỉ Quản lý viện duyệt (Q-492, bỏ "thay đổi nhỏ" do Hành chính duyệt). */
     @Override
     public Optional<Set<Role>> approverRoleRestriction(ApprovalRequestView request) {
-        return isMinor(request) ? Optional.empty() : Optional.of(Set.of(Role.NURSING_HOME_MANAGER));
-    }
-
-    boolean isMinor(ApprovalRequestView request) {
-        return isMinor(request.content());
-    }
-
-    boolean isMinor(JsonNode content) {
-        ResidencyChangeContent change = ResidencyChangeContent.parse(content);
-        return base(change.contractId())
-                .map(base -> IsMinorChange.test(change, content.get("costImpact"), base.content()))
-                .orElse(false);
+        return Optional.of(Set.of(Role.NURSING_HOME_MANAGER));
     }
 
     /** FR-041, FR-046, FR-022, FR-040 khi duyệt; vi phạm thì 409 liệt kê đủ, yêu cầu giữ Chờ duyệt. */
@@ -513,7 +520,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Yêu cầu do Hành chính hoặc Bác sĩ lập chỉ gửi Quản lý viện duyệt được khi Hành chính đã xác nhận với người đại diện,
-     * kèm bằng chứng (chủ dự án yêu cầu 2026-11-20); yêu cầu người đại diện tự gửi qua cổng và thay đổi nhỏ thì không
+     * kèm bằng chứng (chủ dự án yêu cầu 2026-11-20); yêu cầu người đại diện tự gửi qua cổng thì không
      * cần. Người đại diện đồng ý trên ứng dụng (FR-043c) thay cho xác nhận kèm bằng chứng. Kiểm lại lúc duyệt.
      */
     @Override
@@ -541,14 +548,10 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * Cần xác nhận khi không phải thay đổi nhỏ (Q-338: chỉ dịch vụ thuộc gói, chi phí không đổi, viện tự quyết; sửa
-     * 2026-11-20) và người yêu cầu không phải tài khoản người thân (người đại diện gửi qua cổng đã là xác nhận của chính
-     * họ).
+     * Cần xác nhận khi người yêu cầu không phải tài khoản người thân (người đại diện gửi qua cổng đã là xác nhận của chính
+     * họ). Mọi loại thay đổi đều cần, không còn thay đổi nhỏ (Q-492).
      */
     boolean confirmationRequired(ApprovalRequestView request) {
-        if (isMinor(request)) {
-            return false;
-        }
         boolean portal = accounts.getObject()
                 .byId(request.requesterId())
                 .map(requester -> requester.type() == AccountType.FAMILY_MEMBER)
@@ -566,14 +569,13 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * FR-043h (Q-417, R11): như {@link #checkOnSubmit(ApprovalRequestView)}, thêm: ý kiến hiện hành của người cao tuổi là
-     * Không đồng ý thì gửi duyệt bắt buộc lý do. Thiếu ý kiến không chặn (chỉ cảnh báo trong phản hồi). Thay đổi nhỏ không xét.
+     * Không đồng ý thì gửi duyệt bắt buộc lý do. Thiếu ý kiến không chặn (chỉ cảnh báo trong phản hồi).
      */
     @Override
     public List<UnmetCondition> checkOnSubmit(
             ApprovalRequestView request, Optional<com.eldercare.backend.common.Reason> reason) {
         List<UnmetCondition> unmet = new ArrayList<>(checkOnSubmit(request));
         if (reason.isEmpty()
-                && !isMinor(request)
                 && opinions.current(request.id())
                         .map(o -> o.opinion() == ResidentOpinion.Opinion.DISAGREE)
                         .orElse(false)) {
@@ -586,11 +588,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Cảnh báo không chặn của yêu cầu (FR-043h, R11, R18): chưa ghi ý kiến người cao tuổi, hoặc ý kiến hiện hành ghi trước
-     * khi phần thực chất của yêu cầu đổi. Thay đổi nhỏ và yêu cầu đã rời Nháp, Chờ duyệt không cảnh báo.
+     * khi phần thực chất của yêu cầu đổi. Yêu cầu đã rời Nháp, Chờ duyệt không cảnh báo.
      */
     List<String> warnings(ApprovalRequestView request) {
-        if (!(ApprovalStatus.DRAFT.equals(request.status()) || ApprovalStatus.PENDING_APPROVAL.equals(request.status()))
-                || isMinor(request)) {
+        if (!(ApprovalStatus.DRAFT.equals(request.status())
+                || ApprovalStatus.PENDING_APPROVAL.equals(request.status()))) {
             return List.of();
         }
         Optional<ResidentOpinion> current = opinions.current(request.id());
@@ -607,13 +609,12 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * DBR-07: tạo phụ lục, khóa thuộc tính (FR-046); đổi giường thì giữ giường theo lịch ở 003 (FR-041). Không phải thay
-     * đổi nhỏ thì phụ lục ở Chờ ký tới khi Hành chính ghi nhận bản đã ký (FR-043d, Q-420); thay đổi nhỏ thì Chờ hiệu lực.
+     * DBR-07: tạo phụ lục, khóa thuộc tính (FR-046); đổi giường thì giữ giường theo lịch ở 003 (FR-041). Phụ lục ở Chờ ký
+     * tới khi Hành chính ghi nhận bản đã ký (FR-043d, Q-420); không còn đường tắt thay đổi nhỏ (Q-492).
      */
     @Override
     public void onApprove(ApprovalRequestView request, LocalDate actualEffectiveDate) {
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
-        boolean minor = isMinor(request);
         Contract found = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
         residencyLock.lock(found.residentId());
         Contract contract = contracts.lock(change.contractId()).orElseThrow(NotFoundException::new);
@@ -628,8 +629,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 built.after(),
                 actualEffectiveDate,
                 time.now(),
-                !minor,
-                minor ? Addendum.Status.PENDING_EFFECTIVE : Addendum.Status.PENDING_SIGNATURE);
+                true,
+                Addendum.Status.PENDING_SIGNATURE);
         addenda.addAttributes(
                 request.id(), contract.id(), contract.residentId(), change.changeTypes(), request.requesterId());
         try {
@@ -748,9 +749,6 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     /** FR-043g (Q-422): gửi duyệt yêu cầu liên quan tới gia đình thì người đại diện khác được báo. */
     @Override
     public void onSubmit(ApprovalRequestView submitted) {
-        if (!familyRelated(submitted)) {
-            return;
-        }
         ResidencyChangeContent change = ResidencyChangeContent.parse(submitted.content());
         events.publishEvent(new ResidencyChangeSubmittedNotice(
                 submitted.id(),
@@ -794,28 +792,14 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 + ".");
     }
 
-    /**
-     * Liên quan tới gia đình (FR-043g): không phải thay đổi nhỏ, hoặc do người đại diện lập qua cổng. Thay đổi nhỏ do viện tự
-     * quyết thì không báo người đại diện.
-     */
-    boolean familyRelated(ApprovalRequestView request) {
-        return !isMinor(request)
-                || accounts.getObject()
-                        .byId(request.requesterId())
-                        .map(a -> a.type() == AccountType.FAMILY_MEMBER)
-                        .orElse(false);
-    }
-
-    /** Báo người đại diện kết quả (FR-043g), khi yêu cầu liên quan tới gia đình. */
+    /** Báo người đại diện kết quả (FR-043g). */
     void outcome(ApprovalRequestView request, ResidencyChangeOutcomeNotice.Outcome outcome) {
-        if (familyRelated(request)) {
-            events.publishEvent(new ResidencyChangeOutcomeNotice(
-                    request.id(),
-                    request.target().residentId(),
-                    outcome,
-                    names(ResidencyChangeContent.parse(request.content()).changeTypes()),
-                    time.now()));
-        }
+        events.publishEvent(new ResidencyChangeOutcomeNotice(
+                request.id(),
+                request.target().residentId(),
+                outcome,
+                names(ResidencyChangeContent.parse(request.content()).changeTypes()),
+                time.now()));
     }
 
     /** Tài khoản người đại diện đã xác nhận: người đồng ý trên ứng dụng, hoặc người được ghi trong xác nhận kèm bằng chứng. */
@@ -888,6 +872,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         Addendum addendum = addenda.lockByRequest(request.id()).orElseThrow();
         ContractVersion base = base(contract.id()).orElseThrow();
         AddendumContent.Built built = AddendumContent.build(base.content(), change, new AppliedPricing(effective));
+        recomputeDeposit(built.content(), change, effective);
         long versionId = contracts.appendVersion(
                 contract.id(), base.sequenceNo() + 1, effective, built.content(), addendum.id());
         if (change.has(ChangeType.CARE_LEVEL)) {
@@ -996,6 +981,25 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     Optional<ContractVersion> base(long contractId) {
         return contracts.latestVersion(contractId);
+    }
+
+    /**
+     * Q-479 (FR-030): phụ lục đổi phí cố định thì khoản cần đặt cọc tính lại trên nội dung mới (CFG-M02-19 tháng × phí cố
+     * định một tháng). Giữ nguyên khi phụ lục tự nêu khoản cọc, hợp đồng ghi không yêu cầu cọc trước Q-479, hoặc chưa tính
+     * được (thiếu đơn giá).
+     */
+    private void recomputeDeposit(ObjectNode content, ResidencyChangeContent change, LocalDate effective) {
+        if (change.changesDeposit() || content.path("noDepositRequired").asBoolean(false)) {
+            return;
+        }
+        BigDecimal amount = DepositAmount.ofSnapshot(
+                content,
+                parameters.read(ParameterCode.CFG_M02_19).asInt(),
+                serviceId -> contracts.serviceKind(serviceId).orElseThrow(),
+                serviceId -> prices.unitPriceAt(serviceId, effective, false).map(UnitPriceView::unitPrice));
+        if (amount != null) {
+            content.put("depositAmount", amount);
+        }
     }
 
     /** Ngày hiệu lực thực tế nếu duyệt hôm nay: ngày mong muốn, hoặc hôm nay khi ngày mong muốn đã qua (FR-037). */

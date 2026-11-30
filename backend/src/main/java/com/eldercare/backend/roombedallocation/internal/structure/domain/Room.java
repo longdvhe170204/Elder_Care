@@ -84,4 +84,9 @@ public class Room extends CatalogBase {
         rename(name);
         careLevels = new HashSet<>(levels);
     }
+
+    /** Q-480: mức được phép của phòng theo mức của tầng. */
+    public void followFloor(CareLevelCode level) {
+        careLevels = new HashSet<>(Set.of(level));
+    }
 }

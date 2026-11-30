@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -151,33 +152,24 @@ class ContractController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApprovalRequestRefBody.of(request));
     }
 
-    @PostMapping("/contracts/{id}/send-for-signature")
+    @GetMapping("/contracts/{id}/document")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "OK"),
+        @ApiResponse(
+                responseCode = "200",
+                description = "Bản hợp đồng PDF để in, ký (Q-482)",
+                content =
+                        @Content(
+                                mediaType = MediaType.APPLICATION_PDF_VALUE,
+                                schema = @Schema(type = "string", format = "binary"))),
         @ApiResponse(
                 responseCode = "409",
                 description = "CONDITION_NOT_MET, INVALID_TRANSITION",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
     })
-    ContractResultBody sendForSignature(
-            @PathVariable long id, @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        return ContractResultBody.of(contracts.sendForSignature(contracts.targetOf(id), id));
-    }
-
-    @PostMapping("/contracts/{id}/return-to-draft")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "OK", content = @Content),
-        @ApiResponse(
-                responseCode = "409",
-                description = "INVALID_TRANSITION",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    ResponseEntity<Void> returnToDraft(
-            @PathVariable long id,
-            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
-            @Valid @RequestBody ReasonBody body) {
-        contracts.returnToDraft(contracts.targetOf(id), id, body.reason());
-        return ResponseEntity.ok().build();
+    ResponseEntity<byte[]> document(@PathVariable long id) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(contracts.document(contracts.targetOf(id), id));
     }
 
     @PostMapping("/contracts/{id}/record-signed")
@@ -185,7 +177,7 @@ class ContractController {
         @ApiResponse(responseCode = "200", description = "OK"),
         @ApiResponse(
                 responseCode = "409",
-                description = "INVALID_TRANSITION, CONTRACT_OVERLAP, INVALID_SIGNING_REPRESENTATIVE",
+                description = "CONDITION_NOT_MET, INVALID_TRANSITION, CONTRACT_OVERLAP, INVALID_SIGNING_REPRESENTATIVE",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
         @ApiResponse(
                 responseCode = "422",

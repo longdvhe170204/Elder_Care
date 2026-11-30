@@ -91,8 +91,7 @@ public record ContractBody(
             case DRAFT ->
                 contract.awaitingTermsApproval()
                         ? List.of("cancel")
-                        : List.of("update", "submit-terms-for-approval", "send-for-signature", "cancel");
-            case PENDING_SIGNATURE -> List.of("return-to-draft", "record-signed", "cancel");
+                        : List.of("update", "submit-terms-for-approval", "record-signed", "cancel");
             default -> List.of();
         };
     }

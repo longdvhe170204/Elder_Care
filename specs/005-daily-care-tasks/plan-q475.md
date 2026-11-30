@@ -1,6 +1,6 @@
-# Q-475: Danh sách việc không qua duyệt, lập công việc theo tuần, tự giao theo vai trò — kế hoạch triển khai
+# Q-493: Danh sách việc không qua duyệt, lập công việc theo tuần, tự giao theo vai trò — kế hoạch triển khai
 
-**Căn cứ:** Q-475 (`docs/business/nghiep-vu.md` 24.2, chốt 2026-11-30, bản gọn); spec 005 mục "Cập nhật 2026-11-30". Mở lại Q-438; sửa Q-456, Q-453, Q-325, Q-440.
+**Căn cứ:** Q-493 (`docs/business/nghiep-vu.md` 24.2, chốt 2026-11-30, bản gọn); spec 005 mục "Cập nhật 2026-11-30". Mở lại Q-438; sửa Q-456, Q-453, Q-325, Q-440.
 
 **Không làm (bản gọn):** công việc "Cho uống thuốc" (Điều dưỡng vẫn ghi liều trên lịch thuốc của 007); nhắc tuần chưa công bố (CFG-M04-14 tạm không dùng); kiểm tra đủ 1 Điều dưỡng + 1 Nhân viên chăm sóc khi công bố phân công; kiểm tra Nhân viên chăm sóc vắng trước khi Điều dưỡng ghi thay.
 
@@ -51,4 +51,4 @@ Web (màn kế hoạch chăm sóc): "Gửi duyệt" thành "Ban hành", hộp x�
 
 ## Cuối mỗi phase
 
-Chạy IT của module sửa, `ApiContractIT`, `*ArchTest`, `ModuleBoundaryTest`; thêm phase "Q-475" vào tasks.md và đánh dấu; ghi một dòng `docs/progress.md`. Trước PR vào `develop`: `.\mvnw.cmd clean verify -Dit.forkCount=3`.
+Chạy IT của module sửa, `ApiContractIT`, `*ArchTest`, `ModuleBoundaryTest`; thêm phase "Q-493" vào tasks.md và đánh dấu; ghi một dòng `docs/progress.md`. Trước PR vào `develop`: `.\mvnw.cmd clean verify -Dit.forkCount=3`.

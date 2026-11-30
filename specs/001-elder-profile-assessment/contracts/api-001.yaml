@@ -329,7 +329,8 @@ paths:
         '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/InitialHealthRecord' } } } }
     put:
       tags: [health]
-      summary: Lập hoặc sửa bản nháp (Bác sĩ, Điều dưỡng; Hành chính chỉ lập, sửa bản Nháp của chính mình khi Đang tiếp nhận, Q-400); If-Match khi sửa
+      summary: Lập hoặc sửa hồ sơ (Bác sĩ, Điều dưỡng; Hành chính chỉ lập, sửa hồ sơ của chính mình khi Đang tiếp nhận, Q-400); If-Match khi sửa
+      description: Q-476 (sửa 2026-11-30) bỏ bước xác nhận; lưu là có hiệu lực, sửa trực tiếp, ghi nhật ký. Hồ sơ đã xác nhận trước ngày này (confirmed = true) chỉ sửa bằng đính chính, PUT trả 409 ALREADY_CONFIRMED.
       x-fr: [FR-017]
       parameters: [ { $ref: '#/components/parameters/Id' }, { name: If-Match, in: header, required: false, schema: { type: string } } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HealthRecordContent' } } } }
@@ -337,14 +338,6 @@ paths:
         '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/InitialHealthRecord' } } } }
         '409': { description: 'ALREADY_CONFIRMED, PROFILE_CLOSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '412': { $ref: '#/components/responses/Problem' }
-  /residents/{id}/initial-health-record/confirm:
-    post:
-      tags: [health]
-      summary: Bác sĩ xác nhận hồ sơ sức khỏe ban đầu
-      x-fr: [FR-017]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' } ]
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/InitialHealthRecord' } } } }
   /initial-health-records/{id}/correct:
     post:
       tags: [health]
@@ -366,7 +359,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HealthItem' } } } } }
     post:
       tags: [health]
-      summary: Ghi nhận mục dị ứng, bệnh nền, tiền sử bệnh (Bác sĩ, Điều dưỡng; Hành chính ghi tự khai của gia đình khi Đang tiếp nhận, mục mang unverified=true, Q-400)
+      summary: Ghi nhận mục dị ứng, bệnh nền, tiền sử bệnh (Bác sĩ, Điều dưỡng; Hành chính ghi tự khai của gia đình khi Đang tiếp nhận, Q-400; có hiệu lực ngay, không cần kiểm chứng, Q-476)
       description: |
         Trùng mục Hiệu lực: 409 DUPLICATE_HEALTH_ITEM; gửi lại với confirmDuplicate=true (FR-021).
         Dị ứng loại "khác": phản hồi có warnings ALLERGY_NOT_AUTO_CHECKED (FR-018a).
@@ -403,17 +396,6 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/HealthItem' } } } }
         '409': { $ref: '#/components/responses/Problem' }
-  /health-items/{id}/verify:
-    post:
-      tags: [health]
-      summary: Kiểm chứng mục tự khai của gia đình do Hành chính ghi (Bác sĩ, Điều dưỡng; Q-400, BR-M01-17); một chiều, 409 ALREADY_VERIFIED nếu đã kiểm chứng
-      x-fr: [FR-018b]
-      x-br: [BR-M01-17]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/HealthItem' } } } }
-        '409': { $ref: '#/components/responses/Problem' }
-
   /residents/{id}/end-of-life-wishes:
     get:
       tags: [end-of-life-wishes]
@@ -424,8 +406,8 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWishSummary' } } } }
     post:
       tags: [end-of-life-wishes]
-      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng); phiên bản cũ chuyển Được thay thế
-      x-fr: [FR-023a, FR-023b, FR-023c, FR-023g, FR-023h]
+      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng; Hành chính khi Đang tiếp nhận, Q-476); phiên bản cũ chuyển Được thay thế
+      x-fr: [FR-023a, FR-023b, FR-023c, FR-023g, FR-023n]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         required: true
@@ -433,7 +415,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [choice, firstContact, respondentType, assessingDoctorId, selfDeterminationAssessment, signerType, signedAt, signedCopyFileId, source]
+              required: [choice, firstContact, respondentType, signerType, signedAt, signedCopyFileId, source]
               properties:
                 choice: { type: string, enum: [TRANSFER_TO_HOSPITAL, RETURN_HOME, STAY_PALLIATIVE] }
                 firstContact: { type: string }
@@ -441,8 +423,6 @@ paths:
                 respondentType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
                 respondentFamilyMemberId: { type: integer, format: int64 }
                 relationship: { type: string }
-                assessingDoctorId: { type: integer, format: int64 }
-                selfDeterminationAssessment: { $ref: '#/components/schemas/SelfDeterminationAssessment' }
                 signerType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
                 signerFamilyMemberId: { type: integer, format: int64 }
                 representativeSelection: { type: string, enum: [CHOSEN_BY_RESIDENT, CHOSEN_BY_FAMILY], description: Bắt buộc khi PATIENT_REPRESENTATIVE }
@@ -461,7 +441,7 @@ paths:
                 source: { type: string, enum: [ADMISSION, FAMILY_REQUEST] }
       responses:
         '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWish' } } } }
-        '422': { description: 'INVALID_OPINION_SOURCE, COURT_DECISION_REQUIRED, thiếu selfDeterminationAssessment', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: 'INVALID_OPINION_SOURCE, COURT_DECISION_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: 'INVALID_SIGNER, PROFILE_CLOSED; DRAFT_ALREADY_EXISTS khi còn bản Nháp tự khai (bổ sung 2026-11-17, Q-412, FR-023p)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /residents/{id}/treatment-wishes:
@@ -477,7 +457,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
     post:
       tags: [end-of-life-wishes]
-      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng); phiên bản cũ chuyển Hết hiệu lực (bổ sung 2026-10-22)
+      summary: Ghi phiên bản mới (Bác sĩ, Điều dưỡng; Hành chính khi Đang tiếp nhận, Q-476); phiên bản cũ chuyển Hết hiệu lực (bổ sung 2026-10-22)
       x-fr: [FR-023j, FR-023k, FR-023g]
       x-br: [BR-M01-16, BR-M01-14]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -527,7 +507,7 @@ paths:
       summary: Bản Nháp tự khai của phiếu nguyện vọng cuối đời (bổ sung 2026-11-17, Q-412)
       description: |
         Bác sĩ, Điều dưỡng xem trong phạm vi; Hành chính chỉ xem bản Nháp do chính mình lập khi người cao tuổi còn Đang tiếp nhận (FR-023q, chú thích ⁵²).
-        Nháp không có hiệu lực, không tính là đã có phiếu (FR-023o). 404 NO_DRAFT khi không có Nháp.
+        Nháp không có hiệu lực, không tính là đã có phiếu. 404 NO_DRAFT khi không có Nháp. Q-476 (2026-11-30): không lập Nháp mới; chỉ còn bản Nháp lập trước ngày này để kiểm chứng hoặc hủy.
       x-fr: [FR-023n, FR-023o, FR-023q]
       x-br: [BR-M01-18]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -535,31 +515,13 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWish' } } } }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-    put:
-      tags: [end-of-life-wishes]
-      summary: Lập hoặc sửa bản Nháp tự khai (Hành chính, khi Đang tiếp nhận; bổ sung 2026-11-17, Q-412)
-      description: |
-        Chưa có Nháp thì tạo (201), có rồi thì thay nội dung (200; chỉ người lập). Trường bắt buộc của phiên bản Hiệu lực được để trống.
-        Không có nhận định tự quyết (chỉ Bác sĩ, BR-M01-15); source ghi ADMISSION khi kiểm chứng.
-      x-fr: [FR-023n, FR-023q]
-      x-br: [BR-M01-18, BR-M01-14]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWishDraftBody' } } }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWish' } } } }
-        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWish' } } } }
-        '403': { $ref: '#/components/responses/Problem' }
-        '422': { description: 'INVALID_OPINION_SOURCE, RESPONDENT_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-        '409': { description: 'INVALID_RESPONDENT, PROFILE_CLOSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /residents/{id}/end-of-life-wish-draft/verify:
     post:
       tags: [end-of-life-wishes]
       summary: Kiểm chứng bản Nháp (Bác sĩ, Điều dưỡng; bổ sung 2026-11-17, Q-412)
       description: |
         Thân mang đủ nội dung phiếu như POST /residents/{id}/end-of-life-wishes (được sửa mọi trường của Nháp) với cùng điều kiện (FR-023a, FR-023c):
-        bản ký bắt buộc; selfDeterminationAssessment chỉ Bác sĩ ghi, Điều dưỡng kiểm chứng khi Nháp đã có nhận định của Bác sĩ.
+        bản ký bắt buộc; không có nhận định tự quyết (Q-476).
         Nháp thành phiên bản Hiệu lực (verifiedBy, verifiedAt), phiên bản Hiệu lực trước chuyển SUPERSEDED cùng lệnh. Hành chính: 403.
       x-fr: [FR-023p]
       x-br: [BR-M01-18, BR-M01-15]
@@ -571,7 +533,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndOfLifeWish' } } } }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '422': { description: 'INVALID_OPINION_SOURCE, COURT_DECISION_REQUIRED, thiếu selfDeterminationAssessment', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: 'INVALID_OPINION_SOURCE, COURT_DECISION_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: 'INVALID_SIGNER, PROFILE_CLOSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /residents/{id}/end-of-life-wish-draft/discard:
     post:
@@ -597,22 +559,6 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TreatmentWish' } } } }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-    put:
-      tags: [end-of-life-wishes]
-      summary: Lập hoặc sửa bản Nháp tự khai (Hành chính, khi Đang tiếp nhận; bổ sung 2026-11-17, Q-412)
-      description: Chưa có Nháp thì tạo (201), có rồi thì thay nội dung (200; chỉ người lập). Trường bắt buộc của phiên bản Hiệu lực được để trống.
-      x-fr: [FR-023n, FR-023q]
-      x-br: [BR-M01-18, BR-M01-14]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/TreatmentWishDraftBody' } } }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TreatmentWish' } } } }
-        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TreatmentWish' } } } }
-        '403': { $ref: '#/components/responses/Problem' }
-        '422': { description: 'INVALID_OPINION_SOURCE, TOO_MANY_PREFERRED_HOSPITALS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-        '409': { description: 'INVALID_FAMILY_MEMBER, PROFILE_CLOSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /residents/{id}/treatment-wish-draft/verify:
     post:
       tags: [end-of-life-wishes]
@@ -646,51 +592,6 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TreatmentWish' } } } }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-
-  /residents/{id}/initial-assessment/family-declared:
-    get:
-      tags: [assessments]
-      summary: Phần "Gia đình khai" của lần đánh giá đầu vào Nháp đang mở (Hành chính khi Đang tiếp nhận; bổ sung 2026-11-17, Q-412)
-      description: Chỉ trả phần "Gia đình khai", không có nhận xét, mức (FR-025a, 19.3). 404 NO_DRAFT khi không có Nháp đầu vào.
-      x-fr: [FR-025a]
-      x-br: [BR-M01-18]
-      parameters: [ { $ref: '#/components/parameters/Id' } ]
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyDeclaredAssessment' } } } }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-    put:
-      tags: [assessments]
-      summary: Ghi phần "Gia đình khai" (chỉ Hành chính, khi Đang tiếp nhận; bổ sung 2026-11-17, Q-412)
-      description: |
-        Thay toàn bộ danh sách mục. Chưa có Nháp thì tạo lần đánh giá đầu vào Nháp (201); đã có Nháp đầu vào (kể cả do Bác sĩ, Điều dưỡng lập) thì ghi vào bản đó (200, BR-M01-13).
-        Không đổi version của lần đánh giá (không làm lệnh sửa nháp của Bác sĩ nhận 412). Bác sĩ, Điều dưỡng: 403.
-      x-fr: [FR-025a]
-      x-br: [BR-M01-18, BR-M01-13, BR-M01-14]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [entries]
-              properties:
-                entries:
-                  type: array
-                  items:
-                    type: object
-                    required: [topic, content, source]
-                    properties:
-                      topic: { $ref: '#/components/schemas/FamilyDeclaredTopic' }
-                      content: { type: string, minLength: 1, maxLength: 2000 }
-                      source: { $ref: '#/components/schemas/OpinionSource' }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyDeclaredAssessment' } } } }
-        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyDeclaredAssessment' } } } }
-        '403': { $ref: '#/components/responses/Problem' }
-        '422': { description: 'INVALID_OPINION_SOURCE (nguồn chỉ RESIDENT hoặc FAMILY_MEMBER)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-        '409': { description: 'INITIAL_ASSESSMENT_EXISTS, STATUS_NOT_ASSESSABLE, PROFILE_CLOSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /residents/{id}/assessments:
     get:
@@ -746,7 +647,6 @@ paths:
                 careNote: { type: string, maxLength: 1000 }
                 careLevel: { $ref: '#/components/schemas/CareLevelCode' }
                 careNeedIds: { type: array, items: { type: integer, format: int64 } }
-                proposedResidenceType: { type: string, enum: [LONG_TERM_RESIDENTIAL, SHORT_TERM_RESIDENTIAL, DAY_CARE] }
       responses:
         '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/AssessmentDetail' } } } }
         '409': { $ref: '#/components/responses/Problem' }
@@ -986,7 +886,7 @@ components:
     Warning:
       type: object
       properties:
-        code: { type: string, enum: [MISSING_CONSENT, MISSING_END_OF_LIFE_WISH, CITIZEN_ID_MATCHES_DECEASED_PROFILE, ALLERGY_NOT_AUTO_CHECKED, MISSING_TREATMENT_WISH, NO_FAMILY_MEMBER_TO_NOTIFY, UNVERIFIED_END_OF_LIFE_WISH_DRAFT, UNVERIFIED_TREATMENT_WISH_DRAFT], description: 'UNVERIFIED_*_WISH_DRAFT bổ sung 2026-11-17 (Q-412, FR-023r): cảnh báo ở Hoàn tất tiếp nhận khi còn bản Nháp tự khai' }
+        code: { type: string, enum: [MISSING_CONSENT, MISSING_END_OF_LIFE_WISH, CITIZEN_ID_MATCHES_DECEASED_PROFILE, ALLERGY_NOT_AUTO_CHECKED, MISSING_TREATMENT_WISH, NO_FAMILY_MEMBER_TO_NOTIFY], description: 'UNVERIFIED_*_WISH_DRAFT bỏ 2026-11-30 (Q-476)' }
         description: { type: string }
     PersonalInfo:
       type: object
@@ -1018,6 +918,7 @@ components:
         hasActiveConsent: { type: boolean }
         hasEndOfLifeWish: { type: boolean }
         hasTreatmentWish: { type: boolean, description: 'Bổ sung 2026-10-22 (FR-023m): Hành chính chỉ thấy cờ này, không thấy nội dung phiếu; Kế toán không có trường này (hiddenFields)' }
+        hasInitialHealthRecord: { type: [boolean, 'null'], description: 'Bổ sung 2026-12-01: đã có hồ sơ sức khỏe ban đầu; cờ có/không cho nhân viên để Hồ sơ tiếp nhận ghi bước sức khỏe Xong, Hành chính không đọc được nội dung sau tiếp nhận (Q-400); null với người thân' }
         previousProfileId: { type: [integer, 'null'], format: int64 }
         allowedCommands: { type: array, items: { type: string }, description: 'Chỉ để client ẩn hiện nút (002 FR-042)' }
         hiddenFields: { type: array, items: { type: string } }
@@ -1095,17 +996,16 @@ components:
         mobility: { type: string }
         selfCareAbility: { type: string }
         cognition: { type: string }
-        initialNeedsNote: { type: string }
+        initialNeedsNote: { type: string, description: 'Ghi chú nhu cầu chăm sóc, phục hồi ban đầu (Q-476 gộp nhu cầu phục hồi chức năng vào ô này)' }
         nutritionNeeds: { type: string }
         currentMedications: { type: string }
-        rehabilitationNeeds: { type: string }
     InitialHealthRecord:
       allOf:
         - $ref: '#/components/schemas/HealthRecordContent'
         - type: object
           properties:
             id: { type: integer, format: int64 }
-            confirmed: { type: boolean }
+            confirmed: { type: boolean, description: 'Chỉ hồ sơ xác nhận trước Q-476 (2026-11-30); hồ sơ mới luôn false' }
             confirmedBy: { type: [string, 'null'] }
             corrected: { type: boolean }
     HealthItem:
@@ -1123,9 +1023,6 @@ components:
         at: { type: string, format: date-time }
         status: { type: string, enum: [ACTIVE, EXCLUDED] }
         exclusion: { type: [object, 'null'], properties: { at: { type: string, format: date-time }, by: { type: string }, reason: { type: string } } }
-        unverified: { type: boolean, description: 'Tự khai của gia đình do Hành chính ghi, chưa được Bác sĩ hoặc Điều dưỡng kiểm chứng (Q-400); hiển thị "Tự khai, chưa được Bác sĩ kiểm chứng"' }
-        verifiedBy: { type: [string, 'null'] }
-        verifiedAt: { type: [string, 'null'], format: date-time }
     AllergenRef:
       type: object
       description: Dị nguyên của mục sức khỏe (rỗng khi dị ứng nhập tay); nhóm, thứ tự lấy từ GET /catalogs/allergens
@@ -1145,7 +1042,6 @@ components:
         choice: { type: string, enum: [TRANSFER_TO_HOSPITAL, RETURN_HOME, STAY_PALLIATIVE] }
         firstContact: { type: string }
         note: { type: string }
-        selfDeterminationAssessment: { $ref: '#/components/schemas/SelfDeterminationAssessment' }
         signer: { type: string }
         signerType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
         representativeSelection: { type: [string, 'null'], enum: [CHOSEN_BY_RESIDENT, CHOSEN_BY_FAMILY] }
@@ -1234,15 +1130,6 @@ components:
       properties:
         type: { type: string, enum: [RESIDENT, FAMILY_MEMBER, OBSERVING_STAFF] }
         familyMemberId: { type: [integer, 'null'], format: int64 }
-    SelfDeterminationAssessment:
-      type: object
-      description: Nhận định của Bác sĩ gắn với chính quyết định này, không phải dấu của người cao tuổi (FR-023h)
-      required: [canSelfDetermine, supportMethod, reviewDate]
-      properties:
-        canSelfDetermine: { type: boolean }
-        at: { type: string, format: date-time, readOnly: true }
-        supportMethod: { type: string, minLength: 1 }
-        reviewDate: { type: string, format: date }
     CourtDecision:
       type: [object, 'null']
       description: Bằng chứng quyết định của Tòa án tuyên mất năng lực hành vi dân sự hoặc khó khăn trong nhận thức, làm chủ hành vi (FR-011)
@@ -1252,35 +1139,10 @@ components:
         date: { type: string, format: date }
         court: { type: string }
         fileId: { type: integer, format: int64 }
-    EndOfLifeWishDraftBody:
-      type: object
-      description: Bản Nháp tự khai (Q-412, FR-023n); không có assessingDoctorId, selfDeterminationAssessment (chỉ Bác sĩ)
-      required: [respondentType]
-      properties:
-        choice: { type: string, enum: [TRANSFER_TO_HOSPITAL, RETURN_HOME, STAY_PALLIATIVE] }
-        firstContact: { type: string }
-        note: { type: string }
-        respondentType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
-        respondentFamilyMemberId: { type: integer, format: int64 }
-        relationship: { type: string }
-        signerType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
-        signerFamilyMemberId: { type: integer, format: int64 }
-        representativeSelection: { type: string, enum: [CHOSEN_BY_RESIDENT, CHOSEN_BY_FAMILY] }
-        courtDecision: { $ref: '#/components/schemas/CourtDecision' }
-        otherOpinions:
-          type: array
-          items:
-            type: object
-            required: [source, content]
-            properties:
-              source: { $ref: '#/components/schemas/OpinionSource' }
-              content: { type: string }
-        signedAt: { type: string, format: date-time }
-        signedCopyFileId: { type: integer, format: int64 }
     EndOfLifeWishVerifyBody:
       type: object
       description: Như thân POST /residents/{id}/end-of-life-wishes (Q-412, FR-023p)
-      required: [choice, firstContact, respondentType, assessingDoctorId, selfDeterminationAssessment, signerType, signedAt, signedCopyFileId]
+      required: [choice, firstContact, respondentType, signerType, signedAt, signedCopyFileId]
       properties:
         choice: { type: string, enum: [TRANSFER_TO_HOSPITAL, RETURN_HOME, STAY_PALLIATIVE] }
         firstContact: { type: string }
@@ -1288,8 +1150,6 @@ components:
         respondentType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
         respondentFamilyMemberId: { type: integer, format: int64 }
         relationship: { type: string }
-        assessingDoctorId: { type: integer, format: int64 }
-        selfDeterminationAssessment: { $ref: '#/components/schemas/SelfDeterminationAssessment' }
         signerType: { type: string, enum: [RESIDENT, PATIENT_REPRESENTATIVE, LEGAL_REPRESENTATIVE] }
         signerFamilyMemberId: { type: integer, format: int64 }
         representativeSelection: { type: string, enum: [CHOSEN_BY_RESIDENT, CHOSEN_BY_FAMILY] }
@@ -1303,27 +1163,6 @@ components:
               source: { $ref: '#/components/schemas/OpinionSource' }
               content: { type: string }
         signedAt: { type: string, format: date-time }
-        signedCopyFileId: { type: integer, format: int64 }
-    TreatmentWishDraftBody:
-      type: object
-      description: Bản Nháp tự khai (Q-412, FR-023n); mọi trường trừ respondent để trống được
-      required: [respondent]
-      properties:
-        preferredHospitals: { type: array, maxItems: 2, items: { $ref: '#/components/schemas/PreferredHospital' } }
-        healthInsurance: { $ref: '#/components/schemas/HealthInsurance' }
-        askFamilyFirst: { type: boolean }
-        notifyFamilyMemberIds: { type: array, items: { type: integer, format: int64 } }
-        accompaniedBy: { type: string, enum: [FAMILY, FACILITY_STAFF, CASE_BY_CASE] }
-        note: { type: string }
-        respondent: { $ref: '#/components/schemas/OpinionSource' }
-        otherOpinions:
-          type: array
-          items:
-            type: object
-            required: [source, content]
-            properties:
-              source: { $ref: '#/components/schemas/OpinionSource' }
-              content: { type: string }
         signedCopyFileId: { type: integer, format: int64 }
     TreatmentWishVerifyBody:
       type: object
@@ -1346,26 +1185,6 @@ components:
               source: { $ref: '#/components/schemas/OpinionSource' }
               content: { type: string }
         signedCopyFileId: { type: integer, format: int64 }
-    FamilyDeclaredTopic:
-      type: string
-      description: Chủ đề của mục "Gia đình khai" (FR-025a; bổ sung 2026-11-17)
-      enum: [GENERAL_CONDITION, MOBILITY, SELF_CARE, COGNITION, KNOWN_RISKS]
-    FamilyDeclaredEntry:
-      type: object
-      description: Một mục "Gia đình khai", hiển thị "Tự khai, chưa được Bác sĩ kiểm chứng" (Q-412, FR-025a)
-      properties:
-        topic: { $ref: '#/components/schemas/FamilyDeclaredTopic' }
-        content: { type: string }
-        source: { $ref: '#/components/schemas/OpinionSource' }
-        recordedBy: { type: string }
-        at: { type: string, format: date-time }
-    FamilyDeclaredAssessment:
-      type: object
-      description: Phần Hành chính thấy của lần đánh giá đầu vào Nháp (Q-412, FR-025a); không có nhận xét, mức
-      properties:
-        assessmentId: { type: integer, format: int64 }
-        status: { type: string, enum: [DRAFT] }
-        entries: { type: array, items: { $ref: '#/components/schemas/FamilyDeclaredEntry' } }
     EndOfLifeWishSummary:
       type: object
       properties:
@@ -1406,12 +1225,10 @@ components:
         careNote: { type: [string, 'null'] }
         careLevel: { $ref: '#/components/schemas/CareLevelCode' }
         careNeeds: { type: array, items: { $ref: '#/components/schemas/CatalogItem' } }
-        proposedResidenceType: { type: [string, 'null'], enum: [LONG_TERM_RESIDENTIAL, SHORT_TERM_RESIDENTIAL, DAY_CARE] }
         status: { type: string, enum: [DRAFT, CONFIRMED, DISCARDED] }
         confirmedBy: { type: [string, 'null'] }
         confirmedAt: { type: [string, 'null'], format: date-time }
         corrected: { type: boolean }
-        familyDeclared: { type: array, items: { $ref: '#/components/schemas/FamilyDeclaredEntry' }, description: 'Bổ sung 2026-11-17 (Q-412, FR-025a): chỉ lần đánh giá đầu vào; Hành chính ghi, Bác sĩ, Điều dưỡng chỉ đọc' }
     AssessmentDetail:
       allOf:
         - $ref: '#/components/schemas/Assessment'
@@ -1424,6 +1241,7 @@ components:
                 initialHealthRecord: { $ref: '#/components/schemas/InitialHealthRecord' }
                 activeHealthItems: { type: array, items: { $ref: '#/components/schemas/HealthItem' } }
                 latestVitalSigns: { type: array, items: { type: object }, description: 'Từ 007' }
+                familyChosenCareLevel: { $ref: '#/components/schemas/CareLevelCode', description: 'Q-476, Q-477: mức gia đình chọn (mức dự kiến của lượt đăng ký đang mở, 004); chỉ với đánh giá đầu vào, không có thì null; không chọn sẵn mức (Q-307)' }
     ConfirmAssessmentResult:
       type: object
       properties:

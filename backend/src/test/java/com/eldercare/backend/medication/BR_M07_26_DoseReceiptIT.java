@@ -46,7 +46,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Nhận thuốc bắt buộc trước khi cho uống (BR-M07-26, Q-463), trên MySQL thật: Đã dùng, Từ chối cần chính người ghi đã
+ * Nhận thuốc bắt buộc trước khi cho uống (BR-M07-26, Q-490), trên MySQL thật: Đã dùng, Từ chối cần chính người ghi đã
  * nhận; người khác không nhận, không ghi được; Trả lại cần lý do; ghi ngoại tuyến mang lần nhận.
  */
 @Import(FakeM07Config.class)

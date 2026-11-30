@@ -14,7 +14,6 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,7 +25,7 @@ import org.springframework.stereotype.Repository;
 public class BalanceTransactionStore {
 
     private static final String COLUMNS = "id, resident_id, ledger, type, amount, occurred_at, method,"
-            + " bank_transaction_code, cost_statement_id, original_transaction_id, linked_transaction_id, payer_name,"
+            + " bank_transaction_code, bill_file_id, cost_statement_id, original_transaction_id, linked_transaction_id, payer_name,"
             + " note, reason, status, approval_request_id, approved_by, confirmed_at, adjusted, created_by";
 
     private final JdbcTemplate jdbc;
@@ -42,9 +41,9 @@ public class BalanceTransactionStore {
                 con -> {
                     PreparedStatement ps = con.prepareStatement(
                             "INSERT INTO balance_transaction (resident_id, ledger, type, amount, occurred_at, method,"
-                                    + " bank_transaction_code, cost_statement_id, payer_name, note, status,"
+                                    + " bank_transaction_code, bill_file_id, cost_statement_id, payer_name, note, status,"
                                     + " confirmed_at, duplicate_code_confirmed, locked_at, created_at, created_by)"
-                                    + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?)",
+                                    + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?)",
                             Statement.RETURN_GENERATED_KEYS);
                     Timestamp at = Timestamp.from(now);
                     ps.setLong(1, e.residentId());
@@ -54,16 +53,18 @@ public class BalanceTransactionStore {
                     ps.setTimestamp(5, Timestamp.from(e.at()));
                     ps.setString(6, e.method().name());
                     ps.setString(7, e.bankTransactionCode());
-                    if (e.costStatementId() == null) ps.setNull(8, Types.BIGINT);
-                    else ps.setLong(8, e.costStatementId());
-                    ps.setString(9, e.payerName());
-                    ps.setString(10, e.note());
-                    ps.setTimestamp(11, at);
-                    ps.setBoolean(12, e.duplicateCodeConfirmed());
-                    ps.setTimestamp(13, at);
+                    if (e.billFileId() == null) ps.setNull(8, Types.BIGINT);
+                    else ps.setLong(8, e.billFileId());
+                    if (e.costStatementId() == null) ps.setNull(9, Types.BIGINT);
+                    else ps.setLong(9, e.costStatementId());
+                    ps.setString(10, e.payerName());
+                    ps.setString(11, e.note());
+                    ps.setTimestamp(12, at);
+                    ps.setBoolean(13, e.duplicateCodeConfirmed());
                     ps.setTimestamp(14, at);
-                    if (e.createdBy() == null) ps.setNull(15, Types.BIGINT);
-                    else ps.setLong(15, e.createdBy());
+                    ps.setTimestamp(15, at);
+                    if (e.createdBy() == null) ps.setNull(16, Types.BIGINT);
+                    else ps.setLong(16, e.createdBy());
                     return ps;
                 },
                 keys);
@@ -102,18 +103,6 @@ public class BalanceTransactionStore {
         return jdbc.query(sql.toString(), BalanceTransactionStore::row, args.toArray());
     }
 
-    /** DBR-29: giao dịch khác đã mang mã giao dịch ngân hàng này (mọi hồ sơ), trừ các dòng {@code except}. */
-    public List<BalanceTransactionRow> byBankCode(String bankTransactionCode, Collection<Long> except) {
-        return jdbc
-                .query(
-                        "SELECT " + COLUMNS + " FROM balance_transaction WHERE bank_transaction_code = ? ORDER BY id",
-                        BalanceTransactionStore::row,
-                        bankTransactionCode)
-                .stream()
-                .filter(t -> !except.contains(t.id()))
-                .toList();
-    }
-
     public boolean statementPaid(long costStatementId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM balance_transaction WHERE cost_statement_id = ?)",
@@ -149,6 +138,7 @@ public class BalanceTransactionStore {
                 instant(rs, "occurred_at"),
                 PaymentMethod.valueOf(rs.getString("method")),
                 rs.getString("bank_transaction_code"),
+                rs.getObject("bill_file_id", Long.class),
                 rs.getObject("cost_statement_id", Long.class),
                 rs.getObject("original_transaction_id", Long.class),
                 rs.getObject("linked_transaction_id", Long.class),

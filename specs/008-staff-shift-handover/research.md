@@ -309,6 +309,6 @@ Các hàm "tại thời điểm t" đọc dữ liệu lịch sử (`nguoi_phu_tr
 - `UNIQUE` trên số điện thoại: chặn cả tạo tay, vượt spec (plan điểm báo lại 7).
 
 
-## Q-476 — 2026-12-01
+## Q-494 — 2026-12-01
 
 Tái sử dụng sự kiện reminder_marker chỉ thêm dòng của PersonalHandover cho quyết định APPROVED; không tạo bảng hoặc sửa dữ liệu đã ghi. Dùng DutyApi.assignedFloorManager cho quyền duyệt đúng tầng và AccountApi/ShiftStore cho ứng viên, TaskHandoverApi/AlertHandoverApi cho kiểm tra và chuyển nguồn. Luồng cuối ca ngừng vận hành; dữ liệu cũ giữ để tra cứu.

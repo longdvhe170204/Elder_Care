@@ -3,7 +3,7 @@ package com.eldercare.backend.admission.internal.application.service;
 import com.eldercare.backend.admission.api.dto.DepositStatus;
 import com.eldercare.backend.admission.api.events.AdmissionHandoffNotice;
 import com.eldercare.backend.admission.api.events.AdmissionHandoffNotice.Kind;
-import com.eldercare.backend.admission.api.events.ContractSentForSignature;
+import com.eldercare.backend.admission.api.events.ContractSigned;
 import com.eldercare.backend.admission.api.events.DepositStatusChanged;
 import com.eldercare.backend.admission.internal.application.domain.AdmissionApplication;
 import com.eldercare.backend.admission.internal.application.persistence.AdmissionApplicationStore;
@@ -41,7 +41,7 @@ class AdmissionHandoffNotices {
     }
 
     @ApplicationModuleListener
-    void onSent(ContractSentForSignature event) {
+    void onSigned(ContractSigned event) {
         if (event.depositRequired()) notify(Kind.DEPOSIT_NEEDED, event.residentId());
     }
 

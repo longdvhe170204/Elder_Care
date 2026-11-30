@@ -17,7 +17,6 @@ public class InitialHealthRecord {
     private String initialNeedsNote;
     private String nutritionNeeds;
     private String currentMedications;
-    private String rehabilitationNeeds;
     private final long performedBy;
     private final Instant performedAt;
     private Long confirmedBy;
@@ -53,25 +52,13 @@ public class InitialHealthRecord {
         apply(content);
     }
 
-    public void confirm(long by, Instant now) {
-        this.confirmedBy = by;
-        this.confirmedAt = now;
-    }
-
     public boolean isConfirmed() {
         return confirmedAt != null;
     }
 
     public InitialHealthRecordContent content() {
         return new InitialHealthRecordContent(
-                bloodType,
-                mobility,
-                selfCareAbility,
-                cognition,
-                initialNeedsNote,
-                nutritionNeeds,
-                currentMedications,
-                rehabilitationNeeds);
+                bloodType, mobility, selfCareAbility, cognition, initialNeedsNote, nutritionNeeds, currentMedications);
     }
 
     /** Nội dung lưu ở cột {@code content}. */
@@ -84,7 +71,7 @@ public class InitialHealthRecord {
                 initialNeedsNote,
                 nutritionNeeds,
                 currentMedications,
-                rehabilitationNeeds,
+                null,
                 performedBy,
                 performedAt,
                 confirmedBy);
@@ -98,7 +85,6 @@ public class InitialHealthRecord {
         this.initialNeedsNote = content.initialNeedsNote();
         this.nutritionNeeds = content.nutritionNeeds();
         this.currentMedications = content.currentMedications();
-        this.rehabilitationNeeds = content.rehabilitationNeeds();
     }
 
     public Long getId() {

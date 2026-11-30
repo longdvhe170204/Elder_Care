@@ -80,22 +80,6 @@ class FR_043g_RepresentativeNoticesIT extends ChangeTestBase {
     }
 
     @Test
-    void R10_minorChange_noRepresentativeNotice() throws Exception {
-        Setup s = activeSetup();
-        String removeMeal = "{\"services\": [{\"serviceId\": " + meal + ", \"action\": \"REMOVE\"}]}";
-        long id = createChange(request(s.contractId(), "[\"SERVICE\"]", removeMeal, today().plusDays(3)))
-                .get("approvalRequestId")
-                .asLong();
-        submit(id);
-        user.set(office.user());
-        generic(id, "cancel", "{\"reason\":\"Không cần\"}").andExpect(status().isOk());
-
-        assertThat(events.stream(ResidencyChangeSubmittedNotice.class).filter(e -> e.requestId() == id))
-                .isEmpty();
-        assertThat(outcomes(id, ResidencyChangeOutcomeNotice.Outcome.CANCELLED)).isZero();
-    }
-
-    @Test
     void R16_submittedNotice_excludesConfirmerAccountWhenAny() throws Exception {
         Setup s = activeSetup();
         long id = draftNonMinor(s);

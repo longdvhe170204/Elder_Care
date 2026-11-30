@@ -45,21 +45,12 @@ class ResidencyStatisticsService implements ResidencyStatisticsApi {
 
     /**
      * Hợp đồng đã ký có khoảng chứa ngày (Hiệu lực kể cả quá hạn, hoặc Kết thúc, Chấm dứt tới ngày kết thúc); người chưa có hợp
-     * đồng như vậy mà có hợp đồng Chờ ký thì loại lưu trú theo hợp đồng đó; người còn lại không có dòng.
+     * đồng như vậy không có dòng (Q-482 bỏ Chờ ký).
      */
     @Override
     @Transactional(readOnly = true)
     public Stream<ResidenceTypeAtDateView> residenceTypeAtDate(ScopeFilter scope, LocalDate date) {
-        Map<Long, List<Contract>> byResident = contracts
-                .list(
-                        null,
-                        Set.of(
-                                ContractStatus.ACTIVE,
-                                ContractStatus.ENDED,
-                                ContractStatus.TERMINATED,
-                                ContractStatus.PENDING_SIGNATURE),
-                        null)
-                .stream()
+        Map<Long, List<Contract>> byResident = contracts.list(null, SIGNED, null).stream()
                 .filter(c -> scope.facilityWide() || scope.residentIds().contains(c.residentId()))
                 .collect(Collectors.groupingBy(Contract::residentId));
         return byResident.entrySet().stream()
@@ -75,20 +66,15 @@ class ResidencyStatisticsService implements ResidencyStatisticsApi {
                 .filter(c -> c.status() == ContractStatus.ACTIVE || !date.isAfter(lastDay(c)))
                 .max(Comparator.comparing((Contract c) -> c.content().startDate())
                         .thenComparing(Contract::id));
-        if (covering.isPresent()) {
-            Contract contract = covering.get();
+        return covering.map(contract -> {
             ResidenceType type = contracts
                     .versionAt(contract.id(), date)
                     .map(ContractVersion::content)
                     .map(content ->
                             ResidenceType.valueOf(content.get("residenceType").asString()))
                     .orElse(contract.content().residenceType());
-            return Optional.of(new ResidenceTypeAtDateView(residentId, type, contract.status()));
-        }
-        return all.stream()
-                .filter(c -> c.status() == ContractStatus.PENDING_SIGNATURE)
-                .max(Comparator.comparing(Contract::id))
-                .map(c -> new ResidenceTypeAtDateView(residentId, c.content().residenceType(), c.status()));
+            return new ResidenceTypeAtDateView(residentId, type, contract.status());
+        });
     }
 
     /** Phiên bản nội dung của hợp đồng đã ký có loại lưu trú khác phiên bản liền trước (theo số thứ tự). */

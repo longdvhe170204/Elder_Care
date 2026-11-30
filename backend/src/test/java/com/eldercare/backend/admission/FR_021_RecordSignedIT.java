@@ -22,9 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
 class FR_021_RecordSignedIT extends ContractTestBase {
 
     private long pendingContract(long residentId, ObjectNode body) throws Exception {
-        long id = create(body).get("contract").get("id").asLong();
-        send(id);
-        return id;
+        return create(body).get("contract").get("id").asLong();
     }
 
     @Test
@@ -116,6 +114,6 @@ class FR_021_RecordSignedIT extends ContractTestBase {
         recordSignedRaw(id, signedBody(residentId, today().minusDays(1)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errorCode").value("SIGNED_DATE_INVALID"));
-        assertThat(contractStatus(id)).isEqualTo("PENDING_SIGNATURE");
+        assertThat(contractStatus(id)).isEqualTo("DRAFT");
     }
 }

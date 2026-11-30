@@ -304,7 +304,7 @@ Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nh�
 - [x] T120 Web: form thêm nhân viên trong `Dialog` (DESIGN.md mục 0 ghi lệch mẫu chờ duyệt), chức danh là ô chọn có "Khác", ô "Gửi tài khoản qua tin nhắn" khi kênh đã cấu hình, kết quả gửi ở form và bảng mật khẩu tạm của import
 
 
-## Phase 13 — Q-476: chỉ giữ bàn giao việc còn lại có duyệt
+## Phase 13 — Q-494: chỉ giữ bàn giao việc còn lại có duyệt
 
 - [x] T121 Đồng bộ nghiệp vụ, spec, hợp đồng và glossary; thêm trạng thái/lệnh duyệt, chỉ định, nhận.
 - [x] T122 Test trước và cài backend: Trưởng tầng đúng tầng duyệt, người được chỉ định nhận; Điều dưỡng nhận thay Nhân viên chăm sóc; kiểm lại và chuyển nguyên tử.
