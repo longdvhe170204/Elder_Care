@@ -32,6 +32,7 @@ public class CarePlanController {
     private final BusinessTime time;
     private final CarePlanReviews reviews;
     private final ResidentApi residentApi;
+    private final com.eldercare.backend.care.internal.careplan.service.CarePlanLinkedSchedule linked;
 
     public CarePlanController(
             CarePlanService service,
@@ -42,7 +43,9 @@ public class CarePlanController {
             CareRiskService risks,
             BusinessTime time,
             CarePlanReviews reviews,
-            ResidentApi residentApi) {
+            ResidentApi residentApi,
+            com.eldercare.backend.care.internal.careplan.service.CarePlanLinkedSchedule linked) {
+        this.linked = linked;
         this.reviews = reviews;
         this.residentApi = residentApi;
         this.service = service;
@@ -170,6 +173,25 @@ public class CarePlanController {
             @RequestBody CarePlanApprovalWrite body) {
         // Q-449: lý do không bắt buộc khi người lập tự bỏ bản Nháp của mình; service kiểm
         service.cancel(service.target(id), id, body.reason());
+    }
+
+    /** Q-475: thuốc và bữa của người cao tuổi trong ngày, chỉ xem cạnh danh sách việc. */
+    @GetMapping("/residents/{residentId}/care-plan-linked-schedule")
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(
+            responseCode = "403",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = CareProblemBody.class)))
+    public CarePlanLinkedScheduleResponse linkedSchedule(
+            @PathVariable long residentId,
+            @RequestParam(required = false)
+                    @org.springframework.format.annotation.DateTimeFormat(
+                            iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+                    java.time.LocalDate date) {
+        return CarePlanLinkedScheduleResponse.of(linked.on(
+                CarePlanService.residentTarget(residentId, 0), residentId, date == null ? time.today() : date));
     }
 
     /** Q-448 (FR-059): hàng chờ "Cần lập hoặc sửa kế hoạch" theo phạm vi xem, chờ lâu nhất trước. */

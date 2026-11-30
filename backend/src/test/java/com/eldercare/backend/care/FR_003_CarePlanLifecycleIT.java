@@ -504,6 +504,57 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                 .andExpect(jsonPath(row()).isEmpty());
     }
 
+    private long taskType(String group) {
+        long id = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.TASK_TYPE','M04',?,'ACTIVE',?)",
+                id,
+                "Loại kiểm thử " + id,
+                "{\"group\":\"" + group
+                        + "\",\"professional\":false,\"resultType\":\"EATING\",\"defaultRole\":\"CAREGIVER\",\"defaultImportance\":\"IMPORTANT\",\"billable\":false,\"certificates\":[]}");
+        return id;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions routine(String body) throws Exception {
+        return mvc.perform(write(post("/api/v1/daily-routines"), body));
+    }
+
+    @Test
+    void Q475_firstDraftIsPrefilledFromRoutinesWithTaskType() throws Exception {
+        long eating = taskType("EATING_ASSISTANCE");
+        long medication = taskType("MEDICATION");
+        user.set(new TestUsers(jdbc, time).staff(Role.NURSING_HOME_MANAGER).user());
+        String name = "Ăn sáng kiểm thử " + eating;
+        routine("{\"name\":\"" + name + "\",\"time\":\"06:30\",\"taskTypeId\":" + eating + "}")
+                .andExpect(status().isCreated());
+        routine("{\"name\":\"Giờ nghỉ kiểm thử " + eating + "\",\"time\":\"12:00\"}")
+                .andExpect(status().isCreated());
+        routine("{\"name\":\"Uống thuốc kiểm thử\",\"time\":\"08:00\",\"taskTypeId\":" + medication + "}")
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(get("/api/v1/daily-routines"))
+                .andExpect(jsonPath("$[?(@.name=='" + name + "')].taskTypeId")
+                        .value(org.hamcrest.Matchers.contains((int) eating)));
+
+        user.set(author.user());
+        long id = create();
+        mvc.perform(get("/api/v1/care-plans/" + id))
+                .andExpect(jsonPath("$.items[?(@.content=='" + name + "')].times[0]")
+                        .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.startsWith("06:30"))))
+                .andExpect(jsonPath("$.items[?(@.content=='" + name + "')].performerRole")
+                        .value(org.hamcrest.Matchers.contains("CAREGIVER")))
+                .andExpect(jsonPath("$.items[?(@.content=='" + name + "')].importance")
+                        .value(org.hamcrest.Matchers.contains("IMPORTANT")))
+                .andExpect(jsonPath("$.items[?(@.content=='Giờ nghỉ kiểm thử " + eating + "')]")
+                        .isEmpty());
+
+        // Bản sửa chép bản trước, không điền lại mốc
+        issue(id);
+        long revision = createCopy();
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_plan_item WHERE care_plan_id=?", Integer.class, revision))
+                .isEqualTo(1);
+    }
+
     @Test
     void Q450_revisionWithoutOpenReviewsNeedsNoReason() throws Exception {
         effectivePlan();

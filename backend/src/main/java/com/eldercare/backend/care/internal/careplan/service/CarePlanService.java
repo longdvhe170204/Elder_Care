@@ -123,7 +123,7 @@ public class CarePlanService {
                                     0, plan.id(), item.lineage(), item.physicalTaskTypeId(), item.data()))
                             .toList());
             risks.copy(previous.get().id(), plan.id());
-        }
+        } else store.saveItems(plan.id(), defaultItems(plan.id()));
         log("CREATED", null, plan, null);
         return plan;
     }
@@ -165,6 +165,47 @@ public class CarePlanService {
                 .before(Map.of("status", plan.status(), "version", plan.version(), "items", oldItems))
                 .after(Map.of("status", plan.status(), "version", plan.version() + 1, "items", store.lockedItems(id)))
                 .build());
+    }
+
+    /**
+     * Q-475: bản Nháp đầu tiên điền sẵn lịch sinh hoạt chung: mỗi mốc đang dùng có loại công việc thành một mục làm mỗi
+     * ngày đúng giờ mốc; vai trò, kết quả, mức quan trọng, tính phí lấy theo loại công việc. Bác sĩ bỏ, sửa trước khi ban
+     * hành.
+     */
+    private List<CarePlanItem> defaultItems(long planId) {
+        var items = new ArrayList<CarePlanItem>();
+        for (var routine : catalogs.list(
+                com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineKinds.DAILY_ROUTINES)) {
+            var version = routine.attributes().latest().orElse(null);
+            if (version == null || !version.active() || version.taskTypeId() == null) continue;
+            var type = catalogs.require(CareCatalogKinds.TASK_TYPES, version.taskTypeId());
+            if (type.status() != CatalogStatus.ACTIVE
+                    || "MEDICATION".equals(type.attributes().group())) continue;
+            var attributes = type.attributes();
+            items.add(new CarePlanItem(
+                    0,
+                    planId,
+                    null,
+                    type.id(),
+                    new CarePlanItemData(
+                            type.id(),
+                            version.name(),
+                            "TIMES_PER_DAY",
+                            null,
+                            1,
+                            null,
+                            List.of(version.time()),
+                            List.of(),
+                            null,
+                            null,
+                            attributes.defaultRole(),
+                            ResultType.valueOf(attributes.resultType()),
+                            Importance.valueOf(attributes.defaultImportance()),
+                            attributes.billable(),
+                            null)));
+        }
+        items.sort(Comparator.comparing(item -> item.data().times().getFirst()));
+        return items;
     }
 
     private com.eldercare.backend.administration.shared.api.dto.CatalogItem<TaskTypeAttributes> taskType(long id) {

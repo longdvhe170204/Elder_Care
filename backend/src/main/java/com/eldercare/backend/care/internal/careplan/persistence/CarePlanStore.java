@@ -77,8 +77,7 @@ public class CarePlanStore {
 
     /** Người cao tuổi đang có bản Nháp hoặc Chờ duyệt (hàng chờ Q-448, FR-059). */
     public List<Long> residentsWithDraft() {
-        return jdbc.queryForList(
-                "SELECT DISTINCT resident_id FROM care_plan WHERE status = 'DRAFT'", Long.class);
+        return jdbc.queryForList("SELECT DISTINCT resident_id FROM care_plan WHERE status = 'DRAFT'", Long.class);
     }
 
     /** Các bản đã được duyệt từ mốc Q-451, kể cả bản hết hiệu lực hoặc bị bản khác thay thế. */

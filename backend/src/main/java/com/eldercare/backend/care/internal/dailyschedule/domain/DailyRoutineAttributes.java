@@ -16,7 +16,12 @@ public record DailyRoutineAttributes(List<Version> versions) {
         versions = versions == null ? List.of() : List.copyOf(versions);
     }
 
-    public record Version(LocalDate from, String name, LocalTime time, boolean active) {}
+    /** Q-475: {@code taskTypeId} (không bắt buộc) thì mốc thành mục mặc định của kế hoạch chăm sóc đầu tiên. */
+    public record Version(LocalDate from, String name, LocalTime time, boolean active, Long taskTypeId) {
+        public Version(LocalDate from, String name, LocalTime time, boolean active) {
+            this(from, name, time, active, null);
+        }
+    }
 
     public Optional<Version> on(LocalDate date) {
         return versions.stream().filter(v -> !v.from().isAfter(date)).max(Comparator.comparing(Version::from));
