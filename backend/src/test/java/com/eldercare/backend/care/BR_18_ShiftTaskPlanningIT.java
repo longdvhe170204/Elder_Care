@@ -310,14 +310,84 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(countStatus("DRAFT")).isZero();
     }
 
-    private long effectiveItem(int revision, LocalDate effectiveFrom, LocalTime due) {
+    /** Ca đã công bố cùng tầng, lệch [days] ngày so với ca của fixture, Nhân viên chăm sóc phụ trách người cao tuổi. */
+    long addShift(int days) {
+        long id = TestUsers.nextId();
+        var start = time.now().minusSeconds(3600).plus(java.time.Duration.ofDays(days));
+        shifts.shift(new ShiftView(id, floor, start, start.plusSeconds(18000), true));
+        shifts.assignments(residentId, id, List.of(new CareAssignmentView(caregiver.staffId(), Role.CAREGIVER, true)));
+        shifts.members(id, List.of(new ShiftMemberView(caregiver.staffId(), Role.CAREGIVER)));
+        var at = planned.plus(java.time.Duration.ofDays(days));
+        shifts.onShift(caregiver.staffId(), at, true);
+        shifts.qualified(
+                caregiver.staffId(), Set.of(), at.atZone(BusinessTime.ZONE).toLocalDate(), true);
+        return id;
+    }
+
+    ResultActions planWeek(Long performer) throws Exception {
+        return mvc.perform(post("/api/v1/shifts/" + shiftId + "/care-tasks/plan-week")
+                .header("Idempotency-Key", "week-" + TestUsers.nextId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"residentId\":" + residentId + ",\"planItemId\":" + sourceId + ",\"plannedAt\":\"" + planned
+                        + "\",\"performerId\":" + performer + "}"));
+    }
+
+    int tasksIn(long shift, String status) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM care_task WHERE shift_id=? AND resident_id=? AND status=?",
+                Integer.class,
+                shift,
+                residentId,
+                status);
+    }
+
+    @Test
+    void weekPlanCreatesPlanItemInPublishedShiftsOfTheSameWeekOnly() throws Exception {
+        // Tuần tính từ thứ Hai tới Chủ nhật; Chủ nhật thì ngày mai đã sang tuần sau
+        org.junit.jupiter.api.Assumptions.assumeFalse(time.today().getDayOfWeek() == java.time.DayOfWeek.SUNDAY);
+        long tomorrow = addShift(1), nextWeek = addShift(7);
+        create();
+        // Từ ngày mai mục có thêm một giờ khác trong ngày: chỉ lập mốc cùng giờ với mốc đang lập
+        var otherHour = planned.plusSeconds(3600).atZone(BusinessTime.ZONE).toLocalTime();
+        jdbc.update(
+                "UPDATE care_plan SET status='EXPIRED',effective_to=? WHERE resident_id=? AND revision=1",
+                time.today(),
+                residentId);
+        sourceId = effectiveItem(
+                2, time.today().plusDays(1), planned.atZone(BusinessTime.ZONE).toLocalTime(), otherHour);
+        planWeek(caregiver.staffId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(1));
+        assertThat(tasksIn(tomorrow, "NOT_YET_DUE")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE shift_id=? AND resident_id=?",
+                        Long.class,
+                        tomorrow,
+                        residentId))
+                .isEqualTo(caregiver.staffId());
+        assertThat(tasksIn(nextWeek, "NOT_YET_DUE")).isZero();
+        // Mốc ở ca đang lập đã có công việc: không tạo trùng; gọi lại cũng không tạo thêm
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+        planWeek(null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(0));
+    }
+
+    @Test
+    void weekPlanOnlyFloorManager() throws Exception {
+        user.set(caregiver.user());
+        planWeek(null).andExpect(status().isForbidden());
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isZero();
+    }
+
+    private long effectiveItem(int revision, LocalDate effectiveFrom, LocalTime... due) {
         long planId = TestUsers.nextId(), itemId = TestUsers.nextId();
         var data = new com.eldercare.backend.care.internal.careplan.domain.CarePlanItemData(
                 typeId,
                 "Mục kiểm thử",
                 "TIMES_PER_DAY",
                 null,
-                1,
+                due.length,
                 null,
                 List.of(due),
                 List.of(),

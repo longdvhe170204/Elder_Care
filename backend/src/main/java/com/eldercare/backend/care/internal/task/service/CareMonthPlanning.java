@@ -148,6 +148,106 @@ public class CareMonthPlanning {
         return new CopyResult(created, skipped, shifts.size());
     }
 
+    /**
+     * Lập theo tuần (chủ dự án 2026-11-30): từ một mốc của mục kế hoạch đang lập ở ca {@code shiftId}, Trưởng tầng lập luôn
+     * mục đó cho người cao tuổi ở mọi ca đã công bố của tầng trong tuần (thứ Hai → Chủ nhật) chứa ca, theo ngày, giờ của mục
+     * kế hoạch, chỉ các mốc cùng giờ trong ngày với mốc [at] đang lập. Việc tạo ra đã công bố như lập theo ca. Người làm: [performerId] nếu được phân công người đó trong ca và đúng
+     * vai trò, không thì người phụ trách khớp vai trò. Mốc đã qua, đã có công việc hoặc không đạt kiểm tra FR-017 thì bỏ qua.
+     */
+    @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.CREATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CopyResult copyWeek(
+            Target target, long shiftId, long residentId, long planItemId, Instant at, Long performerId) {
+        floorManager();
+        var origin = commands.shift(shiftId);
+        if (!origin.published()) throw new BusinessException(HttpStatus.CONFLICT, "OUTSIDE_SHIFT", "Ca chưa công bố");
+        var hour = at.atZone(BusinessTime.ZONE).toLocalTime();
+        var monday = origin.startsAt()
+                .atZone(BusinessTime.ZONE)
+                .toLocalDate()
+                .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        Instant from = monday.atStartOfDay(BusinessTime.ZONE).toInstant(),
+                to = monday.plusWeeks(1).atStartOfDay(BusinessTime.ZONE).toInstant(),
+                now = time.now();
+        var shifts = commands.staff().publishedShifts(origin.floorAreaId(), from, to).stream()
+                .filter(s -> s.endsAt().isAfter(now))
+                .sorted(Comparator.comparing(ShiftStaffPort.ShiftView::startsAt))
+                .toList();
+        int created = 0, skipped = 0;
+        for (var shift : shifts) {
+            CareShiftSources sources = queries.sources(commands.shiftTarget(shift.id()), shift.id());
+            for (var resident : sources.residents()) {
+                if (resident.residentId() != residentId) continue;
+                var item = resident.planItems().stream()
+                        .filter(i -> i.id() == planItemId)
+                        .findFirst()
+                        .orElse(null);
+                if (item == null) continue;
+                for (var occurrence : resident.planOccurrences()) {
+                    if (occurrence.itemId() != planItemId
+                            || !occurrence
+                                    .plannedAt()
+                                    .atZone(BusinessTime.ZONE)
+                                    .toLocalTime()
+                                    .equals(hour)
+                            || occurrence.plannedAt().isBefore(from)
+                            || !occurrence.plannedAt().isBefore(to)
+                            || occurrence.plannedAt().isBefore(now)) continue;
+                    var chosen = performerId != null
+                                    && resident.assignments().stream()
+                                            .anyMatch(a -> a.staffId() == performerId
+                                                    && CareTaskValidator.roleMatches(item.performerRole(), a.role()))
+                            ? Optional.of(performerId)
+                            : performer(resident.assignments(), item.performerRole());
+                    var draft = new CareTaskDraft(
+                            residentId,
+                            null,
+                            null,
+                            item.taskTypeId(),
+                            SourceType.CARE_PLAN_ITEM,
+                            item.id(),
+                            null,
+                            occurrence.plannedAt(),
+                            item.windowBeforeMinutes(),
+                            item.windowAfterMinutes(),
+                            item.importance(),
+                            chosen.orElse(null),
+                            chosen.isEmpty());
+                    var result = validator.validate(draft, shift, now, user.accountId(), null);
+                    if (!result.codes().isEmpty()) {
+                        skipped++;
+                        continue;
+                    }
+                    try {
+                        commands.record(null, tasks.insert(result.task()), "CREATED", null, false);
+                        created++;
+                    } catch (DuplicateKeyException duplicate) {
+                        skipped++;
+                    }
+                }
+            }
+        }
+        audit.write(AuditLogEntry.builder()
+                .action(new AuditAction("CARE_TASK_WEEK_PLANNED", false))
+                .entity("M04.FLOOR", origin.floorAreaId())
+                .after(Map.of(
+                        "week",
+                        monday.toString(),
+                        "residentId",
+                        residentId,
+                        "planItemId",
+                        planItemId,
+                        "time",
+                        hour.toString(),
+                        "created",
+                        created,
+                        "skipped",
+                        skipped))
+                .build());
+        return new CopyResult(created, skipped, shifts.size());
+    }
+
     /** Người phụ trách người cao tuổi trong ca có vai trò khớp mục (Q-214: Điều dưỡng làm được việc của Nhân viên chăm sóc). */
     private static Optional<Long> performer(List<ShiftStaffPort.CareAssignmentView> assignments, Role role) {
         return assignments.stream()
