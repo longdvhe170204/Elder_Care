@@ -1,5 +1,7 @@
 package com.eldercare.backend.incident.internal.alert.service;
 
+import com.eldercare.backend.administration.parameter.api.ParameterApi;
+import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
@@ -114,6 +116,8 @@ public class SosService {
     private final SosOutsideService outside;
     private final AlertLocationService locationService;
 
+    private final ParameterApi parameters;
+
     public SosService(
             AlertService alerts,
             AlertStore store,
@@ -131,7 +135,9 @@ public class SosService {
             @Autowired(required = false) LocationStructureApi structure,
             ApplicationEventPublisher events,
             SosOutsideService outside,
-            AlertLocationService locationService) {
+            AlertLocationService locationService,
+            ParameterApi parameters) {
+        this.parameters = parameters;
         this.outside = outside;
         this.locationService = locationService;
         this.alerts = alerts;
@@ -274,11 +280,8 @@ public class SosService {
         return status(press.id(), alert);
     }
 
-    /** Cụ được hủy trong thời gian này sau lần bấm đầu; app chỉ hiện nút Hủy vài giây, máy chủ cho dư để lệch đồng hồ. */
-    static final java.time.Duration CANCEL_WINDOW = java.time.Duration.ofSeconds(30);
-
     /**
-     * Cụ bấm nhầm, hủy ngay sau khi gửi (chỉ khi chưa ai tiếp nhận, lần bấm đầu, trong {@link #CANCEL_WINDOW}): cảnh báo
+     * Cụ bấm nhầm, hủy ngay sau khi gửi (chỉ khi chưa ai tiếp nhận, lần bấm đầu, trong CFG-M05-10): cảnh báo
      * đóng với kết quả "Cụ tự hủy", nhân viên đã được báo nhận thêm tin cụ đã hủy, không cần tới.
      */
     @Transactional
@@ -292,7 +295,9 @@ public class SosService {
             throw new BusinessException(
                     HttpStatus.CONFLICT, "ALREADY_RECEIVED", "Đã có nhân viên tiếp nhận, không hủy được nữa");
         }
-        if (alert.occurrenceCount() > 1 || now.isAfter(alert.firstAt().plus(CANCEL_WINDOW))) {
+        if (alert.occurrenceCount() > 1
+                || now.isAfter(alert.firstAt()
+                        .plus(parameters.read(ParameterCode.CFG_M05_10).asDuration()))) {
             throw new BusinessException(HttpStatus.CONFLICT, "CANCEL_WINDOW_PASSED", "Đã quá thời gian tự hủy");
         }
         store.withdraw(alert.id(), "Cụ tự hủy, bấm nhầm", press.content().accountId(), now, alert.version());

@@ -4,9 +4,9 @@ import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.incident.api.SosOutsideApi;
 import com.eldercare.backend.incident.api.spi.EmergencyFamilyPort;
 import com.eldercare.backend.incident.internal.alert.domain.SosOutsideContent;
-import com.eldercare.backend.notification.api.spi.SourceRecordAccessPort;
 import java.time.Instant;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  * liên hệ chính hiện tại của người cao tuổi đó xem được; người khác nhận 403.
  */
 @Service
-public class SosOutsideQueries implements SourceRecordAccessPort {
+public class SosOutsideQueries implements SosOutsideApi {
     private final RecordEventApi records;
     private final ObjectProvider<CurrentUser> users;
     private final Optional<EmergencyFamilyPort> family;
@@ -68,11 +68,6 @@ public class SosOutsideQueries implements SourceRecordAccessPort {
         return family.flatMap(port -> port.primaryContact(residentId))
                 .map(c -> c.familyMemberId() == user.familyMemberId().get())
                 .orElse(false);
-    }
-
-    @Override
-    public String sourceRecordType() {
-        return SosOutsideNotices.SOURCE_TYPE;
     }
 
     @Override

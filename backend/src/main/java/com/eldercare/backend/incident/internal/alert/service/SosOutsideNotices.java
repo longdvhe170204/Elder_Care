@@ -26,7 +26,7 @@ import java.util.Optional;
 final class SosOutsideNotices {
     static final String FAMILY_EVENT_TYPE = "SOS_OUTSIDE_FAMILY";
     static final String STAFF_EVENT_TYPE = "SOS_OUTSIDE_STAFF";
-    static final String SOURCE_TYPE = "M05.SOS_OUTSIDE";
+    static final String SOURCE_TYPE = com.eldercare.backend.incident.api.SosOutsideApi.SOURCE_TYPE;
 
     private SosOutsideNotices() {}
 
