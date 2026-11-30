@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 /**
  * Mục {@code STORED_MEDICATION} của danh sách việc sau qua đời (tên logic {@code MucViecSauQuaDoiPort} {@code THUOC_GUI};
  * 006 contracts/module-interfaces mục 1, research D-14; 004 FR-071, Q-64): Chưa hoàn thành khi còn lô Chờ đối chiếu, Được
- * sử dụng, Chỉ giữ hộ hoặc lần giao thuốc mang theo chưa Đã nhận lại (cùng điều kiện {@code KT_C_THUOC_GUI}); Không áp dụng
+ * sử dụng, Chỉ giữ hộ hoặc lần giao thuốc mang theo chưa Đã nhận lại (cùng điều kiện {@code END_C_STORED_MEDICATION}); Không áp dụng
  * khi chưa từng có lô, lần giao nào; còn lại Hoàn thành. Chỉ đọc, không khóa. Sau mỗi lần hoàn trả, hủy lô hoặc nhận lại
  * lần giao, gọi {@link PostDeathTaskApi#refresh} trong cùng transaction (004 chỉ tính lại khi đã có ghi nhận qua đời).
  */

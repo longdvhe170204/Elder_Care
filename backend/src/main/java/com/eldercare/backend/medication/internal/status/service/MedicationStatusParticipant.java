@@ -53,7 +53,7 @@ import tools.jackson.databind.JsonNode;
 @Order(40)
 public class MedicationStatusParticipant implements StatusTransitionParticipant {
 
-    static final String FAMILY_MEDICATION_CONDITION = "KT_C_THUOC_GUI";
+    static final String FAMILY_MEDICATION_CONDITION = "END_C_STORED_MEDICATION";
 
     private static final Set<StatusCommand> FINAL =
             EnumSet.of(StatusCommand.END_RESIDENCY, StatusCommand.RECORD_DEATH, StatusCommand.CANCEL_ADMISSION);
