@@ -23,15 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Import({SwitchableUserConfig.class, FakeM13Config.class})
 class StaffImportIT extends MySqlIntegrationTestBase {
     static final String MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    static final List<String> HEADERS = List.of(
-            "Họ tên",
-            "Chức danh",
-            "Số điện thoại",
-            "Ngày bắt đầu làm việc",
-            "Chuyên môn",
-            "Email",
-            "Tên đăng nhập",
-            "Bộ phận");
+    static final List<String> HEADERS =
+            List.of("Họ tên", "Chức danh", "Số điện thoại", "Ngày bắt đầu làm việc", "Chuyên môn", "Email", "Bộ phận");
 
     @Autowired
     FakeSmsProvider sms;
@@ -107,12 +100,11 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     private List<?> row(String phone) {
-        return Arrays.asList("[Nhân viên import]", "Điều dưỡng", phone, "25/10/2026", null, null, null, "Y tế");
+        return Arrays.asList("[Nhân viên import]", "Điều dưỡng", phone, "25/10/2026", null, null, "Y tế");
     }
 
-    private static List<?> line(String position, String phone, String username, String department) {
-        return Arrays.asList(
-                "[Nhân viên import Q-473]", position, phone, "25/10/2026", null, null, username, department);
+    private static List<?> line(String position, String phone, String department) {
+        return Arrays.asList("[Nhân viên import Q-473]", position, phone, "25/10/2026", null, null, department);
     }
 
     private int count() {
@@ -140,8 +132,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     void Q_473_confirmCreatesAccountsForSystemPositionsAndReturnsTemporaryPasswordsOnce() throws Exception {
         String doctor = nextPhone();
         String driver = nextPhone();
-        var result = call(
-                "confirm", file(List.of(line("Bác sĩ", doctor, null, "Y tế"), line("Lái xe", driver, null, null))));
+        var result = call("confirm", file(List.of(line("Bác sĩ", doctor, "Y tế"), line("Lái xe", driver, null))));
         var accounts = (List<Map<String, Object>>) result.get("accounts");
         assertThat(accounts).hasSize(1);
         var created = accounts.getFirst();
@@ -177,16 +168,12 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_473_previewReportsUsernameAndDepartmentErrorsAndCreatesNothing() throws Exception {
-        String taken = jdbc.queryForObject("SELECT username FROM account WHERE id=?", String.class, actor);
+    void Q_473_previewReportsDepartmentErrorsAndCreatesNothing() throws Exception {
         var rows = List.of(
-                line("Điều dưỡng", nextPhone(), null, null),
-                line("Điều dưỡng", nextPhone(), null, "Không có bộ phận này"),
-                line("Bảo vệ", nextPhone(), "bv." + phone, null),
-                line("Bác sĩ", nextPhone(), "trung." + phone, "Y tế"),
-                line("Bác sĩ", nextPhone(), "TRUNG." + phone, "Y tế"),
-                line("Kế toán", nextPhone(), taken, "Hành chính – Kế toán"),
-                line("Quản lý viện", nextPhone(), null, "Y tế"));
+                line("Điều dưỡng", nextPhone(), null),
+                line("Điều dưỡng", nextPhone(), "Không có bộ phận này"),
+                line("Bảo vệ", nextPhone(), null),
+                line("Quản lý viện", nextPhone(), "Y tế"));
         int before = count();
         var preview = call("preview", file(rows));
         assertThat(preview.get("canConfirm")).isEqualTo(false);
@@ -198,10 +185,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
                 .contains(
                         "2:department:DEPARTMENT_REQUIRED",
                         "3:department:DEPARTMENT_NOT_FOUND",
-                        "4:username:USERNAME_NOT_ALLOWED",
-                        "6:username:DUPLICATE_FILE_USERNAME",
-                        "7:username:USERNAME_TAKEN",
-                        "8:department:DEPARTMENT_NOT_ALLOWED");
+                        "5:department:DEPARTMENT_NOT_ALLOWED");
         // màn "Các lỗi cần sửa" đọc theo thứ tự dòng của file
         var rowNumbers = ((List<Map<String, Object>>) preview.get("errors"))
                 .stream().map(e -> ((Number) e.get("rowNumber")).intValue()).toList();
@@ -215,8 +199,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     void Q_474_confirmSendsEachCreatedAccountAfterSave() throws Exception {
         sms.reset();
         String doctor = nextPhone(), driver = nextPhone();
-        var result =
-                confirm(file(List.of(line("Bác sĩ", doctor, null, "Y tế"), line("Lái xe", driver, null, null))), true);
+        var result = confirm(file(List.of(line("Bác sĩ", doctor, "Y tế"), line("Lái xe", driver, null))), true);
         var accounts = (List<Map<String, Object>>) result.get("accounts");
         assertThat(accounts).hasSize(1);
         assertThat(accounts.getFirst().get("smsSent")).isEqualTo(true);
@@ -232,12 +215,12 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     @Test
     void Q_474_confirmWithoutSendingOrWithRowErrorsSendsNothing() throws Exception {
         sms.reset();
-        var quiet = confirm(file(List.of(line("Điều dưỡng", nextPhone(), null, "Y tế"))), false);
+        var quiet = confirm(file(List.of(line("Điều dưỡng", nextPhone(), "Y tế"))), false);
         assertThat(((List<Map<String, Object>>) quiet.get("accounts"))
                         .getFirst()
                         .get("smsSent"))
                 .isEqualTo(false);
-        assertThatThrownBy(() -> confirm(file(List.of(line("Điều dưỡng", nextPhone(), null, null))), true))
+        assertThatThrownBy(() -> confirm(file(List.of(line("Điều dưỡng", nextPhone(), null))), true))
                 .satisfies(e -> assertThat(e.getClass().getSimpleName()).isEqualTo("StaffImportRejected"));
         assertThat(sms.sent()).isEmpty();
     }

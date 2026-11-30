@@ -90,9 +90,9 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
 
     @Test
     void Q_474_sendsUsernameAndTemporaryPasswordAfterSave() throws Exception {
-        String phone = phone(), username = tag + ".sms";
+        String phone = phone();
         var body = json.readTree(create(
-                        withSms(profile("Điều dưỡng", medical, username), phone, true),
+                        withSms(profile("Điều dưỡng", medical, true), phone, true),
                         UUID.randomUUID().toString())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.account.smsSent").value(true))
@@ -102,7 +102,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
         String password = body.get("account").get("temporaryPassword").asString();
         var sent = sentTo(phone);
         assertThat(sent).hasSize(1);
-        assertThat(sent.getFirst().content()).contains(username).contains(password);
+        assertThat(sent.getFirst().content()).contains(phone).contains(password);
         long accountId = body.get("account").get("accountId").asLong();
         // nhật ký ghi đã gửi, không có mật khẩu
         assertThat(jdbc.queryForObject(
@@ -122,7 +122,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     void Q_474_notChosenSendsNothing() throws Exception {
         String phone = phone();
         create(
-                        withSms(profile("Điều dưỡng", medical, tag + ".nosms"), phone, false),
+                        withSms(profile("Điều dưỡng", medical, true), phone, false),
                         UUID.randomUUID().toString())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.account.smsSent").value(false));
@@ -132,14 +132,14 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     @Test
     void Q_474_noPhoneOrProviderRejectStillCreatesAccount() throws Exception {
         create(
-                        withSms(profile("Điều dưỡng", medical, tag + ".nophone"), null, true),
+                        withSms(profile("Điều dưỡng", medical, true), null, true),
                         UUID.randomUUID().toString())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.account.smsSent").value(false));
         sms.thenReturn(SmsResult.of(SmsResult.Outcome.PERMANENT_FAILURE));
         String phone = phone();
         create(
-                        withSms(profile("Bác sĩ", medical, tag + ".rejected"), phone, true),
+                        withSms(profile("Bác sĩ", medical, true), phone, true),
                         UUID.randomUUID().toString())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.account.smsSent").value(false));
@@ -151,7 +151,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     void Q_474_rejectedCommandSendsNothing() throws Exception {
         String phone = phone();
         create(
-                        withSms(profile("Điều dưỡng", null, tag + ".fail"), phone, true),
+                        withSms(profile("Điều dưỡng", null, true), phone, true),
                         UUID.randomUUID().toString())
                 .andExpect(status().isUnprocessableContent());
         assertThat(sentTo(phone)).isEmpty();
@@ -165,12 +165,12 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
                 .content(json.writeValueAsBytes(body)));
     }
 
-    private Map<String, Object> profile(String position, Long departmentId, String username) {
+    private Map<String, Object> profile(String position, Long departmentId, boolean createAccount) {
         var body = new HashMap<String, Object>();
         body.put("fullName", "[" + tag + "] " + position);
         body.put("position", position);
         if (departmentId != null) body.put("departmentId", departmentId);
-        if (username != null) body.put("username", username);
+        if (createAccount) body.put("createAccount", true);
         return body;
     }
 
@@ -181,9 +181,10 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
 
     @Test
     void Q_473_createsProfileAndAccountTogether() throws Exception {
-        String username = tag + ".dd";
+        // Q-493: tên đăng nhập là số điện thoại trong hồ sơ, do hệ thống sinh
+        String username = phone();
         String key = UUID.randomUUID().toString();
-        var body = json.readTree(create(profile("Điều dưỡng", medical, username), key)
+        var body = json.readTree(create(withSms(profile("Điều dưỡng", medical, true), username, false), key)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.account.username").value(username))
                 .andReturn()
@@ -207,14 +208,15 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
                         key,
                         "%" + password + "%"))
                 .isZero();
-        create(profile("Điều dưỡng", medical, username), key).andExpect(status().isConflict());
+        create(withSms(profile("Điều dưỡng", medical, true), username, false), key)
+                .andExpect(status().isConflict());
         assertThat(profiles()).isEqualTo(1);
     }
 
     @Test
-    void Q_473_withoutUsernameCreatesOnlyProfile() throws Exception {
+    void Q_473_withoutCreateAccountCreatesOnlyProfile() throws Exception {
         var body = json.readTree(
-                create(profile("Điều dưỡng", medical, null), UUID.randomUUID().toString())
+                create(profile("Điều dưỡng", medical, false), UUID.randomUUID().toString())
                         .andExpect(status().isCreated())
                         .andReturn()
                         .getResponse()
@@ -228,18 +230,20 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_473_takenUsernameRejectsWholeCommand() throws Exception {
-        String username = tag + ".taken";
-        create(profile("Bác sĩ", medical, username), UUID.randomUUID().toString())
-                .andExpect(status().isCreated());
-        create(profile("Điều dưỡng", medical, username), UUID.randomUUID().toString())
-                .andExpect(status().isConflict());
-        assertThat(profiles()).isEqualTo(1);
+    void Q_493_noPhoneUsernameIsStaffId() throws Exception {
+        var body = json.readTree(
+                create(profile("Bác sĩ", medical, true), UUID.randomUUID().toString())
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
+        assertThat(body.get("account").get("username").asString())
+                .isEqualTo("nv-" + body.get("id").asLong());
     }
 
     @Test
-    void Q_473_positionWithoutSystemRoleRejectsUsername() throws Exception {
-        create(profile("Bảo vệ", null, tag + ".bv"), UUID.randomUUID().toString())
+    void Q_473_positionWithoutSystemRoleRejectsAccount() throws Exception {
+        create(profile("Bảo vệ", null, true), UUID.randomUUID().toString())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("POSITION_NOT_SYSTEM_USER"));
         assertThat(profiles()).isZero();
@@ -247,7 +251,7 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
 
     @Test
     void Q_473_accountOutsideManagerNeedsDepartment() throws Exception {
-        create(profile("Điều dưỡng", null, tag + ".nodept"), UUID.randomUUID().toString())
+        create(profile("Điều dưỡng", null, true), UUID.randomUUID().toString())
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errorCode").value("DEPARTMENT_REQUIRED"));
         assertThat(profiles()).isZero();

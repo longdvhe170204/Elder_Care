@@ -12,7 +12,7 @@ public class FakeResidentProfiles implements ResidentProfileApi {
     private final Map<Long, ResidentProfileView> profiles = new HashMap<>();
 
     public FakeResidentProfiles resident(long residentId, String fullName, boolean inResidence, boolean finalStatus) {
-        profiles.put(residentId, new ResidentProfileView(fullName, inResidence, finalStatus));
+        profiles.put(residentId, new ResidentProfileView(fullName, inResidence, finalStatus, "NCT-TEST-" + residentId));
         return this;
     }
 

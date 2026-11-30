@@ -8,6 +8,7 @@ import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.AccountView;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.StaffAccountCredentials;
 import com.eldercare.backend.administration.account.api.spi.AssignmentApi;
 import com.eldercare.backend.administration.account.api.spi.AssignmentKind;
 import com.eldercare.backend.administration.account.api.spi.AssignmentView;
@@ -45,10 +46,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -162,7 +163,7 @@ public class AccountService implements AccountApi {
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.CREATE)
     @Transactional
-    public Created createStaff(long staffId, String username, List<Role> roles) {
+    public Created createStaff(long staffId, List<Role> roles) {
         CurrentUser user = currentUser.getObject();
         requireManager(user);
         if (roles.isEmpty() || !STAFF_ROLES.containsAll(roles)) {
@@ -190,6 +191,8 @@ public class AccountService implements AccountApi {
             }
             return linkStaff(target, staffId, roles, user);
         }
+        // Q-493 (FR-001a): tên đăng nhập do hệ thống sinh (màn Tài khoản, tạo kèm hồ sơ, import của 008)
+        String username = generatedUsername(profiles.phoneNumber(staffId), "nv-" + staffId);
         String temporaryPassword = TemporaryPasswords.generate();
         long accountId;
         try {
@@ -224,11 +227,7 @@ public class AccountService implements AccountApi {
     @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.CREATE)
     @Transactional
     public Created createFamily(
-            long familyMemberId,
-            String username,
-            String verificationMethod,
-            String idDocumentNumber,
-            String calledPhoneNumber) {
+            long familyMemberId, String verificationMethod, String idDocumentNumber, String calledPhoneNumber) {
         CurrentUser user = currentUser.getObject();
         requireFamilyAccountOperator(user);
         requireVerification(familyMemberId, verificationMethod, idDocumentNumber, calledPhoneNumber);
@@ -265,6 +264,8 @@ public class AccountService implements AccountApi {
             }
             return linkFamily(target, familyMemberId, user, verificationMethod);
         }
+        String username = generatedUsername(
+                familyRelationships.getObject().registeredPhoneNumber(familyMemberId), "nt-" + familyMemberId);
         String temporaryPassword = TemporaryPasswords.generate();
         long accountId;
         try {
@@ -299,8 +300,7 @@ public class AccountService implements AccountApi {
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.RESIDENT_ACCOUNT, operation = Operation.CREATE)
     @Transactional
-    public AccountDetails createResident(
-            long residentId, String username, String consentMethod, Long consentWithStaffId) {
+    public Created createResident(long residentId, String consentMethod, Long consentWithStaffId) {
         CurrentUser user = currentUser.getObject();
         if (!user.roles().contains(Role.NURSING_HOME_MANAGER) && !user.roles().contains(Role.OFFICE_STAFF)) {
             throw new PermissionDeniedException(
@@ -320,10 +320,15 @@ public class AccountService implements AccountApi {
         if (!profile.inResidence()) {
             throw conflict("NOT_IN_RESIDENCE", "Người cao tuổi không ở trạng thái Đang lưu trú (FR-067)");
         }
+        // Q-493 (FR-001a, FR-067): tên là mã hồ sơ viết thường; mật khẩu tạm hiện một lần, buộc đổi khi đăng nhập bằng
+        // mật khẩu, hết hiệu lực khi đăng nhập bằng mã QR (FR-006)
+        String username =
+                generatedUsername(Optional.empty(), profile.profileCode().toLowerCase(Locale.ROOT));
+        String temporaryPassword = TemporaryPasswords.generate();
         long accountId;
         try {
-            accountId = store.insertResident(
-                    residentId, username, passwords.encode(TemporaryPasswords.generate()), user.accountId());
+            accountId =
+                    store.insertResident(residentId, username, passwords.encode(temporaryPassword), user.accountId());
         } catch (DuplicateKeyException e) {
             throw new ConditionNotMetException(List.of(new UnmetCondition("FR-001", "Tên đăng nhập đã được dùng")));
         }
@@ -341,7 +346,26 @@ public class AccountService implements AccountApi {
                 .after(after)
                 .details(Map.of("consentMethod", consentMethod, "consentWithStaffId", consentWithStaffId))
                 .build());
-        return details(store.find(accountId).orElseThrow(), user);
+        return new Created(details(store.find(accountId).orElseThrow(), user), temporaryPassword);
+    }
+
+    /**
+     * Tên đăng nhập tự sinh (Q-493, FR-001a): khóa so số của {@code phoneNumber} (BR-M15-26), không có số hợp lệ thì
+     * {@code fallback}; tên đã có thì thêm hậu tố {@code -2}, {@code -3}…
+     */
+    private String generatedUsername(Optional<String> phoneNumber, String fallback) {
+        String base = phoneNumber.flatMap(PhoneNumbers::key).orElse(fallback);
+        List<String> candidates = new ArrayList<>();
+        candidates.add(base);
+        for (int n = 2; n <= 50; n++) {
+            candidates.add(base + "-" + n);
+        }
+        Set<String> taken = store.existingUsernames(candidates);
+        return candidates.stream()
+                .filter(c -> !taken.contains(c))
+                .findFirst()
+                .orElseThrow(() -> new ConditionNotMetException(
+                        List.of(new UnmetCondition("FR-001a", "Không sinh được tên đăng nhập chưa dùng"))));
     }
 
     @BusinessCommand
@@ -1112,17 +1136,14 @@ public class AccountService implements AccountApi {
     @Override
     @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.CREATE)
     @Transactional(propagation = Propagation.MANDATORY)
-    public String createStaffAccount(long staffId, String username) {
+    public StaffAccountCredentials createStaffAccount(long staffId) {
         Role role = staffProfiles
                 .getObject()
                 .positionRole(staffId)
                 .orElseThrow(() -> conflict("POSITION_NOT_SYSTEM_USER", "Chức danh không dùng hệ thống (FR-004a)"));
-        return createStaff(staffId, username, List.of(role)).temporaryPassword();
-    }
-
-    @Override
-    public Set<String> usernamesTaken(Collection<String> usernames) {
-        return usernames.isEmpty() ? Set.of() : store.existingUsernames(usernames);
+        Created created = createStaff(staffId, List.of(role));
+        var account = created.details().account();
+        return new StaffAccountCredentials(account.id(), account.username(), created.temporaryPassword());
     }
 
     /**
