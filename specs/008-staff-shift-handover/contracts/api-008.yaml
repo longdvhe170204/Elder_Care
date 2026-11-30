@@ -464,6 +464,28 @@ paths:
       x-br: [BR-M09-06]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Handover' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+  /shifts/{id}/personal-handover:
+    post:
+      tags: [handovers]
+      summary: Bàn giao việc còn lại giữa ca (Q-467); gói gồm công việc chưa đóng của ca, sự cố, cảnh báo người gọi đang phụ trách; bấm lại thì thay gói cũ
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PersonalHandover' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+    delete:
+      tags: [handovers]
+      summary: Hủy gói bàn giao việc còn lại đang chờ của người gọi (Q-467)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '204': { description: OK }, '404': { $ref: '#/components/responses/Problem' } }
+  /personal-handovers:
+    get:
+      tags: [handovers]
+      summary: Gói bàn giao việc còn lại đang chờ mà người gọi nhận được, và gói của chính người gọi (Q-467)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PersonalHandover' } } } } } }
+  /personal-handovers/{key}/receive:
+    post:
+      tags: [handovers]
+      summary: Nhận một lần cả gói (Q-467); người nhận cùng vai trò, cùng tầng, có tên trong ca này hoặc ca sau; mục nào không nhận được thì chặn cả gói
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /handovers/{id}:
     get:
       tags: [handovers]
@@ -971,6 +993,26 @@ components:
     StaffingRatioCalculation:
       type: object
       properties: { at: { type: string, format: date-time }, event: { type: string }, totalWeight: { type: number }, staffCount: { type: integer }, ratio: { type: number }, threshold: { type: number }, meetsThreshold: { type: boolean } }
+    PersonalHandover:
+      type: object
+      required: [key, fromStaffId, fromName, shiftId, floorAreaId, givenAt, mine, items]
+      properties:
+        key: { type: string }
+        fromStaffId: { type: integer, format: int64 }
+        fromName: { type: string }
+        shiftId: { type: integer, format: int64 }
+        floorAreaId: { type: integer, format: int64 }
+        givenAt: { type: string, format: date-time }
+        mine: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/PersonalHandoverItem' } }
+    PersonalHandoverItem:
+      type: object
+      required: [type, id, title, status]
+      properties:
+        type: { type: string, enum: [CARE_TASK, INCIDENT, ALERT] }
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        status: { type: string }
     HandoverSourceRecord:
       type: object
       properties:
@@ -985,6 +1027,7 @@ components:
         hasItem: { type: boolean }
         dataUnavailable: { type: boolean }
         nextStepMissing: { type: [boolean, 'null'], description: 'Sự cố đang mở chưa ghi việc tiếp theo (007 FR-045b); null với nguồn khác; Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28' }
+        pendingPersonalHandover: { type: boolean, description: 'Q-467: nguồn thuộc gói bàn giao việc còn lại đang chờ người nhận (chủ dự án chốt 2026-11-30)' }
     HandoverItem:
       type: object
       description: 'TASK, DOSE, ALERT, INCIDENT phải chọn bản ghi nguồn; nội dung tự ghi không có nguồn dùng FOLLOW_UP_ISSUE (chủ dự án duyệt 2026-10-24).'

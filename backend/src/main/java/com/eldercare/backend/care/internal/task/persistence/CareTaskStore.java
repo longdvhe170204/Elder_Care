@@ -272,6 +272,15 @@ public class CareTaskStore {
         return jdbc.query(sql + " ORDER BY planned_at,id", this::row, args.toArray());
     }
 
+    /** Q-467: công việc chưa đóng của người làm trong một ca. */
+    public List<CareTask> openOfPerformerInShift(long shiftId, long staffId) {
+        return jdbc.query(
+                "SELECT * FROM care_task WHERE shift_id=? AND performer_id=? AND status IN('NOT_YET_DUE','DUE','OVERDUE') ORDER BY planned_at,id",
+                this::row,
+                shiftId,
+                staffId);
+    }
+
     public List<CareTask> openOfPerformer(long staffId) {
         return jdbc.query(
                 "SELECT * FROM care_task WHERE performer_id=? AND status IN('NOT_YET_DUE','DUE','OVERDUE') ORDER BY id",

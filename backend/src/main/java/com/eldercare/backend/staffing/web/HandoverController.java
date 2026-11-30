@@ -26,8 +26,14 @@ class HandoverController {
     private final HandoverService service;
     private final FieldVisibilityApi fields;
     private final ObjectProvider<CurrentUser> users;
+    private final PersonalHandoverService personal;
 
-    HandoverController(HandoverService service, FieldVisibilityApi fields, ObjectProvider<CurrentUser> users) {
+    HandoverController(
+            HandoverService service,
+            FieldVisibilityApi fields,
+            ObjectProvider<CurrentUser> users,
+            PersonalHandoverService personal) {
+        this.personal = personal;
         this.service = service;
         this.fields = fields;
         this.users = users;
@@ -90,6 +96,7 @@ class HandoverController {
     @GetMapping("/handovers/{id}/source-records")
     List<HandoverBody.Source> sources(@PathVariable long id, @RequestParam(required = false) Boolean afterPreparation) {
         var h = service.record(id);
+        var pending = personal.pendingSources();
         return service.sources(id, Boolean.TRUE.equals(afterPreparation)).stream()
                 .map(r -> {
                     boolean health = health(h, r.residentId());
@@ -104,7 +111,8 @@ class HandoverController {
                             health && r.critical(),
                             r.hasItem(),
                             r.dataUnavailable(),
-                            r.nextStepMissing());
+                            r.nextStepMissing(),
+                            pending.contains(r.group() + ":" + r.sourceId()));
                 })
                 .toList();
     }

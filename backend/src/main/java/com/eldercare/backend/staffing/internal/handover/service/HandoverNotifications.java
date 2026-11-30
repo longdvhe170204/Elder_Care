@@ -83,6 +83,37 @@ public class HandoverNotifications {
         return List.of(request(event, source, type, s.scopeId(), at, title, recipients));
     }
 
+    /** Q-467: giao gói báo Người phụ trách ca và Trưởng tầng; nhận gói báo người giao. */
+    public List<NotificationRequest> personal(
+            String event, String key, WorkShift s, Instant at, String title, Long giverStaffId) {
+        var recipients = new ArrayList<RecipientGroup>();
+        if (giverStaffId != null) recipients.add(new RecipientGroup.Staff(giverStaffId, event));
+        else {
+            recipients.add(floorRole(s, true));
+            recipients.add(floorRole(s, false));
+        }
+        return List.of(new NotificationRequest(
+                "M09",
+                event,
+                SourceGroup.OTHER,
+                new SourceRecord("M09.PERSONAL_HANDOVER", key),
+                event + ":" + key + ":" + at,
+                Optional.of(NotificationLevel.MEDIUM),
+                Optional.empty(),
+                Optional.ofNullable(s.scopeId()),
+                recipients,
+                List.of(new ContentPart(InformationType.GENERAL, title)),
+                Optional.of(title),
+                Optional.of(title),
+                Optional.empty(),
+                false,
+                at,
+                Map.of(),
+                false,
+                Optional.empty(),
+                Optional.empty()));
+    }
+
     private NotificationRequest request(
             String event, long id, String type, Long floor, Instant at, String title, List<RecipientGroup> recipients) {
         return new NotificationRequest(

@@ -60,6 +60,21 @@ public class HandoverItemStore {
         return result;
     }
 
+    /** Q-467: cảnh báo, sự cố đang mở mà tài khoản đang phụ trách; {@code lock} khóa dòng. */
+    public List<HandoverItem> openHeldBy(long accountId, boolean lock) {
+        String tail = lock ? " ORDER BY id FOR UPDATE" : " ORDER BY id";
+        var result = new ArrayList<HandoverItem>();
+        result.addAll(jdbc.query(
+                "SELECT " + ALERT_COLUMNS + " FROM alert WHERE assignee_id = ? AND " + ALERT_OPEN + tail,
+                HandoverItemStore::map,
+                accountId));
+        result.addAll(jdbc.query(
+                "SELECT " + INCIDENT_COLUMNS + " FROM incident WHERE assignee_id = ? AND " + INCIDENT_OPEN + tail,
+                HandoverItemStore::map,
+                accountId));
+        return result;
+    }
+
     /** Trạng thái hiện tại theo nhóm và mã, mọi trạng thái (008 đọc lại mục đã ghi vào bàn giao). */
     public List<HandoverItem> byIds(Collection<Long> alertIds, Collection<Long> incidentIds) {
         var result = new ArrayList<HandoverItem>();

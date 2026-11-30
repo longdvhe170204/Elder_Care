@@ -98,5 +98,8 @@ public record HandoverBody(
             @Schema(
                     types = {"boolean", "null"},
                     description = "Sự cố đang mở chưa ghi việc tiếp theo (007 FR-045b); null với nguồn khác")
-            Boolean nextStepMissing) {}
+            Boolean nextStepMissing,
+
+            @Schema(description = "Q-467: nguồn thuộc gói bàn giao việc còn lại đang chờ người nhận")
+            boolean pendingPersonalHandover) {}
 }
