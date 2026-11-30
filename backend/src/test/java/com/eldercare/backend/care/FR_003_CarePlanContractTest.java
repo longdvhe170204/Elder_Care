@@ -57,18 +57,17 @@ class FR_003_CarePlanContractTest {
                     .extracting(parameter -> parameter.get$ref())
                     .contains("#/components/parameters/IfMatch", "#/components/parameters/IdempotencyKey");
         }
-        assertThat(paths).doesNotContainKey("/care-plans/{id}/withdraw-approval");
-        assertThat(paths.get("/care-plans/{id}/retract").getPost().getOperationId())
-                .isEqualTo("retractCarePlan");
-        var submitBody = paths.get("/care-plans/{id}/submit")
-                .getPost()
-                .getRequestBody()
-                .getContent()
-                .get("application/json")
-                .getSchema();
-        assertThat(submitBody.getProperties()).containsOnlyKeys("changeReason");
-        assertThat(submitBody.getRequired()).isNullOrEmpty();
-        for (String action : List.of("submit", "retract", "approve", "return", "cancel")) {
+        // Q-475: bỏ duyệt, Bác sĩ Ban hành
+        assertThat(paths)
+                .doesNotContainKeys(
+                        "/care-plans/{id}/withdraw-approval",
+                        "/care-plans/{id}/submit",
+                        "/care-plans/{id}/retract",
+                        "/care-plans/{id}/approve",
+                        "/care-plans/{id}/return");
+        assertThat(paths.get("/care-plans/{id}/issue").getPost().getOperationId())
+                .isEqualTo("issueCarePlan");
+        for (String action : List.of("issue", "cancel")) {
             Operation operation = paths.get("/care-plans/{id}/" + action).getPost();
             assertThat(operation).isNotNull();
             assertThat(operation.getParameters())

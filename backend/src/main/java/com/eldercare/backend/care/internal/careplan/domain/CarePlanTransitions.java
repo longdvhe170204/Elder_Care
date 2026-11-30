@@ -7,23 +7,15 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 /**
- * FR-003 (sửa Q-447): bảng chuyển thuần; quyền, lý do và điều kiện nội dung do lệnh kiểm riêng. Ngày hiệu lực không
- * còn do người lập đề xuất mà đặt khi Duyệt theo {@link #effectiveFromOnApproval}.
+ * FR-003 (sửa Q-475): bảng chuyển thuần; quyền, lý do và điều kiện nội dung do lệnh kiểm riêng. Bỏ bước duyệt: Bác sĩ
+ * Ban hành bản Nháp, trạng thái và ngày hiệu lực đặt theo {@link #issuedStatus}, {@link #effectiveFromOnIssue}.
  */
 public final class CarePlanTransitions {
     private CarePlanTransitions() {}
 
     private static final Map<String, Map<CarePlanStatus, CarePlanStatus>> TRANSITIONS = Map.of(
-            "SUBMIT", Map.of(CarePlanStatus.DRAFT, CarePlanStatus.PENDING_APPROVAL),
-            "RETRACT", Map.of(CarePlanStatus.PENDING_APPROVAL, CarePlanStatus.DRAFT),
-            "APPROVE", Map.of(CarePlanStatus.PENDING_APPROVAL, CarePlanStatus.PENDING_EFFECT),
-            "RETURN", Map.of(CarePlanStatus.PENDING_APPROVAL, CarePlanStatus.DRAFT),
-            "CANCEL",
-                    Map.of(
-                            CarePlanStatus.DRAFT,
-                            CarePlanStatus.CANCELLED,
-                            CarePlanStatus.PENDING_APPROVAL,
-                            CarePlanStatus.CANCELLED));
+            "ISSUE", Map.of(CarePlanStatus.DRAFT, CarePlanStatus.PENDING_EFFECT),
+            "CANCEL", Map.of(CarePlanStatus.DRAFT, CarePlanStatus.CANCELLED));
 
     public static CarePlanStatus next(CarePlanStatus status, String command) {
         var target = TRANSITIONS.getOrDefault(command, Map.of()).get(status);
@@ -32,12 +24,12 @@ public final class CarePlanTransitions {
         return target;
     }
 
-    /** Duyệt: chưa có kế hoạch Hiệu lực thì hiệu lực ngay, đã có thì chờ tới ngày mai (Q-447). */
-    public static CarePlanStatus approvedStatus(boolean hasEffective) {
+    /** Ban hành: chưa có kế hoạch Hiệu lực thì hiệu lực ngay, đã có thì chờ tới ngày mai (Q-475). */
+    public static CarePlanStatus issuedStatus(boolean hasEffective) {
         return hasEffective ? CarePlanStatus.PENDING_EFFECT : CarePlanStatus.EFFECTIVE;
     }
 
-    public static LocalDate effectiveFromOnApproval(boolean hasEffective, LocalDate today) {
+    public static LocalDate effectiveFromOnIssue(boolean hasEffective, LocalDate today) {
         return hasEffective ? today.plusDays(1) : today;
     }
 }

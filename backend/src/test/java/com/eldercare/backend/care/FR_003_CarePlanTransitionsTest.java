@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Bảng chuyển FR-003 (sửa Q-447): kiểm đủ cặp trạng thái/lệnh và ngày hiệu lực khi duyệt. */
+/** Bảng chuyển FR-003 (sửa Q-475): kiểm đủ cặp trạng thái/lệnh và ngày hiệu lực khi ban hành. */
 class FR_003_CarePlanTransitionsTest {
     private static final String TRANSITIONS = "com.eldercare.backend.care.internal.careplan.domain.CarePlanTransitions";
 
@@ -29,17 +29,12 @@ class FR_003_CarePlanTransitionsTest {
     @Test
     void FR_003_allCommandStatePairsFollowTheApprovedTable() throws Exception {
         var allowed = Map.of(
-                "SUBMIT", Map.of(CarePlanStatus.DRAFT, CarePlanStatus.PENDING_APPROVAL),
-                "RETRACT", Map.of(CarePlanStatus.PENDING_APPROVAL, CarePlanStatus.DRAFT),
-                "APPROVE", Map.of(CarePlanStatus.PENDING_APPROVAL, CarePlanStatus.PENDING_EFFECT),
-                "RETURN", Map.of(CarePlanStatus.PENDING_APPROVAL, CarePlanStatus.DRAFT),
-                "CANCEL",
-                        Map.of(
-                                CarePlanStatus.DRAFT,
-                                CarePlanStatus.CANCELLED,
-                                CarePlanStatus.PENDING_APPROVAL,
-                                CarePlanStatus.CANCELLED),
-                "WITHDRAW", Map.<CarePlanStatus, CarePlanStatus>of());
+                "ISSUE", Map.of(CarePlanStatus.DRAFT, CarePlanStatus.PENDING_EFFECT),
+                "CANCEL", Map.of(CarePlanStatus.DRAFT, CarePlanStatus.CANCELLED),
+                "SUBMIT", Map.<CarePlanStatus, CarePlanStatus>of(),
+                "APPROVE", Map.<CarePlanStatus, CarePlanStatus>of(),
+                "RETRACT", Map.<CarePlanStatus, CarePlanStatus>of(),
+                "RETURN", Map.<CarePlanStatus, CarePlanStatus>of());
         for (var command : allowed.entrySet()) {
             for (var status : CarePlanStatus.values()) {
                 if (command.getValue().containsKey(status)) {
@@ -58,15 +53,13 @@ class FR_003_CarePlanTransitionsTest {
     }
 
     @Test
-    void Q447_approvalDateFollowsWhetherAnEffectivePlanExists() throws Exception {
+    void Q475_issueDateFollowsWhetherAnEffectivePlanExists() throws Exception {
         var today = LocalDate.of(2026, 11, 25);
-        assertThat(call("approvedStatus", new Class<?>[] {boolean.class}, false))
-                .isEqualTo(CarePlanStatus.EFFECTIVE);
-        assertThat(call("approvedStatus", new Class<?>[] {boolean.class}, true))
-                .isEqualTo(CarePlanStatus.PENDING_EFFECT);
-        assertThat(call("effectiveFromOnApproval", new Class<?>[] {boolean.class, LocalDate.class}, false, today))
+        assertThat(call("issuedStatus", new Class<?>[] {boolean.class}, false)).isEqualTo(CarePlanStatus.EFFECTIVE);
+        assertThat(call("issuedStatus", new Class<?>[] {boolean.class}, true)).isEqualTo(CarePlanStatus.PENDING_EFFECT);
+        assertThat(call("effectiveFromOnIssue", new Class<?>[] {boolean.class, LocalDate.class}, false, today))
                 .isEqualTo(today);
-        assertThat(call("effectiveFromOnApproval", new Class<?>[] {boolean.class, LocalDate.class}, true, today))
+        assertThat(call("effectiveFromOnIssue", new Class<?>[] {boolean.class, LocalDate.class}, true, today))
                 .isEqualTo(LocalDate.of(2026, 11, 26));
     }
 

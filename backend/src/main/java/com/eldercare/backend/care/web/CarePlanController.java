@@ -2,7 +2,6 @@ package com.eldercare.backend.care.web;
 
 import com.eldercare.backend.administration.account.api.*;
 import com.eldercare.backend.administration.account.api.dto.*;
-import com.eldercare.backend.care.api.dto.CarePlanStatus;
 import com.eldercare.backend.care.internal.careplan.domain.CarePlan;
 import com.eldercare.backend.care.internal.careplan.service.*;
 import com.eldercare.backend.care.web.request.*;
@@ -138,22 +137,8 @@ public class CarePlanController {
                 body.stream().map(item -> item.item(id)).toList());
     }
 
-    @PostMapping("/care-plans/{id}/submit")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @ApiResponse(
-            responseCode = "409",
-            content =
-                    @Content(
-                            mediaType = "application/problem+json",
-                            schema = @Schema(implementation = CareProblemBody.class)))
-    public void submit(
-            @PathVariable long id,
-            @RequestHeader("Idempotency-Key") String key,
-            @RequestBody(required = false) CarePlanSubmit body) {
-        service.submit(service.target(id), id, body == null ? null : body.changeReason());
-    }
-
-    @PostMapping("/care-plans/{id}/retract")
+    /** Q-475: Bác sĩ Ban hành, không qua duyệt. */
+    @PostMapping("/care-plans/{id}/issue")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(
             responseCode = "403",
@@ -167,48 +152,8 @@ public class CarePlanController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(implementation = CareProblemBody.class)))
-    public void retract(@PathVariable long id, @RequestHeader("Idempotency-Key") String key) {
-        service.retract(service.target(id), id);
-    }
-
-    @PostMapping("/care-plans/{id}/approve")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @ApiResponse(
-            responseCode = "403",
-            content =
-                    @Content(
-                            mediaType = "application/problem+json",
-                            schema = @Schema(implementation = CareProblemBody.class)))
-    @ApiResponse(
-            responseCode = "409",
-            content =
-                    @Content(
-                            mediaType = "application/problem+json",
-                            schema = @Schema(implementation = CareProblemBody.class)))
-    public void approve(
-            @PathVariable long id,
-            @RequestHeader("Idempotency-Key") String key,
-            @RequestBody(required = false) CarePlanApprovalWrite body) {
-        service.approve(service.target(id), id, body == null ? null : body.reason());
-    }
-
-    @PostMapping("/care-plans/{id}/return")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @ApiResponse(
-            responseCode = "409",
-            content =
-                    @Content(
-                            mediaType = "application/problem+json",
-                            schema = @Schema(implementation = CareProblemBody.class)))
-    @ApiResponse(
-            responseCode = "422",
-            content =
-                    @Content(
-                            mediaType = "application/problem+json",
-                            schema = @Schema(implementation = CareProblemBody.class)))
-    public void returnToDraft(
-            @PathVariable long id, @RequestHeader("Idempotency-Key") String key, @RequestBody CareCatalogReason body) {
-        service.returnToDraft(service.target(id), id, body.reason());
+    public void issue(@PathVariable long id, @RequestHeader("Idempotency-Key") String key) {
+        service.issue(service.target(id), id);
     }
 
     @PostMapping("/care-plans/{id}/cancel")
@@ -242,12 +187,6 @@ public class CarePlanController {
                                     .map(CarePlanReviewResponse::of)
                                     .toList(),
                             row.draft().map(CarePlan::id).orElse(null),
-                            row.draft()
-                                    .map(p -> p.status() == CarePlanStatus.DRAFT && "RETURNED".equals(p.endReason()))
-                                    .orElse(false),
-                            row.draft()
-                                    .map(p -> p.status() == CarePlanStatus.PENDING_APPROVAL)
-                                    .orElse(false),
                             row.draft().map(p -> actor(p.createdBy())).orElse(null),
                             row.waitingSince());
                 })
@@ -371,18 +310,11 @@ public class CarePlanController {
             case DRAFT -> {
                 commands.put("replaceItems", key(Operation.UPDATE));
                 commands.put("replaceRiskAgreements", key(Operation.UPDATE));
-                commands.put("submit", key(Operation.UPDATE));
+                commands.put("issue", key(Operation.UPDATE));
                 // Q-449: người lập tự bỏ bản Nháp của mình không cần lý do; cùng lệnh cancel, tên khác để giao diện
                 // biết
                 if (row.createdBy() == user.accountId()) commands.put("discardDraft", key(Operation.VIEW));
-                else commands.put("cancel", key(Operation.APPROVE));
-            }
-            case PENDING_APPROVAL -> {
-                commands.put("approve", key(Operation.APPROVE));
-                commands.put("return", key(Operation.APPROVE));
-                commands.put(
-                        "cancel", row.createdBy() == user.accountId() ? key(Operation.VIEW) : key(Operation.APPROVE));
-                if (row.createdBy() == user.accountId()) commands.put("retract", key(Operation.UPDATE));
+                else commands.put("cancel", key(Operation.UPDATE));
             }
             default -> {}
         }

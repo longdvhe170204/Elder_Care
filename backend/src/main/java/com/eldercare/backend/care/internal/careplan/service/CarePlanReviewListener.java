@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class CarePlanReviewListener implements CarePlanReviewApi {
     private static final String CARE_PLAN = "M04.CARE_PLAN";
-    private static final PermissionKey APPROVE = new PermissionKey(Function.CARE_PLAN, Operation.APPROVE);
+    private static final PermissionKey AUTHOR = new PermissionKey(Function.CARE_PLAN, Operation.UPDATE);
     private static final String REVIEW_MARKER = "M04.CARE_PLAN_REVIEW";
     private static final String INCIDENT = "M05.INCIDENT";
     private static final String INITIAL_ASSESSMENT = "M01.INITIAL_ASSESSMENT";
@@ -155,7 +155,7 @@ class CarePlanReviewListener implements CarePlanReviewApi {
         reviews.raise(residentId, source, sourceId, reference, now);
         var floor = allocations.openAt(residentId, now).map(BedAllocationView::floorAreaId);
         var target = new Target(CARE_PLAN, null, residentId, floor.orElse(null));
-        var accounts = approvers.approvers(APPROVE, target);
+        var accounts = approvers.approvers(AUTHOR, target);
         publish(
                 residentId,
                 source,

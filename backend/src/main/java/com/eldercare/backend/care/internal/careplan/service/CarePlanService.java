@@ -24,7 +24,6 @@ import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.resident.api.ResidentApi;
 import java.time.*;
 import java.util.*;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -41,11 +40,8 @@ public class CarePlanService {
     private final CurrentUser user;
     private final PermissionApi permissions;
     private final AuditLogApi audit;
-    private final ApplicationEventPublisher events;
     private final BusinessTime time;
     private final CareRiskStore risks;
-    private final CarePlanNotices notices;
-    private final AccountApi accounts;
     private final CarePlanActivation activation;
     private final CarePlanReviews reviews;
 
@@ -58,11 +54,8 @@ public class CarePlanService {
             CurrentUser user,
             PermissionApi permissions,
             AuditLogApi audit,
-            ApplicationEventPublisher events,
             BusinessTime time,
             CareRiskStore risks,
-            CarePlanNotices notices,
-            AccountApi accounts,
             CarePlanActivation activation,
             CarePlanReviews reviews) {
         this.reviews = reviews;
@@ -74,11 +67,8 @@ public class CarePlanService {
         this.user = user;
         this.permissions = permissions;
         this.audit = audit;
-        this.events = events;
         this.time = time;
         this.risks = risks;
-        this.notices = notices;
-        this.accounts = accounts;
         this.activation = activation;
     }
 
@@ -227,17 +217,20 @@ public class CarePlanService {
         if (plan.status() != CarePlanStatus.DRAFT) throw conflict("REVISION_LOCKED", "Chỉ sửa bản Nháp");
     }
 
+    /**
+     * Q-475: Bác sĩ Ban hành bản Nháp, không qua duyệt. Chưa có kế hoạch Hiệu lực thì hiệu lực ngay, đã có thì từ ngày
+     * mai; bản Chờ hiệu lực cũ bị thay. Lý do thay đổi ghi từ các yêu cầu xem xét đang mở (Q-450).
+     */
     @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void submit(Target target, long id, Reason reason) {
+    public void issue(Target target, long id) {
         var plan = locked(id);
         writable(plan.residentId());
-        var status = CarePlanTransitions.next(plan.status(), "SUBMIT");
+        CarePlanTransitions.next(plan.status(), "ISSUE");
         var items = store.lockedItems(id);
         if (items.isEmpty()) throw conflict("EMPTY_PLAN", "Kế hoạch cần ít nhất một mục công việc");
-        // Q-450: không bắt Điều dưỡng nhập lý do sửa; không gửi thì hệ thống ghi từ các yêu cầu xem xét đang mở
-        if (reason == null) reason = reviewReason(plan.residentId());
+        var reason = reviewReason(plan.residentId());
         var frozen = new ArrayList<CarePlanItem>();
         for (var item : items) {
             validate(item.data());
@@ -260,23 +253,6 @@ public class CarePlanService {
                     item.data().windows(before, after)));
         }
         store.saveItems(id, frozen);
-        store.transition(
-                plan, status, null, reason == null ? null : reason.value(), null, null, false, time.now(), null);
-        var after = store.locked(id);
-        log("SUBMITTED", plan, after, reason);
-        notices.submitted(after, time.now());
-    }
-
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.APPROVE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void approve(Target target, long id, Reason reason) {
-        var plan = locked(id);
-        writable(plan.residentId());
-        CarePlanTransitions.next(plan.status(), "APPROVE");
-        boolean self = plan.createdBy() == user.accountId();
-        if (self && reason == null) throw new ReasonRequiredException();
-        // Q-447: hiệu lực ngay khi chưa có kế hoạch Hiệu lực, không thì từ ngày mai; bản Chờ hiệu lực cũ bị thay.
         var revisions = store.list(plan.residentId(), true);
         boolean hasEffective = revisions.stream().anyMatch(p -> p.status() == CarePlanStatus.EFFECTIVE);
         for (var pending : revisions) {
@@ -288,36 +264,17 @@ public class CarePlanService {
         var now = time.now();
         store.transition(
                 plan,
-                CarePlanTransitions.approvedStatus(hasEffective),
-                CarePlanTransitions.effectiveFromOnApproval(hasEffective, today),
-                plan.changeReason(),
+                CarePlanTransitions.issuedStatus(hasEffective),
+                CarePlanTransitions.effectiveFromOnIssue(hasEffective, today),
+                reason == null ? null : reason.value(),
                 user.accountId(),
                 now,
-                self,
-                plan.submittedAt(),
+                false,
+                now,
                 null);
         var after = store.locked(id);
-        log(self ? "SELF_APPROVED" : "APPROVED", plan, after, reason);
+        log("ISSUED", plan, after, reason);
         if (!hasEffective) activation.announce(after, Optional.empty(), today, now);
-    }
-
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.UPDATE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void retract(Target target, long id) {
-        var plan = locked(id);
-        if (plan.createdBy() != user.accountId()) throw new PermissionDeniedException("Chỉ người lập được rút lại");
-        writable(plan.residentId());
-        var next = CarePlanTransitions.next(plan.status(), "RETRACT");
-        store.transition(plan, next, null, plan.changeReason(), null, null, false, null, null);
-        log("RETRACT", plan, store.locked(id), null);
-    }
-
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.APPROVE)
-    @BusinessCommand
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void returnToDraft(Target target, long id, Reason reason) {
-        change(id, "RETURN", reason);
     }
 
     @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.VIEW)
@@ -328,16 +285,11 @@ public class CarePlanService {
         var plan = locked(id);
         if (plan.createdBy() != user.accountId()
                 && !permissions
-                        .hasPermission(user, new PermissionKey(Function.CARE_PLAN, Operation.APPROVE), target)
-                        .allowed())
-            throw new PermissionDeniedException("Chỉ người lập hoặc người có quyền duyệt được hủy");
+                        .hasPermission(user, new PermissionKey(Function.CARE_PLAN, Operation.UPDATE), target)
+                        .allowed()) throw new PermissionDeniedException("Chỉ người lập hoặc Bác sĩ được hủy");
         // Q-449: người lập tự bỏ bản Nháp của mình không cần lý do; nhật ký vẫn ghi người và thời điểm
         boolean ownDraft = plan.createdBy() == user.accountId() && plan.status() == CarePlanStatus.DRAFT;
         changeLocked(plan, "CANCEL", reason, !ownDraft);
-    }
-
-    private void change(long id, String command, Reason reason) {
-        changeLocked(locked(id), command, reason, true);
     }
 
     private void changeLocked(CarePlan plan, String command, Reason reason, boolean reasonRequired) {
@@ -352,25 +304,9 @@ public class CarePlanService {
                 null,
                 null,
                 false,
-                command.equals("RETURN") ? null : plan.submittedAt(),
-                command.equals("RETURN") ? "RETURNED" : "CANCELLED");
-        var after = store.locked(plan.id());
-        log(command, plan, after, reason);
-        if (command.equals("RETURN")) {
-            long creatorStaff = accounts.byId(plan.createdBy())
-                    .map(account -> account.staffId())
-                    .orElseThrow(() -> new BusinessException(
-                            HttpStatus.SERVICE_UNAVAILABLE,
-                            "CARE_SOURCE_UNAVAILABLE",
-                            "Chưa tra cứu được người lập kế hoạch"));
-            var context = context(after, command, List.of(new RecipientGroup.Staff(creatorStaff, "CARE_PLAN_CREATOR")));
-            events.publishEvent(new CarePlanReturned(plan.id(), plan.residentId(), context, reason.value()));
-        }
-    }
-
-    private CareEventContext context(CarePlan plan, String action, List<RecipientGroup> recipients) {
-        return new CareEventContext(
-                "M04.CARE_PLAN", plan.id(), action + ":" + plan.version(), time.now(), Optional.empty(), recipients);
+                plan.submittedAt(),
+                "CANCELLED");
+        log(command, plan, store.locked(plan.id()), reason);
     }
 
     private void log(String action, CarePlan before, CarePlan after, Reason reason) {

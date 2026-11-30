@@ -113,54 +113,23 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RiskAgreement' } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '412': { $ref: '#/components/responses/CarePlanProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
-  /care-plans/{id}/submit:
+  /care-plans/{id}/issue:
     post:
       x-implementation-phase: 3
-      operationId: submitCarePlan
+      operationId: issueCarePlan
       tags: [ke-hoach]
-      summary: Gửi Bác sĩ duyệt
-      description: 'Q-456: không nhập ngày hiệu lực. Có ít nhất một mục, mọi mục đủ trường FR-002; bắt buộc changeReason khi đã có phiên bản trước (422 REASON_REQUIRED).'
-      x-fr: [FR-003, FR-005]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { changeReason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '200': { description: Chờ duyệt }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/retract:
-    post:
-      x-implementation-phase: 3
-      operationId: retractCarePlan
-      tags: [ke-hoach]
-      summary: Rút lại bản Chờ duyệt về Nháp (chỉ người lập, Q-456)
-      x-fr: [FR-003]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: Nháp }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/approve:
-    post:
-      x-implementation-phase: 3
-      operationId: approveCarePlan
-      tags: [ke-hoach]
-      summary: Duyệt (Bác sĩ; Điều dưỡng được gán quyền)
-      description: 'Q-456: người cao tuổi chưa có phiên bản Hiệu lực thì chuyển Hiệu lực từ ngày duyệt; đã có thì chuyển Chờ hiệu lực từ ngày hôm sau ngày duyệt (Q-34); phiên bản Chờ hiệu lực trước (nếu có) chuyển Đã hủy. Người lập tự duyệt: bắt buộc reason, đánh dấu tự duyệt (Q-10). Không sửa nội dung, ngày.'
-      x-fr: [FR-003, FR-004, FR-005]
+      summary: Ban hành (Bác sĩ; Q-475, không qua duyệt)
+      description: 'Q-475: người cao tuổi chưa có phiên bản Hiệu lực thì chuyển Hiệu lực từ ngày ban hành; đã có thì chuyển Chờ hiệu lực từ ngày hôm sau (Q-34); phiên bản Chờ hiệu lực trước (nếu có) chuyển Đã hủy. Cần ít nhất một mục, mọi mục đủ trường FR-002. Lý do thay đổi ghi từ các yêu cầu xem xét Đang mở (Q-450). Người ban hành ghi vào approvedBy, approvedAt.'
+      x-fr: [FR-003, FR-004]
       x-br: [BR-M04-19]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { $ref: '#/components/schemas/Reason' } } } } } }
       responses: { '200': { description: Hiệu lực hoặc Chờ hiệu lực }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/return:
-    post:
-      x-implementation-phase: 3
-      operationId: returnCarePlan
-      tags: [ke-hoach]
-      summary: Trả lại về Nháp (bắt buộc lý do)
-      x-fr: [FR-003]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { $ref: '#/components/requestBodies/CarePlanReason' }
-      responses: { '200': { description: Nháp }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
   /care-plans/{id}/cancel:
     post:
       x-implementation-phase: 3
       operationId: cancelCarePlan
       tags: [ke-hoach]
-      summary: Hủy phiên bản Nháp hoặc Chờ duyệt (người lập, người có quyền duyệt)
+      summary: Hủy bản Nháp (Bác sĩ; Q-475)
       description: 'Q-458: bắt buộc reason, trừ khi người lập tự bỏ bản Nháp của mình (allowedCommands có discardDraft thay cho cancel).'
       x-fr: [FR-003]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -1096,8 +1065,6 @@ components:
         profileCode: { type: string }
         reasons: { type: array, items: { $ref: '#/components/schemas/CarePlanReview' } }
         draftId: { type: [integer, 'null'], format: int64 }
-        draftReturned: { type: boolean }
-        pendingApproval: { type: boolean, description: 'Bản đã gửi Bác sĩ duyệt (Q-457 sửa 2026-11-26); waitingSince khi đó là lúc gửi' }
         createdBy: { type: [string, 'null'], description: 'Người lập bản đang xử lý' }
         waitingSince: { type: string, format: date-time }
     CarePlanApprovedRow:
