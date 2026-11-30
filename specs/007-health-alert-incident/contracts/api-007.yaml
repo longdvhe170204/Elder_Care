@@ -291,7 +291,7 @@ paths:
       x-fr: [FR-029, FR-050d]
       x-br: [BR-M04-06]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, minLength: 1 }, reason: { $ref: '#/components/schemas/Reason' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, minLength: 1 }, reason: { $ref: '#/components/schemas/Reason' }, falseAlarm: { type: boolean, description: 'Chỉ SOS: đóng là báo nhầm (Điều dưỡng, Trưởng tầng, Bác sĩ), Bác sĩ trực được báo; Đổi api 2026-11-30, chờ A duyệt' } } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' }, '422': { $ref: '#/components/responses/Problem' } }
   /alerts/{id}/follow-ups:
     post:

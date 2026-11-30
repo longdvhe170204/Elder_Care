@@ -31,6 +31,8 @@ final class SosNotices {
 
     static final String REPEATED_EVENT_TYPE = "SOS_ALERT_REPEATED";
 
+    static final String FALSE_ALARM_EVENT_TYPE = "SOS_ALERT_FALSE_ALARM";
+
     private SosNotices() {}
 
     /**
@@ -71,6 +73,37 @@ final class SosNotices {
                         "Người cao tuổi bấm SOS lại (lần thứ " + pressCount
                                 + "), chưa có ai tiếp nhận. Mở cảnh báo để tiếp nhận và tới ngay.")),
                 Optional.of("Người cao tuổi bấm SOS lại"),
+                Optional.of("Cảnh báo Khẩn cấp"),
+                Optional.empty(),
+                false,
+                at,
+                Map.of("alertId", alert.id()),
+                false,
+                Optional.empty(),
+                Optional.empty()));
+    }
+
+    /**
+     * Điều dưỡng, trưởng tầng đóng SOS là báo nhầm: bác sĩ trực (không có thì mọi bác sĩ) được báo để nắm, không phải duyệt.
+     */
+    static List<NotificationRequest> falseAlarm(AlertRecord alert, String result, Instant at) {
+        RecipientGroup doctors = alert.noOnDutyDoctor()
+                ? new RecipientGroup.FacilityRole(Role.DOCTOR)
+                : new RecipientGroup.OnDutyDoctor(new Substitution.Default());
+        return List.of(new NotificationRequest(
+                "M05",
+                FALSE_ALARM_EVENT_TYPE,
+                SourceGroup.HEALTH_ALERT,
+                new SourceRecord(AlertNotices.SOURCE_TYPE, Long.toString(alert.id())),
+                AlertNotices.SOURCE_TYPE + ":" + alert.id() + ":SOS_FALSE_ALARM",
+                Optional.of(NotificationLevel.LOW),
+                Optional.of(alert.residentId()),
+                Optional.ofNullable(alert.floorAreaId()),
+                List.of(doctors),
+                List.of(new ContentPart(
+                        InformationType.HEALTH,
+                        "Cảnh báo SOS đã đóng là báo nhầm, người cao tuổi bình thường. " + result)),
+                Optional.of("SOS được đóng là báo nhầm"),
                 Optional.of("Cảnh báo Khẩn cấp"),
                 Optional.empty(),
                 false,

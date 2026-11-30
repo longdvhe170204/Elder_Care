@@ -232,10 +232,15 @@ public class AlertQueryService {
                     null);
         }
         if (SosService.ALERT_TYPE.equals(alert.type())) {
-            var chosen = sources.stream()
+            // Lần bấm mới nhất CÓ chỗ đã chọn: bấm lại mà chưa chọn chỗ thì vẫn giữ chỗ cụ đã báo trước đó
+            var presses = sources.stream()
                     .filter(source -> SosService.PRESS_SOURCE.equals(source.sourceType()) && source.sourceId() != null)
-                    .reduce((first, second) -> second)
-                    .flatMap(source -> SosService.latestPlace(api, source.sourceId()))
+                    .toList();
+            var chosen = java.util.stream.IntStream.range(0, presses.size())
+                    .mapToObj(i -> presses.get(presses.size() - 1 - i))
+                    .map(source -> SosService.latestPlace(api, source.sourceId()))
+                    .flatMap(Optional::stream)
+                    .findFirst()
                     .map(row -> row.content());
             return new AlertDetails.Press(
                     null,
@@ -305,6 +310,15 @@ public class AlertQueryService {
         if ((handler || onSiteReceiver)
                 && (shortcut || (status == AlertStatus.IN_PROGRESS && AlertHandlingService.mayClose(alert, user)))) {
             commands.add("close");
+        }
+        // SOS bấm nhầm: điều dưỡng, trưởng tầng, bác sĩ đang xử lý đóng được dù có Bác sĩ trực (lệnh "close" với
+        // falseAlarm)
+        if ((handler || onSiteReceiver)
+                && status == AlertStatus.IN_PROGRESS
+                && SosService.ALERT_TYPE.equals(alert.type())
+                && alert.criticalFlagId() == null
+                && user.roles().stream().anyMatch(AlertHandlingService.CLOSERS::contains)) {
+            commands.add("close-false-alarm");
         }
         // Nhân viên chăm sóc đóng cảnh báo nhắc việc chăm sóc mức Nhẹ của người trong phạm vi (BF-06)
         if (open

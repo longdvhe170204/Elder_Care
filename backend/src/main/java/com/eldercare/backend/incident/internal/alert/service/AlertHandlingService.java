@@ -39,6 +39,7 @@ import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.events.AlertLevelRaised;
 import com.eldercare.backend.incident.api.events.AssigneeChanged;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
+import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
@@ -195,18 +196,38 @@ public class AlertHandlingService {
      * Đang xử lý → Đã đóng: kết quả bắt buộc; cảnh báo công việc Bắt buộc quá hạn cần lý do (BR-M04-06); cảnh báo nguy
      * kịch cần kết quả xác nhận lại và lựa chọn đã ghi (FR-050d).
      */
-    @Transactional
     public void close(long alertId, String resolution, Reason reason, CurrentUser user) {
+        close(alertId, resolution, reason, false, user);
+    }
+
+    /**
+     * Như {@link #close(long, String, Reason, CurrentUser)}; {@code falseAlarm} chỉ cho cảnh báo SOS: người cao tuổi bấm
+     * nhầm, nhân viên tới thấy bình thường. Điều dưỡng, trưởng tầng, bác sĩ đóng được dù có Bác sĩ trực, kết quả ghi rõ
+     * "Báo nhầm" và bác sĩ trực được báo. Không áp cho cảnh báo đã gắn cờ nguy kịch.
+     */
+    @Transactional
+    public void close(long alertId, String resolution, Reason reason, boolean falseAlarm, CurrentUser user) {
         boolean careOnly = isCareOnly(user);
         var alert = careOnly ? lockForCareReminder(alertId, user) : lockForReceiver(alertId, user);
+        if (falseAlarm) {
+            if (!SosService.ALERT_TYPE.equals(alert.type())) {
+                throw new InvalidValueException("Báo nhầm chỉ áp dụng cho cảnh báo SOS");
+            }
+            if (alert.criticalFlagId() != null) {
+                throw new InvalidValueException("Cảnh báo đã ghi nguy kịch, không đóng là báo nhầm");
+            }
+            if (resolution != null && !resolution.isBlank()) resolution = "Báo nhầm: " + resolution.trim();
+        }
         if (!careOnly && !senderShortcut(alert, user)) {
-            if (!mayClose(alert, user)) {
+            boolean allowed = falseAlarm ? user.roles().stream().anyMatch(CLOSERS::contains) : mayClose(alert, user);
+            if (!allowed) {
                 throw new PermissionDeniedException(
                         "Cảnh báo SOS do Bác sĩ đóng; không có Bác sĩ trực thì Điều dưỡng, Trưởng tầng đóng. Cảnh báo khác: Điều dưỡng, Trưởng tầng, Bác sĩ (Q-442, BF-06)");
             }
             requireStatus(alert, AlertStatus.IN_PROGRESS);
         }
         if (resolution == null || resolution.isBlank()) throw new InvalidValueException("Thiếu kết quả xử lý");
+        if (resolution.length() > 200) throw new InvalidValueException("Kết quả xử lý tối đa 200 ký tự");
         if (reason == null && (careOnly || alert.typeLock().startsWith(OVERDUE_TASK_PREFIX))) {
             throw new ReasonRequiredException();
         }
@@ -215,7 +236,10 @@ public class AlertHandlingService {
         int version = startAsSender(alert, user, now, alert.version());
         alerts.close(alertId, resolution, reason == null ? null : reason.value(), user.accountId(), now, version);
         history.add(alertId, "CLOSED", Map.of("by", user.accountId()), now);
-        write(CLOSED, alert, Map.of("status", AlertStatus.CLOSED.name()), reason);
+        write(CLOSED, alert, Map.of("status", AlertStatus.CLOSED.name(), "falseAlarm", falseAlarm), reason);
+        if (falseAlarm) {
+            events.publishEvent(new AlertNoticeRequested(alertId, SosNotices.falseAlarm(alert, resolution, now)));
+        }
         if (alert.residentId() != null) events.publishEvent(new ResidentItemClosed(alert.residentId()));
     }
 

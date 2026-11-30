@@ -279,7 +279,10 @@ public class TransferOutService {
                 incident.level() == null ? "MEDIUM" : incident.level().name(),
                 notice.eventKey(),
                 now,
-                List.of(notice)));
+                List.of(
+                        notice,
+                        TransferNotices.familyOfTransfer(
+                                incidentId, residentId, incident.floorAreaId(), command.transferUnit(), now))));
         return summaryId;
     }
 

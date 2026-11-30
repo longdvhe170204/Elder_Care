@@ -196,7 +196,8 @@ public class AlertController {
             @PathVariable long id,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody CloseAlertRequest request) {
-        handling.close(id, request.resolution(), request.reason(), currentUser);
+        handling.close(
+                id, request.resolution(), request.reason(), Boolean.TRUE.equals(request.falseAlarm()), currentUser);
         return ResponseEntity.ok().build();
     }
 
