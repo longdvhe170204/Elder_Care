@@ -268,6 +268,8 @@ public class AlertQueryService {
         boolean sender = assist && Long.valueOf(me).equals(alert.requesterId());
         boolean responsible =
                 Long.valueOf(me).equals(alert.assigneeId()) || Long.valueOf(me).equals(alert.receiverId());
+        // Người của tầng báo thêm đã tiếp nhận: được bắt đầu xử lý và đóng, vì họ đang có mặt
+        boolean onSiteReceiver = extraHandler && Long.valueOf(me).equals(alert.receiverId());
         // Người gửi không thấy Tiếp nhận riêng: tiếp nhận làm dừng leo thang khi đang chờ người tới (đề xuất
         // 2026-11-23)
         if ((status == AlertStatus.NEW || status == AlertStatus.ESCALATED)
@@ -290,7 +292,7 @@ public class AlertQueryService {
         if (pressedAlert && open && helpers != null && !sender && !responsible && !helpers.contains(me)) {
             commands.add("join-help");
         }
-        if (status == AlertStatus.RECEIVED && handler) commands.add("start-handling");
+        if (status == AlertStatus.RECEIVED && (handler || onSiteReceiver)) commands.add("start-handling");
         if (status == AlertStatus.RECEIVED && manager && Objects.equals(alert.assigneeId(), user.accountId())) {
             commands.add("assign");
         }
@@ -300,7 +302,7 @@ public class AlertQueryService {
             commands.add("change-level");
         }
         boolean shortcut = handler && AlertHandlingService.senderShortcut(alert, user);
-        if (handler
+        if ((handler || onSiteReceiver)
                 && (shortcut || (status == AlertStatus.IN_PROGRESS && AlertHandlingService.mayClose(alert, user)))) {
             commands.add("close");
         }

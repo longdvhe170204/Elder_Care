@@ -127,7 +127,7 @@ public class AlertHandlingService {
     /** Đã tiếp nhận → Đang xử lý; người ra lệnh nhận cảnh báo (FR-031 "nhận từ người khác bằng Bắt đầu xử lý"). */
     @Transactional
     public void startHandling(long alertId, CurrentUser user) {
-        var alert = lockForHandler(alertId, user);
+        var alert = lockForReceiver(alertId, user);
         requireStatus(alert, AlertStatus.RECEIVED);
         alerts.startHandling(alertId, user.accountId(), alert.version());
         var now = time.now();
@@ -141,7 +141,7 @@ public class AlertHandlingService {
      */
     @Transactional
     public void markArrived(long alertId, CurrentUser user) {
-        var alert = lockForArrival(alertId, user);
+        var alert = lockForReceiver(alertId, user);
         if (!Set.of("RESIDENT_HELP_REQUEST", "STAFF_ASSIST_REQUEST").contains(alert.type())) {
             throw blocked("FR-047j", "Chỉ cảnh báo từ nút SOS hoặc nút hỗ trợ khẩn cấp có mốc tới nơi");
         }
@@ -198,7 +198,7 @@ public class AlertHandlingService {
     @Transactional
     public void close(long alertId, String resolution, Reason reason, CurrentUser user) {
         boolean careOnly = isCareOnly(user);
-        var alert = careOnly ? lockForCareReminder(alertId, user) : lockForHandler(alertId, user);
+        var alert = careOnly ? lockForCareReminder(alertId, user) : lockForReceiver(alertId, user);
         if (!careOnly && !senderShortcut(alert, user)) {
             if (!mayClose(alert, user)) {
                 throw new PermissionDeniedException(
@@ -361,10 +361,14 @@ public class AlertHandlingService {
         return version;
     }
 
-    /** Như {@link #lockForHandler}, nhưng người của tầng báo thêm (SOS) cũng được ghi Đã tới nơi. */
-    private AlertRecord lockForArrival(long alertId, CurrentUser user) {
+    /**
+     * Như {@link #lockForHandler}, nhưng người của tầng báo thêm (SOS) đã là người tiếp nhận của cảnh báo cũng được ghi Đã
+     * tới nơi, bắt đầu xử lý và đóng: họ là người đang có mặt. Đổi mức, chuyển sự cố vẫn chỉ nhóm tầng giường, bác sĩ, quản lý.
+     */
+    private AlertRecord lockForReceiver(long alertId, CurrentUser user) {
         var alert = alerts.lock(alertId).orElseThrow(NotFoundException::new);
         if (!user.roles().contains(Role.NURSING_HOME_MANAGER)
+                && Long.valueOf(user.accountId()).equals(alert.receiverId())
                 && AlertExtraFloorAccess.canHandle(alerts, permissions, alertId, alert.residentId(), user)) {
             return alert;
         }

@@ -1,5 +1,6 @@
 package com.eldercare.backend.incident.internal.alert.service;
 
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.notification.ContentPart;
 import com.eldercare.backend.common.notification.InformationType;
 import com.eldercare.backend.common.notification.NotificationLevel;
@@ -33,11 +34,28 @@ final class SosNotices {
     private SosNotices() {}
 
     /**
+     * Nhóm nhận của SOS: nhóm FR-047a (điều dưỡng phụ trách, người phụ trách ca, trưởng tầng, bác sĩ) cộng nhân viên chăm
+     * sóc đang trực tầng giường, vì họ thường ở gần người cao tuổi nhất. Nhân viên chăm sóc chỉ tới giúp, không tiếp nhận hay
+     * xử lý y tế.
+     */
+    static LinkedHashSet<RecipientGroup> sosGroups(AlertRecord alert, boolean noOnDutyDoctor) {
+        var groups = new LinkedHashSet<>(AlertNotices.emergencyGroups(alert, noOnDutyDoctor));
+        if (alert.floorAreaId() != null) {
+            groups.add(new RecipientGroup.OnShiftStaff(
+                    alert.floorAreaId(),
+                    java.util.Set.of(Role.CAREGIVER),
+                    java.util.Set.of(),
+                    new Substitution.Default()));
+        }
+        return groups;
+    }
+
+    /**
      * Người cao tuổi bấm lại khi cảnh báo cũ còn mở mà chưa ai tiếp nhận: bấm lại thường là vì chưa có ai tới, nên báo lại
      * cho nhóm nhận hiện hành của cảnh báo (tầng hiện tại, bác sĩ, quản lý). Khóa theo phút để bấm dồn dập không gửi lặp.
      */
     static List<NotificationRequest> repeated(AlertRecord alert, int pressCount, Instant at) {
-        var groups = new LinkedHashSet<>(AlertNotices.emergencyGroups(alert, alert.noOnDutyDoctor()));
+        var groups = sosGroups(alert, alert.noOnDutyDoctor());
         return List.of(new NotificationRequest(
                 "M05",
                 REPEATED_EVENT_TYPE,
@@ -143,7 +161,7 @@ final class SosNotices {
 
     static List<NotificationRequest> created(
             AlertRecord alert, boolean noOnDutyDoctor, Optional<SosTripView> trip, Instant at) {
-        var groups = new LinkedHashSet<>(AlertNotices.emergencyGroups(alert, noOnDutyDoctor));
+        var groups = sosGroups(alert, noOnDutyDoctor);
         trip.ifPresent(t -> {
             groups.add(new RecipientGroup.TripLeader(t.tripId(), new Substitution.Default()));
             t.companionStaffIds().forEach(id -> groups.add(new RecipientGroup.Staff(id, "SOS_TRIP_COMPANION")));
