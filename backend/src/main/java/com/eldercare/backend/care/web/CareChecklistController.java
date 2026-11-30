@@ -112,12 +112,19 @@ public class CareChecklistController {
                     // Q-446: người đã ghi kết quả ghi nhận lại (đính chính) khi ca còn diễn ra.
                     if (reRecording.allowed(task))
                         available.put("reRecord", new PermissionKey(Function.TASK_CHECKLIST, Operation.CONFIRM));
+                    // Q-475: Điều dưỡng thấy việc của Nhân viên chăm sóc của người mình phụ trách để làm thay
+                    boolean onBehalf = user.roles().contains(com.eldercare.backend.common.Role.NURSING_STAFF)
+                            && task.performerRole() == com.eldercare.backend.common.Role.CAREGIVER
+                            && !java.util.Objects.equals(
+                                    task.performerId(), user.staffId().orElse(null));
                     return CareTaskResponse.of(
                             task,
                             card,
                             task.performerId() == null ? null : performer,
                             canSee,
-                            permissions.allowedCommands(user, CareTaskService.target(task), available));
+                            permissions.allowedCommands(user, CareTaskService.target(task), available),
+                            0,
+                            onBehalf);
                 })
                 .toList();
         var grouped = new LinkedHashMap<Long, List<CareRiskAgreementResponse>>();

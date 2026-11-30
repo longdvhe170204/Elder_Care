@@ -141,6 +141,14 @@ public class CareResultService {
         if (!permission.allowed()) throw new PermissionDeniedException("Không có quyền ghi nhận công việc này");
         if (user.staffId().isPresent()
                 && Objects.equals(task.performerId(), user.staffId().get())) return "ASSIGNED";
+        // Q-475: Điều dưỡng phụ trách người cao tuổi trong ca làm thay việc của Nhân viên chăm sóc, không cần lý do
+        if (user.staffId().isPresent()
+                && user.roles().contains(Role.NURSING_STAFF)
+                && task.performerRole() == Role.CAREGIVER
+                && task.residentId() != null
+                && taskCommands.staff().assignments(task.residentId(), task.shiftId()).stream()
+                        .anyMatch(a -> a.staffId() == user.staffId().get() && a.role() == Role.NURSING_STAFF))
+            return "NURSE_ON_BEHALF";
         if (user.roles().contains(Role.FLOOR_MANAGER)) return "FLOOR_MANAGER_ROLE";
         var dutySource = duties.getIfAvailable();
         if (task.status() == TaskStatus.OVERDUE

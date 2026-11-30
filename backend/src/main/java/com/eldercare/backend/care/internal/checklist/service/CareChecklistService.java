@@ -154,6 +154,23 @@ public class CareChecklistService {
                             .hasPermission(
                                     user, VIEW, new Target("M01.RESIDENT", Long.toString(id), id, shift.floorAreaId()))
                             .allowed()) ids.add(id);
+        // Q-475: Điều dưỡng phụ trách người cao tuổi trong ca thấy việc của Nhân viên chăm sóc của người đó để làm thay
+        if (user.roles().contains(Role.NURSING_STAFF)) {
+            var assigned = candidates.stream()
+                    .filter(id -> staffing.assignments(id, shiftId).stream()
+                            .anyMatch(a -> a.staffId() == actor && a.role() == Role.NURSING_STAFF))
+                    .toList();
+            var seen = new java.util.HashSet<Long>();
+            rows.forEach(t -> seen.add(t.id()));
+            var extra = tasks.caregiverTasks(shiftId, assigned).stream()
+                    .filter(t -> seen.add(t.id()))
+                    .toList();
+            if (!extra.isEmpty()) {
+                var merged = new java.util.ArrayList<>(rows);
+                merged.addAll(extra);
+                rows = List.copyOf(merged);
+            }
+        }
         var identities = new LinkedHashMap<Long, IdentityView>();
         for (long id : ids) identities.put(id, residents.identity(id));
         var positions = locations.current(ids);

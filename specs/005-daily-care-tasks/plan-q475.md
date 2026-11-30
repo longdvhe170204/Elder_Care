@@ -8,6 +8,12 @@
 
 **Ràng buộc:** không bảng mới; migration chỉ sửa enum, thêm cột, sửa dữ liệu. Viết test trước, test phải đỏ trước khi cài.
 
+**Lệch khi cài (2026-12-01):**
+- Phase 1: quyền "Duyệt kế hoạch chăm sóc" (`CARE_PLAN` `APPROVE`) chưa gỡ khỏi ma trận 002 vì dính bảng gán quyền thêm (`chk_additional_grant_key`) và màn gán quyền của 002; mã 005 không còn dùng quyền này. Gỡ hẳn là việc của 002.
+- Phase 2: loại công việc của mốc sinh hoạt lưu trong `attributes` JSON của `catalog_item` (danh mục nhóm 1), không cần cột mới. Thuốc và bữa chỉ xem qua `GET /residents/{residentId}/care-plan-linked-schedule`.
+- Phase 3: màn web chưa từng có phần lập theo tháng; thêm khối "Công việc tuần" vào màn Lập công việc ca. Lớp `CareMonthPlanning` đổi tên `CareWeekPlanning`, đường dẫn `/care-tasks/week-drafts`. Bữa của người cao tuổi sinh việc "Hỗ trợ ăn" (loại hiệu lực đầu tiên của nhóm hỗ trợ ăn); người có mục kế hoạch hỗ trợ ăn trong ca thì không sinh thêm để một bữa không có hai việc.
+- Phase 4: không chọn người thì `CareTaskValidator` tự giao cho người phụ trách đúng vai trò (phụ trách chính trước), không có ai thì là việc chung; web thêm lựa chọn "Tự giao theo phân công". Điều dưỡng ghi thay lưu `result_permission_basis = NURSE_ON_BEHALF` (migration `V005_108`); checklist trả cờ `onBehalf`, app hiện nhãn "Việc của NV chăm sóc".
+
 ---
 
 ## Phase 1 — Bỏ bước duyệt, Bác sĩ Ban hành (backend + web)

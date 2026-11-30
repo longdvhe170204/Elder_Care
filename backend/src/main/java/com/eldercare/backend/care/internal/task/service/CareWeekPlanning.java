@@ -317,12 +317,14 @@ public class CareWeekPlanning {
         return new CopyResult(created, skipped, shifts.size());
     }
 
-    /** Người phụ trách người cao tuổi trong ca có vai trò khớp mục (Q-214: Điều dưỡng làm được việc của Nhân viên chăm sóc). */
-    private static Optional<Long> performer(List<ShiftStaffPort.CareAssignmentView> assignments, Role role) {
+    /**
+     * Q-475: tự giao theo vai trò của mục cho người phụ trách người cao tuổi trong ca có đúng vai trò đó (phụ trách chính
+     * trước). Không có ai đúng vai trò thì là việc chung của tầng; Điều dưỡng vẫn ghi thay được việc của Nhân viên chăm sóc.
+     */
+    static Optional<Long> performer(List<ShiftStaffPort.CareAssignmentView> assignments, Role role) {
         return assignments.stream()
-                .filter(a -> a.role() == role || (role == Role.CAREGIVER && a.role() == Role.NURSING_STAFF))
-                .sorted(Comparator.comparing((ShiftStaffPort.CareAssignmentView a) -> !a.primary())
-                        .thenComparing(a -> a.role() != role))
+                .filter(a -> a.role() == role)
+                .sorted(Comparator.comparing((ShiftStaffPort.CareAssignmentView a) -> !a.primary()))
                 .map(ShiftStaffPort.CareAssignmentView::staffId)
                 .findFirst();
     }

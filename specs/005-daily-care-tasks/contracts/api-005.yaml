@@ -1481,6 +1481,10 @@ components:
             type: string
             enum: [record, notPerform, claim, cancel]
           description: 'record, notPerform: POST /care-tasks/{id}/record, /not-perform; claim: POST /care-tasks/{id}/claim; cancel: POST /care-tasks/{id}/cancel (Trưởng tầng, công việc Chưa đến giờ). Chủ dự án duyệt 2026-11-17.'
+        onBehalf:
+          type: boolean
+          readOnly: true
+          description: 'Q-475: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc")'
     CareTaskDetail:
       allOf:
         - $ref: "#/components/schemas/CareTask"

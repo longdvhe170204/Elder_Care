@@ -308,6 +308,36 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q475_planWithoutPerformerIsAssignedByRole() throws Exception {
+        var body = row(residentId, sourceId, planned)
+                .replace("\"performerId\":" + caregiver.staffId(), "\"performerId\":null");
+        plan("[" + body + "]").andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE resident_id=? AND shift_id=?",
+                        Long.class,
+                        residentId,
+                        shiftId))
+                .isEqualTo(caregiver.staffId());
+    }
+
+    @Test
+    void Q475_planWithoutMatchingRoleBecomesSharedTask() throws Exception {
+        var nurse = new TestUsers(jdbc, time).staff(Role.NURSING_STAFF);
+        shifts.assignments(
+                residentId, shiftId, List.of(new CareAssignmentView(nurse.staffId(), Role.NURSING_STAFF, true)));
+        shifts.onShift(nurse.staffId(), planned, true);
+        var body = row(residentId, sourceId, planned)
+                .replace("\"performerId\":" + caregiver.staffId(), "\"performerId\":null");
+        plan("[" + body + "]").andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE resident_id=? AND shift_id=?",
+                        Long.class,
+                        residentId,
+                        shiftId))
+                .isNull();
+    }
+
+    @Test
     void Q475_weekMustStartOnMonday() throws Exception {
         monthCommand(
                         "",

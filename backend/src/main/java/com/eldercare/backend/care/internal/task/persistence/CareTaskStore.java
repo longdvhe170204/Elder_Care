@@ -82,6 +82,20 @@ public class CareTaskStore {
                 staffId);
     }
 
+    /** Q-475: việc vai trò Nhân viên chăm sóc của các người cao tuổi trong ca, để Điều dưỡng phụ trách thấy và ghi thay. */
+    public List<CareTask> caregiverTasks(long shiftId, java.util.Collection<Long> residentIds) {
+        if (residentIds.isEmpty()) return List.of();
+        var args = new java.util.ArrayList<Object>();
+        args.add(shiftId);
+        args.addAll(residentIds);
+        return jdbc.query(
+                "SELECT * FROM care_task WHERE status<>'DRAFT' AND shift_id=? AND performer_role='CAREGIVER' AND resident_id IN ("
+                        + String.join(",", Collections.nCopies(residentIds.size(), "?"))
+                        + ") ORDER BY (status='OVERDUE') DESC,planned_at,id",
+                this::row,
+                args.toArray());
+    }
+
     public CareTask claim(CareTask task, long staffId) {
         int updated = jdbc.update(
                 "UPDATE care_task SET performer_id=?,version=version+1 WHERE id=? AND version=? AND status IN('NOT_YET_DUE','DUE','OVERDUE')",
