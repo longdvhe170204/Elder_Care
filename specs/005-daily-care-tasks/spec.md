@@ -201,6 +201,14 @@ Chủ dự án chốt Q-475 (docs/business/nghiep-vu.md 24.2), mở lại Q-438.
 - **Người thực hiện (FR-024):** công việc MUST tự giao theo vai trò của mục cho người phụ trách chính của người cao tuổi trong ca (1 Điều dưỡng, 1 Nhân viên chăm sóc, feature 008); người lập không chọn người (thay Q-325). Không có ai khớp vai trò thì là việc chung của tầng và được gán khi phân công công bố (giữ Q-453). Điều dưỡng phụ trách thấy việc vai trò Nhân viên chăm sóc của cùng người cao tuổi trên checklist (nhãn "Việc của NV chăm sóc") và ghi kết quả được, không cần lý do; kết quả ghi người thực hiện là Điều dưỡng.
 - **Lập theo tuần (FR-054, FR-017, FR-006):** "Chép từ kế hoạch" và "Công bố công việc" theo **tuần** (Thứ Hai → Chủ nhật) thay theo tháng; màn web chọn tuần. Giữ: Nháp, sửa, công bố, chép theo người cho người vào tầng giữa kỳ, lập lẻ (Q-452), kiểm tra FR-017, không tạo trùng (FR-021). Chưa có nhắc tuần chưa công bố; CFG-M04-14 tạm không dùng. Danh sách đổi giữa tuần: giữ FR-006 (hủy công việc Chưa đến hạn của mục bị bỏ, sửa từ ngày hiệu lực, báo Trưởng tầng); Trưởng tầng chép phần còn lại của tuần.
 
+### Cập nhật 2026-12-01 (đồng bộ Q-477: một kế hoạch, sửa thẳng rồi Lưu)
+
+Chủ dự án chốt Q-477 (docs/business/nghiep-vu.md 24.2, cách A). Thay phần "Danh sách việc, bỏ duyệt" và "Mẫu mặc định" của mục Cập nhật 2026-11-30 ở các điểm sau:
+
+- **Không còn bản Nháp (FR-003, FR-004):** bỏ trạng thái Nháp trên giao diện và các lệnh lập bản Nháp, lưu mục bản Nháp, Ban hành, Bỏ bản nháp (Q-458). Lệnh duy nhất là **Lưu kế hoạch**: Bác sĩ gửi toàn bộ danh sách mục cùng mã kế hoạch đang mở để sửa; hệ thống tạo phiên bản mới trong cùng giao dịch, Hiệu lực ngay khi người cao tuổi chưa có kế hoạch, không thì Chờ hiệu lực từ ngày hôm sau, bản Chờ hiệu lực trước chuyển Đã hủy. Kế hoạch đã đổi từ lúc mở thì chặn (409), phải tải lại. Danh sách mục rỗng thì chặn.
+- **Mẫu mặc định (FR-056):** "Lập kế hoạch" đọc mẫu từ mốc sinh hoạt có loại công việc, không lưu gì; chỉ khi Lưu mới có kế hoạch.
+- **Hiển thị:** một kế hoạch; mục có thay đổi chưa tới ngày áp dụng hiện nhãn "Áp dụng từ dd/MM". Hàng chờ FR-059 không còn bản đang soạn. Bản Nháp cũ trong dữ liệu chuyển Đã hủy.
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 04, mục 8.1 → 8.7; UC-22 → UC-28):

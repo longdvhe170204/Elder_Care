@@ -20,7 +20,6 @@ import com.eldercare.backend.common.data.*;
 import com.eldercare.backend.common.error.*;
 import com.eldercare.backend.common.notification.*;
 import com.eldercare.backend.common.time.BusinessTime;
-import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.resident.api.ResidentApi;
 import java.time.*;
 import java.util.*;
@@ -92,79 +91,66 @@ public class CarePlanService {
         if (residents.isFinalStatus(residentId)) throw conflict("RESIDENT_FINAL_STATUS", "Hồ sơ đã ở trạng thái cuối");
     }
 
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.CREATE)
+    /**
+     * Q-477: Bác sĩ sửa thẳng kế hoạch đang mở ({@code basePlanId}: Chờ hiệu lực nếu có, không thì Hiệu lực; null khi chưa
+     * có) rồi Lưu một lần. Hệ thống tạo phiên bản mới với danh sách mục gửi lên và ban hành ngay trong cùng giao dịch; không
+     * còn bản Nháp lưu riêng. Kế hoạch đã đổi từ lúc mở thì chặn để không ghi đè phần người khác vừa lưu.
+     */
+    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CarePlan create(Target target, long residentId) {
+    public CarePlan save(Target target, long residentId, Long basePlanId, List<CarePlanItem> requested) {
         locks.lock(List.of(residentId));
         writable(residentId);
         var revisions = store.list(residentId, true);
-        if (revisions.stream()
-                .anyMatch(p -> Set.of(CarePlanStatus.DRAFT, CarePlanStatus.PENDING_APPROVAL)
-                        .contains(p.status()))) throw conflict("OPEN_REVISION_EXISTS", "Đã có phiên bản đang mở");
-        // Q-447: bản sửa luôn chép bản mới nhất còn dùng, Chờ hiệu lực trước rồi tới Hiệu lực.
-        var previous = revisions.stream()
+        var base = revisions.stream()
                 .filter(p -> p.status() == CarePlanStatus.PENDING_EFFECT)
                 .findFirst()
                 .or(() -> revisions.stream()
                         .filter(p -> p.status() == CarePlanStatus.EFFECTIVE)
                         .findFirst());
-        var plan = store.create(
-                residentId,
-                revisions.stream().mapToInt(CarePlan::revision).max().orElse(0) + 1,
-                previous.map(CarePlan::id).orElse(null),
-                user.accountId(),
-                time.now());
-        if (previous.isPresent()) {
-            store.saveItems(
-                    plan.id(),
-                    store.lockedItems(previous.get().id()).stream()
-                            .map(item -> new CarePlanItem(
-                                    0, plan.id(), item.lineage(), item.physicalTaskTypeId(), item.data()))
-                            .toList());
-            risks.copy(previous.get().id(), plan.id());
-        } else store.saveItems(plan.id(), defaultItems(plan.id()));
-        log("CREATED", null, plan, null);
-        return plan;
-    }
-
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.UPDATE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void replaceItems(Target target, long id, String etag, List<CarePlanItem> requested) {
-        var plan = locked(id);
-        writable(plan.residentId());
-        draft(plan);
-        VersionEtag.requireMatch(etag, plan.version(), Map.of("id", id, "version", plan.version()));
+        if (!Objects.equals(basePlanId, base.map(CarePlan::id).orElse(null)))
+            throw conflict("PLAN_CHANGED", "Kế hoạch đã được người khác lưu từ lúc mở, tải lại rồi sửa tiếp");
+        if (requested.isEmpty()) throw conflict("EMPTY_PLAN", "Kế hoạch cần ít nhất một mục công việc");
         if (requested.stream()
                         .filter(item -> item.data().waterTargetMl() != null)
                         .count()
-                > 1) throw new InvalidValueException("Mỗi phiên bản chỉ có một mục đặt mục tiêu lượng nước mỗi ngày");
-        var existing = new HashMap<Long, CarePlanItem>();
-        var oldItems = store.lockedItems(id);
-        oldItems.forEach(item -> existing.put(item.id(), item));
+                > 1) throw new InvalidValueException("Mỗi kế hoạch chỉ có một mục đặt mục tiêu lượng nước mỗi ngày");
+        var baseItems = new HashMap<Long, CarePlanItem>();
+        base.ifPresent(b -> store.lockedItems(b.id()).forEach(item -> baseItems.put(item.id(), item)));
         var seen = new HashSet<Long>();
+        for (var item : requested)
+            if (item.id() != 0 && (!baseItems.containsKey(item.id()) || !seen.add(item.id())))
+                throw new InvalidValueException("Mục không thuộc kế hoạch đang sửa hoặc bị lặp");
+        var plan = store.create(
+                residentId,
+                revisions.stream().mapToInt(CarePlan::revision).max().orElse(0) + 1,
+                base.map(CarePlan::id).orElse(null),
+                user.accountId(),
+                time.now());
         var items = new ArrayList<CarePlanItem>();
         for (var item : requested) {
-            if (item.id() != 0 && (!existing.containsKey(item.id()) || !seen.add(item.id())))
-                throw new InvalidValueException("Mục không thuộc bản Nháp hoặc bị lặp");
-            var data = item.data();
-            validate(data);
-            var type = taskType(data.taskTypeId());
-            var before = existing.get(item.id());
-            if (item.sourceItemId() != null
-                    && (before == null || !Objects.equals(item.sourceItemId(), before.sourceItemId())))
-                throw new InvalidValueException("Không được tự chọn gốc sao chép");
-            items.add(new CarePlanItem(item.id(), id, before == null ? null : before.sourceItemId(), type.id(), data));
+            validate(item.data());
+            var before = baseItems.get(item.id());
+            items.add(new CarePlanItem(
+                    0,
+                    plan.id(),
+                    before == null ? null : before.lineage(),
+                    taskType(item.data().taskTypeId()).id(),
+                    item.data()));
         }
-        store.saveItems(id, items);
-        store.touch(id);
-        audit.write(AuditLogEntry.builder()
-                .action(new AuditAction("CARE_PLAN_ITEMS_REPLACED", false))
-                .entity("M04.CARE_PLAN", id)
-                .before(Map.of("status", plan.status(), "version", plan.version(), "items", oldItems))
-                .after(Map.of("status", plan.status(), "version", plan.version() + 1, "items", store.lockedItems(id)))
-                .build());
+        store.saveItems(plan.id(), items);
+        base.ifPresent(b -> risks.copy(b.id(), plan.id()));
+        log("CREATED", null, plan, null);
+        issueLocked(store.locked(plan.id()));
+        return store.locked(plan.id());
+    }
+
+    /** Q-477: mẫu mặc định cho kế hoạch đầu tiên, chỉ đọc, không lưu gì. */
+    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.VIEW)
+    @Transactional(readOnly = true)
+    public List<CarePlanItem> template(Target target, long residentId) {
+        return defaultItems(0);
     }
 
     /**
@@ -254,20 +240,12 @@ public class CarePlanService {
             throw new InvalidValueException("Mục tiêu ml chỉ dùng cho hỗ trợ uống nước");
     }
 
-    private void draft(CarePlan plan) {
-        if (plan.status() != CarePlanStatus.DRAFT) throw conflict("REVISION_LOCKED", "Chỉ sửa bản Nháp");
-    }
-
     /**
-     * Q-475: Bác sĩ Ban hành bản Nháp, không qua duyệt. Chưa có kế hoạch Hiệu lực thì hiệu lực ngay, đã có thì từ ngày
-     * mai; bản Chờ hiệu lực cũ bị thay. Lý do thay đổi ghi từ các yêu cầu xem xét đang mở (Q-450).
+     * Q-475, Q-477: ban hành phiên bản vừa tạo. Chưa có kế hoạch Hiệu lực thì hiệu lực ngay, đã có thì từ ngày mai; bản Chờ
+     * hiệu lực cũ bị thay. Lý do thay đổi ghi từ các yêu cầu xem xét đang mở (Q-450).
      */
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.UPDATE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void issue(Target target, long id) {
-        var plan = locked(id);
-        writable(plan.residentId());
+    private void issueLocked(CarePlan plan) {
+        long id = plan.id();
         CarePlanTransitions.next(plan.status(), "ISSUE");
         var items = store.lockedItems(id);
         if (items.isEmpty()) throw conflict("EMPTY_PLAN", "Kế hoạch cần ít nhất một mục công việc");
@@ -316,38 +294,6 @@ public class CarePlanService {
         var after = store.locked(id);
         log("ISSUED", plan, after, reason);
         if (!hasEffective) activation.announce(after, Optional.empty(), today, now);
-    }
-
-    @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.VIEW)
-    // Q-449: lý do kiểm trong lệnh (người lập tự bỏ bản Nháp của mình thì không cần), không để aspect chặn trước
-    @BusinessCommand(requiresReason = false)
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void cancel(Target target, long id, Reason reason) {
-        var plan = locked(id);
-        if (plan.createdBy() != user.accountId()
-                && !permissions
-                        .hasPermission(user, new PermissionKey(Function.CARE_PLAN, Operation.UPDATE), target)
-                        .allowed()) throw new PermissionDeniedException("Chỉ người lập hoặc Bác sĩ được hủy");
-        // Q-449: người lập tự bỏ bản Nháp của mình không cần lý do; nhật ký vẫn ghi người và thời điểm
-        boolean ownDraft = plan.createdBy() == user.accountId() && plan.status() == CarePlanStatus.DRAFT;
-        changeLocked(plan, "CANCEL", reason, !ownDraft);
-    }
-
-    private void changeLocked(CarePlan plan, String command, Reason reason, boolean reasonRequired) {
-        if (reasonRequired && reason == null) throw new ReasonRequiredException();
-        writable(plan.residentId());
-        var next = CarePlanTransitions.next(plan.status(), command);
-        store.transition(
-                plan,
-                next,
-                plan.effectiveFrom(),
-                plan.changeReason(),
-                null,
-                null,
-                false,
-                plan.submittedAt(),
-                "CANCELLED");
-        log(command, plan, store.locked(plan.id()), reason);
     }
 
     private void log(String action, CarePlan before, CarePlan after, Reason reason) {

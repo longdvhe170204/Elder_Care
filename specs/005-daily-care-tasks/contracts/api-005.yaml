@@ -66,18 +66,28 @@ paths:
       x-fr: [FR-007, FR-008, FR-009]
       parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CarePlan' } } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' } }
-    post:
+  /residents/{residentId}/care-plan:
+    put:
       x-implementation-phase: 3
-      operationId: createCarePlan
+      operationId: saveCarePlan
       tags: [ke-hoach]
-      summary: Lập phiên bản Nháp (Bác sĩ; V002_96, BF-01 bước 16, sửa 2026-11-29)
-      description: 'Q-456: "Lập kế hoạch" / "Sửa kế hoạch". Nội dung khởi đầu luôn là bản sao phiên bản Chờ hiệu lực, không có thì phiên bản Hiệu lực, không có thì trống; copyCurrent giữ cho client cũ, bị bỏ qua. Đã có phiên bản Nháp/Chờ duyệt thì 409 OPEN_REVISION_EXISTS. Không có đường tạo tự động từ đánh giá (Q-280).'
-      x-fr: [FR-001, FR-003, FR-004]
+      summary: Lưu kế hoạch chăm sóc (Bác sĩ; Q-477, không còn bản Nháp)
+      description: 'Q-477: gửi toàn bộ danh sách mục cùng basePlanId là kế hoạch đang mở để sửa (Chờ hiệu lực nếu có, không thì Hiệu lực; null khi chưa có). Mục giữ id của kế hoạch đó thì giữ gốc so sánh; id = null là mục mới. Hệ thống tạo phiên bản mới trong một giao dịch: chưa có kế hoạch Hiệu lực thì Hiệu lực ngay, có thì Chờ hiệu lực từ ngày hôm sau (Q-34), bản Chờ hiệu lực trước chuyển Đã hủy. 409 PLAN_CHANGED khi basePlanId không còn là kế hoạch mới nhất (tải lại); 409 EMPTY_PLAN khi không có mục. Lý do thay đổi ghi từ các yêu cầu xem xét Đang mở (Q-450).'
+      x-fr: [FR-002, FR-003, FR-004]
+      x-br: [BR-M04-19]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { copyCurrent: { type: boolean, default: true } } } } } }
-      responses:
-        '201': { description: Đã lập, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlan' } } } }
-        '409': { $ref: '#/components/responses/CarePlanConditionProblem' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlanSave' } } } }
+      responses: { '200': { description: Hiệu lực hoặc Chờ hiệu lực, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlan' } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
+  /residents/{residentId}/care-plan-template:
+    get:
+      x-implementation-phase: 3
+      operationId: getCarePlanTemplate
+      tags: [ke-hoach]
+      summary: Mẫu mặc định cho kế hoạch đầu tiên, không lưu gì (Q-475 điểm 4, Q-477)
+      description: 'Mỗi mốc sinh hoạt cố định đang dùng có loại công việc (không thuộc nhóm uống thuốc) thành một mục làm mỗi ngày đúng giờ mốc; id = null.'
+      x-fr: [FR-002, FR-056]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CarePlanItem' } } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' } }
   /care-plans/{id}:
     get:
       x-implementation-phase: 3
@@ -87,18 +97,6 @@ paths:
       x-fr: [FR-001, FR-002, FR-007]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses: { '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlan' } } } } }
-  /care-plans/{id}/items:
-    put:
-      x-implementation-phase: 3
-      operationId: replaceCarePlanItems
-      tags: [ke-hoach]
-      summary: Thay toàn bộ danh sách mục của bản Nháp
-      description: 'Chỉ khi Nháp; phiên bản khác 409 REVISION_LOCKED (BR-M04-19). Mục thiếu khung nhận khung của loại công việc rồi CFG-M04-02.'
-      x-fr: [FR-002, FR-003, FR-004]
-      x-br: [BR-M04-19]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CarePlanItem' } } } } }
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '412': { $ref: '#/components/responses/CarePlanProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
   /care-plans/{id}/risk-agreements:
     put:
       x-implementation-phase: 3
@@ -113,28 +111,6 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RiskAgreement' } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '412': { $ref: '#/components/responses/CarePlanProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
-  /care-plans/{id}/issue:
-    post:
-      x-implementation-phase: 3
-      operationId: issueCarePlan
-      tags: [ke-hoach]
-      summary: Ban hành (Bác sĩ; Q-475, không qua duyệt)
-      description: 'Q-475: người cao tuổi chưa có phiên bản Hiệu lực thì chuyển Hiệu lực từ ngày ban hành; đã có thì chuyển Chờ hiệu lực từ ngày hôm sau (Q-34); phiên bản Chờ hiệu lực trước (nếu có) chuyển Đã hủy. Cần ít nhất một mục, mọi mục đủ trường FR-002. Lý do thay đổi ghi từ các yêu cầu xem xét Đang mở (Q-450). Người ban hành ghi vào approvedBy, approvedAt.'
-      x-fr: [FR-003, FR-004]
-      x-br: [BR-M04-19]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: Hiệu lực hoặc Chờ hiệu lực }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/cancel:
-    post:
-      x-implementation-phase: 3
-      operationId: cancelCarePlan
-      tags: [ke-hoach]
-      summary: Hủy bản Nháp (Bác sĩ; Q-475)
-      description: 'Q-458: bắt buộc reason, trừ khi người lập tự bỏ bản Nháp của mình (allowedCommands có discardDraft thay cho cancel).'
-      x-fr: [FR-003]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '200': { description: Đã hủy }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
   /care-plan-reviews/queue:
     get:
       x-implementation-phase: 3
@@ -1070,6 +1046,12 @@ components:
         sourceId: { type: integer, format: int64 }
         reference: { type: string }
         raisedAt: { type: string, format: date-time }
+    CarePlanSave:
+      type: object
+      required: [items]
+      properties:
+        basePlanId: { type: [integer, 'null'], format: int64, description: 'Kế hoạch đang mở để sửa; null khi người cao tuổi chưa có kế hoạch' }
+        items: { type: array, items: { $ref: '#/components/schemas/CarePlanItem' } }
     CarePlanQueueRow:
       type: object
       properties:

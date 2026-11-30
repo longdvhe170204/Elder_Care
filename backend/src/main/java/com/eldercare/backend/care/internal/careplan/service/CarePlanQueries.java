@@ -91,6 +91,11 @@ public class CarePlanQueries implements CarePlanApi {
                         .findFirst());
     }
 
+    /** Q-477: có bản Chờ hiệu lực thì đó là kế hoạch đang mở để sửa. */
+    public boolean hasPendingEffect(long residentId) {
+        return store.list(residentId, false).stream().anyMatch(p -> p.status() == CarePlanStatus.PENDING_EFFECT);
+    }
+
     @Override
     public boolean hasEffectivePlan(long residentId) {
         return effectiveOn(residentId, time.today()).isPresent();

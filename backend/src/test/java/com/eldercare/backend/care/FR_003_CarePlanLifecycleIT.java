@@ -116,55 +116,47 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                 .content(body);
     }
 
-    private long create() throws Exception {
-        var result = mvc.perform(
-                        write(post("/api/v1/residents/" + residentId + "/care-plans"), "{\"copyCurrent\":false}"))
-                .andExpect(status().isCreated())
-                .andExpect(header().string("ETag", "\"0\""))
-                .andExpect(jsonPath("$.status").value("DRAFT"))
-                .andReturn();
-        return json.readTree(result.getResponse().getContentAsString())
-                .get("id")
-                .asLong();
+    private String items() {
+        return items(null);
     }
 
-    private String items() {
-        return "[{\"taskTypeId\":" + taskTypeId
+    /** Một mục; {@code id} là mã mục của kế hoạch đang mở để sửa (giữ gốc), null là mục mới. */
+    private String items(Long id) {
+        return "[{" + (id == null ? "" : "\"id\":" + id + ",") + "\"taskTypeId\":" + taskTypeId
                 + ",\"content\":\"Nội dung kiểm thử\",\"frequencyType\":\"ONCE_PER_SHIFT\",\"performerRole\":\"CAREGIVER\",\"resultType\":\"PERFORMED\",\"importance\":\"NORMAL\",\"billable\":false}]";
     }
 
-    private String etag(long id) throws Exception {
-        return mvc.perform(get("/api/v1/care-plans/" + id))
-                .andReturn()
-                .getResponse()
-                .getHeader("ETag");
+    private org.springframework.test.web.servlet.ResultActions saveRequest(Long basePlanId, String items)
+            throws Exception {
+        return mvc.perform(write(
+                put("/api/v1/residents/" + residentId + "/care-plan"),
+                "{\"basePlanId\":" + basePlanId + ",\"items\":" + items + "}"));
     }
 
-    /** Q-475: Bác sĩ lưu mục rồi Ban hành, không qua duyệt. */
-    private void issue(long id) throws Exception {
-        mvc.perform(write(put("/api/v1/care-plans/" + id + "/items").header("If-Match", etag(id)), items()))
-                .andExpect(status().isOk());
-        mvc.perform(write(post("/api/v1/care-plans/" + id + "/issue"), "{}")).andExpect(status().isOk());
-    }
-
-    private long createCopy() throws Exception {
-        var result = mvc.perform(write(post("/api/v1/residents/" + residentId + "/care-plans"), "{}"))
-                .andExpect(status().isCreated())
-                .andReturn();
+    /** Q-477: Bác sĩ sửa thẳng kế hoạch đang mở ({@code basePlanId}, null khi chưa có) rồi Lưu một lần. */
+    private long save(Long basePlanId) throws Exception {
+        var result = saveRequest(basePlanId, items()).andExpect(status().isOk()).andReturn();
         return json.readTree(result.getResponse().getContentAsString())
                 .get("id")
                 .asLong();
     }
 
-    /** Kế hoạch Hiệu lực đầu tiên của người cao tuổi, lập và ban hành qua API. */
+    /** Kế hoạch Hiệu lực đầu tiên của người cao tuổi, lưu qua API. */
     private long effectivePlan() throws Exception {
-        long id = create();
-        issue(id);
-        return id;
+        return save(null);
+    }
+
+    private long itemOf(long planId) {
+        return jdbc.queryForObject(
+                "SELECT id FROM care_plan_item WHERE care_plan_id=? AND kind='TASK' AND active", Long.class, planId);
     }
 
     private String column(String name, long id) {
         return jdbc.queryForObject("SELECT " + name + " FROM care_plan WHERE id=?", String.class, id);
+    }
+
+    private int plans() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM care_plan WHERE resident_id=?", Integer.class, residentId);
     }
 
     private com.eldercare.backend.care.internal.careplan.service.CarePlanActivation activation() {
@@ -172,43 +164,48 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void FR_003_onlyDoctorCanCreateAndEditDraft() throws Exception {
-        var create = post("/api/v1/residents/" + residentId + "/care-plans");
+    void Q477_onlyDoctorSavesAndNurseOnlyReads() throws Exception {
         user.set(nurse.user());
-        mvc.perform(write(create, "{}")).andExpect(status().isForbidden());
+        saveRequest(null, items()).andExpect(status().isForbidden());
+        assertThat(plans()).isZero();
 
         user.set(doctor.user());
-        long id = create();
-        String etag = etag(id);
+        long id = save(null);
+        assertThat(column("status", id)).isEqualTo("EFFECTIVE");
         user.set(nurse.user());
         mvc.perform(get("/api/v1/care-plans/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.allowedCommands").isEmpty());
-        mvc.perform(write(put("/api/v1/care-plans/" + id + "/items").header("If-Match", etag), items()))
-                .andExpect(status().isForbidden());
-        mvc.perform(write(post("/api/v1/care-plans/" + id + "/issue"), "{}")).andExpect(status().isForbidden());
-
-        user.set(doctor.user());
-        issue(id);
-        assertThat(column("status", id)).isEqualTo("EFFECTIVE");
     }
 
     @Test
-    void FR_003_createPreventsSecondOpenRevisionAndEmptySubmission() throws Exception {
-        long id = create();
-        mvc.perform(write(post("/api/v1/residents/" + residentId + "/care-plans"), "{}"))
+    void Q477_emptyPlanAndUnknownItemAreRejected() throws Exception {
+        saveRequest(null, "[]")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("OPEN_REVISION_EXISTS"));
-        mvc.perform(write(post("/api/v1/care-plans/" + id + "/issue"), "{}")).andExpect(status().isConflict());
+                .andExpect(jsonPath("$.errorCode").value("EMPTY_PLAN"));
+        assertThat(plans()).isZero();
+        long current = save(null);
+        saveRequest(current, items(TestUsers.nextId())).andExpect(status().isUnprocessableContent());
+        assertThat(plans()).isEqualTo(1);
     }
 
     @Test
-    void Q475_firstIssueTakesEffectToday() throws Exception {
-        long id = create();
-        issue(id);
-        mvc.perform(write(put("/api/v1/care-plans/" + id + "/items").header("If-Match", etag(id)), items()))
+    void Q477_savingOnAPlanChangedSinceOpeningIsRejected() throws Exception {
+        long first = save(null);
+        // Người khác đã lưu từ khi mở: phải tải lại
+        saveRequest(null, items())
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("REVISION_LOCKED"));
+                .andExpect(jsonPath("$.errorCode").value("PLAN_CHANGED"));
+        long second = save(first);
+        saveRequest(first, items())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PLAN_CHANGED"));
+        save(second);
+    }
+
+    @Test
+    void Q477_firstSaveTakesEffectToday() throws Exception {
+        long id = save(null);
         assertThat(column("status", id)).isEqualTo("EFFECTIVE");
         assertThat(column("approved_by", id)).isEqualTo(Long.toString(author.accountId()));
         assertThat(column("effective_from", id)).isEqualTo(time.today().toString());
@@ -222,24 +219,30 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q447_revisionApprovedStartsTomorrowAndKeepsCurrentPlan() throws Exception {
-        long current = effectivePlan();
-        long revision = createCopy();
-        assertThat(jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM care_plan_item WHERE care_plan_id=?", Integer.class, revision))
-                .isEqualTo(1);
-        issue(revision);
+    void Q477_editStartsTomorrowKeepsCurrentPlanAndItemLineage() throws Exception {
+        long current = save(null);
+        long item = itemOf(current);
+        var result =
+                saveRequest(current, items(item)).andExpect(status().isOk()).andReturn();
+        long revision = json.readTree(result.getResponse().getContentAsString())
+                .get("id")
+                .asLong();
         assertThat(column("status", revision)).isEqualTo("PENDING_EFFECT");
         assertThat(column("effective_from", revision))
                 .isEqualTo(time.today().plusDays(1).toString());
+        assertThat(column("previous_plan_id", revision)).isEqualTo(Long.toString(current));
         assertThat(column("status", current)).isEqualTo("EFFECTIVE");
+        assertThat(jdbc.queryForObject(
+                        "SELECT source_item_id FROM care_plan_item WHERE care_plan_id=? AND active",
+                        Long.class,
+                        revision))
+                .isEqualTo(item);
     }
 
     @Test
-    void Q447_secondApprovalSameDayStartsTomorrowAndActivationKeepsPeriodValid() throws Exception {
-        long current = effectivePlan();
-        long revision = createCopy();
-        issue(revision);
+    void Q447_editTakesOverAtMidnightAndKeepsPeriodValid() throws Exception {
+        long current = save(null);
+        long revision = save(current);
         activation().run(time.today().plusDays(1), time.now());
         assertThat(column("status", current)).isEqualTo("EXPIRED");
         assertThat(column("effective_to", current)).isEqualTo(time.today().toString());
@@ -247,21 +250,18 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q447_editWhilePendingEffectSupersedesIt() throws Exception {
-        effectivePlan();
-        long first = createCopy();
-        issue(first);
-        long second = createCopy();
-        assertThat(jdbc.queryForObject("SELECT previous_plan_id FROM care_plan WHERE id=?", Long.class, second))
-                .isEqualTo(first);
-        issue(second);
+    void Q477_secondSaveSameDayReplacesThePendingOne() throws Exception {
+        long current = save(null);
+        long first = save(current);
+        long second = save(first);
+        assertThat(column("previous_plan_id", second)).isEqualTo(Long.toString(first));
         assertThat(column("status", first)).isEqualTo("CANCELLED");
         assertThat(column("end_reason", first)).isEqualTo("SUPERSEDED");
         assertThat(column("status", second)).isEqualTo("PENDING_EFFECT");
     }
 
     @Test
-    void Q447_approveCancelsStalePendingEffectEvenWithoutEffective() throws Exception {
+    void Q447_saveCancelsStalePendingEffectEvenWithoutEffective() throws Exception {
         var now = java.time.LocalDateTime.ofInstant(time.now(), BusinessTime.ZONE);
         jdbc.update(
                 "INSERT INTO care_plan(resident_id,revision,status,effective_from,created_by,created_at,approved_by,approved_at)"
@@ -274,29 +274,25 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                 now);
         long stale = jdbc.queryForObject(
                 "SELECT id FROM care_plan WHERE resident_id=? AND revision=1", Long.class, residentId);
-        long id = createCopy();
-        issue(id);
+        long id = save(stale);
         assertThat(column("status", id)).isEqualTo("EFFECTIVE");
         assertThat(column("effective_from", id)).isEqualTo(time.today().toString());
         assertThat(column("status", stale)).isEqualTo("CANCELLED");
     }
 
     @Test
-    void Q475_approvalCommandsAreGone() throws Exception {
-        long id = create();
-        for (String command : java.util.List.of("submit", "retract", "approve", "return"))
+    void Q477_draftCommandsAreGone() throws Exception {
+        long id = save(null);
+        mvc.perform(write(post("/api/v1/residents/" + residentId + "/care-plans"), "{}"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(write(put("/api/v1/care-plans/" + id + "/items").header("If-Match", "\"0\""), items()))
+                .andExpect(status().is4xxClientError());
+        for (String command :
+                java.util.List.of("issue", "cancel", "submit", "retract", "approve", "return", "withdraw-approval"))
             mvc.perform(write(post("/api/v1/care-plans/" + id + "/" + command), "{\"reason\":\"Kiểm thử\"}"))
-                    .andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/care-plans/" + id))
-                .andExpect(jsonPath("$.allowedCommands").value(org.hamcrest.Matchers.hasItem("issue")));
-        assertThat(column("status", id)).isEqualTo("DRAFT");
-    }
-
-    @Test
-    void Q447_withdrawEndpointIsGone() throws Exception {
-        long id = create();
-        mvc.perform(write(post("/api/v1/care-plans/" + id + "/withdraw-approval"), "{\"reason\":\"Cần xem lại\"}"))
-                .andExpect(status().isNotFound());
+                    .andExpect(status().is4xxClientError());
+        assertThat(plans()).isEqualTo(1);
+        assertThat(column("status", id)).isEqualTo("EFFECTIVE");
     }
 
     private org.springframework.test.web.servlet.ResultActions dismiss(String body) throws Exception {
@@ -322,7 +318,7 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q448_approvedPlanCreatedAfterRaiseClosesReview() throws Exception {
+    void Q448_savedPlanAfterRaiseClosesReview() throws Exception {
         reviewApi.fallIncidentRecorded(residentId, TestUsers.nextId());
 
         effectivePlan();
@@ -330,15 +326,6 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
         dismiss("{\"reason\":\"Không còn gì để xem\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("NO_OPEN_REVIEW"));
-    }
-
-    @Test
-    void Q448_approvingDraftCreatedBeforeIncidentKeepsReviewOpen() throws Exception {
-        long id = create();
-        reviewApi.fallIncidentRecorded(residentId, TestUsers.nextId());
-        issue(id);
-
-        dismiss("{\"reason\":\"Bản vừa duyệt lập trước khi ngã, đã xem lại\"}").andExpect(status().isOk());
     }
 
     @Test
@@ -364,7 +351,7 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q448_fallPutsResidentInQueueUntilRevisedPlanIsApproved() throws Exception {
+    void Q448_fallPutsResidentInQueueUntilPlanIsSaved() throws Exception {
         long incident = TestUsers.nextId();
         long missingResident = TestUsers.nextId();
         reviewApi.fallIncidentRecorded(residentId, incident);
@@ -379,15 +366,12 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                         jsonPath("$[?(@.residentId==" + missingResident + ")]").isEmpty())
                 .andExpect(jsonPath(row() + ".reasons[0].source").value("M05.INCIDENT"))
                 .andExpect(jsonPath(row() + ".reasons[0].reference").value(Long.toString(incident)))
-                .andExpect(jsonPath(row() + ".profileCode").value("NCT-2026-" + residentId))
-                .andExpect(jsonPath(row() + ".draftId").value(org.hamcrest.Matchers.contains((Object) null)));
+                .andExpect(jsonPath(row() + ".profileCode").value("NCT-2026-" + residentId));
         mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-reviews"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].source").value("M05.INCIDENT"));
 
-        long id = create();
-        queue().andExpect(jsonPath(row() + ".draftId").value(org.hamcrest.Matchers.contains((int) id)));
-        issue(id);
+        save(null);
 
         queue().andExpect(jsonPath(row()).isEmpty());
         mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-reviews"))
@@ -403,42 +387,18 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q449_creatorDiscardsOwnDraftWithoutReason() throws Exception {
-        long id = create();
-        mvc.perform(get("/api/v1/care-plans/" + id))
-                .andExpect(jsonPath("$.allowedCommands").value(org.hamcrest.Matchers.hasItem("discardDraft")))
-                .andExpect(jsonPath("$.allowedCommands")
-                        .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("cancel"))));
-
-        mvc.perform(write(post("/api/v1/care-plans/" + id + "/cancel"), "{}")).andExpect(status().isOk());
-
-        assertThat(column("status", id)).isEqualTo("CANCELLED");
-    }
-
-    @Test
-    void Q475_otherDoctorCancellingSomeoneElsesDraftNeedsReason() throws Exception {
-        long id = create();
-        user.set(doctor.user());
-
-        mvc.perform(write(post("/api/v1/care-plans/" + id + "/cancel"), "{}"))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errorCode").value("REASON_REQUIRED"));
-    }
-
-    @Test
-    void Q450_issuedRevisionTakesReasonFromOpenReviews() throws Exception {
-        effectivePlan();
+    void Q450_savedRevisionTakesReasonFromOpenReviews() throws Exception {
+        long current = effectivePlan();
         reviewApi.fallIncidentRecorded(residentId, TestUsers.nextId());
-        long revision = createCopy();
 
-        issue(revision);
+        long revision = save(current);
 
         assertThat(column("status", revision)).isEqualTo("PENDING_EFFECT");
         assertThat(column("change_reason", revision)).startsWith("Theo sự cố ngã ngày ");
     }
 
     @Test
-    void Q451_recentApprovalsIncludeEffectivePendingSupersededAndExpiredVersions() throws Exception {
+    void Q451_recentSavesIncludeEffectivePendingSupersededAndExpiredVersions() throws Exception {
         String approverName = "[Bác sĩ kiểm thử]";
         staffProfiles.name(author.staffId(), approverName);
         long original = effectivePlan();
@@ -458,10 +418,8 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                         .value(org.hamcrest.Matchers.contains(time.today().toString())))
                 .andExpect(jsonPath(row() + ".selfApproved").value(org.hamcrest.Matchers.contains(false)));
 
-        long superseded = createCopy();
-        issue(superseded);
-        long current = createCopy();
-        issue(current);
+        long superseded = save(original);
+        long current = save(superseded);
 
         mvc.perform(approved)
                 .andExpect(status().isOk())
@@ -511,7 +469,7 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                 id,
                 "Loại kiểm thử " + id,
                 "{\"group\":\"" + group
-                        + "\",\"professional\":false,\"resultType\":\"EATING\",\"defaultRole\":\"CAREGIVER\",\"defaultImportance\":\"IMPORTANT\",\"billable\":false,\"certificates\":[]}");
+                        + "\",\"professional\":false,\"resultType\":\"PERFORMED\",\"defaultRole\":\"CAREGIVER\",\"defaultImportance\":\"IMPORTANT\",\"billable\":false,\"certificates\":[]}");
         return id;
     }
 
@@ -520,47 +478,38 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q475_firstDraftIsPrefilledFromRoutinesWithTaskType() throws Exception {
-        long eating = taskType("EATING_ASSISTANCE");
+    void Q477_templateComesFromRoutinesWithTaskTypeAndSavesNothing() throws Exception {
+        long hygiene = taskType("PERSONAL_HYGIENE");
         long medication = taskType("MEDICATION");
         user.set(new TestUsers(jdbc, time).staff(Role.NURSING_HOME_MANAGER).user());
-        String name = "Ăn sáng kiểm thử " + eating;
-        routine("{\"name\":\"" + name + "\",\"time\":\"06:30\",\"taskTypeId\":" + eating + "}")
+        String name = "Vệ sinh buổi sáng kiểm thử " + hygiene;
+        routine("{\"name\":\"" + name + "\",\"time\":\"06:00\",\"taskTypeId\":" + hygiene + "}")
                 .andExpect(status().isCreated());
-        routine("{\"name\":\"Giờ nghỉ kiểm thử " + eating + "\",\"time\":\"12:00\"}")
+        routine("{\"name\":\"Giờ nghỉ kiểm thử " + hygiene + "\",\"time\":\"12:00\"}")
                 .andExpect(status().isCreated());
         routine("{\"name\":\"Uống thuốc kiểm thử\",\"time\":\"08:00\",\"taskTypeId\":" + medication + "}")
                 .andExpect(status().isUnprocessableContent());
         mvc.perform(get("/api/v1/daily-routines"))
                 .andExpect(jsonPath("$[?(@.name=='" + name + "')].taskTypeId")
-                        .value(org.hamcrest.Matchers.contains((int) eating)));
+                        .value(org.hamcrest.Matchers.contains((int) hygiene)));
 
         user.set(author.user());
-        long id = create();
-        mvc.perform(get("/api/v1/care-plans/" + id))
-                .andExpect(jsonPath("$.items[?(@.content=='" + name + "')].times[0]")
-                        .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.startsWith("06:30"))))
-                .andExpect(jsonPath("$.items[?(@.content=='" + name + "')].performerRole")
+        mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-template"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.content=='" + name + "')].times[0]")
+                        .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.startsWith("06:00"))))
+                .andExpect(jsonPath("$[?(@.content=='" + name + "')].performerRole")
                         .value(org.hamcrest.Matchers.contains("CAREGIVER")))
-                .andExpect(jsonPath("$.items[?(@.content=='" + name + "')].importance")
+                .andExpect(jsonPath("$[?(@.content=='" + name + "')].importance")
                         .value(org.hamcrest.Matchers.contains("IMPORTANT")))
-                .andExpect(jsonPath("$.items[?(@.content=='Giờ nghỉ kiểm thử " + eating + "')]")
+                .andExpect(jsonPath("$[?(@.content=='Giờ nghỉ kiểm thử " + hygiene + "')]")
                         .isEmpty());
-
-        // Bản sửa chép bản trước, không điền lại mốc
-        issue(id);
-        long revision = createCopy();
-        assertThat(jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM care_plan_item WHERE care_plan_id=?", Integer.class, revision))
-                .isEqualTo(1);
+        assertThat(plans()).isZero();
     }
 
     @Test
     void Q450_revisionWithoutOpenReviewsNeedsNoReason() throws Exception {
-        effectivePlan();
-        long revision = createCopy();
-
-        issue(revision);
+        long revision = save(effectivePlan());
 
         assertThat(column("status", revision)).isEqualTo("PENDING_EFFECT");
         assertThat(column("change_reason", revision)).isNull();
