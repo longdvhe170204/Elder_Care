@@ -1318,7 +1318,7 @@ components:
         channel: { type: string, enum: [PHONE_CALL, IN_PERSON] }
         contactedAt: { type: string, format: date-time }
         result: { type: string, enum: [KEPT, CHANGED, UNREACHABLE] }
-        newWish: { type: object, description: 'Bắt buộc khi CHANGED; cùng thân lệnh POST /residents/{id}/end-of-life-wishes của api-001 sau cập nhật 2026-10-18 (selfDeterminationAssessment, signerType, representativeSelection, courtDecision, otherOpinions); theo 001 FR-023b, FR-023c, FR-023g' }
+        newWish: { type: object, description: 'Bắt buộc khi CHANGED; cùng thân lệnh POST /residents/{id}/end-of-life-wishes của api-001 (Q-468, 2026-11-30: không còn selfDeterminationAssessment, assessingDoctorId; signerType, representativeSelection, courtDecision, otherOpinions); theo 001 FR-023b, FR-023c, FR-023g' }
     ContactLookupResult:
       type: object
       properties:

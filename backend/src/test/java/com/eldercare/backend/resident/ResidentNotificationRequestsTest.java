@@ -15,7 +15,6 @@ import com.eldercare.backend.common.notification.SourceRecord;
 import com.eldercare.backend.common.notification.Substitution;
 import com.eldercare.backend.resident.api.dto.StatusCommand;
 import com.eldercare.backend.resident.api.events.ResidentStatusNotice;
-import com.eldercare.backend.resident.api.events.SelfDeterminationReviewReminder;
 import com.eldercare.backend.resident.api.events.TemporaryAbsenceOverdue;
 import java.time.Instant;
 import java.util.List;
@@ -70,16 +69,6 @@ class ResidentNotificationRequestsTest {
         assertThat(r.occurredAt()).isEqualTo(AT);
         assertThat(r.afterDeath()).isFalse();
         assertThat(r.content()).allSatisfy(p -> assertThat(p.type()).isEqualTo(InformationType.GENERAL));
-    }
-
-    @Test
-    void FR_023i_selfDeterminationReview_goesToTheAssessingDoctorAndTheAssignedNurse() {
-        NotificationRequest r = only(new SelfDeterminationReviewReminder(RESIDENT, 12L, 77L, AT));
-
-        assertThat(r.level()).contains(NotificationLevel.LOW);
-        assertThat(r.recipientGroups())
-                .containsExactlyInAnyOrder(new RecipientGroup.Staff(77L, "ASSESSING_DOCTOR"), NURSE);
-        assertThat(r.sourceRecord()).isEqualTo(new SourceRecord("M01.END_OF_LIFE_WISH", "12"));
     }
 
     @Test

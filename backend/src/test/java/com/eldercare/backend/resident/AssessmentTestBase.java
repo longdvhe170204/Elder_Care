@@ -45,7 +45,7 @@ public abstract class AssessmentTestBase extends HealthTestBase {
 
     /** Nhận xét, mức và nhu cầu hợp lệ để xác nhận. */
     protected static DraftContent full(CareLevel level, String comment, String careNote, Set<Long> careNeedIds) {
-        return new DraftContent(null, comment, careNote, level, careNeedIds, null);
+        return new DraftContent(null, comment, careNote, level, careNeedIds);
     }
 
     protected static String etag(AssessmentView view) {

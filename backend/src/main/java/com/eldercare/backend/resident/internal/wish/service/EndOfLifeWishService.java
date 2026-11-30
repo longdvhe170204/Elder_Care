@@ -1,6 +1,5 @@
 package com.eldercare.backend.resident.internal.wish.service;
 
-import com.eldercare.backend.administration.account.api.AccountApi;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.RequiresPermission;
 import com.eldercare.backend.administration.account.api.dto.Function;
@@ -10,7 +9,6 @@ import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipAp
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
-import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.NotFoundException;
@@ -20,7 +18,6 @@ import com.eldercare.backend.resident.api.OpinionSourceApi;
 import com.eldercare.backend.resident.api.dto.CourtDecisionRef;
 import com.eldercare.backend.resident.api.dto.EndOfLifeWishView;
 import com.eldercare.backend.resident.api.dto.RecordEndOfLifeWish;
-import com.eldercare.backend.resident.api.dto.SelfDeterminationAssessment;
 import com.eldercare.backend.resident.api.dto.WishOpinion;
 import com.eldercare.backend.resident.api.dto.WishRecordSource;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
@@ -71,7 +68,6 @@ public class EndOfLifeWishService {
     private final AuditLogApi auditLog;
     private final BusinessTime time;
     private final OpinionSourceApi opinionSources;
-    private final AccountApi accounts;
     private final ActorNames names;
     private final ObjectProvider<FamilyRelationshipApi> relationships;
     private final ObjectProvider<CurrentUser> currentUser;
@@ -85,7 +81,6 @@ public class EndOfLifeWishService {
             AuditLogApi auditLog,
             BusinessTime time,
             OpinionSourceApi opinionSources,
-            AccountApi accounts,
             ActorNames names,
             ObjectProvider<FamilyRelationshipApi> relationships,
             ObjectProvider<CurrentUser> currentUser) {
@@ -97,7 +92,6 @@ public class EndOfLifeWishService {
         this.auditLog = auditLog;
         this.time = time;
         this.opinionSources = opinionSources;
-        this.accounts = accounts;
         this.names = names;
         this.relationships = relationships;
         this.currentUser = currentUser;
@@ -109,16 +103,24 @@ public class EndOfLifeWishService {
         return ResidentProfileService.target(store.residentIdOf(wishId).orElseThrow(NotFoundException::new));
     }
 
-    /** Tệp gắn vào phiếu: Hành chính chỉ tải tệp của bản Nháp do chính mình lập (Q-412, FR-023q). */
+    /**
+     * Tệp gắn vào phiếu: Hành chính chỉ tải tệp của phiếu do chính mình ghi khi người cao tuổi còn Đang tiếp nhận (Q-468,
+     * FR-023q), hoặc của bản Nháp cũ do chính mình lập.
+     */
     @Transactional(readOnly = true)
     public boolean officeMayDownload(long wishId, CurrentUser user) {
-        return !SelfReportedHealth.isOfficeOnly(user)
-                || drafts.draftWriterOf(wishId)
-                        .filter(w -> w == user.accountId())
-                        .isPresent();
+        if (!SelfReportedHealth.isOfficeOnly(user)) {
+            return true;
+        }
+        if (drafts.draftWriterOf(wishId).filter(w -> w == user.accountId()).isPresent()) {
+            return true;
+        }
+        return store.find(wishId)
+                .filter(w -> w.recordedBy() == user.accountId() && guard.isAdmitting(w.residentId()))
+                .isPresent();
     }
 
-    /** Hành chính chỉ biết đã có hay chưa có phiếu (FR-023e); bản Nháp tự khai đi qua {@code WishDraftService}. */
+    /** Hành chính chỉ biết đã có hay chưa có phiếu (FR-023e), trừ phiếu do chính mình ghi khi Đang tiếp nhận (Q-468). */
     private void requireNotOfficeOnly() {
         if (SelfReportedHealth.isOfficeOnly(currentUser.getObject())) {
             throw SelfReportedHealth.deniedForOffice(
@@ -126,12 +128,34 @@ public class EndOfLifeWishService {
         }
     }
 
+    /** Hành chính chỉ ghi phiếu khi người cao tuổi còn Đang tiếp nhận (Q-468, chú thích 52). */
+    private void requireOfficeAdmitting(long residentId) {
+        if (SelfReportedHealth.isOfficeOnly(currentUser.getObject()) && !guard.isAdmitting(residentId)) {
+            throw SelfReportedHealth.deniedForOffice(
+                    "Hành chính chỉ ghi phiếu nguyện vọng khi người cao tuổi còn Đang tiếp nhận (Q-468)");
+        }
+    }
+
     @RequiresPermission(function = Function.END_OF_LIFE_WISHES, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public Summary get(Target target) {
-        requireNotOfficeOnly();
-        Optional<EndOfLifeWish> current = store.findActive(target.residentId());
-        return new Summary(current.isPresent(), current, store.listByResident(target.residentId()));
+        long residentId = target.residentId();
+        Optional<EndOfLifeWish> current = store.findActive(residentId);
+        List<EndOfLifeWish> history = store.listByResident(residentId);
+        CurrentUser user = currentUser.getObject();
+        if (SelfReportedHealth.isOfficeOnly(user)) {
+            // Q-468, FR-023q: Hành chính chỉ thấy phiếu do chính mình ghi, khi người cao tuổi còn Đang tiếp nhận
+            if (!guard.isAdmitting(residentId)) {
+                requireNotOfficeOnly();
+            }
+            return new Summary(
+                    current.isPresent(),
+                    current.filter(w -> w.recordedBy() == user.accountId()),
+                    history.stream()
+                            .filter(w -> w.recordedBy() == user.accountId())
+                            .toList());
+        }
+        return new Summary(current.isPresent(), current, history);
     }
 
     /** Họ tên người ký để hiện: người thân theo hồ sơ của 012, người cao tuổi theo hồ sơ của chính họ. */
@@ -168,7 +192,7 @@ public class EndOfLifeWishService {
         if (command.residentId() != target.residentId()) {
             throw new NotFoundException();
         }
-        requireNotOfficeOnly();
+        requireOfficeAdmitting(command.residentId());
         residents.lockById(command.residentId()).orElseThrow(NotFoundException::new);
         guard.requireOpen(command.residentId());
         if (drafts.findEndOfLife(command.residentId()).isPresent()) {
@@ -232,7 +256,6 @@ public class EndOfLifeWishService {
         validate(residentId, command);
         long accountId = currentUser.getObject().accountId();
         Instant now = time.now();
-        SelfDeterminationAssessment assessment = command.assessment();
 
         Optional<EndOfLifeWish> previous = store.findActive(residentId);
         previous.ifPresent(old -> store.supersede(old.id()));
@@ -244,11 +267,6 @@ public class EndOfLifeWishService {
                 command.respondentType(),
                 command.respondentFamilyMemberId(),
                 blankToNull(command.relationship()),
-                command.assessingDoctorId(),
-                assessment.canSelfDetermine(),
-                now,
-                assessment.supportMethod().strip(),
-                assessment.reviewDate(),
                 command.signerType(),
                 command.signerFamilyMemberId(),
                 command.representativeSelection(),
@@ -295,21 +313,6 @@ public class EndOfLifeWishService {
     }
 
     private void validate(long residentId, RecordEndOfLifeWish command) {
-        SelfDeterminationAssessment assessment = command.assessment();
-        if (assessment == null
-                || assessment.supportMethod() == null
-                || assessment.supportMethod().isBlank()
-                || assessment.reviewDate() == null) {
-            throw unprocessable(
-                    "SELF_DETERMINATION_ASSESSMENT_REQUIRED",
-                    "Nhận định của Bác sĩ cần có cách hỗ trợ người cao tuổi hiểu thông tin và ngày xem lại (FR-023h)");
-        }
-        if (assessment.reviewDate().isBefore(time.today())) {
-            throw unprocessable("INVALID_REVIEW_DATE", "Ngày xem lại nhận định không được trước ngày nhận định");
-        }
-        if (command.assessingDoctorId() == null || !accounts.hasRole(command.assessingDoctorId(), Role.DOCTOR)) {
-            throw unprocessable("INVALID_ASSESSING_DOCTOR", "Người nhận định phải là Bác sĩ (FR-023a)");
-        }
         if (command.choice() == null
                 || command.firstContact() == null
                 || command.firstContact().isBlank()) {
@@ -325,7 +328,7 @@ public class EndOfLifeWishService {
             throw unprocessable(
                     "RESPONDENT_REQUIRED", "Người trả lời là người đại diện cần có hồ sơ người thân và quan hệ");
         }
-        validateSigner(residentId, command, assessment.canSelfDetermine());
+        validateSigner(residentId, command);
         if (command.respondentType() != WishSignerType.RESIDENT
                 && !isRelated(command.respondentFamilyMemberId(), residentId)) {
             throw new BusinessException(
@@ -341,25 +344,22 @@ public class EndOfLifeWishService {
         }
     }
 
-    /** FR-023c: người cao tuổi ký khi tự quyết được; ngược lại người đại diện của người bệnh hoặc theo pháp luật. */
-    private void validateSigner(long residentId, RecordEndOfLifeWish command, boolean canSelfDetermine) {
+    /**
+     * FR-023c: người cao tuổi ký khi tự quyết được; ngược lại người đại diện của người bệnh hoặc theo pháp luật. Từ Q-468
+     * hệ thống không ghi nhận định nên người ghi chọn người ký; người ký thay phải là người thân có quan hệ Hiệu lực.
+     */
+    private void validateSigner(long residentId, RecordEndOfLifeWish command) {
         WishSignerType signer = command.signerType();
         if (signer == null) {
             throw invalidSigner("Thiếu người ký");
         }
         CourtDecisionRef court = command.courtDecision();
-        if (canSelfDetermine) {
-            if (signer != WishSignerType.RESIDENT || command.signerFamilyMemberId() != null) {
-                throw invalidSigner("Bác sĩ nhận định người cao tuổi tự quyết được thì chính người cao tuổi ký");
+        if (signer == WishSignerType.RESIDENT) {
+            if (command.signerFamilyMemberId() != null) {
+                throw invalidSigner("Người cao tuổi tự ký thì không ghi người thân ký thay");
             }
-        } else {
-            if (signer == WishSignerType.RESIDENT) {
-                throw invalidSigner(
-                        "Bác sĩ nhận định người cao tuổi không tự quyết được thì người đại diện của người bệnh ký");
-            }
-            if (!isRelated(command.signerFamilyMemberId(), residentId)) {
-                throw invalidSigner("Người ký thay phải là người thân có quan hệ Hiệu lực với người cao tuổi");
-            }
+        } else if (!isRelated(command.signerFamilyMemberId(), residentId)) {
+            throw invalidSigner("Người ký thay phải là người thân có quan hệ Hiệu lực với người cao tuổi");
         }
         if (signer == WishSignerType.PATIENT_REPRESENTATIVE && command.representativeSelection() == null) {
             throw unprocessable(
@@ -419,10 +419,6 @@ public class EndOfLifeWishService {
         map.put("respondentType", wish.respondentType().name());
         map.put("respondentFamilyMemberId", wish.respondentFamilyMemberId());
         map.put("relationship", wish.relationship());
-        map.put("assessingDoctorId", wish.assessingDoctorId());
-        map.put("canSelfDetermine", wish.canSelfDetermine());
-        map.put("supportMethod", wish.supportMethod());
-        map.put("reviewDate", String.valueOf(wish.reviewDate()));
         map.put("signerType", wish.signerType().name());
         map.put("signerFamilyMemberId", wish.signerFamilyMemberId());
         map.put("representativeSelection", wish.representativeSelection());

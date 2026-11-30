@@ -5,12 +5,10 @@ import com.eldercare.backend.resident.api.dto.OpinionSource;
 import com.eldercare.backend.resident.api.dto.OpinionSourceType;
 import com.eldercare.backend.resident.api.dto.RecordEndOfLifeWish;
 import com.eldercare.backend.resident.api.dto.RepresentativeSelection;
-import com.eldercare.backend.resident.api.dto.SelfDeterminationAssessment;
 import com.eldercare.backend.resident.api.dto.WishChoice;
 import com.eldercare.backend.resident.api.dto.WishOpinion;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,8 +25,6 @@ final class WishCommandBuilder {
     private WishSignerType respondentType = WishSignerType.RESIDENT;
     private Long respondentFamilyMemberId;
     private String relationship;
-    private Long assessingDoctorId;
-    private SelfDeterminationAssessment assessment;
     private WishSignerType signerType = WishSignerType.RESIDENT;
     private Long signerFamilyMemberId;
     private RepresentativeSelection representativeSelection;
@@ -37,31 +33,13 @@ final class WishCommandBuilder {
     private final Instant signedAt = Instant.now();
     private Long signedCopyFileId;
 
-    WishCommandBuilder(long residentId, long assessingDoctorId, long signedCopyFileId) {
+    WishCommandBuilder(long residentId, long signedCopyFileId) {
         this.residentId = residentId;
-        this.assessingDoctorId = assessingDoctorId;
         this.signedCopyFileId = signedCopyFileId;
-        this.assessment = new SelfDeterminationAssessment(
-                true, "Giải thích bằng lời, nhắc lại hai lần", LocalDate.now().plusDays(30));
     }
 
     WishCommandBuilder choice(WishChoice value) {
         this.choice = value;
-        return this;
-    }
-
-    WishCommandBuilder assessment(boolean canSelfDetermine, String supportMethod, LocalDate reviewDate) {
-        this.assessment = new SelfDeterminationAssessment(canSelfDetermine, supportMethod, reviewDate);
-        return this;
-    }
-
-    WishCommandBuilder noAssessment() {
-        this.assessment = null;
-        return this;
-    }
-
-    WishCommandBuilder assessingDoctor(Long accountId) {
-        this.assessingDoctorId = accountId;
         return this;
     }
 
@@ -72,10 +50,8 @@ final class WishCommandBuilder {
         return this;
     }
 
-    /** Người đại diện của người bệnh trả lời và ký, kèm cách được chọn; Bác sĩ nhận định không tự quyết được. */
+    /** Người đại diện của người bệnh trả lời và ký, kèm cách được chọn. */
     WishCommandBuilder representativeSigns(long familyMemberId, RepresentativeSelection selection) {
-        this.assessment = new SelfDeterminationAssessment(
-                false, "Giải thích cho người đại diện", LocalDate.now().plusDays(30));
         this.respondentType = WishSignerType.PATIENT_REPRESENTATIVE;
         this.respondentFamilyMemberId = familyMemberId;
         this.relationship = "Con gái";
@@ -129,8 +105,6 @@ final class WishCommandBuilder {
                 respondentType,
                 respondentFamilyMemberId,
                 relationship,
-                assessingDoctorId,
-                assessment,
                 signerType,
                 signerFamilyMemberId,
                 representativeSelection,

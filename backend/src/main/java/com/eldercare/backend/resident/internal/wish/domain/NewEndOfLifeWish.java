@@ -6,9 +6,11 @@ import com.eldercare.backend.resident.api.dto.WishChoice;
 import com.eldercare.backend.resident.api.dto.WishRecordSource;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
 import java.time.Instant;
-import java.time.LocalDate;
 
-/** Dữ liệu một phiên bản mới của phiếu nguyện vọng cuối đời; {@code recordedAt} và {@code assessedAt} từ đồng hồ nghiệp vụ. */
+/**
+ * Dữ liệu một phiên bản mới của phiếu nguyện vọng cuối đời; {@code recordedAt} từ đồng hồ nghiệp vụ. Từ Q-468
+ * (2026-11-30) phiên bản mới không có nhận định tự quyết: các cột nhận định để trống, chỉ phiên bản cũ còn giá trị.
+ */
 public record NewEndOfLifeWish(
         long residentId,
         WishChoice choice,
@@ -17,11 +19,6 @@ public record NewEndOfLifeWish(
         WishSignerType respondentType,
         Long respondentFamilyMemberId,
         String relationship,
-        long assessingDoctorId,
-        boolean canSelfDetermine,
-        Instant assessedAt,
-        String supportMethod,
-        LocalDate reviewDate,
         WishSignerType signerType,
         Long signerFamilyMemberId,
         RepresentativeSelection representativeSelection,

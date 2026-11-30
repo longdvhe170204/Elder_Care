@@ -122,10 +122,7 @@ class ResidentRetentionIT extends StatusTestBase {
         var draft = records.saveDraft(
                 target(id),
                 null,
-                new InitialHealthRecordContent(
-                        "O+", "Đi lại khó", "Tự vệ sinh", "Tỉnh", "Ghi", "Ít muối", "Thuốc A", "Tập"));
-        user.set(doctor.user());
-        records.confirm(target(id), "\"" + draft.version() + "\"");
+                new InitialHealthRecordContent("O+", "Đi lại khó", "Tự vệ sinh", "Tỉnh", "Ghi", "Ít muối", "Thuốc A"));
 
         user.set(office.user());
         long relative = TestUsers.nextId();
@@ -136,8 +133,7 @@ class ResidentRetentionIT extends StatusTestBase {
                         ConsenterType.RESIDENT, null, null, Set.of(relative), true, true, Instant.now(), pdf()));
 
         user.set(nurse.user());
-        wishes.record(
-                target(id), new WishCommandBuilder(id, doctor.accountId(), pdf()).build(), WishRecordSource.ADMISSION);
+        wishes.record(target(id), new WishCommandBuilder(id, pdf()).build(), WishRecordSource.ADMISSION);
         treatments.record(
                 target(id), new TreatmentCommandBuilder().notify(relative).build());
 

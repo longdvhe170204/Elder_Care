@@ -5,9 +5,8 @@ import java.util.List;
 
 /**
  * Lệnh ghi phiên bản phiếu nguyện vọng cuối đời (FR-023a → FR-023c, FR-023g). Dùng cho đường HTTP và cho 007 khi xác
- * nhận lại lúc nguy kịch ({@link WishRecordSource#CRITICAL_RECONFIRMATION}). {@code assessingDoctorId} là mã tài khoản
- * của Bác sĩ nhận định (vai trò AC-03 lúc ghi); {@code signerFamilyMemberId} chỉ có khi người ký không phải người cao
- * tuổi.
+ * nhận lại lúc nguy kịch ({@link WishRecordSource#CRITICAL_RECONFIRMATION}). Không có nhận định tự quyết (Q-468,
+ * 2026-11-30); {@code signerFamilyMemberId} chỉ có khi người ký không phải người cao tuổi.
  */
 public record RecordEndOfLifeWish(
         long residentId,
@@ -17,8 +16,6 @@ public record RecordEndOfLifeWish(
         WishSignerType respondentType,
         Long respondentFamilyMemberId,
         String relationship,
-        Long assessingDoctorId,
-        SelfDeterminationAssessment assessment,
         WishSignerType signerType,
         Long signerFamilyMemberId,
         RepresentativeSelection representativeSelection,

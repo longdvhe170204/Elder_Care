@@ -7,7 +7,6 @@ import com.eldercare.backend.resident.api.dto.WishRecordSource;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
 import com.eldercare.backend.resident.web.request.RecordEndOfLifeWishBody.CourtDecisionBody;
 import com.eldercare.backend.resident.web.request.RecordEndOfLifeWishBody.OtherOpinionBody;
-import com.eldercare.backend.resident.web.response.SelfDeterminationAssessmentBody;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
@@ -33,12 +32,6 @@ public record VerifyEndOfLifeWishBody(
         String relationship,
 
         @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        Long assessingDoctorId,
-
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        SelfDeterminationAssessmentBody selfDeterminationAssessment,
-
-        @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         WishSignerType signerType,
 
         Long signerFamilyMemberId,
@@ -59,8 +52,6 @@ public record VerifyEndOfLifeWishBody(
                         respondentType,
                         respondentFamilyMemberId,
                         relationship,
-                        assessingDoctorId,
-                        selfDeterminationAssessment,
                         signerType,
                         signerFamilyMemberId,
                         representativeSelection,

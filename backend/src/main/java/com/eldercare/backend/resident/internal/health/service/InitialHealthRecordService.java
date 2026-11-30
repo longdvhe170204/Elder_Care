@@ -10,12 +10,10 @@ import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.correction.api.CorrectionApi;
 import com.eldercare.backend.administration.correction.api.dto.CurrentValue;
-import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.error.NotFoundException;
-import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.resident.api.HealthRecordApi;
@@ -25,7 +23,6 @@ import com.eldercare.backend.resident.internal.health.domain.InitialHealthRecord
 import com.eldercare.backend.resident.internal.health.persistence.InitialHealthRecordStore;
 import com.eldercare.backend.resident.internal.profile.persistence.ResidentRepository;
 import com.eldercare.backend.resident.internal.status.service.ProfileOpenGuard;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Hồ sơ sức khỏe ban đầu (001 US2; FR-017; research H-08): bác sĩ hoặc điều dưỡng lập và sửa bản nháp, chỉ bác sĩ xác
- * nhận; sau xác nhận chỉ đính chính qua 000 (loại {@link #RECORD_TYPE}). Không là điều kiện chặn Hoàn tất tiếp nhận.
+ * Hồ sơ sức khỏe ban đầu (001 US2; FR-017; research H-08): Bác sĩ, Điều dưỡng (và Hành chính khi Đang tiếp nhận, Q-400)
+ * lập và sửa trực tiếp, mỗi lần sửa ghi nhật ký. Q-468 (2026-11-30) bỏ bước Bác sĩ xác nhận; hồ sơ đã xác nhận trước ngày đó
+ * chỉ đính chính qua 000 (loại {@link #RECORD_TYPE}). Không là điều kiện chặn Hoàn tất tiếp nhận.
  * Cài {@link HealthRecordApi} cho 006: thuốc đang dùng khi tiếp nhận, theo giá trị hiện hành sau đính chính.
  */
 @Service
@@ -48,7 +46,6 @@ public class InitialHealthRecordService implements HealthRecordApi {
 
     static final AuditAction CREATED = new AuditAction("INITIAL_HEALTH_RECORD_CREATED", false);
     static final AuditAction DRAFT_EDITED = new AuditAction("INITIAL_HEALTH_RECORD_DRAFT_EDITED", false);
-    static final AuditAction CONFIRMED = new AuditAction("INITIAL_HEALTH_RECORD_CONFIRMED", false);
     private static final String ENTITY_TYPE = RECORD_TYPE;
     private static final int MAX_BLOOD_TYPE_LENGTH = 10;
 
@@ -103,7 +100,7 @@ public class InitialHealthRecordService implements HealthRecordApi {
                 .map(this::view);
     }
 
-    /** Lập bản nháp lần đầu, hoặc sửa bản nháp kèm {@code If-Match}; đã xác nhận thì 409 {@code ALREADY_CONFIRMED}. */
+    /** Lập hồ sơ lần đầu, hoặc sửa kèm {@code If-Match}; hồ sơ xác nhận trước Q-468 thì 409 {@code ALREADY_CONFIRMED}. */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.UPDATE)
     @Transactional
@@ -120,7 +117,7 @@ public class InitialHealthRecordService implements HealthRecordApi {
         long user = currentUser.getObject().accountId();
         Optional<InitialHealthRecord> existing = records.findByResidentId(residentId);
         if (officeOnly && existing.isPresent() && !ownDraft(existing.get())) {
-            throw SelfReportedHealth.deniedForOffice("Hành chính chỉ sửa bản Nháp do chính mình lập (Q-400)");
+            throw SelfReportedHealth.deniedForOffice("Hành chính chỉ sửa hồ sơ do chính mình lập (Q-400)");
         }
         if (existing.isEmpty()) {
             InitialHealthRecord created =
@@ -149,34 +146,6 @@ public class InitialHealthRecordService implements HealthRecordApi {
         return view(saved);
     }
 
-    /** Chỉ Bác sĩ xác nhận (AC-03); sau đó trigger chặn sửa. */
-    @BusinessCommand(requiresReason = false)
-    @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.UPDATE)
-    @Transactional
-    public RecordView confirm(Target target, String ifMatch) {
-        long residentId = target.residentId();
-        CurrentUser user = currentUser.getObject();
-        if (!user.roles().contains(Role.DOCTOR)) {
-            throw new PermissionDeniedException(
-                    "PERMISSION_DENIED", "Chỉ Bác sĩ xác nhận hồ sơ sức khỏe ban đầu", Map.of("failedLayer", "ROLE"));
-        }
-        residents.lockById(residentId).orElseThrow(NotFoundException::new);
-        guard.requireOpen(residentId);
-        InitialHealthRecord record = records.findByResidentId(residentId).orElseThrow(NotFoundException::new);
-        requireDraft(record);
-        VersionEtag.requireMatch(ifMatch, record.getVersion(), view(record));
-        Instant now = time.now();
-        record.confirm(user.accountId(), now);
-        InitialHealthRecord saved = records.save(record);
-        auditLog.write(AuditLogEntry.builder()
-                .action(CONFIRMED)
-                .entity(ENTITY_TYPE, record.getId())
-                .resident(residentId)
-                .after(Map.of("confirmedAt", now.toString()))
-                .build());
-        return view(saved);
-    }
-
     @Override
     @Transactional(readOnly = true)
     public Optional<InitialHealthRecordView> initial(long residentId) {
@@ -196,7 +165,7 @@ public class InitialHealthRecordService implements HealthRecordApi {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "ALREADY_CONFIRMED",
-                    "Hồ sơ sức khỏe ban đầu đã xác nhận, chỉ sửa bằng đính chính");
+                    "Hồ sơ sức khỏe ban đầu đã được xác nhận trước Q-468, chỉ sửa bằng đính chính");
         }
     }
 
@@ -240,8 +209,7 @@ public class InitialHealthRecordService implements HealthRecordApi {
                 blankToNull(in.cognition()),
                 blankToNull(in.initialNeedsNote()),
                 blankToNull(in.nutritionNeeds()),
-                blankToNull(in.currentMedications()),
-                blankToNull(in.rehabilitationNeeds()));
+                blankToNull(in.currentMedications()));
     }
 
     private static String blankToNull(String value) {
@@ -257,7 +225,6 @@ public class InitialHealthRecordService implements HealthRecordApi {
         put(values, "initialNeedsNote", c.initialNeedsNote());
         put(values, "nutritionNeeds", c.nutritionNeeds());
         put(values, "currentMedications", c.currentMedications());
-        put(values, "rehabilitationNeeds", c.rehabilitationNeeds());
         return values;
     }
 

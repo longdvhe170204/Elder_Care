@@ -29,8 +29,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 class BR_46_WishReconfirmationIT extends CriticalCareTestBase {
     private static final String NEW_WISH = """
             ,"newWish":{"choice":"TRANSFER_TO_HOSPITAL","firstContact":"Trần Thị Đại Diện","respondentType":"PATIENT_REPRESENTATIVE",
-            "respondentFamilyMemberId":%d,"relationship":"Con gái","assessingDoctorId":%d,
-            "selfDeterminationAssessment":{"canSelfDetermine":false,"supportMethod":"Giải thích bằng lời","reviewDate":"2027-01-01"},
+            "respondentFamilyMemberId":%d,"relationship":"Con gái",
             "signerType":"PATIENT_REPRESENTATIVE","representativeSelection":"CHOSEN_BY_FAMILY","signerFamilyMemberId":%d,"signedAt":"%s","signedCopyFileId":%d}}""";
 
     @Autowired
@@ -52,7 +51,6 @@ class BR_46_WishReconfirmationIT extends CriticalCareTestBase {
         assertThat(command.getValue().residentId()).isEqualTo(resident);
         assertThat(command.getValue().choice()).isEqualTo(WishChoice.TRANSFER_TO_HOSPITAL);
         assertThat(command.getValue().signerType()).isEqualTo(WishSignerType.PATIENT_REPRESENTATIVE);
-        assertThat(command.getValue().assessment().supportMethod()).isEqualTo("Giải thích bằng lời");
         assertThat(jdbc.queryForObject(
                         "SELECT JSON_EXTRACT(content, '$.newWishVersionId') FROM record_event"
                                 + " WHERE kind = 'M05.WISH_RECONFIRMATION' AND entity_id = ?",
@@ -86,10 +84,6 @@ class BR_46_WishReconfirmationIT extends CriticalCareTestBase {
         String base = reconfirmation("CHANGED");
         return base.substring(0, base.length() - 1)
                 + NEW_WISH.formatted(
-                        representativeId,
-                        doctor.accountId(),
-                        representativeId,
-                        time.now().minusSeconds(30),
-                        TestUsers.nextId());
+                        representativeId, representativeId, time.now().minusSeconds(30), TestUsers.nextId());
     }
 }

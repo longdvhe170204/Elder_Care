@@ -79,14 +79,21 @@ public class InitialHealthRecordStore {
                         d.mobility(),
                         d.selfCareAbility(),
                         d.cognition(),
-                        d.initialNeedsNote(),
+                        needsNote(d.initialNeedsNote(), d.rehabilitationNeeds()),
                         d.nutritionNeeds(),
-                        d.currentMedications(),
-                        d.rehabilitationNeeds()),
+                        d.currentMedications()),
                 d.performedBy(),
                 d.performedAt(),
                 d.confirmedBy(),
                 row.lockedAt(),
                 row.version());
+    }
+
+    /** Q-468: ô nhu cầu phục hồi chức năng của hồ sơ cũ nối vào ghi chú nhu cầu chăm sóc, phục hồi ban đầu. */
+    static String needsNote(String needs, String rehabilitation) {
+        if (rehabilitation == null || rehabilitation.isBlank()) {
+            return needs;
+        }
+        return needs == null || needs.isBlank() ? rehabilitation : needs + "\n" + rehabilitation;
     }
 }

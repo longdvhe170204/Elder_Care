@@ -4,12 +4,10 @@ import com.eldercare.backend.resident.api.dto.CourtDecisionRef;
 import com.eldercare.backend.resident.api.dto.OpinionSource;
 import com.eldercare.backend.resident.api.dto.RecordEndOfLifeWish;
 import com.eldercare.backend.resident.api.dto.RepresentativeSelection;
-import com.eldercare.backend.resident.api.dto.SelfDeterminationAssessment;
 import com.eldercare.backend.resident.api.dto.WishChoice;
 import com.eldercare.backend.resident.api.dto.WishOpinion;
 import com.eldercare.backend.resident.api.dto.WishRecordSource;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
-import com.eldercare.backend.resident.web.response.SelfDeterminationAssessmentBody;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
@@ -17,8 +15,8 @@ import java.util.List;
 
 /**
  * Thân lệnh ghi phiên bản phiếu nguyện vọng cuối đời (contracts/api-001.yaml, POST
- * {@code /residents/{id}/end-of-life-wishes}; FR-023a → FR-023c, FR-023g). Nhận định, người ký, quyết định của Tòa án,
- * bản ký không gắn {@code @NotNull} để thiếu thì trả 422 với mã lỗi nghiệp vụ thay vì 400.
+ * {@code /residents/{id}/end-of-life-wishes}; FR-023a → FR-023c, FR-023g). Không có nhận định tự quyết (Q-468). Người
+ * ký, quyết định của Tòa án, bản ký không gắn {@code @NotNull} để thiếu thì trả 422 với mã lỗi nghiệp vụ thay vì 400.
  */
 public record RecordEndOfLifeWishBody(
         @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -32,12 +30,6 @@ public record RecordEndOfLifeWishBody(
 
         Long respondentFamilyMemberId,
         String relationship,
-
-        @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        Long assessingDoctorId,
-
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        SelfDeterminationAssessmentBody selfDeterminationAssessment,
 
         @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         WishSignerType signerType,
@@ -77,12 +69,6 @@ public record RecordEndOfLifeWishBody(
             @jakarta.validation.constraints.NotBlank String content) {}
 
     public RecordEndOfLifeWish command(long residentId) {
-        SelfDeterminationAssessment assessment = selfDeterminationAssessment == null
-                ? null
-                : new SelfDeterminationAssessment(
-                        selfDeterminationAssessment.canSelfDetermine(),
-                        selfDeterminationAssessment.supportMethod(),
-                        selfDeterminationAssessment.reviewDate());
         CourtDecisionRef decision = courtDecision == null
                 ? null
                 : new CourtDecisionRef(
@@ -100,8 +86,6 @@ public record RecordEndOfLifeWishBody(
                 respondentType,
                 respondentFamilyMemberId,
                 relationship,
-                assessingDoctorId,
-                assessment,
                 signerType,
                 signerFamilyMemberId,
                 representativeSelection,
