@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eldercare.backend.support.MySqlIntegrationTestBase;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -59,13 +60,24 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM work_shift WHERE template_id=9001 AND scope_id=9001", Integer.class))
                 .isEqualTo(days);
-        // V900_32: phân công của A ở ca tầng 9001 (V900_17) chuyển Hủy, A được phân công lại ở ca tầng đang ở (9003)
+        // V900_32 ghi cùng @demo_at vào hồ sơ 9026 và chỉ phân công ca chưa kết thúc tại mốc đó.
+        // Dùng mốc đã ghi để kết quả không đổi khi test chạy qua giờ kết thúc ca.
+        var assignmentsSeededAt =
+                jdbc.queryForObject("SELECT created_at FROM staff_profile WHERE id=9026", LocalDateTime.class);
+        int remainingDayShifts = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_shift WHERE template_id=9001 AND scope_type='FLOOR'"
+                        + " AND scope_id=9003 AND ends_at > ?",
+                Integer.class,
+                assignmentsSeededAt);
+        assertThat(remainingDayShifts).isPositive();
+        // Phân công của A ở ca tầng 9001 (V900_17) chưa kết thúc chuyển Hủy, A được phân công lại ở tầng đang ở (9003).
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id"
                                 + " WHERE s.template_id=9001 AND a.target_type='RESIDENT' AND a.target_id=9001"
-                                + " AND a.status<>'CANCELLED' AND s.scope_id=9003",
-                        Integer.class))
-                .isEqualTo(2 * days);
+                                + " AND a.status<>'CANCELLED' AND s.scope_id=9003 AND s.ends_at > ?",
+                        Integer.class,
+                        assignmentsSeededAt))
+                .isEqualTo(2 * remainingDayShifts);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM staff_assignment WHERE kind='FLOOR_MANAGER' AND staff_id=9003"
                                 + " AND floor_area_id=9001 AND status='ACTIVE'",
@@ -261,15 +273,20 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                 .containsExactlyInAnyOrder(
                         9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9101L,
                         9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
-        // V900_17: mười người có phân công Điều dưỡng phụ trách trong mọi ca từ ngày nạp. V900_32 hủy phân công ở
-        // ca của tầng khác tầng đang ở, phân công mọi người Đang lưu trú ở ca của tầng mình: hai mươi người.
+        // V900_32: hai mươi người Đang lưu trú có Điều dưỡng phụ trách trong mọi ca chưa kết thúc ở tầng mình;
+        // ca đã kết thúc giữ nguyên phân công cũ, không thuộc phạm vi cập nhật.
+        int remainingShifts = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_shift WHERE scope_type='FLOOR' AND scope_id=9003 AND ends_at > ?",
+                Integer.class,
+                assignmentsSeededAt);
         assertThat(jdbc.queryForList(
                         "SELECT COUNT(*) FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id"
                                 + " WHERE a.target_type='RESIDENT' AND a.assigned_nurse AND a.status<>'CANCELLED'"
-                                + " AND s.starts_at >= TIMESTAMP(DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR))"
+                                + " AND s.ends_at > ?"
                                 + " GROUP BY a.target_id",
-                        Integer.class))
-                .containsOnly(2 * days)
+                        Integer.class,
+                        assignmentsSeededAt))
+                .containsOnly(remainingShifts)
                 .hasSize(20);
         // V900_17: dòng dịch vụ của hợp đồng có quantity là số dương (ContractStore đọc bằng decimalValue,
         // ContractRules
