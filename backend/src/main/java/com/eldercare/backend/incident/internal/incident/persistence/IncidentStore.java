@@ -397,6 +397,23 @@ public class IncidentStore {
                 .findFirst();
     }
 
+    /** Sự cố còn mở gắn người cao tuổi, chưa ghi đã báo người nhà, ghi trong 2 ngày gần đây (để nhắc quá hạn báo người nhà). */
+    public List<FamilyNoticeCandidate> openWithoutFamilyNotice(Instant now) {
+        return jdbc.query(
+                """
+                SELECT id, resident_id, floor_area_id, level, created_at FROM incident
+                WHERE resident_id IS NOT NULL AND status <> 'CLOSED' AND family_notice_state <> 'INFORMED'
+                  AND created_at > ?
+                """,
+                (rs, n) -> new FamilyNoticeCandidate(
+                        rs.getLong("id"),
+                        rs.getLong("resident_id"),
+                        (Long) rs.getObject("floor_area_id"),
+                        IncidentLevel.valueOf(rs.getString("level")),
+                        rs.getTimestamp("created_at").toInstant()),
+                Timestamp.from(now.minus(java.time.Duration.ofDays(2))));
+    }
+
     /** BF-06 "Ghi nhận sau" kèm đóng luôn: Mới → Đã đóng ngay khi ghi, kết quả bắt buộc, dừng leo thang. */
     public void closeRecordedLater(long id, String resolution, long closedBy, Instant at) {
         int changed = jdbc.update("""

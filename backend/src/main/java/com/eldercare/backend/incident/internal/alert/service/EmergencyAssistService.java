@@ -60,6 +60,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class EmergencyAssistService {
     public static final String ALERT_TYPE = "STAFF_ASSIST_REQUEST";
     private static final int PLACE_NOTE_MAX = 200;
+
+    private static final Map<String, String> FIELD_NAMES = Map.of(
+            "eventType", "loại sự việc",
+            "floorAreaId", "tầng",
+            "place", "nơi xảy ra",
+            "residentId", "người cao tuổi",
+            "placeNote", "nơi cụ thể");
     private static final int MESSAGE_MAX = 200;
     private static final Set<String> PRESSED_TYPES = Set.of(SosService.ALERT_TYPE, ALERT_TYPE);
     private static final Set<AlertStatus> OPEN =
@@ -208,7 +215,8 @@ public class EmergencyAssistService {
         }
         for (String field : fields.keySet()) {
             if (records.findByUniqueKey(DETAIL, key(alertId, field)).isPresent()) {
-                throw new AlreadyProcessedException("Đã chọn " + field + " cho cảnh báo này");
+                throw new AlreadyProcessedException(
+                        "Đã chọn " + FIELD_NAMES.getOrDefault(field, field) + " cho cảnh báo này");
             }
         }
         if (details.residentId() != null) {

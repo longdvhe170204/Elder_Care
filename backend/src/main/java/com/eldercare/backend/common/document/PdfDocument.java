@@ -259,7 +259,7 @@ public final class PdfDocument {
             throw new IllegalArgumentException("Cần cặp nhãn, giá trị");
         }
         Font label = new Font(
-                style.small().getBaseFont(), style.small().getSize(), Font.NORMAL, new Color(0x55, 0x55, 0x55));
+                style.small().getBaseFont(), style.small().getSize(), Font.NORMAL, new Color(0x11, 0x11, 0x11));
         PdfPTable table = new PdfPTable(columns);
         table.setWidthPercentage(100);
         table.setSpacingBefore(borderless ? 3 : 0);

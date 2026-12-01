@@ -62,7 +62,7 @@ public class IncidentFamilyNoticeService {
      * Hạn báo người nhà theo mức (đề xuất BF-06, nhóm A và viện chỉnh): Khẩn cấp 30 phút, Trung bình 4 giờ, Nhẹ 24 giờ, tính
      * từ lúc ghi nhận.
      */
-    static Duration dueAfter(com.eldercare.backend.incident.internal.alert.domain.IncidentLevel level) {
+    public static Duration dueAfter(com.eldercare.backend.incident.internal.alert.domain.IncidentLevel level) {
         return switch (level) {
             case CRITICAL -> Duration.ofMinutes(30);
             case MEDIUM -> Duration.ofHours(4);

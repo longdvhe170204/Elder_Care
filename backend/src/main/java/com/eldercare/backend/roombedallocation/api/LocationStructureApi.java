@@ -6,6 +6,7 @@ import com.eldercare.backend.roombedallocation.api.dto.LocationRef;
 import com.eldercare.backend.roombedallocation.api.dto.LocationView;
 import com.eldercare.backend.roombedallocation.api.dto.RoomTypeRef;
 import com.eldercare.backend.roombedallocation.api.dto.RoomView;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -16,6 +17,12 @@ public interface LocationStructureApi {
     Optional<RoomView> room(long roomId);
 
     Optional<FloorView> floor(long floorId);
+
+    /** Mọi tầng đang hoạt động, theo mã tầng (người cao tuổi chọn tầng khi bấm SOS). */
+    List<FloorView> activeFloors();
+
+    /** Phòng đang hoạt động của một tầng, theo mã phòng. */
+    List<RoomView> activeRooms(long floorId);
 
     Optional<AreaView> area(long areaId);
 

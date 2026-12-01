@@ -307,7 +307,14 @@ public class IncidentRecordService {
                     ENTITY + ":" + id + ":RECORDED",
                     now,
                     IncidentNotices.recorded(
-                            id, residentId, floorAreaId, level, noOnDutyDoctor, user.accountId(), now)));
+                            id,
+                            residentId,
+                            floorAreaId,
+                            level,
+                            noOnDutyDoctor,
+                            familyNotice != null && FamilyNotice.INFORMED.equals(familyNotice.state()),
+                            user.accountId(),
+                            now)));
         }
         if (!command.recordedLater() && residentId != null && level == IncidentLevel.CRITICAL) {
             events.publishEvent(new EmergencyActivationRequested(

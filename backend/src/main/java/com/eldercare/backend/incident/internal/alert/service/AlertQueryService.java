@@ -116,7 +116,22 @@ public class AlertQueryService {
         boolean mine = Long.valueOf(user.accountId()).equals(alert.requesterId())
                 && EmergencyAssistService.ALERT_TYPE.equals(alert.type());
         var view = permissions.hasPermission(user, VIEW, target(alert));
-        if (!view.allowed() && !mine) {
+        // SOS: nhân viên tầng người cao tuổi báo đang ở (tầng báo thêm) xem được để tới giúp
+        boolean viaExtraFloor = !view.allowed()
+                && !mine
+                && alerts.extraFloor(alertId)
+                        .filter(f -> permissions
+                                .hasPermission(
+                                        user,
+                                        VIEW,
+                                        new Target(
+                                                AlertNotices.SOURCE_TYPE,
+                                                Long.toString(alert.id()),
+                                                alert.residentId(),
+                                                f))
+                                .allowed())
+                        .isPresent();
+        if (!view.allowed() && !mine && !viaExtraFloor) {
             if (view.failedLayer().orElse(null) == FailedLayer.SCOPE) throw new NotFoundException();
             throw new PermissionDeniedException("Không có quyền xem cảnh báo");
         }
@@ -217,13 +232,22 @@ public class AlertQueryService {
                     null);
         }
         if (SosService.ALERT_TYPE.equals(alert.type())) {
-            String place = sources.stream()
+            // Lần bấm mới nhất CÓ chỗ đã chọn: bấm lại mà chưa chọn chỗ thì vẫn giữ chỗ cụ đã báo trước đó
+            var presses = sources.stream()
                     .filter(source -> SosService.PRESS_SOURCE.equals(source.sourceType()) && source.sourceId() != null)
-                    .reduce((first, second) -> second)
-                    .flatMap(source -> api.findByUniqueKey(SosService.PLACE, "SOS_PLACE:" + source.sourceId()))
-                    .map(row -> row.content().place().name())
-                    .orElse(null);
-            return new AlertDetails.Press(null, null, place);
+                    .toList();
+            var chosen = java.util.stream.IntStream.range(0, presses.size())
+                    .mapToObj(i -> presses.get(presses.size() - 1 - i))
+                    .map(source -> SosService.latestPlace(api, source.sourceId()))
+                    .flatMap(Optional::stream)
+                    .findFirst()
+                    .map(row -> row.content());
+            return new AlertDetails.Press(
+                    null,
+                    null,
+                    chosen.map(c -> c.place().name()).orElse(null),
+                    chosen.map(c -> c.note()).orElse(null),
+                    null);
         }
         return AlertDetails.Press.NONE;
     }
@@ -237,6 +261,10 @@ public class AlertQueryService {
         boolean handler = !manager
                 && permissions.hasPermission(user, HANDLING, target(alert)).allowed();
         var status = alert.status();
+        // Tầng báo thêm của SOS: người ở đó tiếp nhận và ghi tới nơi được (ai tới trước thì nhận)
+        boolean extraHandler = !manager
+                && !handler
+                && AlertExtraFloorAccess.canHandle(alerts, permissions, alert.id(), alert.residentId(), user);
         boolean open = Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED, AlertStatus.IN_PROGRESS)
                 .contains(status);
         var commands = new LinkedHashSet<String>();
@@ -245,11 +273,13 @@ public class AlertQueryService {
         boolean sender = assist && Long.valueOf(me).equals(alert.requesterId());
         boolean responsible =
                 Long.valueOf(me).equals(alert.assigneeId()) || Long.valueOf(me).equals(alert.receiverId());
-        // Người gửi không thấy Tiếp nhận riêng: tiếp nhận làm dừng leo thang khi đang chờ người tới (đề xuất
-        // 2026-11-23)
+        // Người của tầng báo thêm đã tiếp nhận: được bắt đầu xử lý và đóng, vì họ đang có mặt
+        boolean onSiteReceiver = extraHandler && Long.valueOf(me).equals(alert.receiverId());
+        // Người gửi là điều dưỡng, bác sĩ có quyền xử lý thì vẫn tự tiếp nhận được (chủ dự án chốt 2026-12-01)
         if ((status == AlertStatus.NEW || status == AlertStatus.ESCALATED)
-                && !sender
-                && (handler || (manager && status == AlertStatus.ESCALATED && alert.escalationLevel() >= 2))) {
+                && (handler
+                        || extraHandler
+                        || (manager && status == AlertStatus.ESCALATED && alert.escalationLevel() >= 2))) {
             commands.add("receive");
         }
         if (sender && open) {
@@ -265,7 +295,7 @@ public class AlertQueryService {
         if (pressedAlert && open && helpers != null && !sender && !responsible && !helpers.contains(me)) {
             commands.add("join-help");
         }
-        if (status == AlertStatus.RECEIVED && handler) commands.add("start-handling");
+        if (status == AlertStatus.RECEIVED && (handler || onSiteReceiver)) commands.add("start-handling");
         if (status == AlertStatus.RECEIVED && manager && Objects.equals(alert.assigneeId(), user.accountId())) {
             commands.add("assign");
         }
@@ -275,9 +305,18 @@ public class AlertQueryService {
             commands.add("change-level");
         }
         boolean shortcut = handler && AlertHandlingService.senderShortcut(alert, user);
-        if (handler
+        if ((handler || onSiteReceiver)
                 && (shortcut || (status == AlertStatus.IN_PROGRESS && AlertHandlingService.mayClose(alert, user)))) {
             commands.add("close");
+        }
+        // SOS bấm nhầm: điều dưỡng, trưởng tầng, bác sĩ đang xử lý đóng được dù có Bác sĩ trực (lệnh "close" với
+        // falseAlarm)
+        if ((handler || onSiteReceiver)
+                && status == AlertStatus.IN_PROGRESS
+                && SosService.ALERT_TYPE.equals(alert.type())
+                && alert.criticalFlagId() == null
+                && user.roles().stream().anyMatch(AlertHandlingService.CLOSERS::contains)) {
+            commands.add("close-false-alarm");
         }
         // Nhân viên chăm sóc đóng cảnh báo nhắc việc chăm sóc mức Nhẹ của người trong phạm vi (BF-06)
         if (open
@@ -296,7 +335,7 @@ public class AlertQueryService {
         boolean pressed =
                 SosService.ALERT_TYPE.equals(alert.type()) || EmergencyAssistService.ALERT_TYPE.equals(alert.type());
         if (pressed
-                && handler
+                && (handler || extraHandler)
                 && alert.arrivedAt() == null
                 && (status == AlertStatus.RECEIVED || status == AlertStatus.IN_PROGRESS)
                 && (Objects.equals(alert.assigneeId(), user.accountId())
@@ -351,7 +390,7 @@ public class AlertQueryService {
     private String floorName(long floorAreaId) {
         return structure
                 .flatMap(api -> api.floor(floorAreaId))
-                .map(floor -> floor.name())
+                .map(floor -> floor.buildingName() == null ? floor.name() : floor.name() + ", " + floor.buildingName())
                 .orElse(null);
     }
 

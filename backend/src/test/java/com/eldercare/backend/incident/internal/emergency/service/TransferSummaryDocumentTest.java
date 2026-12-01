@@ -22,14 +22,14 @@ class TransferSummaryDocumentTest {
     void FR_050h_caDuDuLieu_dungTieuDeThuTuVaNhanTiengViet() throws Exception {
         String text = text(full(false));
 
-        assertThat(text).contains("TÓM TẮT THÔNG TIN SỨC KHOẺ").doesNotContain("PHIẾU TÓM TẮT CHUYỂN VIỆN");
-        assertThat(text).contains("CẦN BIẾT NGAY", "Chuyển lúc 19:16 ngày 22/11/2026", "Xảy ra lúc 18:46");
+        assertThat(text).contains("TÓM TẮT SỨC KHỎE").doesNotContain("PHIẾU TÓM TẮT CHUYỂN VIỆN");
+        assertThat(text).contains("NGƯỜI CAO TUỔI", "Chuyển lúc 19:16 ngày 22/11/2026");
         assertThat(text).contains("Sự cố SC-20 · Phòng 101", "Nguyễn Thị An · 84 tuổi");
-        assertThat(text.indexOf("CẦN BIẾT NGAY"))
-                .isLessThan(text.indexOf("I. LÝ DO CHUYỂN"))
-                .isLessThan(text.indexOf("II. BỆNH NỀN"))
-                .isLessThan(text.indexOf("III. ĐÃ XỬ TRÍ"))
-                .isLessThan(text.indexOf("IV. NƠI TIẾP NHẬN"));
+        assertThat(text.indexOf("NGƯỜI CAO TUỔI"))
+                .isLessThan(text.indexOf("TÌNH TRẠNG LÚC CHUYỂN"))
+                .isLessThan(text.indexOf("THUỐC ĐANG DÙNG"))
+                .isLessThan(text.indexOf("ĐÃ XỬ TRÍ"))
+                .isLessThan(text.indexOf("CHUYỂN ĐẾN VÀ LIÊN HỆ"));
         assertThat(text).contains("Ngã trong nhà vệ sinh");
         assertThat(text).contains("Sơ cứu, chăm sóc tại chỗ", "Băng ép vết thương");
         assertThat(text).doesNotContain("Đã chuyển viện sang").doesNotContain("Đã chuyển viện: Đã chuyển viện");
@@ -54,9 +54,9 @@ class TransferSummaryDocumentTest {
     void FR_050h_guiKemNguyenVong_inMucRiengVaGhiRiengBenhVienUuTien() throws Exception {
         String text = text(full(true));
 
-        assertThat(text).contains("V. NGUYỆN VỌNG LIÊN QUAN ĐẾN CA NÀY");
+        assertThat(text).contains("NGUYỆN VỌNG LIÊN QUAN ĐẾN CA NÀY");
         assertThat(text).contains("Nguyện vọng cuối đời: Đưa về nhà");
-        assertThat(text).contains("Bệnh viện ưu tiên theo hồ sơ: Bệnh viện Bạch Mai (khác nơi tiếp nhận ở mục IV)");
+        assertThat(text).contains("Bệnh viện ưu tiên theo hồ sơ: Bệnh viện Bạch Mai (khác nơi chuyển đến)");
         assertThat(text).contains("Nơi tiếp nhận Bệnh viện X");
         assertThat(text).contains("Có ghi mong muốn hỏi ý kiến gia đình trước");
     }
@@ -65,10 +65,10 @@ class TransferSummaryDocumentTest {
     void FR_050h_caThieuDuLieu_ghiChuaCoThongTinVaKhongInMa() throws Exception {
         String text = text(sparse());
 
-        assertThat(text).contains("TÓM TẮT THÔNG TIN SỨC KHOẺ");
+        assertThat(text).contains("TÓM TẮT SỨC KHỎE");
         assertThat(text).contains("Dị ứng Chưa khai báo, hãy hỏi người nhà", "Bệnh nền Chưa có thông tin");
-        assertThat(text).contains("Thuốc đang dùng Chưa có thông tin", "chưa có chỉ số nào được ghi");
-        assertThat(text).contains("I. LÝ DO CHUYỂN VÀ TÌNH TRẠNG LÚC CHUYỂN");
+        assertThat(text).contains("THUỐC ĐANG DÙNG", "Chưa có thông tin", "chưa có chỉ số nào được ghi");
+        assertThat(text).contains("TÌNH TRẠNG LÚC CHUYỂN");
         assertThat(text).contains("Liên hệ gia đình Chưa có thông tin");
         assertThat(text).contains("Sơ cứu, chăm sóc tại chỗ Nội dung chưa rõ.");
         assertThat(text).doesNotContain("FIRST_AID").doesNotContain("null").doesNotContain("không lấy được");
@@ -110,7 +110,7 @@ class TransferSummaryDocumentTest {
                 null);
 
         assertThat(pages(big)).isEqualTo(1);
-        assertThat(text(big)).contains("TÓM TẮT THÔNG TIN SỨC KHOẺ", "diễn biến cũ hơn trong hồ sơ sự cố");
+        assertThat(text(big)).contains("TÓM TẮT SỨC KHỎE", "diễn biến cũ hơn trong hồ sơ sự cố");
     }
 
     private static int pages(byte[] pdf) throws Exception {

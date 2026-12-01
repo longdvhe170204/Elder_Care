@@ -32,6 +32,7 @@ import com.eldercare.backend.common.file.FileApi;
 import com.eldercare.backend.common.file.FileService;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.health.api.VitalSignApi;
+import com.eldercare.backend.incident.api.events.IncidentNotificationCreated;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
 import com.eldercare.backend.incident.internal.emergency.domain.TransferOutCommand;
@@ -57,6 +58,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -94,6 +96,7 @@ public class TransferOutService {
     private final BusinessTime time;
     private final Optional<VitalSignApi> vitalSigns;
     private final Optional<AlertStaffPort> staff;
+    private final ApplicationEventPublisher events;
 
     public TransferOutService(
             IncidentStore incidents,
@@ -111,7 +114,8 @@ public class TransferOutService {
             AuditLogApi audit,
             BusinessTime time,
             @Autowired(required = false) VitalSignApi vitalSigns,
-            @Autowired(required = false) AlertStaffPort staff) {
+            @Autowired(required = false) AlertStaffPort staff,
+            ApplicationEventPublisher events) {
         this.incidents = incidents;
         this.progressions = progressions;
         this.progressionTypes = progressionTypes;
@@ -128,6 +132,7 @@ public class TransferOutService {
         this.time = time;
         this.vitalSigns = Optional.ofNullable(vitalSigns);
         this.staff = Optional.ofNullable(staff);
+        this.events = events;
     }
 
     /** {@code GET /incidents/{id}/transfer-out/info} (FR-049): chỉ hiển thị, không gợi ý cơ sở (Q-306). */
@@ -259,6 +264,25 @@ public class TransferOutService {
                 .build());
         // FR-050h: lần tải đầu trong lệnh cũng là một lần in.
         printed(summaryId, residentId, false);
+        // Báo Quản lý viện để ký giấy chuyển cơ sở khám bệnh, chữa bệnh và xác nhận (ca Khẩn cấp chuyển ngay, ký bổ
+        // sung)
+        var notice = TransferNotices.managerToSign(
+                incidentId,
+                residentId,
+                incident.floorAreaId(),
+                command.transferUnit(),
+                command.companion(),
+                incident.level() == IncidentLevel.CRITICAL,
+                now);
+        events.publishEvent(new IncidentNotificationCreated(
+                incidentId,
+                incident.level() == null ? "MEDIUM" : incident.level().name(),
+                notice.eventKey(),
+                now,
+                List.of(
+                        notice,
+                        TransferNotices.familyOfTransfer(
+                                incidentId, residentId, incident.floorAreaId(), command.transferUnit(), now))));
         return summaryId;
     }
 

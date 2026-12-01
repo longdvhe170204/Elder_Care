@@ -95,6 +95,7 @@ class BR_47_AssistFloorAndSenderIT extends AssistTestBase {
         mvc.perform(as(presser, get("/api/v1/alerts/{id}", alert)))
                 .andExpect(jsonPath("$.senderMessages[0].text").value("Cụ đã tỉnh"))
                 .andExpect(jsonPath("$.allowedCommands").value(org.hamcrest.Matchers.hasItem("withdraw")))
+                // Người gửi không có quyền xử lý (không phải điều dưỡng/bác sĩ của tầng) thì không có Tiếp nhận
                 .andExpect(jsonPath("$.allowedCommands")
                         .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("receive"))));
 

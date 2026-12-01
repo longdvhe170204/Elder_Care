@@ -19,6 +19,7 @@ import com.eldercare.backend.incident.internal.incident.domain.IncidentView;
 import com.eldercare.backend.incident.internal.incident.persistence.FallMonitoringStore;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentProgressionStore;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentStore;
+import com.eldercare.backend.incident.internal.incident.service.IncidentCloseRule;
 import com.eldercare.backend.incident.internal.incident.service.IncidentQueryService;
 import java.time.Instant;
 import java.util.List;
@@ -41,7 +42,14 @@ class FR_052_EndPostFallCommandTest {
     private final FallMonitoringStore windows = mock(FallMonitoringStore.class);
     private final CurrentUser user = mock(CurrentUser.class);
     private final IncidentQueryService service = new IncidentQueryService(
-            incidents, progressions, permissions, mock(ScopeApi.class), mock(AccountApi.class), null, windows);
+            incidents,
+            progressions,
+            permissions,
+            mock(ScopeApi.class),
+            mock(AccountApi.class),
+            null,
+            windows,
+            new IncidentCloseRule(null, null));
 
     private void given(Role role, Long windowIncidentId) {
         when(user.roles()).thenReturn(Set.of(role));

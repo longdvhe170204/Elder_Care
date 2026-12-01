@@ -28,6 +28,7 @@ import com.eldercare.backend.incident.internal.alert.service.IncidentCatalogServ
 import com.eldercare.backend.incident.internal.incident.domain.IncidentState;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentProgressionStore;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentStore;
+import com.eldercare.backend.incident.internal.incident.service.IncidentCloseRule;
 import com.eldercare.backend.incident.internal.incident.service.IncidentHandlingService;
 import com.eldercare.backend.incident.internal.infection.persistence.ContainmentStore;
 import com.eldercare.backend.incident.internal.infection.service.ContactListService;
@@ -56,7 +57,17 @@ class FR_045_IncidentHandlingTest {
     private final BusinessTime time = mock(BusinessTime.class);
     private final CurrentUser user = mock(CurrentUser.class);
     private final IncidentHandlingService service = new IncidentHandlingService(
-            incidents, progressions, catalog, containments, contactLists, permissions, audit, events, time);
+            incidents,
+            progressions,
+            catalog,
+            containments,
+            contactLists,
+            permissions,
+            audit,
+            events,
+            time,
+            new IncidentCloseRule(null, null),
+            java.util.Optional.empty());
 
     @BeforeEach
     void defaults() {
@@ -80,14 +91,15 @@ class FR_045_IncidentHandlingTest {
     }
 
     @Test
-    void FR_045_moveToMonitoringNeedsEvaluationAndActionProgression() {
+    void FR_045_moveToMonitoringNeedsAtLeastOneProgression() {
         incident("IN_PROGRESS", IncidentLevel.MEDIUM);
-        when(progressions.typeIds(41)).thenReturn(List.of(ACTION));
+        when(progressions.typeIds(41)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.moveToMonitoring(41, user)).isInstanceOf(BusinessException.class);
         verify(incidents, never()).changeStatus(anyLong(), any(), any(), anyInt());
 
-        when(progressions.typeIds(41)).thenReturn(List.of(ACTION, EVALUATION));
+        // Một diễn biến, loại nào cũng đủ
+        when(progressions.typeIds(41)).thenReturn(List.of(ACTION));
         service.moveToMonitoring(41, user);
         verify(incidents).changeStatus(41, "IN_PROGRESS", "MONITORING", 3);
     }

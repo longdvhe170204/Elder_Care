@@ -146,7 +146,7 @@ public class AlertLocationService {
                         null));
     }
 
-    private static void validate(AlertLocationReport report) {
+    void validate(AlertLocationReport report) {
         if (report == null
                 || report.latitude() == null
                 || report.longitude() == null
@@ -158,6 +158,10 @@ public class AlertLocationService {
                 || report.longitude().abs().compareTo(LNG) > 0
                 || report.accuracyMeters().signum() < 0) {
             throw new InvalidValueException("Vĩ độ trong [-90, 90], kinh độ trong [-180, 180], sai số không âm");
+        }
+        // Cho lệch đồng hồ máy 5 phút; xa hơn là sai
+        if (report.measuredAt().isAfter(time.now().plus(Duration.ofMinutes(5)))) {
+            throw new InvalidValueException("Thời điểm đo không được ở tương lai");
         }
     }
 

@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 final class TransferSummaryDocument {
     static final String DISCLAIMER = "Phiếu thông tin bàn giao, không thay giấy chuyển cơ sở khám bệnh, chữa bệnh.";
     static final String REPRINT = "Bản in lại";
-    static final String TITLE = "TÓM TẮT THÔNG TIN SỨC KHOẺ";
+    static final String TITLE = "TÓM TẮT SỨC KHỎE";
     static final String MISSING = "Chưa có thông tin";
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(BusinessTime.ZONE);
@@ -90,19 +90,14 @@ final class TransferSummaryDocument {
         // số →
         // bệnh nền, thuốc → xử trí đã làm → nơi nhận, người đi cùng, liên hệ → nguyện vọng (khi chọn gửi kèm) → ký hai
         // bên.
-        var pdf = (caps.compact()
-                        ? PdfDocument.a4Compact(facility, null, TITLE)
-                        : PdfDocument.a4(facility, null, TITLE))
-                .note("(Bàn giao kèm người cao tuổi khi chuyển đến cơ sở khám bệnh, chữa bệnh)", true);
+        var pdf = caps.compact() ? PdfDocument.a4Compact(null, null, TITLE) : PdfDocument.a4(null, null, TITLE);
         String ref = Stream.of(s.incidentId() == null ? null : "Sự cố SC-" + s.incidentId(), s.roomBed())
                 .filter(v -> v != null && !v.isBlank())
                 .collect(Collectors.joining(" · "));
         if (!ref.isEmpty()) pdf.note(ref, true);
 
         boolean wishes = Boolean.TRUE.equals(s.includeWishes());
-        pdf.box(
-                "CẦN BIẾT NGAY",
-                2,
+        var head = new java.util.ArrayList<String>(List.of(
                 "Người cao tuổi",
                 residentLine(s),
                 "Chuyển lúc",
@@ -111,22 +106,22 @@ final class TransferSummaryDocument {
                 s.allergies() == null || s.allergies().isEmpty()
                         ? UNKNOWN_ASK
                         : clip(names(s.allergies()), caps.chars()),
-                wishes ? "Nguyện vọng cuối đời" : "Bệnh nền",
-                wishes ? wishLine(s.endOfLifeWish(), caps) : clip(bullets(s.chronicConditions(), caps), caps.chars()));
+                "Bệnh nền",
+                clip(bullets(s.chronicConditions(), caps), caps.chars())));
+        if (wishes) {
+            head.add("Nguyện vọng cuối đời");
+            head.add(wishLine(s.endOfLifeWish(), caps));
+            head.add("");
+            head.add("");
+        }
+        pdf.box("NGƯỜI CAO TUỔI", 2, head.toArray(String[]::new));
 
-        pdf.band("I. LÝ DO CHUYỂN VÀ TÌNH TRẠNG LÚC CHUYỂN")
-                .paragraph(clip(orMissing(s.handoverCondition()), caps.chars()));
+        pdf.band("TÌNH TRẠNG LÚC CHUYỂN").paragraph(clip(orMissing(s.handoverCondition()), caps.chars()));
         vitals(pdf, s.latestVitalSigns(), caps);
 
-        pdf.band("II. BỆNH NỀN VÀ THUỐC ĐANG DÙNG")
-                .cells(
-                        2,
-                        "Bệnh nền",
-                        clip(bullets(s.chronicConditions(), caps), caps.chars()),
-                        "Thuốc đang dùng",
-                        clip(medicationLines(s.currentMedications(), caps), caps.chars() * 2));
+        pdf.band("THUỐC ĐANG DÙNG").paragraph(clip(medicationLines(s.currentMedications(), caps), caps.chars() * 2));
 
-        pdf.band("III. ĐÃ XỬ TRÍ TẠI VIỆN");
+        pdf.band("ĐÃ XỬ TRÍ TẠI VIỆN");
         var progressions = progressionRows(s.progressions(), caps);
         if (progressions.rows().isEmpty()) {
             pdf.paragraph("Chưa ghi diễn biến hoặc xử trí nào tại viện.");
@@ -137,7 +132,7 @@ final class TransferSummaryDocument {
             }
         }
 
-        pdf.band("IV. NƠI TIẾP NHẬN, NGƯỜI ĐI CÙNG VÀ LIÊN HỆ");
+        pdf.band("CHUYỂN ĐẾN VÀ LIÊN HỆ");
         var handover = new java.util.ArrayList<String>(List.of(
                 "Nơi tiếp nhận",
                         clip(orMissing(s.receivingFacility()), caps.chars())
@@ -183,9 +178,13 @@ final class TransferSummaryDocument {
         return age >= 0 ? name + " · " + age + " tuổi" : name;
     }
 
+    /** Giờ chuyển thực tế do người lập chọn; khác giờ lập phiếu (ghi nhận sau) thì ghi thêm giờ lập phiếu. */
     private static String transferLine(TransferSummaryContent s) {
         String at = s.transferAt() == null ? MISSING : time(s.transferAt());
-        return s.occurredAt() == null ? at : at + "\nXảy ra lúc " + HOUR.format(s.occurredAt());
+        if (s.transferAt() == null || s.preparedAt() == null) return at;
+        boolean later =
+                java.time.Duration.between(s.transferAt(), s.preparedAt()).abs().toMinutes() >= 1;
+        return later ? at + "\nLập phiếu lúc " + time(s.preparedAt()) : at;
     }
 
     /** Chỉ số gần nhất: mỗi chỉ số một ô, kèm giờ đo; chưa có thì ghi rõ chưa đo, không để trống. */
@@ -273,7 +272,7 @@ final class TransferSummaryDocument {
 
     /** Mục chỉ in khi nhân viên chọn gửi kèm; không in toàn văn phiếu nguyện vọng. */
     private static void wishes(PdfDocument pdf, TransferSummaryContent s, Caps caps) {
-        pdf.band("V. NGUYỆN VỌNG LIÊN QUAN ĐẾN CA NÀY");
+        pdf.band("NGUYỆN VỌNG LIÊN QUAN ĐẾN CA NÀY");
         var end = s.endOfLifeWish();
         if (end == null || Boolean.TRUE.equals(end.get("notRecorded"))) {
             pdf.field("Nguyện vọng cuối đời", MISSING);
@@ -298,7 +297,7 @@ final class TransferSummaryDocument {
                             .contains(s.receivingFacility().trim().toLowerCase());
             pdf.field(
                     "Bệnh viện ưu tiên theo hồ sơ",
-                    clip(preferred, caps.chars()) + (same ? "" : " (khác nơi tiếp nhận ở mục IV)"));
+                    clip(preferred, caps.chars()) + (same ? "" : " (khác nơi chuyển đến)"));
         }
         if (Boolean.TRUE.equals(treatment.get("askFamilyFirst"))) {
             pdf.field(

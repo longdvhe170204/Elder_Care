@@ -1125,9 +1125,9 @@ Cảnh báo đã ở cấp 2 mà vẫn chưa tiếp nhận thì không leo thang
 | Mới | Giao người xử lý (bắt buộc ghi chú; Q-339) | Đang xử lý | Trưởng tầng, Bác sĩ, Quản lý viện |
 | Đang xử lý, Đang theo dõi | Giao người xử lý khác (bắt buộc ghi chú; Q-339) | Giữ nguyên | Người xử lý hiện tại, Trưởng tầng, Bác sĩ, Quản lý viện |
 | Mới | Quá hạn tiếp nhận | Mới (cấp leo thang tăng) | Bộ lập lịch |
-| Đang xử lý | Chuyển theo dõi; có ít nhất một diễn biến đánh giá và một diễn biến xử lý | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ |
+| Đang xử lý | Chuyển theo dõi; có ít nhất một diễn biến | Đang theo dõi | Điều dưỡng, Trưởng tầng, Bác sĩ |
 | Đang theo dõi | Mở lại xử lý (bắt buộc lý do) | Đang xử lý | Điều dưỡng, Trưởng tầng, Bác sĩ |
-| Đang xử lý, Đang theo dõi | Đóng sự cố (bắt buộc kết quả, BR-M05-09) | Đã đóng | Mức Nhẹ: Điều dưỡng, Trưởng tầng, Bác sĩ; mức Trung bình, Khẩn cấp: Điều dưỡng hoặc Bác sĩ |
+| Đang xử lý, Đang theo dõi | Đóng sự cố (bắt buộc kết quả, BR-M05-09) | Đã đóng | Mức Nhẹ: Điều dưỡng, Trưởng tầng, Bác sĩ; mức Trung bình: Điều dưỡng hoặc Bác sĩ; mức Khẩn cấp: Bác sĩ (không có Bác sĩ trực thì Điều dưỡng) |
 | Mới, Đang xử lý, Đang theo dõi, Đã đóng | Đính chính "Hủy ghi nhận"; nguồn đồ gửi bị hủy ghi nhận | Đã hủy | Người được đính chính (1.5); Hệ thống |
 
 Ghi diễn biến, nâng/hạ mức, chuyển viện và đính chính đổi loại không đổi trạng thái. Đã đóng và Đã hủy là trạng thái cuối (trừ đính chính). Sự cố lây nhiễm không đóng được khi vùng khoanh vùng liên quan còn hiệu lực. Quản lý viện không xử lý, không đóng sự cố (Q-71).
@@ -1200,7 +1200,7 @@ Các quy tắc chi tiết của mục này mang mã BR-M05-17 → BR-M05-26 (9.7
 - **BR-M05-06:** Sự cố khẩn cấp tạo từ bất kỳ nguồn nào đều kích hoạt thông báo đồng thời cho bác sĩ trực, trưởng tầng, quản lý và người liên hệ chính (BR-M13-01).
 - **BR-M05-07:** Khi sự cố ngã được ghi, hệ thống báo bác sĩ cần đánh giá lại (BR-M01-02) và báo Người phụ trách ca để lập công việc theo dõi sau ngã (đo sinh hiệu mỗi \[4 giờ\] trong \[72 giờ\], BR-M04-01).
 - **BR-M05-08:** Bản ghi sự cố khẩn cấp không được sửa hoặc xóa. Bổ sung hay sửa sai bằng bản ghi đính chính kèm lý do.
-- **BR-M05-09:** Sự cố chỉ được đóng khi có kết quả xử lý và, với mức trung bình trở lên, có xác nhận của điều dưỡng hoặc bác sĩ.
+- **BR-M05-09:** Sự cố chỉ được đóng khi có kết quả xử lý và, với mức trung bình, có xác nhận của điều dưỡng hoặc bác sĩ; với mức khẩn cấp, do bác sĩ đóng (không có bác sĩ trực thì điều dưỡng được đóng).
 
 **Lây nhiễm**
 
@@ -3054,6 +3054,7 @@ Mọi giá trị trong ngoặc vuông ở các quy tắc nghiệp vụ được 
 | CFG-M05-07 | Khoảng thời gian truy vết tiếp xúc (người cùng phòng, hoạt động chung, nhân viên phân công, người thân thăm; spec 007)                                                                                                                                                                                                                                                                           | 5 ngày                                                 | BR-M05-10                                                                                              |
 | CFG-M05-08 | Theo dõi người tiếp xúc                                                                                                                                                                                                                                                                                             | Đo nhiệt độ 2 lần/ngày trong 7 ngày                    | BR-M05-11                                                                                              |
 | CFG-M05-09 | Chu kỳ ứng dụng gửi lại vị trí khi cảnh báo từ nút SOS, nút hỗ trợ khẩn cấp chưa có người tới nơi | 30 giây | BR-M05-28 |
+| CFG-M05-10 | Thời gian người cao tuổi được tự hủy SOS sau lần bấm đầu, khi chưa ai tiếp nhận | 30 giây | BR-M05-28 |
 | CFG-M06-01 | Nhắc thiết lập ngưỡng cá nhân                                                                                                                                                                                                                                                                                       | 7 ngày sau khi lưu trú                                 | BR-M06-02                                                                                              |
 | CFG-M06-02 | Cảnh báo trước khi giấy phép hành nghề của nhân viên hết hạn (bỏ giấy phép cơ sở, Q-461)                                                                                                                                                                                                                                   | 60 ngày                                                | BR-M09-05                                                                                              |
 | CFG-M06-03 | Khoảng giá trị hợp lệ vật lý của từng chỉ số                                                                                                                                                                                                                                                                        | Theo danh mục chỉ số                                   | BR-M06-04                                                                                              |
