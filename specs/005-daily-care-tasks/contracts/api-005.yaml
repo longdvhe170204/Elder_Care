@@ -1643,6 +1643,8 @@ components:
         - REWORK
         # Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28: việc tiếp theo của sự cố đang mở (007 FR-045b)
         - INCIDENT_FOLLOW_UP
+        # Q-475, chủ dự án 2026-12-01: mốc sinh hoạt có loại công việc, việc mặc định của người chưa có kế hoạch
+        - DAILY_ROUTINE
     CareWeekDraftRequest:
       type: object
       required: [floorAreaId, weekStart]

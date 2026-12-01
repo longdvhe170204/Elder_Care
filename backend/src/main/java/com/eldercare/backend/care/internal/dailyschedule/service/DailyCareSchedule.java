@@ -8,6 +8,7 @@ import com.eldercare.backend.care.api.dto.DailyScheduleEntry;
 import com.eldercare.backend.care.api.dto.TaskStatus;
 import com.eldercare.backend.care.api.spi.DailyMealPort;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
+import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineAttributes;
 import com.eldercare.backend.care.internal.dailyschedule.persistence.DailyScheduleStore;
 import com.eldercare.backend.care.internal.session.persistence.SessionTimetableStore;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
@@ -60,7 +61,7 @@ public class DailyCareSchedule implements DailyCareScheduleApi {
         for (var routine : catalogs.list(DAILY_ROUTINES))
             routine.attributes()
                     .on(date)
-                    .filter(v -> v.active())
+                    .filter(DailyCareSchedule::shownAsRoutine)
                     .ifPresent(v -> items.add(entry(at(date, v.time()), ROUTINE, v.name())));
         var port = meals.getIfAvailable();
         if (port != null)
@@ -94,7 +95,7 @@ public class DailyCareSchedule implements DailyCareScheduleApi {
     }
 
     /**
-     * Lịch chung của viện trong [from, to] cho checklist nhân viên: mốc sinh hoạt cố định đang dùng (FR-056) và buổi hoạt
+     * Lịch chung của viện trong [from, to] cho checklist nhân viên: mốc sinh hoạt cố định đang dùng, không gắn loại công việc (FR-056, Q-475) và buổi hoạt
      * động mở cho toàn viện (014); chỉ để xem, không tạo công việc.
      */
     @Transactional(readOnly = true)
@@ -108,7 +109,7 @@ public class DailyCareSchedule implements DailyCareScheduleApi {
             for (var routine : routines)
                 routine.attributes()
                         .on(day)
-                        .filter(v -> v.active())
+                        .filter(DailyCareSchedule::shownAsRoutine)
                         .ifPresent(v -> items.add(entry(at(day, v.time()), ROUTINE, v.name())));
             for (var s : store.facilitySessions(day))
                 if (seen.add(s.at() + "|" + s.name())) items.add(entry(s.at(), ACTIVITY, s.name()));
@@ -119,6 +120,14 @@ public class DailyCareSchedule implements DailyCareScheduleApi {
                         .thenComparing(i -> order(i.kind()))
                         .thenComparing(DailyScheduleEntry::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
+    }
+
+    /**
+     * Mốc đang dùng hiện trong lịch; mốc có loại công việc (Q-475) là việc mặc định trong kế hoạch của từng người cao tuổi,
+     * hiện bằng công việc của người đó (ghi nhận được), không hiện thành mốc chung.
+     */
+    private static boolean shownAsRoutine(DailyRoutineAttributes.Version version) {
+        return version.active() && version.taskTypeId() == null;
     }
 
     /** Hoàn thành, Chưa hoàn thành, Không thực hiện; Đã hủy không hiện. */

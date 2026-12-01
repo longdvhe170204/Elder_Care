@@ -84,7 +84,16 @@ class FR_055_DailyCareScheduleTest {
                         routine(
                                 3,
                                 new Version(DAY.minusDays(3), "Tập thể dục", LocalTime.of(6, 30), true),
-                                new Version(DAY, "Tập thể dục", LocalTime.of(6, 30), false))));
+                                new Version(DAY, "Tập thể dục", LocalTime.of(6, 30), false)),
+                        // Q-475: mốc có loại công việc là việc mặc định của từng người cao tuổi, không phải lịch chung
+                        routine(
+                                4,
+                                new Version(
+                                        DAY.minusDays(3),
+                                        "Luyện tập xoa bóp vật lý trị liệu buổi sáng",
+                                        LocalTime.of(8, 30),
+                                        true,
+                                        7L))));
         when(meals.mealsOf(RESIDENT, DAY)).thenReturn(List.of(new DailyMealPort.MealSlot(at(12, 0), "Ăn trưa")));
         when(sessions.registered(RESIDENT, DAY)).thenReturn(List.of());
         when(store.facilitySessions(DAY))

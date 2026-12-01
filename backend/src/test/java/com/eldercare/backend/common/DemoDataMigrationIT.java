@@ -13,8 +13,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /**
  * Dữ liệu demo (quickstart 002 mục 1; {@code db/demo/V900_01}, {@code V900_02}, chủ dự án chọn 2026-11-17): migration của
  * profile demo chạy được trên schema mới cùng mọi migration chính; A (9001), B (9002) Đang lưu trú có phân bổ giường Đang
- * hiệu lực ở Tầng 3 (mức cơ bản, V900_29 dời theo mức của tầng, Q-480); ca ngày tầng 1 có Người phụ trách ca, phân công A;
- * Trưởng tầng giao tầng 1.
+ * hiệu lực ở tầng 9003 (mức cơ bản, V900_29 dời theo mức của tầng, Q-480; V900_33 đổi tên thành Tầng 1); ca ngày tầng
+ * 9001 (mức đặc biệt, nay Tầng 3) có Người phụ trách ca, phân công A; Trưởng tầng giao tầng 9001.
  */
 class DemoDataMigrationIT extends MySqlIntegrationTestBase {
 
@@ -50,12 +50,20 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " ORDER BY a.resident_id",
                         Long.class))
                 .containsExactly(9003L, 9003L);
+        // V900_33: tầng cơ bản (9003) tên Tầng 1, phòng P101 → P111; tầng đặc biệt (9001) tên Tầng 3, phòng P301 → P304
+        assertThat(jdbc.queryForList(
+                        "SELECT CONCAT(f.code,':',f.name,':',f.care_level,':',MIN(r.code),'-',MAX(r.code)) FROM floor f"
+                                + " JOIN room r ON r.floor_id=f.id WHERE f.id IN (9001,9003) GROUP BY f.id ORDER BY f.id",
+                        String.class))
+                .containsExactly("T3:Tầng 3:SPECIAL:P301-P304", "T1:Tầng 1:BASIC:P101-P111");
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM work_shift WHERE template_id=9001 AND scope_id=9001", Integer.class))
                 .isEqualTo(days);
+        // V900_32: phân công của A ở ca tầng 9001 (V900_17) chuyển Hủy, A được phân công lại ở ca tầng đang ở (9003)
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id"
-                                + " WHERE s.template_id=9001 AND a.target_type='RESIDENT' AND a.target_id=9001",
+                                + " WHERE s.template_id=9001 AND a.target_type='RESIDENT' AND a.target_id=9001"
+                                + " AND a.status<>'CANCELLED' AND s.scope_id=9003",
                         Integer.class))
                 .isEqualTo(2 * days);
         assertThat(jdbc.queryForObject(
@@ -253,15 +261,16 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                 .containsExactlyInAnyOrder(
                         9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9101L,
                         9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
-        // V900_17: mười người có phân công Điều dưỡng phụ trách trong mọi ca từ ngày nạp.
+        // V900_17: mười người có phân công Điều dưỡng phụ trách trong mọi ca từ ngày nạp. V900_32 hủy phân công ở
+        // ca của tầng khác tầng đang ở, phân công mọi người Đang lưu trú ở ca của tầng mình: hai mươi người.
         assertThat(jdbc.queryForList(
                         "SELECT COUNT(*) FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id"
-                                + " WHERE a.target_type='RESIDENT' AND a.assigned_nurse"
+                                + " WHERE a.target_type='RESIDENT' AND a.assigned_nurse AND a.status<>'CANCELLED'"
                                 + " AND s.starts_at >= TIMESTAMP(DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR))"
                                 + " GROUP BY a.target_id",
                         Integer.class))
                 .containsOnly(2 * days)
-                .hasSize(10);
+                .hasSize(20);
         // V900_17: dòng dịch vụ của hợp đồng có quantity là số dương (ContractStore đọc bằng decimalValue,
         // ContractRules
         // bắt > 0); quantity JSON null làm backend dừng khi khởi động (CareDailyJob đọc hợp đồng, 2026-11-25)

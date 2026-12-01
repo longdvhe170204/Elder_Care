@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code POST /api/v1/family-accounts}: tạo tài khoản người thân (002 T069; contracts/api-002.yaml; FR-050 → FR-052).
- * Thiếu {@code verification} thì lệnh trả 422 như kích hoạt lại, nên trường không gắn {@code @NotNull}.
+ * {@code verification} không bắt buộc khi tạo (chủ dự án 2026-12-01); có gửi thì vẫn kiểm như kích hoạt lại.
  */
 @RestController
 class FamilyAccountController {

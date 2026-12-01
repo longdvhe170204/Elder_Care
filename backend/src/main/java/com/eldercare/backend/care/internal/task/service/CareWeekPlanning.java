@@ -15,6 +15,7 @@ import com.eldercare.backend.care.api.spi.ShiftStaffPort;
 import com.eldercare.backend.care.api.spi.TaskSourcePort.SourceType;
 import com.eldercare.backend.care.internal.catalog.domain.CareCatalogKinds;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
+import com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource;
 import com.eldercare.backend.care.internal.task.domain.CareShiftSources;
 import com.eldercare.backend.care.internal.task.domain.CareTask;
 import com.eldercare.backend.care.internal.task.domain.CareTaskDraft;
@@ -56,6 +57,7 @@ public class CareWeekPlanning {
     private final AuditLogApi audit;
     private final BusinessTime time;
     private final CareCatalogStore catalogs;
+    private final DailyRoutineTaskSource routines;
 
     public CareWeekPlanning(
             CareTaskService commands,
@@ -65,8 +67,10 @@ public class CareWeekPlanning {
             CurrentUser user,
             AuditLogApi audit,
             BusinessTime time,
-            CareCatalogStore catalogs) {
+            CareCatalogStore catalogs,
+            DailyRoutineTaskSource routines) {
         this.catalogs = catalogs;
+        this.routines = routines;
         this.commands = commands;
         this.queries = queries;
         this.validator = validator;
@@ -203,6 +207,38 @@ public class CareWeekPlanning {
                 if (insert(draft, shift, now, asDraft)) created++;
                 else skipped++;
             }
+            // Q-475 (chủ dự án 2026-12-01): người chưa có kế hoạch Hiệu lực thì mốc sinh hoạt có loại công việc (Tắm,
+            // xoa
+            // bóp…) thành việc mặc định của người đó; đã có kế hoạch thì theo kế hoạch (Bác sĩ đã giữ, bỏ mục mặc
+            // định).
+            if (resident.planItems().isEmpty())
+                for (var source : resident.otherSources()) {
+                    if (source.type() != SourceType.DAILY_ROUTINE
+                            || source.at().isBefore(from)
+                            || !source.at().isBefore(to)
+                            || source.at().isBefore(now)) continue;
+                    var typeId = routines.taskType(source.id(), source.at());
+                    if (typeId.isEmpty()) continue;
+                    var type = catalogs.require(CareCatalogKinds.TASK_TYPES, typeId.get());
+                    var performer =
+                            performer(resident.assignments(), type.attributes().defaultRole());
+                    var draft = new CareTaskDraft(
+                            resident.residentId(),
+                            null,
+                            null,
+                            type.id(),
+                            SourceType.DAILY_ROUTINE,
+                            source.id(),
+                            source.description(),
+                            source.at(),
+                            null,
+                            null,
+                            Importance.valueOf(type.attributes().defaultImportance()),
+                            performer.orElse(null),
+                            performer.isEmpty());
+                    if (insert(draft, shift, now, asDraft)) created++;
+                    else skipped++;
+                }
             // Bữa của người cao tuổi thành việc "Hỗ trợ ăn" (Q-475); mục kế hoạch đã có việc hỗ trợ ăn trong ca
             // (vd. mốc sinh hoạt "Ăn sáng") thì không lập thêm để một bữa không có hai việc.
             if (eating.isEmpty() || hasEatingItemInShift(resident, items)) continue;

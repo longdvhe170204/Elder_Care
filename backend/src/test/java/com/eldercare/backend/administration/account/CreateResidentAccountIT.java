@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * 002 T083 (tên logic {@code TaoTaiKhoanNguoiCaoTuoiIT}; US8 #1; FR-067, FR-068): Hành chính, Quản lý viện tạo tài khoản
- * cho người cao tuổi Đang lưu trú chưa có tài khoản, kèm xác nhận của chính người cao tuổi; thiếu xác nhận 422; đã có
+ * cho người cao tuổi Đang lưu trú chưa có tài khoản, xác nhận của chính người cao tuổi không bắt buộc (2026-12-01); đã có
  * tài khoản, không Đang lưu trú 409; Điều dưỡng không tạo được; vai trò duy nhất AC-16, phạm vi chính mình; buộc đổi
  * mật khẩu lần đầu như bảng chuyển trạng thái của spec.
  */
@@ -103,5 +103,20 @@ class CreateResidentAccountIT extends MySqlIntegrationTestBase {
                 .contains("REQUESTED")
                 .contains("7");
         assertThat(accounts.fullName(account)).contains("Nguyễn Thị Hoa");
+    }
+
+    // Chủ dự án 2026-12-01: form tạo bỏ phần yêu cầu hay đồng ý, nhân viên đã nghe; lệnh tạo không bắt buộc xác nhận
+    @Test
+    void FR_067_withoutConsent_stillCreatesResidentAccount() throws Exception {
+        create(office, resident, null)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("RESIDENT"));
+
+        long account = jdbc.queryForObject("SELECT id FROM account WHERE resident_id = ?", Long.class, resident);
+        assertThat(jdbc.queryForObject(
+                        "SELECT details FROM audit_log WHERE action = 'ACCOUNT_CREATED' AND entity_id = ?",
+                        String.class,
+                        String.valueOf(account)))
+                .doesNotContain("consentMethod");
     }
 }

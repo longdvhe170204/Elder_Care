@@ -33,7 +33,9 @@ public interface TaskSourcePort {
         AD_HOC_RECORDING,
         REWORK,
         /** Việc tiếp theo của một sự cố đang mở (007 FR-045b); căn cứ là mã sự cố. */
-        INCIDENT_FOLLOW_UP
+        INCIDENT_FOLLOW_UP,
+        /** Q-475 (2026-12-01): mốc sinh hoạt có loại công việc, việc mặc định của người chưa có kế hoạch; căn cứ là mã mốc. */
+        DAILY_ROUTINE
     }
 
     record SourceValidation(boolean valid, boolean residentMatches, boolean timeMatches, boolean prescribed) {}

@@ -485,6 +485,50 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q475_routineWithTaskTypeBecomesTaskForResidentWithoutPlan() throws Exception {
+        // Người cao tuổi thứ hai cùng tầng, chưa có kế hoạch chăm sóc
+        long other = TestUsers.nextId();
+        residents.resident(other, "[Họ tên kiểm thử 2]", Gender.FEMALE, ResidentStatus.IN_RESIDENCE);
+        contracts.period(
+                other,
+                new ResidenceTypePeriod(
+                        ResidenceType.LONG_TERM_RESIDENTIAL, time.today().minusDays(1), Optional.empty()));
+        beds.allocate(other, new BedAllocationView(TestUsers.nextId(), TestUsers.nextId(), TestUsers.nextId(), floor));
+        shifts.assignments(other, shiftId, List.of(new CareAssignmentView(caregiver.staffId(), Role.CAREGIVER, true)));
+        long routine = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.DAILY_ROUTINE','M04',?,'ACTIVE',?)",
+                routine,
+                "Xoa bóp kiểm thử",
+                "{\"versions\":[{\"from\":\"" + time.today() + "\",\"name\":\"Xoa bóp kiểm thử\",\"time\":\""
+                        + planned.atZone(BusinessTime.ZONE).toLocalTime() + "\",\"active\":true,\"taskTypeId\":"
+                        + typeId + "}]}");
+
+        planShift().andExpect(status().isOk());
+        var task = jdbc.queryForMap(
+                "SELECT resident_id, task_type_id, performer_id, planned_at, status FROM care_task"
+                        + " WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                routine);
+        assertThat(((Number) task.get("resident_id")).longValue()).isEqualTo(other);
+        assertThat(((Number) task.get("task_type_id")).longValue()).isEqualTo(typeId);
+        assertThat(((Number) task.get("performer_id")).longValue()).isEqualTo(caregiver.staffId());
+        assertThat(task.get("status")).isEqualTo("NOT_YET_DUE");
+        // Người đã có kế hoạch Hiệu lực làm theo kế hoạch: không lập thêm từ mốc
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE basis_type='DAILY_ROUTINE' AND resident_id=?",
+                        Integer.class,
+                        residentId))
+                .isZero();
+        // Gửi lại không tạo trùng
+        planShift().andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                        Integer.class,
+                        routine))
+                .isEqualTo(1);
+    }
+
+    @Test
     void Q478_onlyFloorManagerSendsShiftAssignment() throws Exception {
         user.set(caregiver.user());
         planShift().andExpect(status().isForbidden());
