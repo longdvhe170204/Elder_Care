@@ -5,6 +5,7 @@ import com.eldercare.backend.administration.account.api.dto.*;
 import com.eldercare.backend.administration.auditlog.api.*;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.administration.shared.api.dto.*;
 import com.eldercare.backend.care.api.dto.*;
 import com.eldercare.backend.care.api.events.*;
@@ -287,6 +288,9 @@ public class AttendanceService {
                 .resident(after.residentId())
                 .before(changedBefore)
                 .after(changedAfter)
+                // FR-045: lần làm lại điểm danh do Bộ lập lịch (áp dụng phụ lục đổi lịch đến) phải có căn cứ, bản ghi
+                // nguồn là dòng điểm danh
+                .basis(user.isScheduler() ? new Basis(null, null, after.id(), null) : null)
                 .build());
         var context = context(after, command + ":" + after.version(), at, List.of());
         if (before == null)
