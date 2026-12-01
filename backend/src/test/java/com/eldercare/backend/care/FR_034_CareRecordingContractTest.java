@@ -92,7 +92,8 @@ class FR_034_CareRecordingContractTest {
                         "nonPerformanceReasonTypes",
                         "medicationDoses",
                         "openAlerts",
-                        "handoverTasks");
+                        "handoverTasks",
+                        "commonSchedule");
         assertThat(api.getPaths().get("/care-tasks/{id}/record").getPost().getResponses())
                 .containsOnlyKeys("200", "202", "403", "409", "422");
     }
