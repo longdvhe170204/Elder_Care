@@ -184,12 +184,9 @@ public class HandoverService {
         return List.copyOf(result);
     }
 
+    /** Q-476: không còn lập bàn giao cuối ca; dữ liệu cũ chỉ để tra cứu. */
     public boolean canCreate(long shift) {
-        var s = shifts.shift(shift, false);
-        return s.handoverRequired()
-                && !Set.of("DRAFT", "CANCELLED").contains(s.status())
-                && store.forShift(shift).isEmpty()
-                && sender(s);
+        return false;
     }
 
     @Transactional

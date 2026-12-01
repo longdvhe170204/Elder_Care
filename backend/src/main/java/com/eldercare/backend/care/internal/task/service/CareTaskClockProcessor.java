@@ -3,7 +3,6 @@ package com.eldercare.backend.care.internal.task.service;
 import com.eldercare.backend.administration.parameter.api.*;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.care.api.dto.*;
-import com.eldercare.backend.care.internal.catalog.domain.CareCatalogKinds;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.care.internal.status.persistence.CareLockStore;
 import com.eldercare.backend.care.internal.task.domain.CareTask;
@@ -89,31 +88,8 @@ public class CareTaskClockProcessor {
         // FR-044, 007 FR-039b: công việc đo còn Quá hạn lúc hết ca
         if (task.status() == TaskStatus.OVERDUE && !now.isBefore(old.endsAt()))
             notices.measurementMissed(task, old.endsAt(), "OVERDUE_AT_SHIFT_END");
-        if (!"AWAITING_HANDOVER_CONFIRMATION".equals(task.carryover())
-                && !now.isBefore(old.endsAt())
-                && !commands.staff().handoverConfirmed(old.id())) {
-            var next = commands.staff().shiftContaining(task.floorAreaId(), now);
-            if (next.isPresent()
-                    && next.get().id() != old.id()
-                    && (task.performerId() == null || !commands.staff().onShift(task.performerId(), now))) {
-                var after = tasks.carry(task, null, null, "AWAITING_HANDOVER_CONFIRMATION");
-                commands.record(task, after, "AWAITING_HANDOVER_CONFIRMATION", null, true);
-                notices.shared(
-                        after,
-                        next.get().id(),
-                        now,
-                        commands.staff()
-                                .hasQualifiedStaff(
-                                        next.get().id(),
-                                        task.performerRole(),
-                                        catalogs.require(
-                                                        CareCatalogKinds.TASK_TYPES,
-                                                        task.data().publicTaskTypeId())
-                                                .attributes()
-                                                .certificates()));
-                count++;
-            }
-        }
+        // Q-476: không chuyển việc tạm vì chờ bàn giao cuối ca. Đơn cá nhân chỉ chuyển khi người được chỉ định nhận.
+
         return count;
     }
 }

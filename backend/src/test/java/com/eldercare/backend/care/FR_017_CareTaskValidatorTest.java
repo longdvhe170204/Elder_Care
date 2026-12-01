@@ -56,7 +56,20 @@ class FR_017_CareTaskValidatorTest {
         when(contractProvider.getIfAvailable()).thenReturn(contracts);
         var statuses = mock(ResidentStatusApi.class);
         var type = new TaskTypeAttributes(
-                "OTHER", false, "PERFORMED", Role.CAREGIVER, "NORMAL", 15, 15, false, null, null, null, Set.of(), null);
+                "OTHER",
+                false,
+                "PERFORMED",
+                Role.CAREGIVER,
+                "NORMAL",
+                15,
+                15,
+                false,
+                null,
+                null,
+                null,
+                Set.of(),
+                null,
+                null);
         when(catalogs.require(CareCatalogKinds.TASK_TYPES, 9))
                 .thenReturn(new CatalogItem<>(
                         9, null, "Loại kiểm thử", null, 0, CatalogStatus.ACTIVE, type, null, null, 0));

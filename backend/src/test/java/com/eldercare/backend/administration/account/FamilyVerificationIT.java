@@ -16,6 +16,7 @@ import com.eldercare.backend.support.fake.administration.FakeResidencyEnds;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(FakeM15Config.class)
 class FamilyVerificationIT extends MySqlIntegrationTestBase {
 
-    private static final String PHONE = "0901234567";
+    // Số mới mỗi lần chạy: schema test giữ tài khoản cũ, số trùng thì tạo bị chặn PHONE_IN_USE (Q-462)
+    String phone;
 
     @Autowired
     MockMvc mvc;
@@ -69,14 +71,15 @@ class FamilyVerificationIT extends MySqlIntegrationTestBase {
         office = fixtures.session(fixtures.staffAccount("AC-09"));
         family = new RelationshipFixtures(
                 jdbc, tx, history, time.now().minus(Duration.ofDays(10)).truncatedTo(ChronoUnit.MICROS));
-        familyMember = family.familyMember("Người thân thử", PHONE);
+        phone = "09" + String.format("%08d", ThreadLocalRandom.current().nextInt(100_000_000));
+        familyMember = family.familyMember("Người thân thử", phone);
         resident = AccountFixtures.nextId();
         family.relate(familyMember, resident, 1, false, false);
     }
 
     @Test
     void US6_8_officeCreates_familyRoleOnly_mustChangePassword_verificationAudited() throws Exception {
-        create(office, body(familyMember, callback(PHONE)))
+        create(office, body(familyMember, callback(phone)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("FAMILY_MEMBER"))
                 .andExpect(jsonPath("$.familyMemberId").value(familyMember))
@@ -84,7 +87,7 @@ class FamilyVerificationIT extends MySqlIntegrationTestBase {
                 .andExpect(jsonPath("$.roles[0]").value("AC-10"))
                 .andExpect(jsonPath("$.roles.length()").value(1))
                 // Q-493 (FR-001a): tên đăng nhập là số đã đăng ký (dữ liệu lần chạy trước có thể thêm hậu tố -n)
-                .andExpect(jsonPath("$.username", startsWith(PHONE)))
+                .andExpect(jsonPath("$.username", startsWith(phone)))
                 .andExpect(jsonPath("$.temporaryPassword").isNotEmpty());
 
         long account =
@@ -95,7 +98,28 @@ class FamilyVerificationIT extends MySqlIntegrationTestBase {
                 "SELECT details FROM audit_log WHERE action = 'ACCOUNT_CREATED' AND entity_id = ?",
                 String.class,
                 String.valueOf(account));
-        assertThat(details).contains("CALLBACK_REGISTERED_NUMBER").doesNotContain(PHONE);
+        assertThat(details).contains("CALLBACK_REGISTERED_NUMBER").doesNotContain(phone);
+    }
+
+    // Chủ dự án 2026-12-01: form tạo bỏ phần xác minh danh tính; lệnh tạo không bắt buộc, có gửi thì vẫn kiểm
+    @Test
+    void FR_052_createWithoutVerification_stillCreates_wrongCallbackStillRejected() throws Exception {
+        create(office, "{\"familyMemberId\":" + familyMember + "}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("FAMILY_MEMBER"));
+
+        long account =
+                jdbc.queryForObject("SELECT id FROM account WHERE family_member_id = ?", Long.class, familyMember);
+        assertThat(jdbc.queryForObject(
+                        "SELECT details FROM audit_log WHERE action = 'ACCOUNT_CREATED' AND entity_id = ?",
+                        String.class,
+                        String.valueOf(account)))
+                .doesNotContain("verificationMethod");
+
+        // Có gửi thì vẫn kiểm trước mọi điều kiện khác: gọi lại sai số bị từ chối
+        create(office, body(familyMember, callback("0900000000")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_VERIFICATION"));
     }
 
     private static String body(long familyMember, String verification) {

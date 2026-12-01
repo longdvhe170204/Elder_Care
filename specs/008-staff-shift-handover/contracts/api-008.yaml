@@ -464,11 +464,42 @@ paths:
       responses: { '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Handover' } } } }, '404': { $ref: '#/components/responses/Problem' } }
     post:
       tags: [handovers]
-      summary: Lập bàn giao (Bản nháp) từ mốc CFG-M09-04 trước kết ca; không có mục lập sẵn
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Lập bàn giao (Bản nháp) từ mốc CFG-M09-04 trước kết ca; không có mục lập sẵn
       x-fr: [FR-038, FR-039, FR-042]
       x-br: [BR-M09-06]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Handover' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Handover' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+  /shifts/{id}/personal-handover:
+    post:
+      tags: [handovers]
+      summary: Bàn giao việc còn lại giữa ca (Q-467); gói gồm công việc chưa đóng của ca, sự cố, cảnh báo người gọi đang phụ trách; bấm lại thì thay gói cũ
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PersonalHandover' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+    delete:
+      tags: [handovers]
+      summary: Hủy gói bàn giao việc còn lại đang chờ của người gọi (Q-467)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '204': { description: OK }, '404': { $ref: '#/components/responses/Problem' } }
+  /personal-handovers:
+    get:
+      tags: [handovers]
+      summary: Q-494 - Đơn của người giao, đơn chờ Trưởng tầng duyệt và đơn đã chỉ định cho người gọi; ứng viên và lệnh theo quyền
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PersonalHandover' } } } } } }
+  /personal-handovers/{key}/approve:
+    post:
+      tags: [handovers]
+      summary: Q-494 - Trưởng tầng duyệt đơn và chỉ định người nhận; chưa chuyển trách nhiệm
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PersonalHandoverApprovalInput' } } }
+      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+  /personal-handovers/{key}/receive:
+    post:
+      tags: [handovers]
+      summary: Q-494 - Chỉ người được Trưởng tầng chỉ định nhận cả gói sau duyệt; kiểm lại điều kiện, nhận thành công mới chuyển trách nhiệm
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /handovers/{id}:
     get:
       tags: [handovers]
@@ -486,66 +517,66 @@ paths:
   /handovers/{id}/items:
     post:
       tags: [handovers]
-      summary: Thêm mục (Bản nháp; hoặc phần "Phát sinh sau khi lập" khi Đã lập / Có ý kiến)
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Thêm mục (Bản nháp; hoặc phần "Phát sinh sau khi lập" khi Đã lập / Có ý kiến)
       x-fr: [FR-040, FR-041, FR-051]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HandoverItem' } } } }
-      responses: { '201': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' }, '412': { $ref: '#/components/responses/Problem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '201': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' }, '412': { $ref: '#/components/responses/Problem' } }
   /handovers/{id}/items/{itemId}:
     put:
       tags: [handovers]
-      summary: Sửa mục, ghi chú, đánh dấu đã xử lý (chỉ Bản nháp)
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Sửa mục, ghi chú, đánh dấu đã xử lý (chỉ Bản nháp)
       x-fr: [FR-040]
       parameters: [ { $ref: '#/components/parameters/Id' }, { name: itemId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HandoverItem' } } } }
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '200': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
     delete:
       tags: [handovers]
-      summary: Bỏ mục (chỉ Bản nháp; nhóm chỉ số vượt ngưỡng và biến động người cao tuổi không bỏ được, Q-88)
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Bỏ mục (chỉ Bản nháp; nhóm chỉ số vượt ngưỡng và biến động người cao tuổi không bỏ được, Q-88)
       x-fr: [FR-040]
       parameters: [ { $ref: '#/components/parameters/Id' }, { name: itemId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IfMatch' } ]
-      responses: { '204': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '204': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /handovers/{id}/assessments:
     put:
       tags: [handovers]
-      summary: Ghi nhận định chung và theo người cao tuổi (chỉ Bản nháp); nhận định chung có nhắc không ghi thông tin sức khỏe từng người
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Ghi nhận định chung và theo người cao tuổi (chỉ Bản nháp); nhận định chung có nhắc không ghi thông tin sức khỏe từng người
       x-fr: [FR-040, FR-051]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { general: { type: string }, byResident: { type: array, items: { type: object, properties: { residentId: { type: integer, format: int64 }, content: { type: string } } } } } } } } }
-      responses: { '200': { description: OK } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '200': { description: OK } }
   /handovers/{id}/complete:
     post:
       tags: [handovers]
-      summary: Hoàn tất bàn giao (chốt nội dung); thiếu ghi chú mục nghiêm trọng 409 CRITICAL_ITEM_NOTE_REQUIRED; bắt buộc trực tuyến
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Hoàn tất bàn giao (chốt nội dung); thiếu ghi chú mục nghiêm trọng 409 CRITICAL_ITEM_NOTE_REQUIRED; bắt buộc trực tuyến
       x-fr: [FR-041, FR-042, FR-022, FR-060]
       x-br: [BR-M09-06, BR-M09-07]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /handovers/{id}/confirm:
     post:
       tags: [handovers]
-      summary: Xác nhận bàn giao (người phụ trách ca sau hoặc Trưởng tầng; bắt buộc thuộc đúng ca sau đã xếp)
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Xác nhận bàn giao (người phụ trách ca sau hoặc Trưởng tầng; bắt buộc thuộc đúng ca sau đã xếp)
       description: 'Một lần: công việc tồn sang ca mới (005), người phụ trách cảnh báo, sự cố chuyển (007), khóa nội dung, nhật ký. Một phần lỗi thì không gì thay đổi (FR-044).'
       x-fr: [FR-042, FR-044, FR-060]
       x-br: [BR-M09-08, BR-M05-05]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /handovers/{id}/comments:
     post:
       tags: [handovers]
-      summary: Gửi ý kiến (nội dung bắt buộc; người gửi đủ quyền và thuộc đúng ca sau đã xếp)
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Gửi ý kiến (nội dung bắt buộc; người gửi đủ quyền và thuộc đúng ca sau đã xếp)
       x-fr: [FR-042]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [content], properties: { content: { type: string, minLength: 1 } } } } } }
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '200': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /handovers/{id}/supplement-and-resubmit:
     post:
       tags: [handovers]
-      summary: Bổ sung và gửi lại (người bàn giao trong phạm vi ca; Trưởng tầng); phản hồi cho từng ý kiến
+      summary: Q-494 - Đã ngừng, lệnh trả 410. Bổ sung và gửi lại (người bàn giao trong phạm vi ca; Trưởng tầng); phản hồi cho từng ý kiến
       x-fr: [FR-041, FR-042]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [replies], properties: { replies: { type: array, items: { type: object, required: [commentId, content], properties: { commentId: { type: integer, format: int64 }, content: { type: string } } } }, additionalItems: { type: array, items: { $ref: '#/components/schemas/HandoverItem' } } } } } } }
-      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+      responses: { '410': { $ref: '#/components/responses/Problem' }, '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/BlockingProblem' } }
   /duty-basis-audit-logs:
     get:
       tags: [handovers]
@@ -1016,6 +1047,43 @@ components:
     StaffingRatioCalculation:
       type: object
       properties: { at: { type: string, format: date-time }, event: { type: string }, totalWeight: { type: number }, staffCount: { type: integer }, ratio: { type: number }, threshold: { type: number }, meetsThreshold: { type: boolean } }
+    PersonalHandover:
+      type: object
+      required: [key, fromStaffId, fromName, shiftId, floorAreaId, givenAt, mine, items, status, allowedCommands, recipients]
+      properties:
+        key: { type: string }
+        fromStaffId: { type: integer, format: int64 }
+        fromName: { type: string }
+        shiftId: { type: integer, format: int64 }
+        floorAreaId: { type: integer, format: int64 }
+        givenAt: { type: string, format: date-time }
+        mine: { type: boolean }
+        status: { type: string, enum: [PENDING_APPROVAL, APPROVED] }
+        assignedStaffId: { type: integer, format: int64 }
+        assignedName: { type: string }
+        allowedCommands: { type: array, items: { type: string } }
+        recipients: { type: array, items: { $ref: '#/components/schemas/PersonalHandoverRecipient' } }
+        items: { type: array, items: { $ref: '#/components/schemas/PersonalHandoverItem' } }
+    PersonalHandoverRecipient:
+      type: object
+      required: [staffId, fullName, role]
+      properties:
+        staffId: { type: integer, format: int64 }
+        fullName: { type: string }
+        role: { type: string, enum: [NURSING_STAFF, CAREGIVER] }
+    PersonalHandoverApprovalInput:
+      type: object
+      required: [staffId]
+      properties:
+        staffId: { type: integer, format: int64, minimum: 1 }
+    PersonalHandoverItem:
+      type: object
+      required: [type, id, title, status]
+      properties:
+        type: { type: string, enum: [CARE_TASK, INCIDENT, ALERT] }
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        status: { type: string }
     HandoverSourceRecord:
       type: object
       properties:
@@ -1030,6 +1098,7 @@ components:
         hasItem: { type: boolean }
         dataUnavailable: { type: boolean }
         nextStepMissing: { type: [boolean, 'null'], description: 'Sự cố đang mở chưa ghi việc tiếp theo (007 FR-045b); null với nguồn khác; Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28' }
+        pendingPersonalHandover: { type: boolean, description: 'Q-467: nguồn thuộc gói bàn giao việc còn lại đang chờ người nhận (chủ dự án chốt 2026-11-30)' }
     HandoverItem:
       type: object
       description: 'TASK, DOSE, ALERT, INCIDENT phải chọn bản ghi nguồn; nội dung tự ghi không có nguồn dùng FOLLOW_UP_ISSUE (chủ dự án duyệt 2026-10-24).'

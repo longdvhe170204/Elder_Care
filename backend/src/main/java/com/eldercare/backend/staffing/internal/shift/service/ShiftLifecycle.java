@@ -53,14 +53,13 @@ public class ShiftLifecycle implements M09TimedTask {
                 shift = shifts.shift(shift.id(), false);
             }
             if ("IN_PROGRESS".equals(shift.status()) && !shift.endsAt().isAfter(actualAt)) {
-                String status = !shift.handoverRequired() || prepared(shift.id()) || !mandatory(shift.id())
-                        ? "CLOSED"
-                        : "AWAITING_HANDOVER";
+                String status = "CLOSED"; // Q-476: hết giờ đóng ca, không chờ bàn giao cuối ca.
                 handled = true;
                 change(shift, status, "SHIFT_ENDED");
                 shifts.closeOpenLead(shift.id(), shift.endsAt());
                 events.publishEvent(new ShiftEnded(shift.id(), shift.scopeId(), status, shift.endsAt()));
-            } else if ("AWAITING_HANDOVER".equals(shift.status()) && prepared(shift.id())) {
+            } else if ("AWAITING_HANDOVER".equals(shift.status())
+                    && !shift.endsAt().isAfter(actualAt)) {
                 handled = true;
                 change(shift, "CLOSED", "HANDOVER_PREPARED");
             }

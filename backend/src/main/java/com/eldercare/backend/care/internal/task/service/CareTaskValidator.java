@@ -111,11 +111,12 @@ public class CareTaskValidator {
 
         TimeWindow window = window(d, shift, type, planItem, special, errors);
         Role role = planItem == null ? type.defaultRole() : planItem.performerRole();
-        checkPerformer(d, shift, port, type, role, date, errors);
+        var assigned = autoAssigned(d, shift, port, role);
+        checkPerformer(assigned, shift, port, type, role, date, errors);
 
-        String content = planItem == null ? d.content() : planItem.content();
+        String content = planItem == null ? assigned.content() : planItem.content();
         var data = new CareTaskData(
-                d.taskTypeId(),
+                assigned.taskTypeId(),
                 catalog.name(),
                 content == null ? catalog.name() : content,
                 planItem == null ? type.resultType() : planItem.resultType().name(),
@@ -127,22 +128,22 @@ public class CareTaskValidator {
                 true);
         var task = new CareTask(
                 0,
-                d.residentId(),
-                d.locationType(),
-                d.locationId(),
+                assigned.residentId(),
+                assigned.locationType(),
+                assigned.locationId(),
                 catalog.id(),
-                d.basisType(),
-                d.basisId(),
+                assigned.basisType(),
+                assigned.basisId(),
                 planId,
                 originalTaskId,
                 shift.id(),
                 shift.floorAreaId(),
-                d.plannedAt(),
+                assigned.plannedAt(),
                 window.from(),
                 window.to(),
-                d.importance(),
+                assigned.importance(),
                 role,
-                d.shared() ? null : d.performerId(),
+                assigned.shared() ? null : assigned.performerId(),
                 CareTaskTransitions.initialStatus(window.from(), window.to(), now),
                 data,
                 actor,
@@ -153,6 +154,34 @@ public class CareTaskValidator {
         if (tasks.duplicate(task)) errors.add(special ? "SHIFT_CHECK_ALREADY_EXISTS" : "DUPLICATE_BASIS");
         if (tasks.overlapsOldPlan(task)) errors.add("OLD_REVISION_WINDOW_OVERLAP");
         return new CareTaskValidation(task, List.copyOf(errors));
+    }
+
+    /**
+     * Q-475: người lập không chọn người thực hiện thì hệ thống tự giao cho người phụ trách người cao tuổi trong ca có đúng
+     * vai trò của việc (phụ trách chính trước); không có ai đúng vai trò thì là việc chung của tầng.
+     */
+    private static CareTaskDraft autoAssigned(
+            CareTaskDraft d, ShiftStaffPort.ShiftView shift, ShiftStaffPort port, Role role) {
+        if (d.shared() || d.performerId() != null || d.residentId() == null) return d;
+        var chosen = port.assignments(d.residentId(), shift.id()).stream()
+                .filter(a -> a.role() == role && port.onShift(a.staffId(), d.plannedAt()))
+                .sorted(Comparator.comparing((ShiftStaffPort.CareAssignmentView a) -> !a.primary()))
+                .map(ShiftStaffPort.CareAssignmentView::staffId)
+                .findFirst();
+        return new CareTaskDraft(
+                d.residentId(),
+                d.locationType(),
+                d.locationId(),
+                d.taskTypeId(),
+                d.basisType(),
+                d.basisId(),
+                d.content(),
+                d.plannedAt(),
+                d.windowBeforeMinutes(),
+                d.windowAfterMinutes(),
+                d.importance(),
+                chosen.orElse(null),
+                chosen.isEmpty());
     }
 
     /** Khung giờ cho phép thực hiện công việc. */
@@ -307,7 +336,9 @@ public class CareTaskValidator {
             // chung
             boolean sharedAllowed =
                     d.basisType() == SourceType.REWORK || d.basisType() == SourceType.INCIDENT_FOLLOW_UP;
-            if (d.performerId() != null || (!sharedAllowed && !matching.isEmpty())) errors.add("INVALID_PERFORMER");
+            // Q-475: còn người đúng vai trò thì phải giao (tự giao); Điều dưỡng chỉ làm thay, không chặn việc chung
+            if (d.performerId() != null || (!sharedAllowed && matching.stream().anyMatch(a -> a.role() == role)))
+                errors.add("INVALID_PERFORMER");
             return;
         }
         if (d.performerId() == null || matching.stream().noneMatch(a -> Objects.equals(a.staffId(), d.performerId())))

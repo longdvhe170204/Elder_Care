@@ -26,11 +26,27 @@ class HandoverController {
     private final HandoverService service;
     private final FieldVisibilityApi fields;
     private final ObjectProvider<CurrentUser> users;
+    private final PersonalHandoverService personal;
 
-    HandoverController(HandoverService service, FieldVisibilityApi fields, ObjectProvider<CurrentUser> users) {
+    HandoverController(
+            HandoverService service,
+            FieldVisibilityApi fields,
+            ObjectProvider<CurrentUser> users,
+            PersonalHandoverService personal) {
+        this.personal = personal;
         this.service = service;
         this.fields = fields;
         this.users = users;
+    }
+
+    /** Q-476: lịch sử chỉ đọc; chặn cả client cũ gọi trực tiếp lệnh cuối ca. */
+    @ModelAttribute
+    void historicalOnly(jakarta.servlet.http.HttpServletRequest request) {
+        if (!Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod()))
+            throw new com.eldercare.backend.common.error.BusinessException(
+                    org.springframework.http.HttpStatus.GONE,
+                    "END_OF_SHIFT_HANDOVER_RETIRED",
+                    "Bàn giao cuối ca đã ngừng; hãy lập đơn Bàn giao việc còn lại để Trưởng tầng duyệt");
     }
 
     @GetMapping("/shifts/{id}/handovers")
@@ -54,6 +70,13 @@ class HandoverController {
 
     @PostMapping("/shifts/{id}/handovers")
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(
                 responseCode = "201",
                 content =
@@ -90,6 +113,7 @@ class HandoverController {
     @GetMapping("/handovers/{id}/source-records")
     List<HandoverBody.Source> sources(@PathVariable long id, @RequestParam(required = false) Boolean afterPreparation) {
         var h = service.record(id);
+        var pending = personal.pendingSources();
         return service.sources(id, Boolean.TRUE.equals(afterPreparation)).stream()
                 .map(r -> {
                     boolean health = health(h, r.residentId());
@@ -104,7 +128,8 @@ class HandoverController {
                             health && r.critical(),
                             r.hasItem(),
                             r.dataUnavailable(),
-                            r.nextStepMissing());
+                            r.nextStepMissing(),
+                            pending.contains(r.group() + ":" + r.sourceId()));
                 })
                 .toList();
     }
@@ -119,6 +144,13 @@ class HandoverController {
                                             mediaType = "application/json",
                                             schema = @Schema(implementation = HandoverBody.Item.class))))
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "201", content = @Content),
         @ApiResponse(
                 responseCode = "409",
@@ -153,6 +185,13 @@ class HandoverController {
                                             mediaType = "application/json",
                                             schema = @Schema(implementation = HandoverBody.Item.class))))
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "200", content = @Content),
         @ApiResponse(
                 responseCode = "409",
@@ -173,6 +212,13 @@ class HandoverController {
 
     @DeleteMapping("/handovers/{id}/items/{itemId}")
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "204", content = @Content),
         @ApiResponse(
                 responseCode = "409",
@@ -188,7 +234,16 @@ class HandoverController {
     }
 
     @PutMapping("/handovers/{id}/assessments")
-    @ApiResponse(responseCode = "200", content = @Content)
+    @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
+        @ApiResponse(responseCode = "200", content = @Content)
+    })
     ResponseEntity<Void> assess(
             @PathVariable long id,
             @RequestHeader("If-Match") String match,
@@ -200,6 +255,13 @@ class HandoverController {
 
     @PostMapping("/handovers/{id}/complete")
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "200", content = @Content),
         @ApiResponse(
                 responseCode = "403",
@@ -221,6 +283,13 @@ class HandoverController {
 
     @PostMapping("/handovers/{id}/confirm")
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "200", content = @Content),
         @ApiResponse(
                 responseCode = "403",
@@ -242,6 +311,13 @@ class HandoverController {
 
     @PostMapping("/handovers/{id}/comments")
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "200", content = @Content),
         @ApiResponse(
                 responseCode = "409",
@@ -260,6 +336,13 @@ class HandoverController {
 
     @PostMapping("/handovers/{id}/supplement-and-resubmit")
     @ApiResponses({
+        @ApiResponse(
+                responseCode = "410",
+                description = "Q-476: bàn giao cuối ca đã ngừng",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class))),
         @ApiResponse(responseCode = "200", content = @Content),
         @ApiResponse(
                 responseCode = "403",
@@ -378,7 +461,7 @@ class HandoverController {
                 assessments,
                 items,
                 comments,
-                service.allowedCommands(h.id()),
+                List.of(),
                 hidden);
     }
 }

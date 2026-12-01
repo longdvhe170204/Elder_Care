@@ -21,12 +21,16 @@ public class DailyScheduleStore {
         this.jdbc = jdbc;
     }
 
-    /** Buổi không gắn tầng (mở cho toàn viện, feature 014), chưa hủy. */
+    /**
+     * Buổi mở cho toàn viện (feature 014), chưa hủy: hoạt động phạm vi FACILITY (buổi đặt ở phòng vẫn mang tầng của phòng)
+     * hoặc buổi không gắn tầng.
+     */
     public List<FacilitySession> facilitySessions(LocalDate date) {
         return jdbc.query(
                 "SELECT s.starts_at, JSON_UNQUOTE(JSON_EXTRACT(a.content,'$.name')) FROM activity_session s"
                         + " JOIN simple_record a ON a.id=s.activity_id AND a.kind='M04.ACTIVITY'"
-                        + " WHERE s.floor_area_id IS NULL AND s.status<>'CANCELLED' AND s.starts_at>=? AND s.starts_at<?"
+                        + " WHERE (s.floor_area_id IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(a.content,'$.scope'))='FACILITY')"
+                        + " AND s.status<>'CANCELLED' AND s.starts_at>=? AND s.starts_at<?"
                         + " ORDER BY s.starts_at, s.id",
                 (rs, i) -> new FacilitySession(
                         rs.getObject(1, LocalDateTime.class)

@@ -42,21 +42,7 @@ public class HandoverQueries implements ShiftHandoverState {
     }
 
     public HandoverTasksView tasks(long staffId, long shiftId) {
-        var shift = shifts.find(shiftId);
-        var account = accounts.byStaff(staffId).filter(a -> a.status() == AccountStatus.ACTIVE);
-        if (shift.isEmpty() || account.isEmpty()) return new HandoverTasksView(false, false);
-        var s = shift.get();
-        if (!s.handoverRequired() || Set.of("DRAFT", "CANCELLED").contains(s.status()))
-            return new HandoverTasksView(false, false);
-        var user = new Participant(
-                account.get().accountId(), staffId, account.get().roles());
-        var status = store.statusForShift(shiftId);
-        boolean prepare = !time.now().isBefore(access.preparationStarts(s))
-                && status.filter(Set.of("PREPARED", "CONFIRMED")::contains).isEmpty()
-                && access.sender(s, user)
-                && (status.isPresent() || sources.outstanding(s));
-        boolean receive = access.receiver(s, user) && preparedPreviousFor(s);
-        return new HandoverTasksView(receive, prepare);
+        return new HandoverTasksView(false, false);
     }
 
     private boolean preparedPreviousFor(WorkShift receiving) {
@@ -129,25 +115,6 @@ public class HandoverQueries implements ShiftHandoverState {
 
     public java.util.List<com.eldercare.backend.incident.api.dto.UnconfirmedShiftHandoverView> startedUnconfirmed(
             java.time.Instant from, java.time.Instant to) {
-        var gap = parameters
-                .read(com.eldercare.backend.administration.parameter.api.dto.ParameterCode.CFG_M09_09)
-                .asDuration();
-        var result = new java.util.ArrayList<com.eldercare.backend.incident.api.dto.UnconfirmedShiftHandoverView>();
-        for (long id : store.unconfirmedPrevious(from.minus(gap), to)) {
-            var previous = shifts.shift(id, false);
-            var next = com.eldercare.backend.staffing.internal.handover.domain.NextHandoverShift.find(
-                    previous,
-                    shifts.floorRange(
-                            previous.scopeId(),
-                            previous.startsAt(),
-                            previous.endsAt().plus(gap).plusNanos(1000)),
-                    gap);
-            next.filter(s -> s.startsAt().isAfter(from)
-                            && !s.startsAt().isAfter(to)
-                            && !s.startsAt().isAfter(time.now()))
-                    .ifPresent(s -> result.add(new com.eldercare.backend.incident.api.dto.UnconfirmedShiftHandoverView(
-                            previous.id(), s.id(), previous.scopeId())));
-        }
-        return java.util.List.copyOf(result);
+        return java.util.List.of();
     }
 }

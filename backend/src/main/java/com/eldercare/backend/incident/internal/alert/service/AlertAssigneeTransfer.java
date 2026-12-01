@@ -14,6 +14,7 @@ import com.eldercare.backend.incident.api.events.AssigneeChanged;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
 import com.eldercare.backend.incident.internal.alert.domain.HandoverItem;
 import com.eldercare.backend.incident.internal.alert.persistence.HandoverItemStore;
+import com.eldercare.backend.incident.internal.incident.persistence.IncidentProgressionStore;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -37,14 +38,29 @@ public class AlertAssigneeTransfer {
     private final ApplicationEventPublisher events;
     private final Optional<AlertStaffPort> staff;
     private final AlertHistory history;
+    private final IncidentProgressionStore progressions;
 
+    /** Giữ caller cũ (test dựng tay): không dùng lệnh bàn giao việc còn lại Q-467. */
+    public AlertAssigneeTransfer(
+            HandoverItemStore items,
+            AlertResponsibility responsibility,
+            AccountApi accounts,
+            ApplicationEventPublisher events,
+            AlertStaffPort staff,
+            RecordEventApi records) {
+        this(items, responsibility, accounts, events, staff, records, null);
+    }
+
+    @Autowired
     public AlertAssigneeTransfer(
             HandoverItemStore items,
             AlertResponsibility responsibility,
             AccountApi accounts,
             ApplicationEventPublisher events,
             @Autowired(required = false) AlertStaffPort staff,
-            @Autowired(required = false) RecordEventApi records) {
+            @Autowired(required = false) RecordEventApi records,
+            IncidentProgressionStore progressions) {
+        this.progressions = progressions;
         this.items = items;
         this.responsibility = responsibility;
         this.accounts = accounts;
@@ -88,6 +104,24 @@ public class AlertAssigneeTransfer {
         return moved;
     }
 
+    /**
+     * Q-467: người nhận bàn giao việc còn lại thành người phụ trách mục người giao đang giữ; sự cố ghi diễn biến giao
+     * người xử lý kèm ghi chú (Q-339), cảnh báo ghi lịch sử. Giữ trạng thái, mức, hạn.
+     */
+    public void personal(HandoverItem item, long toAccountId, String note, Instant now) {
+        long from = item.assigneeId();
+        if (HandoverItem.INCIDENT.equals(item.group())) {
+            progressions.recordAssignment(item.id(), from, toAccountId, note, item.status(), now, item.floorAreaId());
+        } else {
+            history.add(item.id(), "PERSONAL_HANDOVER", Map.of("from", from, "to", toAccountId, "note", note), now);
+        }
+        items.reassign(item, toAccountId, false);
+        String source = HandoverItem.ALERT.equals(item.group()) ? AlertNotices.SOURCE_TYPE : INCIDENT_SOURCE;
+        String key = source + ":" + item.id() + ":PERSONAL_HANDOVER:" + toAccountId + ":" + now.toEpochMilli();
+        events.publishEvent(new AssigneeChanged(
+                source, item.id(), toAccountId, key, now, notice(item, source, key, toAccountId, false, now)));
+    }
+
     /** "Thuộc ca trước": người phụ trách có tên trong ca vừa bàn giao; Bác sĩ, Quản lý viện không chuyển (CHK016). */
     private boolean ofPreviousShift(HandoverItem item, long previousShiftId) {
         if (item.assigneeId() == null || staff.isEmpty()) return false;
@@ -129,7 +163,7 @@ public class AlertAssigneeTransfer {
                 List.of(new RecipientGroup.Staff(staffId, "HANDOVER_ASSIGNEE")),
                 List.of(new ContentPart(InformationType.HEALTH, content)),
                 Optional.of("Người phụ trách đã đổi"),
-                Optional.of("Bàn giao ca"),
+                Optional.of("Chốt công việc ca"),
                 Optional.empty(),
                 false,
                 now,

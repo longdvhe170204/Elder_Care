@@ -16,6 +16,10 @@ public record CareChecklistResponse(
         List<NonPerformanceReasonTypeResponse> nonPerformanceReasonTypes,
         List<MedicationChecklistPort.DoseView> medicationDoses,
         List<AlertReadPort.AlertView> openAlerts,
-        Map<String, Object> handoverTasks) {
+        Map<String, Object> handoverTasks,
+        List<CommonScheduleItem> commonSchedule) {
+    /** Lịch chung của viện trong giờ ca: {@code kind} ROUTINE (mốc sinh hoạt FR-056) hoặc ACTIVITY (buổi toàn viện). */
+    public record CommonScheduleItem(Instant at, String kind, String name) {}
+
     public record ResidentAgreements(long residentId, List<CareRiskAgreementResponse> agreements) {}
 }

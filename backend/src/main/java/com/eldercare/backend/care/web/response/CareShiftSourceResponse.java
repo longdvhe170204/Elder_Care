@@ -3,14 +3,21 @@ package com.eldercare.backend.care.web.response;
 import com.eldercare.backend.care.api.dto.*;
 import com.eldercare.backend.care.api.spi.ShiftStaffPort.CareAssignmentView;
 import com.eldercare.backend.care.internal.task.domain.CareShiftSources;
+import com.eldercare.backend.common.Role;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;
 
 @Schema(name = "CareShiftSourceData")
-public record CareShiftSourceResponse(Shift shift, List<Resident> residents) {
+public record CareShiftSourceResponse(Shift shift, List<Member> members, List<Resident> residents) {
     @Schema(name = "CareSourceShift")
     public record Shift(long id, Instant startsAt, Instant endsAt, long floorAreaId) {}
+
+    /** Q-478: nhân viên còn có mặt trong ca kèm vai trò, cho màn Phân công chăm sóc trong ca. */
+    @Schema(name = "CareSourceMember")
+    public record Member(
+            long staffId,
+            @Schema(implementation = String.class) Role role) {}
 
     @Schema(name = "CareSourceResident")
     public record Resident(
@@ -32,6 +39,9 @@ public record CareShiftSourceResponse(Shift shift, List<Resident> residents) {
         var s = source.shift();
         return new CareShiftSourceResponse(
                 new Shift(s.id(), s.startsAt(), s.endsAt(), s.floorAreaId()),
+                source.members().stream()
+                        .map(m -> new Member(m.staffId(), m.role()))
+                        .toList(),
                 source.residents().stream()
                         .map(r -> new Resident(
                                 r.residentId(),

@@ -220,8 +220,9 @@ public class AccountService implements AccountApi {
 
     /**
      * Tạo tài khoản người thân (002 T069; FR-050 → FR-052; US6 #8): Hành chính hoặc Quản lý viện; xác minh danh tính
-     * bắt buộc; hồ sơ có ít nhất một quan hệ Hiệu lực với người cao tuổi chưa ở trạng thái cuối; vai trò duy nhất Người
-     * thân; buộc đổi mật khẩu; nhật ký ghi cách xác minh, không ghi số.
+     * không bắt buộc khi tạo (chủ dự án 2026-12-01), có gửi thì vẫn kiểm và nhật ký ghi cách xác minh, không ghi số; hồ
+     * sơ có ít nhất một quan hệ Hiệu lực với người cao tuổi chưa ở trạng thái cuối; vai trò duy nhất Người thân; buộc đổi
+     * mật khẩu.
      */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.CREATE)
@@ -230,7 +231,9 @@ public class AccountService implements AccountApi {
             long familyMemberId, String verificationMethod, String idDocumentNumber, String calledPhoneNumber) {
         CurrentUser user = currentUser.getObject();
         requireFamilyAccountOperator(user);
-        requireVerification(familyMemberId, verificationMethod, idDocumentNumber, calledPhoneNumber);
+        if (verificationMethod != null) {
+            requireVerification(familyMemberId, verificationMethod, idDocumentNumber, calledPhoneNumber);
+        }
         Optional<Account> existing = store.byFamilyMember(familyMemberId);
         if (existing.isPresent()
                 && !(existing.get().staffId() != null
@@ -286,16 +289,15 @@ public class AccountService implements AccountApi {
                 .action(AccountAuditActions.ACCOUNT_CREATED)
                 .entity(AccountAuditActions.ENTITY, accountId)
                 .after(after)
-                .details(Map.of("verificationMethod", verificationMethod))
+                .details(verificationDetails(verificationMethod))
                 .build());
         return new Created(details(store.find(accountId).orElseThrow(), user), temporaryPassword);
     }
 
     /**
      * Tạo tài khoản người cao tuổi (002 T091; FR-067, FR-068; US8 #1): Hành chính hoặc Quản lý viện; người cao tuổi Đang
-     * lưu trú, chưa có tài khoản; bắt buộc xác nhận của chính người cao tuổi (theo lời người thân thì không có xác nhận,
-     * nên bị từ chối); vai trò duy nhất AC-16 (phạm vi chính mình); buộc đổi mật khẩu lần đầu; nhật ký ghi cách xác nhận
-     * và nhân viên đã nghe.
+     * lưu trú, chưa có tài khoản; xác nhận của chính người cao tuổi không bắt buộc (chủ dự án 2026-12-01), có gửi thì
+     * nhật ký ghi cách xác nhận và nhân viên đã nghe; vai trò duy nhất AC-16 (phạm vi chính mình).
      */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.RESIDENT_ACCOUNT, operation = Operation.CREATE)
@@ -308,9 +310,10 @@ public class AccountService implements AccountApi {
                     "Chỉ Hành chính, Quản lý viện tạo tài khoản người cao tuổi",
                     Map.of("failedLayer", "ROLE"));
         }
-        if (consentMethod == null || !RESIDENT_CONSENT_METHODS.contains(consentMethod) || consentWithStaffId == null) {
-            throw new InvalidValueException(
-                    "Cần xác nhận của chính người cao tuổi: cách và nhân viên đã nghe (FR-067)");
+        // Chủ dự án 2026-12-01: xác nhận không còn bắt buộc khi tạo (FR-067); có gửi thì cách phải hợp lệ và ghi nhật
+        // ký
+        if (consentMethod != null && !RESIDENT_CONSENT_METHODS.contains(consentMethod)) {
+            throw new InvalidValueException("Cách xác nhận của người cao tuổi không hợp lệ (FR-067)");
         }
         ResidentProfileView profile =
                 residentProfiles.getObject().profile(residentId).orElseThrow(NotFoundException::new);
@@ -340,11 +343,14 @@ public class AccountService implements AccountApi {
         after.put("residentId", residentId);
         after.put("status", AccountStatus.ACTIVE.name());
         after.put("roles", List.of(Role.RESIDENT.code()));
+        Map<String, Object> consentDetails = new LinkedHashMap<>();
+        if (consentMethod != null) consentDetails.put("consentMethod", consentMethod);
+        if (consentWithStaffId != null) consentDetails.put("consentWithStaffId", consentWithStaffId);
         auditLog.write(AuditLogEntry.builder()
                 .action(AccountAuditActions.ACCOUNT_CREATED)
                 .entity(AccountAuditActions.ENTITY, accountId)
                 .after(after)
-                .details(Map.of("consentMethod", consentMethod, "consentWithStaffId", consentWithStaffId))
+                .details(consentDetails)
                 .build());
         return new Created(details(store.find(accountId).orElseThrow(), user), temporaryPassword);
     }
@@ -701,9 +707,14 @@ public class AccountService implements AccountApi {
                 .action(AccountAuditActions.ACCOUNT_PROFILE_LINKED)
                 .entity(AccountAuditActions.ENTITY, account.id())
                 .after(after)
-                .details(Map.of("verificationMethod", verificationMethod))
+                .details(verificationDetails(verificationMethod))
                 .build());
         return new Created(details(store.find(account.id()).orElseThrow(), user), null, true);
+    }
+
+    /** Chi tiết nhật ký khi tạo, gắn tài khoản người thân: có cách xác minh thì ghi, không có thì để trống. */
+    private static Map<String, Object> verificationDetails(String verificationMethod) {
+        return verificationMethod == null ? Map.of() : Map.of("verificationMethod", verificationMethod);
     }
 
     /**

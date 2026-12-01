@@ -77,8 +77,7 @@ public class CarePlanStore {
 
     /** Người cao tuổi đang có bản Nháp hoặc Chờ duyệt (hàng chờ Q-448, FR-059). */
     public List<Long> residentsWithDraft() {
-        return jdbc.queryForList(
-                "SELECT DISTINCT resident_id FROM care_plan WHERE status IN ('DRAFT','PENDING_APPROVAL')", Long.class);
+        return jdbc.queryForList("SELECT DISTINCT resident_id FROM care_plan WHERE status = 'DRAFT'", Long.class);
     }
 
     /** Các bản đã được duyệt từ mốc Q-451, kể cả bản hết hiệu lực hoặc bị bản khác thay thế. */
@@ -181,18 +180,6 @@ public class CarePlanStore {
                 "SELECT * FROM care_plan WHERE status='PENDING_EFFECT' AND effective_from=? ORDER BY resident_id,id",
                 this::row,
                 date);
-    }
-
-    public List<CarePlan> pendingApproval() {
-        return jdbc.query("SELECT * FROM care_plan WHERE status='PENDING_APPROVAL' ORDER BY resident_id,id", this::row);
-    }
-
-    public void reminder(long id, Instant remindedAt, Instant escalatedAt) {
-        jdbc.update(
-                "UPDATE care_plan SET reminded_at=?,escalated_at=? WHERE id=?",
-                local(remindedAt),
-                local(escalatedAt),
-                id);
     }
 
     public void expire(long id, LocalDate until) {

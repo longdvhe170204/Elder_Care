@@ -46,7 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class CarePlanReviews {
     private static final PermissionKey VIEW = new PermissionKey(Function.CARE_PLAN, Operation.VIEW);
     private static final PermissionKey CREATE = new PermissionKey(Function.CARE_PLAN, Operation.CREATE);
-    private static final PermissionKey APPROVE = new PermissionKey(Function.CARE_PLAN, Operation.APPROVE);
 
     private final CarePlanReviewStore reviews;
     private final CarePlanStore plans;
@@ -112,16 +111,11 @@ public class CarePlanReviews {
             if (!canViewResident(residentId)) continue;
             var all = plans.list(residentId, false);
             var open = CarePlanReviewRule.open(reviews.raised(residentId), all, reviews.dismissals(residentId));
-            var draft = all.stream()
-                    .filter(p -> p.status() == CarePlanStatus.DRAFT || p.status() == CarePlanStatus.PENDING_APPROVAL)
-                    .findFirst();
+            var draft =
+                    all.stream().filter(p -> p.status() == CarePlanStatus.DRAFT).findFirst();
             if (open.isEmpty() && draft.isEmpty()) continue;
-            // Q-448 (sửa 2026-11-26): bản Chờ duyệt hiện ở nhóm "Đang chờ Bác sĩ duyệt", tính từ lúc gửi
-            boolean pending = draft.map(p -> p.status() == CarePlanStatus.PENDING_APPROVAL)
-                    .orElse(false);
-            Instant since = pending
-                    ? draft.get().submittedAt()
-                    : open.isEmpty() ? draft.get().createdAt() : open.getFirst().raisedAt();
+            Instant since =
+                    open.isEmpty() ? draft.get().createdAt() : open.getFirst().raisedAt();
             rows.add(new QueueRow(residentId, open, draft, since));
         }
         rows.sort(Comparator.comparing(QueueRow::waitingSince));
@@ -155,14 +149,13 @@ public class CarePlanReviews {
                 .allowed();
     }
 
-    /** "Không cần thay đổi": người có quyền Lập hoặc Duyệt kế hoạch chăm sóc trong phạm vi, lý do bắt buộc. */
+    /** "Không cần thay đổi": người có quyền Lập kế hoạch chăm sóc trong phạm vi (Q-475: Bác sĩ), lý do bắt buộc. */
     @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.VIEW)
     @BusinessCommand
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void dismiss(Target target, long residentId, Reason reason) {
-        if (!permissions.hasPermission(user, CREATE, target).allowed()
-                && !permissions.hasPermission(user, APPROVE, target).allowed())
-            throw new PermissionDeniedException("Cần quyền Lập hoặc Duyệt kế hoạch chăm sóc");
+        if (!permissions.hasPermission(user, CREATE, target).allowed())
+            throw new PermissionDeniedException("Cần quyền Lập kế hoạch chăm sóc");
         if (reason == null) throw new ReasonRequiredException();
         locks.lock(List.of(residentId));
         if (residents.isFinalStatus(residentId))

@@ -26,6 +26,7 @@ public record TaskTypeWrite(
         Integer upperLimit,
         String vitalSignType,
         Set<String> certificates,
+        Integer estimatedMinutes,
         CatalogStatus status) {
     public TaskTypeAttributes attributes() {
         return new TaskTypeAttributes(
@@ -41,6 +42,7 @@ public record TaskTypeWrite(
                 upperLimit,
                 vitalSignType,
                 certificates,
+                estimatedMinutes,
                 null);
     }
 }

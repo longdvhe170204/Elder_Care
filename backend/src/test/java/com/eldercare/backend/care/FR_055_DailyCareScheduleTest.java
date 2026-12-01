@@ -84,7 +84,16 @@ class FR_055_DailyCareScheduleTest {
                         routine(
                                 3,
                                 new Version(DAY.minusDays(3), "Tập thể dục", LocalTime.of(6, 30), true),
-                                new Version(DAY, "Tập thể dục", LocalTime.of(6, 30), false))));
+                                new Version(DAY, "Tập thể dục", LocalTime.of(6, 30), false)),
+                        // Q-475: mốc có loại công việc là việc mặc định của từng người cao tuổi, không phải lịch chung
+                        routine(
+                                4,
+                                new Version(
+                                        DAY.minusDays(3),
+                                        "Luyện tập xoa bóp vật lý trị liệu buổi sáng",
+                                        LocalTime.of(8, 30),
+                                        true,
+                                        7L))));
         when(meals.mealsOf(RESIDENT, DAY)).thenReturn(List.of(new DailyMealPort.MealSlot(at(12, 0), "Ăn trưa")));
         when(sessions.registered(RESIDENT, DAY)).thenReturn(List.of());
         when(store.facilitySessions(DAY))
@@ -159,6 +168,28 @@ class FR_055_DailyCareScheduleTest {
         assertThat(schedule.onDate(RESIDENT, DAY, false))
                 .extracting(DailyScheduleEntry::name)
                 .containsExactly("Đo huyết áp", "Phục hồi chức năng", "Hát karaoke");
+    }
+
+    @Test
+    void checklistCommonScheduleKeepsRoutinesAndFacilitySessionsWithinShift() {
+        var schedule = schedule();
+        when(store.facilitySessions(DAY.plusDays(1))).thenReturn(List.of());
+        var items = schedule.facilityBetween(at(6, 0), at(12, 0));
+        assertThat(items).extracting(DailyScheduleEntry::name).containsExactly("Thức dậy", "Hát karaoke");
+        assertThat(items).extracting(DailyScheduleEntry::kind).containsExactly("ROUTINE", "ACTIVITY");
+        assertThat(items).extracting(DailyScheduleEntry::status).containsOnlyNulls();
+    }
+
+    @Test
+    void checklistCommonScheduleSpansMidnightForNightShift() {
+        var schedule = schedule();
+        when(store.facilitySessions(DAY.plusDays(1))).thenReturn(List.of());
+        var items = schedule.facilityBetween(at(22, 0), at(22, 0).plus(Duration.ofHours(9)));
+        // Ca đêm sang ngày sau: lấy mốc của ngày sau theo phiên bản ngày đó (Ngủ trưa 13:00 nằm ngoài ca).
+        assertThat(items).extracting(DailyScheduleEntry::name).containsExactly("Thức dậy");
+        assertThat(items.getFirst().at())
+                .isEqualTo(
+                        DAY.plusDays(1).atTime(6, 0).atZone(BusinessTime.ZONE).toInstant());
     }
 
     @Test

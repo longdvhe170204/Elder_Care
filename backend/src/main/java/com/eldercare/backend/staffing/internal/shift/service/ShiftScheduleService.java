@@ -280,9 +280,9 @@ public class ShiftScheduleService {
         var conditions = new ArrayList<UnmetCondition>();
         var warnings = new ArrayList<PublicationWarning>();
         var shifts = store.scheduleShifts(schedule.id());
-        if (shifts.stream().anyMatch(s -> s.handoverRequired() && s.leadStaffId() == null))
+        if (shifts.stream().anyMatch(s -> !"FACILITY".equals(s.scopeType()) && s.leadStaffId() == null))
             conditions.add(
-                    condition("SHIFT_LEAD_REQUIRED", "Có ca yêu cầu bàn giao nhưng chưa có người phụ trách", "FR-015"));
+                    condition("SHIFT_LEAD_REQUIRED", "Có ca của tầng/khu vực chưa có người phụ trách", "FR-015"));
         if (!"FACILITY".equals(schedule.scopeType()) && !floorCovered(schedule))
             conditions.add(condition(
                     "FLOOR_MANAGER_REQUIRED",

@@ -262,6 +262,7 @@ paths:
     post:
       tags: [accounts]
       summary: Tạo tài khoản người thân (Hành chính hoặc Quản lý viện); tên đăng nhập, mật khẩu tạm do hệ thống sinh (FR-001a)
+      description: verification không bắt buộc khi tạo (chủ dự án 2026-12-01); có gửi thì vẫn kiểm (INVALID_VERIFICATION) và ghi cách xác minh vào nhật ký. Cấp lại mật khẩu, kích hoạt lại vẫn bắt buộc (FR-052).
       x-fr: [FR-050, FR-051, FR-052]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -270,7 +271,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [familyMemberId, verification]
+              required: [familyMemberId]
               properties:
                 familyMemberId: { type: integer, format: int64 }
                 verification: { $ref: '#/components/schemas/Verification' }
@@ -631,7 +632,7 @@ paths:
     post:
       tags: [accounts]
       summary: Tạo tài khoản người cao tuổi theo lời chính người cao tuổi (Hành chính hoặc Quản lý viện)
-      description: Người cao tuổi phải Đang lưu trú và chưa có tài khoản. Không có consent thì 422. Tên đăng nhập là mã hồ sơ viết thường, mật khẩu tạm hiện một lần, buộc đổi khi đăng nhập bằng mật khẩu, hết hiệu lực khi đăng nhập bằng mã QR (FR-001a, FR-067, Q-493).
+      description: Người cao tuổi phải Đang lưu trú và chưa có tài khoản. consent không bắt buộc (chủ dự án 2026-12-01), có gửi thì ghi nhật ký. Tên đăng nhập là mã hồ sơ viết thường, mật khẩu tạm hiện một lần, buộc đổi khi đăng nhập bằng mật khẩu, hết hiệu lực khi đăng nhập bằng mã QR (FR-001a, FR-067, Q-493).
       x-fr: [FR-067, FR-068]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -640,7 +641,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [residentId, consent]
+              required: [residentId]
               properties:
                 residentId: { type: integer, format: int64 }
                 consent: { $ref: '#/components/schemas/ResidentConsent' }

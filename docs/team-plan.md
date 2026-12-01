@@ -102,6 +102,7 @@ Bảng này cho mọi người và mọi công cụ AI biết ai đang chờ ai.
 
 | Ai làm | Việc | Ai đang chờ, để làm gì | Căn cứ | Trạng thái |
 | --- | --- | --- | --- | --- |
+| A, C, D, E | Review quyền SHIFT_HANDOVER của V008_97 và đổi cổng bàn giao Q-494: TaskHandoverApi.transfer thêm receivingShiftId; AlertHandoverApi.heldBy thêm floorAreaId; chuyển nguyên tử có duyệt/chỉ định, bỏ tác động bàn giao cuối ca | Chủ dự án yêu cầu triển khai cả backend, web, mobile; các chủ module review thay đổi 005/007/008 cùng lượt | docs/business/nghiep-vu.md Q-494; specs/008-staff-shift-handover/contracts/module-interfaces.md | Đã triển khai và kiểm thử liên quan 2026-12-01, chờ các chủ module review; kết quả/giới hạn tại progress.md; chưa commit/push |
 | D (007) | App nhân viên, nút Cần hỗ trợ (Q-463, chủ dự án duyệt 2026-11-28): xem có cần gửi `floorAreaId`/`commonArea` (tầng xảy ra, Khu vực chung) khi bấm và hiện "Tôi đến giúp" không (trường mới đều không bắt buộc, app cũ vẫn chạy) | Đồng bộ app với web | spec 007 FR-047i, BR-M05-29, Q-463 | Chờ D xem |
 | C (005) | Xem phần 005 trên nhánh `bf-06-review`: `SourceType.INCIDENT_FOLLOW_UP` (`V005_102`), `SourceTaskReadApi`, công việc phát sinh nhận căn cứ này, `CareTask.shiftId`, Checklist ca nhận `taskId` | Đức Anh (BF-06) | 005 module-interfaces 1.6a, 007 FR-045b | Chờ xem |
 | E (008) | Xem phần 008: `HandoverSource.nextStepMissing`, nhãn "Chưa ghi việc tiếp theo", nút Mở sự cố, thêm nhãn trạng thái Đang theo dõi, Leo thang ở màn Bàn giao | Đức Anh (BF-06) | 007 FR-045b, api-008 `HandoverSourceRecord` | Chờ xem |

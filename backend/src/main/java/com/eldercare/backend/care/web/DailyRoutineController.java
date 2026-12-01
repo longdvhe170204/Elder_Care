@@ -49,7 +49,7 @@ public class DailyRoutineController {
                             schema = @Schema(type = "string")))
     public ResponseEntity<Void> create(
             @RequestHeader("Idempotency-Key") String key, @RequestBody DailyRoutineWrite body) {
-        var row = service.create(body.name(), body.time());
+        var row = service.create(body.name(), body.time(), body.taskTypeId());
         return ResponseEntity.status(201).eTag(VersionEtag.of(row.version())).build();
     }
 
@@ -73,7 +73,7 @@ public class DailyRoutineController {
             @RequestHeader("If-Match") String etag,
             @RequestHeader("Idempotency-Key") String key,
             @RequestBody DailyRoutineWrite body) {
-        var row = service.update(id, etag, body.name(), body.time());
+        var row = service.update(id, etag, body.name(), body.time(), body.taskTypeId());
         return ResponseEntity.ok().eTag(VersionEtag.of(row.version())).build();
     }
 

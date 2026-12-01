@@ -9,10 +9,12 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.shared.api.dto.CatalogItem;
+import com.eldercare.backend.care.internal.catalog.domain.CareCatalogKinds;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineAttributes;
 import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineAttributes.Version;
 import com.eldercare.backend.common.data.BusinessCommand;
+import com.eldercare.backend.common.data.CatalogStatus;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -43,7 +45,14 @@ public class DailyRoutineService {
         this.time = time;
     }
 
-    public record Routine(long id, String name, LocalTime time, boolean active, LocalDate effectiveFrom, int version) {}
+    public record Routine(
+            long id,
+            String name,
+            LocalTime time,
+            boolean active,
+            LocalDate effectiveFrom,
+            int version,
+            Long taskTypeId) {}
 
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.VIEW)
     @Transactional(readOnly = true)
@@ -57,8 +66,8 @@ public class DailyRoutineService {
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.CREATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public CatalogItem<DailyRoutineAttributes> create(String name, String at) {
-        var version = new Version(tomorrow(), validName(name), validTime(at), true);
+    public CatalogItem<DailyRoutineAttributes> create(String name, String at, Long taskTypeId) {
+        var version = new Version(tomorrow(), validName(name), validTime(at), true, validTaskType(taskTypeId));
         var row = store.create(DAILY_ROUTINES, version.name(), new DailyRoutineAttributes(List.of(version)));
         log("CREATED", null, row);
         return row;
@@ -67,10 +76,10 @@ public class DailyRoutineService {
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public CatalogItem<DailyRoutineAttributes> update(long id, String etag, String name, String at) {
+    public CatalogItem<DailyRoutineAttributes> update(long id, String etag, String name, String at, Long taskTypeId) {
         var before = matched(id, etag);
         requireActive(before);
-        var version = new Version(tomorrow(), validName(name), validTime(at), true);
+        var version = new Version(tomorrow(), validName(name), validTime(at), true, validTaskType(taskTypeId));
         var row = store.update(
                 DAILY_ROUTINES, before, version.name(), before.attributes().with(version));
         log("UPDATED", before, row);
@@ -88,14 +97,15 @@ public class DailyRoutineService {
                 DAILY_ROUTINES,
                 before,
                 before.name(),
-                before.attributes().with(new Version(tomorrow(), last.name(), last.time(), false)));
+                before.attributes().with(new Version(tomorrow(), last.name(), last.time(), false, last.taskTypeId())));
         var row = store.deactivate(DAILY_ROUTINES, changed);
         log("DEACTIVATED", before, row);
     }
 
     static Routine view(CatalogItem<DailyRoutineAttributes> row) {
         var last = row.attributes().latest().orElseThrow();
-        return new Routine(row.id(), last.name(), last.time(), last.active(), last.from(), row.version());
+        return new Routine(
+                row.id(), last.name(), last.time(), last.active(), last.from(), row.version(), last.taskTypeId());
     }
 
     private LocalDate tomorrow() {
@@ -111,6 +121,16 @@ public class DailyRoutineService {
     private static void requireActive(CatalogItem<DailyRoutineAttributes> row) {
         if (row.attributes().latest().map(v -> !v.active()).orElse(true))
             throw new BusinessException(HttpStatus.CONFLICT, "CATALOG_ITEM_INACTIVE", "Mốc sinh hoạt đã ngừng");
+    }
+
+    /** Q-475: loại công việc của mốc phải hiệu lực và không thuộc nhóm uống thuốc (thuốc lấy từ đơn thuốc). */
+    private Long validTaskType(Long taskTypeId) {
+        if (taskTypeId == null) return null;
+        var type = store.require(CareCatalogKinds.TASK_TYPES, taskTypeId);
+        if (type.status() != CatalogStatus.ACTIVE
+                || "MEDICATION".equals(type.attributes().group()))
+            throw new InvalidValueException("Loại công việc phải hiệu lực và không thuộc nhóm uống thuốc");
+        return taskTypeId;
     }
 
     static String validName(String name) {

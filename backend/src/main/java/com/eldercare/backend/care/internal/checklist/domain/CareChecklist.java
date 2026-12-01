@@ -19,4 +19,5 @@ public record CareChecklist(
         List<NonPerformanceReasonType> reasons,
         List<MedicationChecklistPort.DoseView> medicationDoses,
         List<AlertReadPort.AlertView> openAlerts,
-        ShiftStaffPort.HandoverTasksView handoverTasks) {}
+        ShiftStaffPort.HandoverTasksView handoverTasks,
+        List<com.eldercare.backend.care.api.dto.DailyScheduleEntry> commonSchedule) {}

@@ -16,6 +16,7 @@ import com.eldercare.backend.care.internal.catalog.domain.*;
 import com.eldercare.backend.care.internal.catalog.persistence.*;
 import com.eldercare.backend.care.internal.checklist.domain.CareChecklist;
 import com.eldercare.backend.care.internal.checklist.persistence.CareChecklistStore;
+import com.eldercare.backend.care.internal.dailyschedule.service.DailyCareSchedule;
 import com.eldercare.backend.care.internal.status.persistence.CareLockStore;
 import com.eldercare.backend.care.internal.task.domain.*;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
@@ -56,6 +57,7 @@ public class CareChecklistService {
     private final BusinessTime time;
     private final AuditLogApi audit;
     private final StatusHistoryApi history;
+    private final DailyCareSchedule schedule;
 
     public CareChecklistService(
             CareTaskStore tasks,
@@ -76,7 +78,8 @@ public class CareChecklistService {
             ParameterApi parameters,
             BusinessTime time,
             AuditLogApi audit,
-            StatusHistoryApi history) {
+            StatusHistoryApi history,
+            DailyCareSchedule schedule) {
         this.tasks = tasks;
         this.commands = commands;
         this.locks = locks;
@@ -96,6 +99,7 @@ public class CareChecklistService {
         this.time = time;
         this.audit = audit;
         this.history = history;
+        this.schedule = schedule;
     }
 
     @Transactional(readOnly = true)
@@ -150,6 +154,23 @@ public class CareChecklistService {
                             .hasPermission(
                                     user, VIEW, new Target("M01.RESIDENT", Long.toString(id), id, shift.floorAreaId()))
                             .allowed()) ids.add(id);
+        // Q-475: Điều dưỡng phụ trách người cao tuổi trong ca thấy việc của Nhân viên chăm sóc của người đó để làm thay
+        if (user.roles().contains(Role.NURSING_STAFF)) {
+            var assigned = candidates.stream()
+                    .filter(id -> staffing.assignments(id, shiftId).stream()
+                            .anyMatch(a -> a.staffId() == actor && a.role() == Role.NURSING_STAFF))
+                    .toList();
+            var seen = new java.util.HashSet<Long>();
+            rows.forEach(t -> seen.add(t.id()));
+            var extra = tasks.caregiverTasks(shiftId, assigned).stream()
+                    .filter(t -> seen.add(t.id()))
+                    .toList();
+            if (!extra.isEmpty()) {
+                var merged = new java.util.ArrayList<>(rows);
+                merged.addAll(extra);
+                rows = List.copyOf(merged);
+            }
+        }
         var identities = new LinkedHashMap<Long, IdentityView>();
         for (long id : ids) identities.put(id, residents.identity(id));
         var positions = locations.current(ids);
@@ -192,7 +213,10 @@ public class CareChecklistService {
                         .toList(),
                 doses,
                 open,
-                handover);
+                handover,
+                // Lịch chung của viện trong giờ ca: mọi người xem checklist đều thấy, kể cả người cao tuổi theo lịch
+                // chung.
+                schedule.facilityBetween(shift.startsAt(), shift.endsAt()));
     }
 
     @RequiresPermission(function = Function.TASK_CHECKLIST, operation = Operation.CONFIRM)

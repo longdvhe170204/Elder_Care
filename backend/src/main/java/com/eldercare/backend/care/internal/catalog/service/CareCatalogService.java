@@ -79,6 +79,7 @@ public class CareCatalogService {
                         attributes.upperLimit(),
                         attributes.vitalSignType(),
                         attributes.certificates(),
+                        attributes.estimatedMinutes(),
                         before.attributes().legacy()));
     }
 
