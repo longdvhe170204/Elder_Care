@@ -15,7 +15,6 @@ public final class StaffImportData {
             LocalDate startDate,
             String specialty,
             String email,
-            String username,
             String department,
             Long departmentId,
             boolean createsAccount) {
@@ -29,7 +28,6 @@ public final class StaffImportData {
                     startDate,
                     specialty,
                     email,
-                    username,
                     department,
                     id,
                     createsAccount);
@@ -43,9 +41,6 @@ public final class StaffImportData {
         INVALID_EMAIL_FORMAT,
         DUPLICATE_STAFF_PROFILE,
         DUPLICATE_FILE_ROW,
-        USERNAME_NOT_ALLOWED,
-        USERNAME_TAKEN,
-        DUPLICATE_FILE_USERNAME,
         DEPARTMENT_REQUIRED,
         DEPARTMENT_NOT_FOUND,
         DEPARTMENT_NOT_ALLOWED

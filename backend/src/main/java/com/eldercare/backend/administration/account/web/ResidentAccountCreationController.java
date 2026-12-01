@@ -1,14 +1,13 @@
 package com.eldercare.backend.administration.account.web;
 
 import com.eldercare.backend.administration.account.internal.auth.service.AccountService;
-import com.eldercare.backend.administration.account.internal.auth.service.AccountService.AccountDetails;
 import com.eldercare.backend.administration.account.internal.auth.service.ResidentAccountService;
 import com.eldercare.backend.administration.account.internal.auth.service.ResidentAccountService.Consent;
 import com.eldercare.backend.administration.account.internal.auth.service.ResidentAccountService.LoginCode;
 import com.eldercare.backend.administration.account.web.request.CreateResidentAccountBody;
 import com.eldercare.backend.administration.account.web.request.LoginQrCodeBody;
 import com.eldercare.backend.administration.account.web.request.UnlockResidentBody.ResidentConsent;
-import com.eldercare.backend.administration.account.web.response.AccountBody;
+import com.eldercare.backend.administration.account.web.response.AccountWithTemporaryPassword;
 import com.eldercare.backend.administration.account.web.response.ResidentLoginStateBody;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
@@ -123,20 +122,20 @@ class ResidentAccountCreationController {
                                 mediaType = "application/problem+json",
                                 schema = @Schema(implementation = ProblemBody.class)))
     })
-    ResponseEntity<AccountBody> create(
+    ResponseEntity<AccountWithTemporaryPassword> create(
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
             @Valid @RequestBody CreateResidentAccountBody body) {
         ResidentConsent consent = body.consent();
-        AccountDetails created = accounts.createResident(
+        AccountService.Created created = accounts.createResident(
                 body.residentId(),
-                body.username().strip(),
                 consent == null || consent.method() == null
                         ? null
                         : consent.method().name(),
                 consent == null ? null : consent.withStaffId());
         return ResponseEntity.status(HttpStatus.CREATED)
-                .eTag(VersionEtag.of(created.account().version()))
-                .body(AccountBody.of(
-                        created, accounts.fullName(created.account().id()).orElse(null)));
+                .eTag(VersionEtag.of(created.details().account().version()))
+                .body(AccountWithTemporaryPassword.of(
+                        created,
+                        accounts.fullName(created.details().account().id()).orElse(null)));
     }
 }

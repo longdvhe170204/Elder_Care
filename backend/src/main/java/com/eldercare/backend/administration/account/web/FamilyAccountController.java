@@ -50,7 +50,6 @@ class FamilyAccountController {
         Verification v = body.verification();
         AccountService.Created created = accounts.createFamily(
                 body.familyMemberId(),
-                body.username().strip(),
                 v == null || v.method() == null ? null : v.method().name(),
                 v == null ? null : v.idDocumentNumber(),
                 v == null ? null : v.calledPhoneNumber());

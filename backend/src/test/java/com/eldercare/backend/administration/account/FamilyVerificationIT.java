@@ -2,6 +2,7 @@ package com.eldercare.backend.administration.account;
 
 import static com.eldercare.backend.administration.account.AccountFixtures.bearer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -82,6 +83,8 @@ class FamilyVerificationIT extends MySqlIntegrationTestBase {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.roles[0]").value("AC-10"))
                 .andExpect(jsonPath("$.roles.length()").value(1))
+                // Q-493 (FR-001a): tên đăng nhập là số đã đăng ký (dữ liệu lần chạy trước có thể thêm hậu tố -n)
+                .andExpect(jsonPath("$.username", startsWith(PHONE)))
                 .andExpect(jsonPath("$.temporaryPassword").isNotEmpty());
 
         long account =
@@ -96,8 +99,7 @@ class FamilyVerificationIT extends MySqlIntegrationTestBase {
     }
 
     private static String body(long familyMember, String verification) {
-        return "{\"familyMemberId\":" + familyMember + ",\"username\":\"family-new-" + familyMember
-                + "\",\"verification\":" + verification + "}";
+        return "{\"familyMemberId\":" + familyMember + ",\"verification\":" + verification + "}";
     }
 
     private static String callback(String number) {

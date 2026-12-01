@@ -1,12 +1,11 @@
 package com.eldercare.backend.administration.account.api;
 
 import com.eldercare.backend.administration.account.api.dto.AccountView;
+import com.eldercare.backend.administration.account.api.dto.StaffAccountCredentials;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.common.Role;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Tra cứu tài khoản và tác động kèm lệnh của module khác (002 contracts/module-interfaces.md mục 1.6). 000 khai báo
@@ -62,12 +61,9 @@ public interface AccountApi {
     /**
      * Tạo tài khoản nhân viên kèm lệnh tạo hồ sơ, import của 008 (Q-473; 002 module-interfaces mục 1.6): chính lệnh tạo
      * tài khoản nhân viên (FR-002 → FR-004a, chỉ Quản lý viện) với vai trò theo chức danh; chạy trong transaction của lệnh
-     * gọi. Trả mật khẩu tạm, chỉ để đưa ra một lần trong phản hồi.
+     * gọi. Tên đăng nhập do hệ thống sinh (Q-493, FR-001a); mật khẩu tạm chỉ để đưa ra một lần trong phản hồi.
      */
-    String createStaffAccount(long staffId, String username);
-
-    /** Các tên đăng nhập trong danh sách đã được dùng (Q-473: kiểm trùng ở xem trước import của 008). */
-    Set<String> usernamesTaken(Collection<String> usernames);
+    StaffAccountCredentials createStaffAccount(long staffId);
 
     /**
      * Gửi tên đăng nhập và mật khẩu tạm của tài khoản nhân viên vừa tạo tới số điện thoại trong hồ sơ (Q-474; 002

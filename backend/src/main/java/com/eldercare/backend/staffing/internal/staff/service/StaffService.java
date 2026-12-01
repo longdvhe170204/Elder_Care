@@ -149,26 +149,26 @@ public class StaffService {
      * commit, lệnh lỗi thì không có tin nào đi.
      */
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
-    public StaffCreation create(StaffInput input, String username, boolean sendSms) {
-        var created = tx.execute(status -> createProfile(input, username));
+    public StaffCreation create(StaffInput input, boolean createAccount, boolean sendSms) {
+        var created = tx.execute(status -> createProfile(input, createAccount));
         var account = created.account();
         if (account == null || !sendSms) return created;
         return created.withSmsSent(accounts.sendStaffCredentials(account.accountId(), account.temporaryPassword()));
     }
 
-    private StaffCreation createProfile(StaffInput input, String username) {
+    private StaffCreation createProfile(StaffInput input, boolean withAccount) {
         validateDepartment(input.departmentId());
-        boolean withAccount = username != null && !username.isBlank();
         if (withAccount) requireAccountDepartment(input);
         long id = staff.insert(input, users.getObject().accountId(), time.now());
         var result = staff.find(id).orElseThrow();
         audit("STAFF_CREATED", null, result);
         if (!withAccount) return new StaffCreation(result, null);
-        // Q-473 (FR-001d): cùng transaction; lỗi của 002 (chức danh, tên đăng nhập) rollback cả hồ sơ
-        String name = username.strip();
-        String password = accounts.createStaffAccount(id, name);
-        long accountId = accounts.byStaff(id).orElseThrow().accountId();
-        return new StaffCreation(result, new StaffCreation.Account(accountId, name, password, false));
+        // Q-473 (FR-001d): cùng transaction; lỗi của 002 (chức danh, số điện thoại) rollback cả hồ sơ; tên đăng nhập
+        // do 002 sinh (Q-493)
+        var account = accounts.createStaffAccount(id);
+        return new StaffCreation(
+                result,
+                new StaffCreation.Account(account.accountId(), account.username(), account.temporaryPassword(), false));
     }
 
     /** Q-299: tài khoản vai trò khác Quản lý viện thuộc đúng một bộ phận; Quản lý viện không thuộc bộ phận nào. */

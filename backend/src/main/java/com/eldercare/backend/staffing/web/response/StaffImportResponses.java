@@ -18,7 +18,6 @@ public final class StaffImportResponses {
             LocalDate startDate,
             String specialty,
             String email,
-            String username,
             String department,
             Long departmentId,
             boolean createsAccount) {}
@@ -47,7 +46,6 @@ public final class StaffImportResponses {
                                     r.startDate(),
                                     r.specialty(),
                                     r.email(),
-                                    r.username(),
                                     r.department(),
                                     r.departmentId(),
                                     r.createsAccount()))

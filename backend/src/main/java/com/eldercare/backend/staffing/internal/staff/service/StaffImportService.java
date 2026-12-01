@@ -29,15 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class StaffImportService {
     public static final String MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    public static final List<String> HEADERS = List.of(
-            "Họ tên",
-            "Chức danh",
-            "Số điện thoại",
-            "Ngày bắt đầu làm việc",
-            "Chuyên môn",
-            "Email",
-            "Tên đăng nhập",
-            "Bộ phận");
+    public static final List<String> HEADERS =
+            List.of("Họ tên", "Chức danh", "Số điện thoại", "Ngày bắt đầu làm việc", "Chuyên môn", "Email", "Bộ phận");
     private final StaffImportStore store;
     private final ParameterApi parameters;
     private final ObjectProvider<CurrentUser> users;
@@ -84,10 +77,9 @@ public class StaffImportService {
                         "Bốn cột đầu bắt buộc. Ngày: ô ngày Excel hoặc dd/MM/yyyy. Số điện thoại: ô chữ, 10 chữ số bắt đầu bằng 0.")
                 .line("Chuyên môn và Email không bắt buộc. Không đổi thứ tự hoặc tên cột ở dòng 1.")
                 .line("Chức danh có dùng hệ thống (Quản lý viện, Trưởng tầng, Bác sĩ, Điều dưỡng, Nhân viên chăm sóc,"
-                        + " Nhân viên bếp, Hành chính, Kế toán) được tạo luôn tài khoản: Tên đăng nhập trống thì lấy số"
-                        + " điện thoại; Bộ phận (tên bộ phận đang hiệu lực) bắt buộc, trừ Quản lý viện.")
-                .line("Chức danh khác (ví dụ Bảo vệ, Lái xe) không có tài khoản: để trống Tên đăng nhập; Bộ phận có"
-                        + " ghi thì được gán.");
+                        + " Nhân viên bếp, Hành chính, Kế toán) được tạo luôn tài khoản, tên đăng nhập là số điện thoại;"
+                        + " Bộ phận (tên bộ phận đang hiệu lực) bắt buộc, trừ Quản lý viện.")
+                .line("Chức danh khác (ví dụ Bảo vệ, Lái xe) không có tài khoản; Bộ phận có ghi thì được gán.");
         return x.toBytes();
     }
 
@@ -124,14 +116,14 @@ public class StaffImportService {
                         if (r.departmentId() != null)
                             staff.changeDepartment(id, r.departmentId(), at, actor, "Import hồ sơ nhân viên");
                         if (r.createsAccount()) {
-                            String password = accounts.createStaffAccount(id, r.username());
+                            var account = accounts.createStaffAccount(id);
                             created.add(new StaffImportData.Account(
                                     r.rowNumber(),
                                     id,
-                                    accounts.byStaff(id).orElseThrow().accountId(),
+                                    account.accountId(),
                                     r.fullName(),
-                                    r.username(),
-                                    password,
+                                    account.username(),
+                                    account.temporaryPassword(),
                                     false));
                         }
                     }
@@ -162,7 +154,6 @@ public class StaffImportService {
                         .map(r -> StaffImportRowValidator.validate(r, errors))
                         .toList(),
                 errors);
-        checkUsernames(rows, errors);
         var phones = rows.stream()
                 .map(StaffImportData.Row::phoneNumber)
                 .filter(Objects::nonNull)
@@ -223,39 +214,6 @@ public class StaffImportService {
                     return r.withDepartmentId(id);
                 })
                 .toList();
-    }
-
-    /** Q-473: tên đăng nhập không trùng dòng khác trong file, không trùng tài khoản đã có. */
-    private void checkUsernames(List<StaffImportData.Row> rows, List<StaffImportData.Error> errors) {
-        var names = rows.stream()
-                .map(StaffImportData.Row::username)
-                .filter(Objects::nonNull)
-                .toList();
-        if (names.isEmpty()) return;
-        var taken = new HashSet<String>();
-        accounts.usernamesTaken(names).forEach(u -> taken.add(u.toLowerCase(Locale.ROOT)));
-        var seen = new HashMap<String, Integer>();
-        for (var r : rows) {
-            if (r.username() == null) continue;
-            String key = r.username().toLowerCase(Locale.ROOT);
-            Integer first = seen.putIfAbsent(key, r.rowNumber());
-            if (first != null)
-                errors.add(new StaffImportData.Error(
-                        r.rowNumber(),
-                        "username",
-                        StaffImportData.ErrorCode.DUPLICATE_FILE_USERNAME,
-                        "Trùng tên đăng nhập với dòng " + first,
-                        null,
-                        first));
-            else if (taken.contains(key))
-                errors.add(new StaffImportData.Error(
-                        r.rowNumber(),
-                        "username",
-                        StaffImportData.ErrorCode.USERNAME_TAKEN,
-                        "Tên đăng nhập đã được dùng",
-                        null,
-                        null));
-        }
     }
 
     private List<ExcelRow> read(String name, String mime, byte[] bytes) {
@@ -321,7 +279,7 @@ public class StaffImportService {
     }
 
     /**
-     * Trang đầu tên "NhanVien", dòng tiêu đề đúng các cột của mẫu (tám cột từ Q-473); số ô và số dòng có dữ liệu không vượt giới hạn
+     * Trang đầu tên "NhanVien", dòng tiêu đề đúng các cột của mẫu (bảy cột: Q-473 thêm Bộ phận, Q-493 bỏ Tên đăng nhập); số ô và số dòng có dữ liệu không vượt giới hạn
      * (CFG-M09-13).
      */
     private static void checkSheet(byte[] bytes, int limit) {

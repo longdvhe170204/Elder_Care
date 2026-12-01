@@ -313,7 +313,7 @@ public class AccountStore {
 
     /** Tài khoản người cao tuổi (FR-067): mật khẩu ngẫu nhiên không ai biết, không buộc đổi; đăng nhập bằng mã QR. */
     public long insertResident(long residentId, String username, String passwordHash, Long createdBy) {
-        return insert("resident_id", AccountType.RESIDENT, residentId, username, passwordHash, false, createdBy);
+        return insert("resident_id", AccountType.RESIDENT, residentId, username, passwordHash, true, createdBy);
     }
 
     private long insert(

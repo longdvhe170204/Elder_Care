@@ -58,10 +58,11 @@ class StaffAccountCreationIT extends MySqlIntegrationTestBase {
         long staffId = AccountFixtures.nextId();
         staffProfiles.staff(staffId, Role.NURSING_STAFF);
 
-        String username = "dieu-duong-" + staffId;
-        create(manager, staffId, username, "AC-04")
+        String phone = phoneOf(staffId);
+        staffProfiles.phone(staffId, "+84 " + phone.substring(1));
+        create(manager, staffId, "AC-04")
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.username").value(username))
+                .andExpect(jsonPath("$.username").value(phone))
                 .andExpect(jsonPath("$.type").value("STAFF"))
                 .andExpect(jsonPath("$.staffId").value(staffId))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -79,13 +80,37 @@ class StaffAccountCreationIT extends MySqlIntegrationTestBase {
                 .isEqualTo(1);
     }
 
-    private ResultActions create(String token, long staffId, String username, String... roles) throws Exception {
+    /** Q-493 (FR-001a): không có số thì nv-id hồ sơ; tên đã có (người cũ đã đổi số) thì thêm -2. */
+    @Test
+    void FR_001a_noPhone_prefixedId_takenName_suffixed() throws Exception {
+        long noPhone = AccountFixtures.nextId();
+        staffProfiles.staff(noPhone, Role.NURSING_STAFF);
+        create(manager, noPhone, "AC-04")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username").value("nv-" + noPhone));
+
+        long first = AccountFixtures.nextId();
+        long second = AccountFixtures.nextId();
+        String phone = phoneOf(first);
+        staffProfiles.staff(first, Role.NURSING_STAFF).phone(first, phone);
+        create(manager, first, "AC-04").andExpect(jsonPath("$.username").value(phone));
+        staffProfiles.phone(first, phoneOf(second));
+        staffProfiles.staff(second, Role.NURSING_STAFF).phone(second, phone);
+        create(manager, second, "AC-04")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username").value(phone + "-2"));
+    }
+
+    private static String phoneOf(long id) {
+        return "09" + String.format("%08d", id % 100_000_000);
+    }
+
+    private ResultActions create(String token, long staffId, String... roles) throws Exception {
         String roleJson = roles.length == 0 ? "" : "\"" + String.join("\",\"", roles) + "\"";
         return mvc.perform(post("/api/v1/accounts")
                 .header("Authorization", bearer(token))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"staffId\":" + staffId + ",\"username\":\"" + username + "\",\"roles\":[" + roleJson
-                        + "]}"));
+                .content("{\"staffId\":" + staffId + ",\"roles\":[" + roleJson + "]}"));
     }
 }
