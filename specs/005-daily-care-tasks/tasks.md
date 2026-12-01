@@ -461,7 +461,7 @@ Căn cứ: spec mục Cập nhật 2026-11-26 (US8, FR-009, FR-011, FR-058, FR-0
 - [x] T085 Web (kho Elder_Care_Frontend ef69894): `CarePlanQueue` (hàng chờ khi chưa chọn người, nút "Mở kế hoạch"), `CarePlanReviewNotice` (dải "Cần xem xét kế hoạch", "Không cần thay đổi" bắt buộc lý do), nút "Về danh sách cần lập"; DESIGN.md 6.27.0. Test: `CarePlanQueue.test.jsx` 3, `CarePlanPage.test.jsx` thêm 2; toàn bộ web 1310/1310, lint, build xanh; xem trên trình duyệt với backend demo (Điều dưỡng: hàng chờ 5 người có bản nháp, mở kế hoạch và quay về được).
 - Đã cắt (chủ dự án 2026-11-26): T086 mobile, T087 dữ liệu mẫu; số đếm menu, bộ lọc, năm trạng thái kế hoạch.
 
-## Phase 17: Q-493 danh sách việc không qua duyệt, lập công việc theo tuần, tự giao theo vai trò
+## Phase 17: Q-497 danh sách việc không qua duyệt, lập công việc theo tuần, tự giao theo vai trò
 
 Căn cứ: spec mục Cập nhật 2026-11-30, `plan-q475.md` (bản gọn 4 phase, lệch khi cài ghi ở đầu plan).
 

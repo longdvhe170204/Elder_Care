@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -45,5 +46,28 @@ class BR_47_SosButtonIT extends SosTestBase {
         mvc.perform(as(nurse, MockMvcRequestBuilders.get("/api/v1/alerts/{id}", alertId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.origin").value("SOS"));
+    }
+
+    /** Cụ chọn tầng bằng nút lớn (không gõ chữ): danh sách tầng lấy từ backend; tầng lạ bị từ chối. */
+    @Test
+    void BR_47_floorsListedAndUnknownFloorRejected() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/sos/floors").header("X-Device-Token", deviceToken))
+                .andExpect(status().isOk());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/sos/floors")).andExpect(status().is4xxClientError());
+
+        String body = press("k2")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long pressId = ((Number) JsonPath.read(body, "$.pressId")).longValue();
+        placeWithFloor(pressId, "OTHER", 987_654_321L).andExpect(status().is4xxClientError());
+        // Phòng không thuộc tầng đã chọn, hoặc chọn phòng mà không chọn tầng: từ chối
+        placeWithRoom(pressId, "ROOM", floor, 987_654_321L).andExpect(status().is4xxClientError());
+        mvc.perform(MockMvcRequestBuilders.post(PLACE, pressId)
+                        .header("X-Device-Token", deviceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"place\":\"ROOM\",\"roomId\":" + ROOM + "}"))
+                .andExpect(status().is4xxClientError());
     }
 }

@@ -193,7 +193,7 @@ Hệ thống không quản lý vệ sinh. Việc dọn giường, phòng và kh�
 | 3 | Điều dưỡng phụ trách (cấp 0) | Tiếp nhận. Nhân viên thực hiện công việc nguồn chỉ được thông báo | Mới → Đã tiếp nhận | BR-M05-01, spec 007 FR-033 |
 | 4 | Bộ lập lịch | Quá hạn chưa tiếp nhận: lên **cấp 1**, gồm Trưởng tầng của tầng người cao tuổi **và** Bác sĩ trực, được báo đồng thời, một trong hai tiếp nhận là đủ. Tiếp tục quá hạn: lên **cấp 2**, Quản lý viện. Cấp không có người trong ca thì bỏ qua | Mới → Leo thang → Đã tiếp nhận | BR-M05-01, UC-38, Q-71 |
 | 5 | Quản lý viện | Ở cấp 2: tiếp nhận rồi giao người phụ trách; không xử lý, không đóng | — | Q-71 |
-| 6 | Điều dưỡng, Bác sĩ, Trưởng tầng | Xử lý; đóng kèm kết quả, hoặc chuyển thành sự cố | Đã tiếp nhận → Đang xử lý → Đã đóng / Chuyển sự cố | 9.4 |
+| 6 | Điều dưỡng, Bác sĩ, Trưởng tầng | Xử lý; đóng kèm kết quả, hoặc chuyển thành sự cố. Cảnh báo SOS của người cao tuổi mà người cao tuổi vẫn bình thường: đóng bằng "Báo nhầm" (chưa gắn sự cố Khẩn cấp), Bác sĩ trực được báo, không cần duyệt | Đã tiếp nhận → Đang xử lý → Đã đóng / Chuyển sự cố | 9.4 |
 | 7 | Mọi nhân viên | Ghi nhận sự cố; kích hoạt quy trình khẩn cấp (miễn kiểm tra phạm vi dữ liệu); hệ thống hiển thị thẻ thông tin khẩn cấp | Sự cố: Mới | UC-35, 36, BR-M05-13, BR-M15-01 |
 | 7a | Người có quyền tiếp nhận; Trưởng tầng, Bác sĩ, Quản lý viện | Phân công người xử lý: Điều dưỡng, Trưởng tầng, Bác sĩ tự "Tiếp nhận xử lý", hoặc Trưởng tầng, Bác sĩ, Quản lý viện "Giao người xử lý" cho Điều dưỡng, Trưởng tầng, Bác sĩ có quyền với người cao tuổi, bắt buộc ghi chú. Người được giao nhận thông báo theo mức sự cố. Khi Đang xử lý, Đang theo dõi, người xử lý hiện tại hoặc các vai trò trên giao lại được | Sự cố: Mới → Đang xử lý; dừng leo thang | 9.4, Q-339 |
 | 8 | Hệ thống | Sự cố Khẩn cấp: báo đồng thời Bác sĩ trực, Trưởng tầng, Quản lý viện, người liên hệ chính. Không có Bác sĩ trực: báo mọi Bác sĩ đang hoạt động | — | BR-M05-06, Q-74 |
@@ -201,7 +201,7 @@ Hệ thống không quản lý vệ sinh. Việc dọn giường, phòng và kh�
 | 10 | Điều dưỡng, Bác sĩ | Cần chuyển viện: xem nguyện vọng khi điều trị, thực hiện lệnh Chuyển viện; chọn thời điểm ("ngay bây giờ" hoặc giờ) và người đi cùng; lệnh tạo bản tóm tắt chuyển viện và in phiếu tóm tắt chuyển viện (PDF) gửi kèm; đính kèm được giấy tờ của bệnh viện (Q-383, Q-384, Q-463) | Người cao tuổi: Điều trị tại bệnh viện | BR-M05-14, Q-307 |
 | 10a | Điều dưỡng, Trưởng tầng; Hệ thống | Người cao tuổi về viện: Ghi nhận trở về; sự cố nhận diễn biến hệ thống "Đã về viện", người xử lý sự cố được báo | Người cao tuổi: Đang lưu trú | 5.6, BR-M05-14, Q-463 |
 | 10b | Trưởng tầng, Điều dưỡng | Giao việc tiếp theo cho sự cố đang mở bằng công việc phát sinh có căn cứ sự cố; bàn giao ca hiện "Chưa ghi việc tiếp theo" khi chưa có việc nào chưa đóng | — | 9.4, Q-463 |
-| 11 | Điều dưỡng hoặc Bác sĩ | Đóng sự cố kèm kết quả. Sự cố mức Trung bình trở lên cần xác nhận của Điều dưỡng hoặc Bác sĩ | Sự cố: Đã đóng | BR-M05-09 |
+| 11 | Điều dưỡng hoặc Bác sĩ | Đóng sự cố kèm kết quả. Sự cố mức Trung bình do Điều dưỡng hoặc Bác sĩ xác nhận đóng. Sự cố Khẩn cấp do Bác sĩ đóng; chỉ khi không có Bác sĩ trực thì Điều dưỡng được đóng | Sự cố: Đã đóng | BR-M05-09 |
 
 **Nhánh ngoại lệ**
 

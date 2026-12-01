@@ -39,7 +39,8 @@ class FR_003_PublicContractsTest {
                 "DayCareCapacityApi",
                 3,
                 "LocationStructureApi",
-                8,
+                10, // 2026-11-30: activeFloors, activeRooms (007 FR-047f: người cao tuổi chọn tầng, phòng sau khi bấm
+                // SOS)
                 "RoomPolicyApi",
                 2,
                 "BedStatusApi",

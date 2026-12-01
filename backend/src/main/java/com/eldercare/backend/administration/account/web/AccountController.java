@@ -97,7 +97,6 @@ class AccountController {
             @Valid @RequestBody CreateStaffAccountBody body) {
         AccountService.Created created = accounts.createStaff(
                 body.staffId(),
-                body.username().strip(),
                 body.roles().stream().map(r -> r.role()).distinct().toList());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .eTag(VersionEtag.of(created.details().account().version()))

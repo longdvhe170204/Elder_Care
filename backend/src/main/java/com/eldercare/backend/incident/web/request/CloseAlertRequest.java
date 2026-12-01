@@ -8,4 +8,9 @@ public record CloseAlertRequest(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1)
         String resolution,
 
-        Reason reason) {}
+        Reason reason,
+
+        @Schema(
+                description =
+                        "Chỉ cảnh báo SOS: đóng là báo nhầm, người cao tuổi bình thường; điều dưỡng, trưởng tầng đóng được và bác sĩ được báo")
+        Boolean falseAlarm) {}

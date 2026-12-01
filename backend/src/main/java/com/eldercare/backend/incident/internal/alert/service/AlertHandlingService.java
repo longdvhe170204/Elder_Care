@@ -39,6 +39,7 @@ import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.events.AlertLevelRaised;
 import com.eldercare.backend.incident.api.events.AssigneeChanged;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
+import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
@@ -127,7 +128,7 @@ public class AlertHandlingService {
     /** Đã tiếp nhận → Đang xử lý; người ra lệnh nhận cảnh báo (FR-031 "nhận từ người khác bằng Bắt đầu xử lý"). */
     @Transactional
     public void startHandling(long alertId, CurrentUser user) {
-        var alert = lockForHandler(alertId, user);
+        var alert = lockForReceiver(alertId, user);
         requireStatus(alert, AlertStatus.RECEIVED);
         alerts.startHandling(alertId, user.accountId(), alert.version());
         var now = time.now();
@@ -141,7 +142,7 @@ public class AlertHandlingService {
      */
     @Transactional
     public void markArrived(long alertId, CurrentUser user) {
-        var alert = lockForHandler(alertId, user);
+        var alert = lockForReceiver(alertId, user);
         if (!Set.of("RESIDENT_HELP_REQUEST", "STAFF_ASSIST_REQUEST").contains(alert.type())) {
             throw blocked("FR-047j", "Chỉ cảnh báo từ nút SOS hoặc nút hỗ trợ khẩn cấp có mốc tới nơi");
         }
@@ -195,18 +196,38 @@ public class AlertHandlingService {
      * Đang xử lý → Đã đóng: kết quả bắt buộc; cảnh báo công việc Bắt buộc quá hạn cần lý do (BR-M04-06); cảnh báo nguy
      * kịch cần kết quả xác nhận lại và lựa chọn đã ghi (FR-050d).
      */
-    @Transactional
     public void close(long alertId, String resolution, Reason reason, CurrentUser user) {
+        close(alertId, resolution, reason, false, user);
+    }
+
+    /**
+     * Như {@link #close(long, String, Reason, CurrentUser)}; {@code falseAlarm} chỉ cho cảnh báo SOS: người cao tuổi bấm
+     * nhầm, nhân viên tới thấy bình thường. Điều dưỡng, trưởng tầng, bác sĩ đóng được dù có Bác sĩ trực, kết quả ghi rõ
+     * "Báo nhầm" và bác sĩ trực được báo. Không áp cho cảnh báo đã gắn cờ nguy kịch.
+     */
+    @Transactional
+    public void close(long alertId, String resolution, Reason reason, boolean falseAlarm, CurrentUser user) {
         boolean careOnly = isCareOnly(user);
-        var alert = careOnly ? lockForCareReminder(alertId, user) : lockForHandler(alertId, user);
+        var alert = careOnly ? lockForCareReminder(alertId, user) : lockForReceiver(alertId, user);
+        if (falseAlarm) {
+            if (!SosService.ALERT_TYPE.equals(alert.type())) {
+                throw new InvalidValueException("Báo nhầm chỉ áp dụng cho cảnh báo SOS");
+            }
+            if (alert.criticalFlagId() != null) {
+                throw new InvalidValueException("Cảnh báo đã ghi nguy kịch, không đóng là báo nhầm");
+            }
+            if (resolution != null && !resolution.isBlank()) resolution = "Báo nhầm: " + resolution.trim();
+        }
         if (!careOnly && !senderShortcut(alert, user)) {
-            if (!mayClose(alert, user)) {
+            boolean allowed = falseAlarm ? user.roles().stream().anyMatch(CLOSERS::contains) : mayClose(alert, user);
+            if (!allowed) {
                 throw new PermissionDeniedException(
-                        "Chỉ Trưởng tầng của tầng người cao tuổi và Bác sĩ đóng cảnh báo (Q-442)");
+                        "Cảnh báo SOS do Bác sĩ đóng; không có Bác sĩ trực thì Điều dưỡng, Trưởng tầng đóng. Cảnh báo khác: Điều dưỡng, Trưởng tầng, Bác sĩ (Q-442, BF-06)");
             }
             requireStatus(alert, AlertStatus.IN_PROGRESS);
         }
         if (resolution == null || resolution.isBlank()) throw new InvalidValueException("Thiếu kết quả xử lý");
+        if (resolution.length() > 200) throw new InvalidValueException("Kết quả xử lý tối đa 200 ký tự");
         if (reason == null && (careOnly || alert.typeLock().startsWith(OVERDUE_TASK_PREFIX))) {
             throw new ReasonRequiredException();
         }
@@ -215,7 +236,10 @@ public class AlertHandlingService {
         int version = startAsSender(alert, user, now, alert.version());
         alerts.close(alertId, resolution, reason == null ? null : reason.value(), user.accountId(), now, version);
         history.add(alertId, "CLOSED", Map.of("by", user.accountId()), now);
-        write(CLOSED, alert, Map.of("status", AlertStatus.CLOSED.name()), reason);
+        write(CLOSED, alert, Map.of("status", AlertStatus.CLOSED.name(), "falseAlarm", falseAlarm), reason);
+        if (falseAlarm) {
+            events.publishEvent(new AlertNoticeRequested(alertId, SosNotices.falseAlarm(alert, resolution, now)));
+        }
         if (alert.residentId() != null) events.publishEvent(new ResidentItemClosed(alert.residentId()));
     }
 
@@ -247,7 +271,14 @@ public class AlertHandlingService {
 
     /** Q-442 sửa BF-06: Điều dưỡng, Trưởng tầng, Bác sĩ; cảnh báo nút SOS, nút hỗ trợ giữ người đóng của FR-036 (gác lại). */
     static boolean mayClose(AlertRecord alert, CurrentUser user) {
-        return PRESSED_TYPES.contains(alert.type()) || user.roles().stream().anyMatch(CLOSERS::contains);
+        boolean closer = user.roles().stream().anyMatch(CLOSERS::contains);
+        // SOS của người cao tuổi là Khẩn cấp: Bác sĩ đóng; lúc bấm không có Bác sĩ trực thì Điều dưỡng, Trưởng tầng
+        // đóng để
+        // cảnh báo không tồn đọng (đề xuất 2026-11-30)
+        if (SosService.ALERT_TYPE.equals(alert.type())) {
+            return user.roles().contains(Role.DOCTOR) || (alert.noOnDutyDoctor() && closer);
+        }
+        return PRESSED_TYPES.contains(alert.type()) || closer;
     }
 
     /**
@@ -359,6 +390,20 @@ public class AlertHandlingService {
         alerts.startHandling(alert.id(), user.accountId(), version++);
         history.add(alert.id(), "HANDLING_STARTED", Map.of("by", user.accountId()), now);
         return version;
+    }
+
+    /**
+     * Như {@link #lockForHandler}, nhưng người của tầng báo thêm (SOS) đã là người tiếp nhận của cảnh báo cũng được ghi Đã
+     * tới nơi, bắt đầu xử lý và đóng: họ là người đang có mặt. Đổi mức, chuyển sự cố vẫn chỉ nhóm tầng giường, bác sĩ, quản lý.
+     */
+    private AlertRecord lockForReceiver(long alertId, CurrentUser user) {
+        var alert = alerts.lock(alertId).orElseThrow(NotFoundException::new);
+        if (!user.roles().contains(Role.NURSING_HOME_MANAGER)
+                && Long.valueOf(user.accountId()).equals(alert.receiverId())
+                && AlertExtraFloorAccess.canHandle(alerts, permissions, alertId, alert.residentId(), user)) {
+            return alert;
+        }
+        return lockForHandler(alertId, user);
     }
 
     AlertRecord lockForHandler(long alertId, CurrentUser user) {

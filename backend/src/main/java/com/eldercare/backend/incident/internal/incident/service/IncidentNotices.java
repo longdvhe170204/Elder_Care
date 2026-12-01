@@ -37,7 +37,23 @@ public final class IncidentNotices {
             boolean noOnDutyDoctor,
             long actorId,
             Instant at) {
-        return notices(
+        return recorded(incidentId, residentId, floorAreaId, level, noOnDutyDoctor, false, actorId, at);
+    }
+
+    /**
+     * Sự cố Trung bình, Nhẹ: người liên hệ chính nhận tin ngắn qua ứng dụng người thân (không nêu bệnh), trừ khi nhân viên
+     * đã báo người nhà lúc ghi. Khẩn cấp đã có tin riêng trong {@link #notices}.
+     */
+    static List<NotificationRequest> recorded(
+            long incidentId,
+            Long residentId,
+            Long floorAreaId,
+            IncidentLevel level,
+            boolean noOnDutyDoctor,
+            boolean familyInformed,
+            long actorId,
+            Instant at) {
+        var staff = notices(
                 incidentId,
                 SOURCE_TYPE + ":" + incidentId + ":RECORDED",
                 residentId,
@@ -47,6 +63,55 @@ public final class IncidentNotices {
                 "Có sự cố mới cần tiếp nhận. Mở hồ sơ sự cố để xem chi tiết.",
                 actorId,
                 at);
+        if (level == IncidentLevel.CRITICAL || residentId == null || familyInformed) return staff;
+        var all = new ArrayList<>(staff);
+        all.add(request(
+                incidentId,
+                SOURCE_TYPE + ":" + incidentId + ":RECORDED:PRIMARY_CONTACT",
+                level,
+                residentId,
+                floorAreaId,
+                List.of(new RecipientGroup.PrimaryContact(residentId)),
+                "Có sự việc liên quan người thân của ông/bà tại viện, viện đang xử lý. Đề nghị liên hệ viện để biết thêm.",
+                actorId,
+                at,
+                Optional.of(InformationSubject.ABOUT_RESIDENT),
+                Optional.of(Q354Case.PRIMARY_CONTACT_EMERGENCY)));
+        return all;
+    }
+
+    /**
+     * Quá hạn báo người nhà (Khẩn cấp 30 phút, Trung bình 4 giờ, Nhẹ 24 giờ) mà chưa ghi đã báo: nhắc điều dưỡng phụ
+     * trách và trưởng tầng. Khóa cố định theo sự cố nên chỉ nhắc một lần.
+     */
+    static List<NotificationRequest> familyOverdue(
+            long incidentId, long residentId, Long floorAreaId, IncidentLevel level, Instant at) {
+        var groups = new LinkedHashSet<RecipientGroup>();
+        groups.add(new RecipientGroup.AssignedNurse(residentId, new Substitution.Default()));
+        floorManager(groups, floorAreaId);
+        return List.of(new NotificationRequest(
+                "M05",
+                "INCIDENT_FAMILY_NOTICE_OVERDUE",
+                SourceGroup.INCIDENT,
+                new SourceRecord(SOURCE_TYPE, Long.toString(incidentId)),
+                SOURCE_TYPE + ":" + incidentId + ":FAMILY_OVERDUE",
+                Optional.of(notificationLevel(level)),
+                Optional.of(residentId),
+                Optional.ofNullable(floorAreaId),
+                List.copyOf(groups),
+                List.of(
+                        new ContentPart(
+                                InformationType.GENERAL,
+                                "Sự cố chưa ghi nhận đã báo người nhà và đã quá hạn. Gọi người liên hệ chính rồi ghi lại trong hồ sơ sự cố.")),
+                Optional.of("Quá hạn báo người nhà"),
+                Optional.of("Sự cố"),
+                Optional.empty(),
+                false,
+                at,
+                Map.of("incidentId", incidentId),
+                false,
+                Optional.empty(),
+                Optional.empty()));
     }
 
     /**
@@ -168,12 +233,29 @@ public final class IncidentNotices {
         return requests;
     }
 
+    /** Sự cố chuyển sang theo dõi khi cụ còn ở viện: báo Bác sĩ trực; lập thêm kế hoạch, công việc hay không do bác sĩ quyết. */
+    static List<NotificationRequest> movedToMonitoring(
+            long incidentId, long residentId, Long floorAreaId, long actorId, Instant at) {
+        var groups = new LinkedHashSet<RecipientGroup>();
+        groups.add(new RecipientGroup.OnDutyDoctor(new Substitution.Default()));
+        return List.of(task(
+                incidentId,
+                "INCIDENT_MONITORING",
+                residentId,
+                floorAreaId,
+                List.copyOf(groups),
+                "Sự cố chuyển sang theo dõi. Mở hồ sơ sự cố để xem và quyết định có lập thêm kế hoạch, công việc theo dõi cho người cao tuổi không.",
+                actorId,
+                at));
+    }
+
     /** FR-051: Người phụ trách ca của tầng lập công việc theo dõi sau ngã (research S-19, mức Trung bình). */
     static List<NotificationRequest> postFallFollowUp(
             long incidentId, long residentId, Long floorAreaId, long actorId, Instant at) {
         var groups = new LinkedHashSet<RecipientGroup>();
+        // Ngã là việc y tế: Bác sĩ trực lập kế hoạch theo dõi, Người phụ trách ca lập công việc đo trong ca
+        groups.add(new RecipientGroup.OnDutyDoctor(new Substitution.Default()));
         shiftLead(groups, floorAreaId);
-        if (groups.isEmpty()) return List.of();
         return List.of(task(
                 incidentId,
                 "POST_FALL_FOLLOW_UP",

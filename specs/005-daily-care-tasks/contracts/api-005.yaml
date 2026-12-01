@@ -83,7 +83,7 @@ paths:
       x-implementation-phase: 3
       operationId: getCarePlanTemplate
       tags: [ke-hoach]
-      summary: Mẫu mặc định cho kế hoạch đầu tiên, không lưu gì (Q-493 điểm 4, Q-495)
+      summary: Mẫu mặc định cho kế hoạch đầu tiên, không lưu gì (Q-497 điểm 4, Q-495)
       description: 'Mỗi mốc sinh hoạt cố định đang dùng có loại công việc (không thuộc nhóm uống thuốc) thành một mục làm mỗi ngày đúng giờ mốc; id = null.'
       x-fr: [FR-002, FR-056]
       parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
@@ -151,8 +151,8 @@ paths:
       x-implementation-phase: 3
       operationId: getCarePlanLinkedSchedule
       tags: [ke-hoach]
-      summary: Thuốc và bữa của người cao tuổi trong ngày, chỉ xem cạnh danh sách việc (Q-493)
-      description: 'Q-493: liều của đơn thuốc định kỳ Hiệu lực (007) và giờ bữa (011) trong ngày date (mặc định hôm nay). Bác sĩ không nhập tay hai loại này vào kế hoạch.'
+      summary: Thuốc và bữa của người cao tuổi trong ngày, chỉ xem cạnh danh sách việc (Q-497)
+      description: 'Q-497: liều của đơn thuốc định kỳ Hiệu lực (007) và giờ bữa (011) trong ngày date (mặc định hôm nay). Bác sĩ không nhập tay hai loại này vào kế hoạch.'
       x-fr: [FR-002]
       parameters:
         - { $ref: '#/components/parameters/ResidentId' }
@@ -649,8 +649,8 @@ paths:
       x-implementation-phase: 11
       operationId: copyCareTaskWeekFromPlans
       tags: [cong-viec]
-      summary: Chép từ kế hoạch cho một tuần của tầng, tạo công việc Nháp (Trưởng tầng; Q-493, FR-054)
-      description: 'Q-493: mỗi mốc của mục kế hoạch Hiệu lực và mỗi bữa của người cao tuổi (việc Hỗ trợ ăn) trong các ca đã công bố của tầng từ thứ Hai tới Chủ nhật; người thực hiện tự giao theo vai trò. Liều thuốc không sinh công việc.'
+      summary: Chép từ kế hoạch cho một tuần của tầng, tạo công việc Nháp (Trưởng tầng; Q-497, FR-054)
+      description: 'Q-497: mỗi mốc của mục kế hoạch Hiệu lực và mỗi bữa của người cao tuổi (việc Hỗ trợ ăn) trong các ca đã công bố của tầng từ thứ Hai tới Chủ nhật; người thực hiện tự giao theo vai trò. Liều thuốc không sinh công việc.'
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekDraftRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
@@ -658,7 +658,7 @@ paths:
       x-implementation-phase: 11
       operationId: listCareTaskWeekDrafts
       tags: [cong-viec]
-      summary: Công việc Nháp của tầng trong tuần (Q-493)
+      summary: Công việc Nháp của tầng trong tuần (Q-497)
       parameters:
         - { name: floorAreaId, in: query, required: true, schema: { type: integer, format: int64 } }
         - { name: weekStart, in: query, required: true, schema: { type: string, format: date } }
@@ -668,7 +668,7 @@ paths:
       x-implementation-phase: 11
       operationId: publishCareTaskWeek
       tags: [cong-viec]
-      summary: Công bố công việc tuần, Nháp sang Chưa đến hạn (Trưởng tầng; Q-493)
+      summary: Công bố công việc tuần, Nháp sang Chưa đến hạn (Trưởng tầng; Q-497)
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekDraftRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthPublishResult' } } } } }
@@ -1267,7 +1267,7 @@ components:
         active: { type: boolean }
         effectiveFrom: { type: string, format: date }
         version: { type: integer, format: int32 }
-        taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-493: loại công việc; có thì mốc thành mục mặc định của kế hoạch đầu tiên' }
+        taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-497: loại công việc; có thì mốc thành mục mặc định của kế hoạch đầu tiên' }
     CarePlanLinkedSchedule:
       type: object
       properties:
@@ -1284,7 +1284,7 @@ components:
       properties:
         name: { type: string, maxLength: 200 }
         time: { type: string, pattern: '^[0-9]{2}:[0-9]{2}$' }
-        taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-493: không bắt buộc; loại công việc hiệu lực, không thuộc nhóm uống thuốc' }
+        taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-497: không bắt buộc; loại công việc hiệu lực, không thuộc nhóm uống thuốc' }
     TaskType:
       type: object
       properties:
@@ -1476,7 +1476,7 @@ components:
         onBehalf:
           type: boolean
           readOnly: true
-          description: 'Q-493: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc")'
+          description: 'Q-497: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc")'
     CareTaskDetail:
       allOf:
         - $ref: "#/components/schemas/CareTask"

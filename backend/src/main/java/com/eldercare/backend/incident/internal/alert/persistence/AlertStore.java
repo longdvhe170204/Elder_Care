@@ -346,6 +346,17 @@ public class AlertStore {
      * Đổi tầng của cảnh báo nút hỗ trợ (đề xuất 2026-11-23); {@code floorAreaId} rỗng là khu vực chung. Chưa ai tiếp nhận
      * thì người phụ trách theo tầng mới ({@code assigneeId}, có thể rỗng); đã có người tiếp nhận thì giữ nguyên.
      */
+    /** Ghi hoặc xóa tầng báo thêm của cảnh báo SOS (tầng người cao tuổi chọn khác tầng giường). */
+    public void setExtraFloor(long alertId, Long floorAreaId) {
+        jdbc.update("UPDATE alert SET extra_floor_area_id = ? WHERE id = ?", floorAreaId, alertId);
+    }
+
+    /** Tầng báo thêm của cảnh báo, rỗng khi không có. */
+    public java.util.Optional<Long> extraFloor(long alertId) {
+        var rows = jdbc.queryForList("SELECT extra_floor_area_id FROM alert WHERE id = ?", Long.class, alertId);
+        return rows.stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
     public void changeFloor(long id, Long floorAreaId, Long assigneeId, int expectedVersion) {
         requireOne(jdbc.update("""
                 UPDATE alert SET floor_area_id = ?,
@@ -459,6 +470,11 @@ public class AlertStore {
             sql.append(" AND (FALSE");
             if (!scopeFloors.isEmpty()) {
                 sql.append(" OR floor_area_id IN (")
+                        .append(String.join(",", java.util.Collections.nCopies(scopeFloors.size(), "?")))
+                        .append(")");
+                args.addAll(scopeFloors);
+                // Tầng người cao tuổi báo đang ở (SOS) cũng thấy cảnh báo để tới giúp
+                sql.append(" OR extra_floor_area_id IN (")
                         .append(String.join(",", java.util.Collections.nCopies(scopeFloors.size(), "?")))
                         .append(")");
                 args.addAll(scopeFloors);
