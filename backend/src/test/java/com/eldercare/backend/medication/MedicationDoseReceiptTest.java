@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/** Nhận thuốc của liều (BR-M07-26, Q-463): lưu người nhận, giờ nhận, không đổi trạng thái liều. */
+/** Nhận thuốc của liều (BR-M07-26, Q-490): lưu người nhận, giờ nhận, không đổi trạng thái liều. */
 class MedicationDoseReceiptTest {
 
     private static final Instant SCHEDULED = Instant.parse("2026-11-29T01:00:00Z");

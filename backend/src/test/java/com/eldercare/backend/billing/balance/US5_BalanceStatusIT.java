@@ -44,7 +44,7 @@ class US5_BalanceStatusIT extends BalanceTestBase {
         try {
             day(start);
             long contract = TestUsers.nextId();
-            long a = sentForSignature(contract, null);
+            long a = signedContract(contract, null);
             activate(contract);
             cash(a, 6_000_000);
             costs.total(a, 2_400_000);
@@ -124,7 +124,7 @@ class US5_BalanceStatusIT extends BalanceTestBase {
             postAs(manager, "/api/v1/residents/" + a + "/balance/stop-reminders", "{\"reason\":\"Đã xin ý kiến\"}")
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.errorCode").value("NOT_FINAL_STATUS"));
-            long b = sentForSignature(TestUsers.nextId(), null);
+            long b = signedContract(TestUsers.nextId(), null);
             as(accountant);
             tx.executeWithoutResult(s -> publisher.publishEvent(new CostStatementFinalized(
                     TestUsers.nextId(),

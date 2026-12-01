@@ -36,9 +36,9 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (không có v�
 | Q1b | Hoàn tất tiếp nhận B khi lượt chưa có ý kiến (mọi điều kiện Đạt) | 200 kèm cảnh báo `CHUA_GHI_Y_KIEN_VAO_O`; danh sách điều kiện có `yKienVaoO = null`, không có dòng điều kiện mới | FR-004a |
 | Q1c | C có ý kiến "Không đồng ý"; Hoàn tất tiếp nhận không lý do; có lý do | 422 (thiếu `lyDo`, 001 FR-046); 200 kèm cảnh báo `NCT_KHONG_DONG_Y_VAO_O`, lịch sử trạng thái lưu lý do, `yKienLucTiepNhanId` trỏ ý kiến đó | FR-004a |
 | Q2 | Trưởng tầng, Bác sĩ lập lượt đăng ký | 403 | US1 #8 |
-| Q3 | HC lập hợp đồng Nháp cho A khi chưa có đánh giá; sửa giá tháng thấp hơn phiên bản; Gửi ký | 201 kèm "chưa đánh giá"; Gửi ký 409 vì điều khoản khác chuẩn chưa duyệt | US3 #1, #9, FR-025, FR-025a |
-| Q4 | Gửi duyệt điều khoản; QL duyệt (api-000); Gửi ký; Trả về nháp, sửa giá lần nữa; Gửi ký | Duyệt xong Gửi ký được; sau khi sửa: 409, phải duyệt lại | US3 #2, #9, SC-011 |
-| Q5 | Gửi ký hợp đồng thiếu dịch vụ chăm sóc, hoặc dịch vụ chăm sóc lệch mức | 409 (FR-025, Q-297) | FR-025 |
+| Q3 | HC lập hợp đồng Nháp cho A (đã có đánh giá); sửa giá tháng thấp hơn phiên bản; xuất PDF, Ghi nhận đã ký (Q-482) | 201; xuất PDF và Ghi nhận đã ký 409 `TERMS_APPROVAL_REQUIRED` vì điều khoản khác chuẩn chưa duyệt | US3 #1, #9, FR-025, FR-025a |
+| Q4 | Gửi duyệt điều khoản; QL duyệt (api-000); xuất PDF; sửa giá lần nữa; xuất PDF (Q-482) | Duyệt xong xuất PDF được; sau khi sửa: 409, phải duyệt lại | US3 #2, #9, SC-011 |
+| Q5 | Ghi nhận đã ký (Q-482) hợp đồng thiếu dịch vụ chăm sóc, hoặc dịch vụ chăm sóc lệch mức | 409 (FR-025, Q-297) | FR-025 |
 | Q6 | Ghi nhận đã ký thiếu bản scan; người ký không phải người đại diện; A chưa có phân bổ giường từ 15/10; đủ điều kiện | 422; 409; 409 "chưa có giường từ ngày bắt đầu"; 200 `HIEU_LUC`, phiên bản nội dung 0 có đơn giá đã ghi | US3 #3, FR-021, FR-036 |
 | Q7 | `PUT` hợp đồng Hiệu lực; `UPDATE` trực tiếp ở cơ sở dữ liệu | 409 `HOP_DONG_DA_KHOA`; trigger chặn | US3 #4, SC-001 |
 | Q8 | Ghi nhận đã ký hợp đồng thứ hai của A từ 01/06/2027; hợp đồng kế tiếp từ 15/10/2027; hai lệnh đồng thời chồng nhau | 409 chồng thời gian; 200; đúng một lệnh thành công | US3 #5, #11, DBR-06 |

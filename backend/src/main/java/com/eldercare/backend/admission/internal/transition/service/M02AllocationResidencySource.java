@@ -30,14 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Nguồn lưu trú cho phân bổ giường (tên logic {@code NguonLuuTruChoPhanBo}; 003 contracts mục 2.1, FR-018, FR-024, FR-030; 004 T010):
- * loại lưu trú lấy từ hợp đồng Hiệu lực, rồi hợp đồng đang lập, rồi lượt đăng ký (CHK007); mức theo hợp đồng Nháp, Chờ ký, Hiệu lực
+ * loại lưu trú lấy từ hợp đồng Hiệu lực, rồi hợp đồng đang lập, rồi lượt đăng ký (CHK007); mức theo hợp đồng Nháp, Hiệu lực
  * (Q-301). Vắng luôn giữ giường, không hạn; giải phóng chỉ qua lệnh của 004 (FR-050, FR-055, Q-395).
  */
 @Component
 class M02AllocationResidencySource implements AllocationResidencySource {
 
-    private static final Set<ContractStatus> IN_PREPARATION =
-            Set.of(ContractStatus.DRAFT, ContractStatus.PENDING_SIGNATURE);
+    private static final Set<ContractStatus> IN_PREPARATION = Set.of(ContractStatus.DRAFT);
 
     private final ContractStore contracts;
     private final AdmissionApplicationStore applications;

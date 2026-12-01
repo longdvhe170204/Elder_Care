@@ -239,7 +239,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AccountPage' } } } }
     post:
       tags: [accounts]
-      summary: Tạo tài khoản nhân viên (chỉ Quản lý viện)
+      summary: Tạo tài khoản nhân viên (chỉ Quản lý viện); tên đăng nhập, mật khẩu tạm do hệ thống sinh (FR-001a)
       x-fr: [FR-002, FR-003, FR-004, FR-004a, FR-006]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -248,10 +248,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [staffId, username, roles]
+              required: [staffId, roles]
               properties:
                 staffId: { type: integer, format: int64 }
-                username: { type: string }
                 roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/StaffRoleCode' } }
       responses:
         '201':
@@ -262,7 +261,7 @@ paths:
   /family-accounts:
     post:
       tags: [accounts]
-      summary: Tạo tài khoản người thân (Hành chính hoặc Quản lý viện)
+      summary: Tạo tài khoản người thân (Hành chính hoặc Quản lý viện); tên đăng nhập, mật khẩu tạm do hệ thống sinh (FR-001a)
       x-fr: [FR-050, FR-051, FR-052]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -271,10 +270,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [familyMemberId, username, verification]
+              required: [familyMemberId, verification]
               properties:
                 familyMemberId: { type: integer, format: int64 }
-                username: { type: string }
                 verification: { $ref: '#/components/schemas/Verification' }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/AccountWithTemporaryPassword' } } } }
@@ -633,7 +631,7 @@ paths:
     post:
       tags: [accounts]
       summary: Tạo tài khoản người cao tuổi theo lời chính người cao tuổi (Hành chính hoặc Quản lý viện)
-      description: Người cao tuổi phải Đang lưu trú và chưa có tài khoản. Không có consent thì 422. Không có mật khẩu tạm, không buộc đổi mật khẩu (FR-067).
+      description: Người cao tuổi phải Đang lưu trú và chưa có tài khoản. Không có consent thì 422. Tên đăng nhập là mã hồ sơ viết thường, mật khẩu tạm hiện một lần, buộc đổi khi đăng nhập bằng mật khẩu, hết hiệu lực khi đăng nhập bằng mã QR (FR-001a, FR-067, Q-493).
       x-fr: [FR-067, FR-068]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -642,13 +640,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [residentId, username, consent]
+              required: [residentId, consent]
               properties:
                 residentId: { type: integer, format: int64 }
-                username: { type: string }
                 consent: { $ref: '#/components/schemas/ResidentConsent' }
       responses:
-        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/AccountWithTemporaryPassword' } } } }
         '409': { description: 'ALREADY_HAS_ACCOUNT, NOT_IN_RESIDENCE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '422': { $ref: '#/components/responses/Problem' }
   /resident-accounts/{residentId}:

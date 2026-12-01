@@ -566,6 +566,14 @@ public class PrescriptionService implements PrescriptionApi {
 
         // 3. Viện không kê đơn và không cấp thuốc (Q-461, BR-M07-05)
         rejectFacilityPrescribingAndSupply(cmd);
+        // 3a. Toa bên ngoài chỉ vào qua phiếu đối chiếu (BF-07 bước 1, Q-461); ngoài phiếu chỉ còn hướng dẫn gia đình
+        if (outsideTicket && cmd.prescriberType() == PrescriberType.EXTERNAL) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "EXTERNAL_VIA_RECONCILIATION",
+                    "Toa bên ngoài chỉ được nhập qua phiếu đối chiếu thuốc (BF-07, Q-461)");
+        }
+
         if (cmd.prescriberType() == PrescriberType.FAMILY) {
             // Thuốc dùng khi cần do gia đình chuẩn bị: căn cứ là hướng dẫn của người đại diện, không có toa
             if (cmd.prescriptionType() != PrescriptionType.PRN) {

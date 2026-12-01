@@ -77,7 +77,6 @@ public class ResidencyChangeService {
     public record View(
             ApprovalRequestDetails details,
             ResidencyChangeContent content,
-            boolean minorChange,
             Long addendumId,
             String requestedBy,
             boolean financeVisible,
@@ -256,8 +255,8 @@ public class ResidencyChangeService {
 
     /**
      * Gửi yêu cầu ở Nháp cho người đại diện xác nhận trên ứng dụng (FR-043c): chỉ Hành chính, Quản lý viện (403); yêu cầu
-     * phải Nháp (409 {@code REQUEST_NOT_DRAFT}), cần xác nhận (409 {@code CONFIRMATION_NOT_REQUIRED} với thay đổi nhỏ, yêu
-     * cầu người đại diện tự gửi), người cao tuổi có người đại diện (409 {@code NO_REPRESENTATIVE}); {@code If-Match} là
+     * phải Nháp (409 {@code REQUEST_NOT_DRAFT}), cần xác nhận (409 {@code CONFIRMATION_NOT_REQUIRED} với yêu cầu
+     * người đại diện tự gửi), người cao tuổi có người đại diện (409 {@code NO_REPRESENTATIVE}); {@code If-Match} là
      * ETag của yêu cầu. Lần gửi trước còn chờ hoặc đã đồng ý thành Bị thay thế; người đại diện được báo.
      */
     @BusinessCommand(requiresReason = false)
@@ -282,7 +281,7 @@ public class ResidencyChangeService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "CONFIRMATION_NOT_REQUIRED",
-                    "Yêu cầu này không cần xác nhận với người đại diện (thay đổi nhỏ hoặc người đại diện tự gửi)");
+                    "Yêu cầu này không cần xác nhận với người đại diện (người đại diện tự gửi)");
         }
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
         long residentId = contracts
@@ -312,7 +311,11 @@ public class ResidencyChangeService {
     }
 
     /** Thân lệnh Ghi ý kiến người cao tuổi (FR-043h). */
-    public record OpinionInput(ResidentOpinion.Opinion opinion, ResidentOpinion.Source source, String note) {}
+    public record OpinionInput(
+            ResidentOpinion.Opinion opinion, ResidentOpinion.Source source, String note, Long evidenceFileId) {}
+
+    /** Chủ sở hữu tệp bằng chứng của ý kiến (Q-475): id là id của ý kiến. */
+    public static final String OPINION_EVIDENCE_OWNER_TYPE = "M02.RESIDENCY_CHANGE_OPINION_EVIDENCE";
 
     /** Ý kiến kèm dấu "ghi trước khi nội dung thay đổi" (R18). */
     public record OpinionView(ResidentOpinion opinion, String recordedBy, boolean outdated) {}
@@ -335,22 +338,64 @@ public class ResidencyChangeService {
         if (note != null && note.length() > ResidentOpinion.NOTE_MAX) {
             throw new InvalidValueException("Ghi chú tối đa " + ResidentOpinion.NOTE_MAX + " ký tự");
         }
+        requireOpinionEvidence(input.opinion(), input.source(), note, input.evidenceFileId());
         if (!("DRAFT".equals(request.status()) || "PENDING_APPROVAL".equals(request.status()))) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "REQUEST_NOT_OPEN",
                     "Chỉ ghi ý kiến người cao tuổi khi yêu cầu còn Nháp hoặc Chờ duyệt");
         }
-        opinions.insert(
+        long opinionId = opinions.insert(
                 approvalRequestId,
                 request.target().residentId(),
                 input.opinion(),
                 input.source(),
                 note,
+                input.evidenceFileId(),
                 ResidencyChangeDigest.of(request.content(), request.requestedEffectiveDate()),
                 currentUser.getObject().accountId(),
                 time.now());
+        if (input.evidenceFileId() != null) {
+            files.attach(input.evidenceFileId(), OPINION_EVIDENCE_OWNER_TYPE, opinionId);
+        }
         return opinionViews(request);
+    }
+
+    /**
+     * Q-475 cho ý kiến ở yêu cầu điều chỉnh (chủ dự án chốt 2026-11-30): người cao tuổi tự nói Đồng ý, Không đồng ý thì
+     * cần tệp bản ký hoặc điểm chỉ; nhân viên ghi nhận hoặc Chưa nói được thì cần ghi chú hoàn cảnh, người chứng kiến.
+     */
+    static void requireOpinionEvidence(
+            ResidentOpinion.Opinion opinion, ResidentOpinion.Source source, String note, Long evidenceFileId) {
+        boolean selfStated =
+                source == ResidentOpinion.Source.RESIDENT && opinion != ResidentOpinion.Opinion.UNABLE_TO_EXPRESS;
+        if (selfStated && evidenceFileId == null) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "OPINION_EVIDENCE_REQUIRED",
+                    "Người cao tuổi tự nói ý kiến thì cần tệp bản ký hoặc điểm chỉ (Q-475)");
+        }
+        if (!selfStated && (note == null || note.isBlank())) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "OPINION_NOTE_REQUIRED",
+                    "Ghi hoàn cảnh ghi nhận ý kiến và người chứng kiến (Q-475)");
+        }
+    }
+
+    /** Người xem được ý kiến của yêu cầu thì tải được tệp bằng chứng (Q-475). */
+    @Transactional(readOnly = true)
+    public boolean mayViewOpinion(long opinionId) {
+        return opinions.requestOf(opinionId)
+                .map(requestId -> {
+                    try {
+                        opinionTarget(requestId, false);
+                        return true;
+                    } catch (PermissionDeniedException | NotFoundException e) {
+                        return false;
+                    }
+                })
+                .orElse(false);
     }
 
     /**
@@ -671,7 +716,6 @@ public class ResidencyChangeService {
         return new View(
                 details,
                 content,
-                handler.isMinor(request),
                 addendum.map(Addendum::id).orElse(null),
                 accounts.getObject().fullName(request.requesterId()).orElse(null),
                 financeVisible(request.target()),

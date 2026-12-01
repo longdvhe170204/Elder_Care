@@ -45,8 +45,6 @@ public record ContractInputBody(
         FeeBillingPeriod residencyFeeBillingPeriod,
 
         @Valid List<ServiceLineBody> services,
-        Boolean noDepositRequired,
-        Long depositAmount,
         @Size(max = 2000) String bedHoldPolicy,
         @Valid List<ArrivalLineBody> arrivalSchedule,
         @Size(max = 2000) String terminationCondition) {
@@ -88,8 +86,9 @@ public record ContractInputBody(
                                 line.quantity(),
                                 line.customUnitPrice() == null ? null : BigDecimal.valueOf(line.customUnitPrice())))
                         .toList(),
-                Boolean.TRUE.equals(noDepositRequired),
-                depositAmount == null ? null : BigDecimal.valueOf(depositAmount),
+                // Q-479: khoản cọc do hệ thống tính khi lưu; thân lệnh không mang khoản cọc
+                false,
+                null,
                 bedHoldPolicy,
                 nullToEmpty(arrivalSchedule).stream()
                         .map(line -> new ContractContent.ArrivalLine(

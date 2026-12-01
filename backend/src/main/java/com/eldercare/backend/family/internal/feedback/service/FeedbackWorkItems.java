@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 000 FR-075b (BF-12 bước 16): phản hồi, khiếu nại đang mở được giao cho người dùng (lệnh nhận xử lý hoặc trả lời trong
@@ -36,8 +35,9 @@ class FeedbackWorkItems implements WorkItemSource {
         this.currentUser = currentUser;
     }
 
+    // Không mở giao dịch bao ngoài: list() ném PermissionDeniedException trong giao dịch của nó; nếu dùng chung giao
+    // dịch thì giao dịch bị đánh dấu rollback-only và commit ở đây ném UnexpectedRollbackException dù đã bắt lỗi quyền.
     @Override
-    @Transactional(readOnly = true)
     public List<WorkItem> items() {
         if (currentUser.getObject().type() != AccountType.STAFF) return List.of();
         List<FeedbackService.FeedbackView> views;

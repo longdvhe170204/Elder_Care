@@ -34,4 +34,9 @@ final class AdmissionTexts {
     static String date(LocalDate date) {
         return DATE.format(date);
     }
+
+    /** Số tiền dạng "27.000.000 đ" (Q-484). */
+    static String money(java.math.BigDecimal amount) {
+        return String.format(java.util.Locale.ROOT, "%,d", amount.longValue()).replace(',', '.') + " đ";
+    }
 }

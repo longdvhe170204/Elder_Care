@@ -28,6 +28,7 @@ class BalanceTransactionViewTest {
                 PaymentMethod.OTHER,
                 null,
                 null,
+                null,
                 2L,
                 null,
                 null,

@@ -18,7 +18,8 @@ import java.util.Set;
 /**
  * Hồ sơ cho nhân viên (contracts/api-001.yaml, schema {@code Profile}). Danh sách để rỗng nhu cầu, lưu ý chăm sóc, mục
  * sức khỏe; chi tiết nạp bằng {@link #withDetail}; loại hình lưu trú thuộc 004. {@code hasEndOfLifeWish} và
- * {@code hasTreatmentWish} là cờ có/không (FR-023e, FR-023m) nên không gắn nhóm; {@code hiddenFields} do 002 điền khi
+ * {@code hasTreatmentWish}, {@code hasInitialHealthRecord} là cờ có/không (FR-023e, FR-023m; Hồ sơ tiếp nhận của
+ * Hành chính, Q-400) nên không gắn nhóm; {@code hiddenFields} do 002 điền khi
  * tuần tự hóa. Lưu ý chăm sóc hiện cho mọi nhân viên xem được hồ sơ (FR-009); người thân không có lưu ý và nhu cầu
  * (schema {@code FamilyProfile}).
  */
@@ -40,6 +41,7 @@ public record ProfileBody(
         Boolean hasActiveConsent,
         Boolean hasEndOfLifeWish,
         Boolean hasTreatmentWish,
+        Boolean hasInitialHealthRecord,
         Long previousProfileId,
         Set<String> allowedCommands,
         List<String> hiddenFields,
@@ -57,6 +59,7 @@ public record ProfileBody(
             boolean hasActiveConsent,
             boolean hasEndOfLifeWish,
             Boolean hasTreatmentWish,
+            Boolean hasInitialHealthRecord,
             boolean familyViewer) {
         return new ProfileBody(
                 view.id(),
@@ -72,6 +75,7 @@ public record ProfileBody(
                 hasActiveConsent,
                 hasEndOfLifeWish,
                 hasTreatmentWish,
+                hasInitialHealthRecord,
                 view.previousProfileId(),
                 allowedCommands,
                 List.of(),
@@ -95,6 +99,7 @@ public record ProfileBody(
                 hasActiveConsent,
                 hasEndOfLifeWish,
                 hasTreatmentWish,
+                hasInitialHealthRecord,
                 previousProfileId,
                 allowedCommands,
                 hiddenFields,
@@ -118,6 +123,7 @@ public record ProfileBody(
                 hasActiveConsent,
                 hasEndOfLifeWish,
                 hasTreatmentWish,
+                hasInitialHealthRecord,
                 previousProfileId,
                 allowedCommands,
                 hiddenFields,

@@ -11,15 +11,15 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 017 T012, T013 (US2 #1 → #6, US3 #1 → #3; FR-005 → FR-007; BR-M11-12, 16; DBR-29; quickstart Q3 → Q6): tiền mặt, chuyển
- * khoản Đã xác nhận ngay; trạng thái đặt cọc đổi khi đủ khoản cọc và báo 004 kèm giao dịch, Kế toán; hai dòng cùng mã
- * ngân hàng trong một lệnh; mã đã dùng thì 409 kèm giao dịch trước, gửi lại có xác nhận thì lưu.
+ * khoản Đã xác nhận ngay; trạng thái đặt cọc đổi khi đủ khoản cọc và báo 004 kèm giao dịch, Kế toán; Q-483: chuyển khoản
+ * kèm bill thay mã giao dịch ngân hàng, hai dòng cùng bill trong một lệnh, bill gắn giao dịch đầu; thiếu bill thì 422.
  */
 class US2_PaymentIT extends BalanceTestBase {
 
     @Test
-    void Q3_Q4_Q5_Q6_cashAndTransfersAreConfirmed_depositStatusReported_duplicateCodeWarned() throws Exception {
+    void Q3_Q4_Q5_Q6_cashAndTransfersAreConfirmed_depositStatusReported_transferNeedsBill() throws Exception {
         long contract = TestUsers.nextId();
-        long b = sentForSignature(contract, 20_000_000L);
+        long b = signedContract(contract, 20_000_000L);
         String cash = "/api/v1/residents/" + b + "/cash-payments";
         String transfer = "/api/v1/residents/" + b + "/bank-transfer-payments";
         String received = time.now().toString();
@@ -50,12 +50,17 @@ class US2_PaymentIT extends BalanceTestBase {
         assertThat(events.stream(DepositStatusChanged.class).filter(e -> e.residentId() == b))
                 .isEmpty();
 
-        String code = "NH001-" + TestUsers.nextId();
         postAs(
                         accountant,
                         transfer,
                         "{\"lines\":[{\"ledger\":\"DEPOSIT\",\"amount\":10000000}],\"receivedOn\":\"" + time.today()
-                                + "\",\"bankTransactionCode\":\"" + code + "\"}")
+                                + "\"}")
+                .andExpect(status().isBadRequest());
+        postAs(
+                        accountant,
+                        transfer,
+                        "{\"lines\":[{\"ledger\":\"DEPOSIT\",\"amount\":10000000}],\"receivedOn\":\"" + time.today()
+                                + "\",\"billFileId\":" + bill() + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.balance.depositBalance").value(20_000_000))
                 .andExpect(jsonPath("$.balance.depositStatus").value("SATISFIED"));
@@ -69,33 +74,52 @@ class US2_PaymentIT extends BalanceTestBase {
             assertThat(e.transactionId()).isNotNull();
         });
 
-        long c = sentForSignature(TestUsers.nextId(), null);
-        String shared = "NH002-" + TestUsers.nextId();
-        postAs(
+        long c = signedContract(TestUsers.nextId(), null);
+        long shared = bill();
+        String twoLines = postAs(
                         accountant,
                         "/api/v1/residents/" + c + "/bank-transfer-payments",
                         "{\"lines\":[{\"ledger\":\"DEPOSIT\",\"amount\":20000000},{\"ledger\":\"BALANCE\",\"amount\":5000000}],"
-                                + "\"receivedOn\":\"" + time.today() + "\",\"bankTransactionCode\":\"" + shared
-                                + "\",\"payerName\":\"Lê Văn Hải\"}")
+                                + "\"receivedOn\":\"" + time.today() + "\",\"billFileId\":" + shared
+                                + ",\"payerName\":\"Lê Văn Hải\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.transactions.length()").value(2))
-                .andExpect(jsonPath("$.transactions[0].bankTransactionCode").value(shared))
-                .andExpect(jsonPath("$.transactions[1].bankTransactionCode").value(shared))
-                .andExpect(jsonPath("$.balance.balance").value(5_000_000));
+                .andExpect(jsonPath("$.transactions[0].billFileId").value(shared))
+                .andExpect(jsonPath("$.transactions[1].billFileId").value(shared))
+                .andExpect(jsonPath("$.balance.balance").value(5_000_000))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long first = com.jayway.jsonpath.JsonPath.<Number>read(twoLines, "$.transactions[0].id")
+                .longValue();
+        assertThat(files.attachedTo(
+                        com.eldercare.backend.billing.balance.internal.ledger.service.PaymentService.BILL_OWNER_TYPE,
+                        first))
+                .as("bill gắn giao dịch đầu của lệnh (Q-483)")
+                .singleElement()
+                .satisfies(f -> assertThat(f.id()).isEqualTo(shared));
 
-        String again = "{\"lines\":[{\"ledger\":\"BALANCE\",\"amount\":3000000}],\"receivedOn\":\"" + time.today()
-                + "\",\"bankTransactionCode\":\"" + code + "\"";
-        postAs(accountant, "/api/v1/residents/" + c + "/bank-transfer-payments", again + "}")
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("BANK_TRANSACTION_CODE_USED"))
-                .andExpect(jsonPath("$.duplicateTransactions[0].bankTransactionCode")
-                        .value(code));
         postAs(
                         accountant,
                         "/api/v1/residents/" + c + "/bank-transfer-payments",
-                        again + ",\"confirmDuplicateCode\":true}")
+                        "{\"lines\":[{\"ledger\":\"BALANCE\",\"amount\":3000000}],\"receivedOn\":\"" + time.today()
+                                + "\",\"billFileId\":" + bill() + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.balance.balance").value(8_000_000));
+
+        // Q-484: tiền mặt một lệnh hai dòng (cọc và số dư) như chuyển khoản
+        long d = signedContract(TestUsers.nextId(), 1_000_000L);
+        postAs(
+                        accountant,
+                        "/api/v1/residents/" + d + "/cash-payments",
+                        "{\"lines\":[{\"ledger\":\"DEPOSIT\",\"amount\":1000000},{\"ledger\":\"BALANCE\",\"amount\":4000000}],"
+                                + "\"payerName\":\"Lê Văn Hải\",\"receivedAt\":\"" + received + "\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.transactions.length()").value(2))
+                .andExpect(jsonPath("$.transactions[0].type").value("DEPOSIT_RECEIPT"))
+                .andExpect(jsonPath("$.transactions[1].type").value("CASH_PAYMENT"))
+                .andExpect(jsonPath("$.balance.balance").value(4_000_000))
+                .andExpect(jsonPath("$.balance.depositStatus").value("SATISFIED"));
 
         postAs(
                         accountant,

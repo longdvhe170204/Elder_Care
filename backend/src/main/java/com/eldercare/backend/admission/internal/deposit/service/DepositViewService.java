@@ -6,6 +6,7 @@ import com.eldercare.backend.admission.api.dto.DepositStatus;
 import com.eldercare.backend.admission.api.dto.DepositStatusView;
 import com.eldercare.backend.admission.api.spi.DepositStatusPort;
 import com.eldercare.backend.admission.internal.application.service.M02ActorNames;
+import com.eldercare.backend.admission.internal.contract.service.ContractAdvance;
 import com.eldercare.backend.common.error.NotFoundException;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,16 +25,27 @@ public class DepositViewService {
     /** Căn cứ trạng thái: giao dịch làm đổi gần nhất, Kế toán lập; rỗng khi chưa có giao dịch. */
     public record Basis(Instant at, Long transactionId, String accountant) {}
 
-    public record View(boolean notRequired, BigDecimal requiredAmount, DepositStatus status, Basis basis) {}
+    public record View(
+            boolean notRequired,
+            BigDecimal requiredAmount,
+            DepositStatus status,
+            Basis basis,
+            BigDecimal advanceAmount) {}
 
     private final ContractReadApi contracts;
     private final ObjectProvider<DepositStatusPort> port;
     private final M02ActorNames actorNames;
+    private final ContractAdvance advances;
 
-    DepositViewService(ContractReadApi contracts, ObjectProvider<DepositStatusPort> port, M02ActorNames actorNames) {
+    DepositViewService(
+            ContractReadApi contracts,
+            ObjectProvider<DepositStatusPort> port,
+            M02ActorNames actorNames,
+            ContractAdvance advances) {
         this.contracts = contracts;
         this.port = port;
         this.actorNames = actorNames;
+        this.advances = advances;
     }
 
     @Transactional(readOnly = true)
@@ -43,7 +55,12 @@ public class DepositViewService {
         DepositStatusView state = source == null
                 ? new DepositStatusView(DepositStatus.NOT_SATISFIED, null, null, null)
                 : source.status(contractId);
-        return new View(amount.notRequired(), amount.amount(), state.status(), basisOf(state));
+        return new View(
+                amount.notRequired(),
+                amount.amount(),
+                state.status(),
+                basisOf(state),
+                advances.of(contractId).orElse(null));
     }
 
     private Basis basisOf(DepositStatusView state) {

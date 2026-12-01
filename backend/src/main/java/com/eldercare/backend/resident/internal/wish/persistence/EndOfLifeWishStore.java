@@ -8,7 +8,6 @@ import com.eldercare.backend.resident.api.dto.WishRecordSource;
 import com.eldercare.backend.resident.api.dto.WishSignerType;
 import com.eldercare.backend.resident.internal.wish.domain.EndOfLifeWish;
 import com.eldercare.backend.resident.internal.wish.domain.NewEndOfLifeWish;
-import com.eldercare.backend.resident.internal.wish.domain.WishReviewDue;
 import com.eldercare.backend.resident.internal.wish.domain.WishStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -48,33 +47,18 @@ public class EndOfLifeWishStore {
         this.opinions = opinions;
     }
 
-    /** Phiếu Hiệu lực tới ngày xem lại của hồ sơ chưa ở trạng thái cuối, chưa có dòng nhắc {@code reminderType}. */
-    public List<WishReviewDue> dueReviews(LocalDate today, String reminderType) {
-        return jdbc.query(
-                "SELECT w.resident_id, w.id, w.assessing_doctor_id FROM wish w JOIN resident s ON s.id = w.resident_id"
-                        + " WHERE w.kind = 'END_OF_LIFE' AND w.status = 'ACTIVE' AND w.review_date <= ?"
-                        + " AND s.status NOT IN ('RESIDENCY_ENDED', 'DECEASED', 'ADMISSION_CANCELLED')"
-                        + " AND NOT EXISTS (SELECT 1 FROM reminder_marker r WHERE r.kind = ?"
-                        + " AND r.entity_type = 'M01.RESIDENT' AND r.entity_id = w.resident_id"
-                        + " AND r.marker = CONCAT('START:', w.id))",
-                (rs, i) -> new WishReviewDue(rs.getLong(1), rs.getLong(2), rs.getLong(3)),
-                today,
-                "M01.PERIODIC_REMINDER." + reminderType);
-    }
-
-    /** Thêm phiên bản Hiệu lực cùng các ý kiến khác; trả id. */
+    /** Thêm phiên bản Hiệu lực cùng các ý kiến khác; trả id. Cột nhận định để trống (Q-476). */
     public long insert(NewEndOfLifeWish wish, List<WishOpinion> opinions) {
         var keys = new GeneratedKeyHolder();
         jdbc.update(
                 connection -> {
                     var statement = connection.prepareStatement(
                             "INSERT INTO wish (kind, resident_id, choice, first_contact, note, respondent_type,"
-                                    + " respondent_family_member_id, relationship, assessing_doctor_id,"
-                                    + " can_self_determine, assessed_at, support_method, review_date, signer_type,"
+                                    + " respondent_family_member_id, relationship, signer_type,"
                                     + " signer_family_member_id, representative_selection, court_decision_number,"
                                     + " court_decision_date, court_decision_court, court_decision_file_id, signed_at,"
                                     + " signed_copy_file_id, source, status, recorded_by, recorded_at)"
-                                    + " VALUES ('END_OF_LIFE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                                    + " VALUES ('END_OF_LIFE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                                     + " 'ACTIVE', ?, ?)",
                             Statement.RETURN_GENERATED_KEYS);
                     CourtDecisionRef court = wish.courtDecision();
@@ -85,27 +69,22 @@ public class EndOfLifeWishStore {
                     statement.setString(5, wish.respondentType().name());
                     statement.setObject(6, wish.respondentFamilyMemberId());
                     statement.setObject(7, wish.relationship());
-                    statement.setLong(8, wish.assessingDoctorId());
-                    statement.setBoolean(9, wish.canSelfDetermine());
-                    statement.setObject(10, utc(wish.assessedAt()));
-                    statement.setString(11, wish.supportMethod());
-                    statement.setObject(12, wish.reviewDate());
-                    statement.setString(13, wish.signerType().name());
-                    statement.setObject(14, wish.signerFamilyMemberId());
+                    statement.setString(8, wish.signerType().name());
+                    statement.setObject(9, wish.signerFamilyMemberId());
                     statement.setObject(
-                            15,
+                            10,
                             wish.representativeSelection() == null
                                     ? null
                                     : wish.representativeSelection().name());
-                    statement.setObject(16, court == null ? null : court.number());
-                    statement.setObject(17, court == null ? null : court.date());
-                    statement.setObject(18, court == null ? null : court.court());
-                    statement.setObject(19, court == null ? null : court.fileId());
-                    statement.setObject(20, utc(wish.signedAt()));
-                    statement.setLong(21, wish.signedCopyFileId());
-                    statement.setString(22, wish.source().name());
-                    statement.setLong(23, wish.recordedBy());
-                    statement.setObject(24, utc(wish.recordedAt()));
+                    statement.setObject(11, court == null ? null : court.number());
+                    statement.setObject(12, court == null ? null : court.date());
+                    statement.setObject(13, court == null ? null : court.court());
+                    statement.setObject(14, court == null ? null : court.fileId());
+                    statement.setObject(15, utc(wish.signedAt()));
+                    statement.setLong(16, wish.signedCopyFileId());
+                    statement.setString(17, wish.source().name());
+                    statement.setLong(18, wish.recordedBy());
+                    statement.setObject(19, utc(wish.recordedAt()));
                     return statement;
                 },
                 keys);
@@ -123,8 +102,7 @@ public class EndOfLifeWishStore {
         CourtDecisionRef court = wish.courtDecision();
         int updated = jdbc.update(
                 "UPDATE wish SET choice = ?, first_contact = ?, note = ?, respondent_type = ?, respondent_family_member_id = ?,"
-                        + " relationship = ?, assessing_doctor_id = ?, can_self_determine = ?, assessed_at = ?,"
-                        + " support_method = ?, review_date = ?, signer_type = ?, signer_family_member_id = ?,"
+                        + " relationship = ?, signer_type = ?, signer_family_member_id = ?,"
                         + " representative_selection = ?, court_decision_number = ?, court_decision_date = ?,"
                         + " court_decision_court = ?, court_decision_file_id = ?, signed_at = ?, signed_copy_file_id = ?,"
                         + " source = ?, draft_opinions = NULL, status = 'ACTIVE', verified_by = ?, verified_at = ?"
@@ -135,11 +113,6 @@ public class EndOfLifeWishStore {
                 wish.respondentType().name(),
                 wish.respondentFamilyMemberId(),
                 wish.relationship(),
-                wish.assessingDoctorId(),
-                wish.canSelfDetermine(),
-                utc(wish.assessedAt()),
-                wish.supportMethod(),
-                wish.reviewDate(),
                 wish.signerType().name(),
                 wish.signerFamilyMemberId(),
                 wish.representativeSelection() == null
@@ -216,9 +189,9 @@ public class EndOfLifeWishStore {
                 WishSignerType.valueOf(rs.getString("respondent_type")),
                 rs.getObject("respondent_family_member_id", Long.class),
                 rs.getString("relationship"),
-                rs.getLong("assessing_doctor_id"),
-                rs.getBoolean("can_self_determine"),
-                rs.getObject("assessed_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                rs.getObject("assessing_doctor_id", Long.class),
+                rs.getObject("can_self_determine", Boolean.class),
+                instantOrNull(rs.getObject("assessed_at", LocalDateTime.class)),
                 rs.getString("support_method"),
                 rs.getObject("review_date", LocalDate.class),
                 WishSignerType.valueOf(rs.getString("signer_type")),
@@ -240,5 +213,9 @@ public class EndOfLifeWishStore {
 
     private static LocalDateTime utc(Instant instant) {
         return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    private static Instant instantOrNull(LocalDateTime value) {
+        return value == null ? null : value.toInstant(ZoneOffset.UTC);
     }
 }

@@ -430,6 +430,11 @@ public class MedicationReconciliationService implements ReconciliationCheckPort 
 
     @Transactional
     public ReconciliationResponse confirm(Long id, Long currentUserId, boolean isDoctor) {
+        // BF-07 bước 8 (Q-461): chỉ Bác sĩ xác nhận, được tự xác nhận phiếu do mình lập
+        if (!isDoctor) {
+            throw new BusinessException(
+                    HttpStatus.FORBIDDEN, "DOCTOR_REQUIRED", "Chỉ Bác sĩ được xác nhận phiếu đối chiếu thuốc (BF-07)");
+        }
         MedicationReconciliation ticket = reconciliationRepo.findById(id).orElseThrow(NotFoundException::new);
         residentMedicationLock.lock(ticket.getResidentId());
 
@@ -449,12 +454,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort 
                         "Chưa có quyết định điều trị của bác sĩ cho tất cả thuốc");
             }
         }
-        boolean authorizedDoctor = isDoctor && prescribingAuthority.canPrescribe(ticket.getResidentId());
-        if (!authorizedDoctor) {
-            requireNotTicketAuthor(ticket, actualUserId);
-            requireNotItemAuthor(items, actualUserId);
-        }
-        requireDoctorForInternalPrescriptions(items, ticket.getResidentId());
 
         // Áp dụng quyết định từng dòng trong cùng giao dịch (FR-036)
         Instant now = businessTime.now();
@@ -466,59 +465,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort 
         MedicationReconciliation saved = reconciliationRepo.save(ticket);
         deadlines.complete(ticket.getResidentId());
         return toResponse(saved, items);
-    }
-
-    /**
-     * Quy tắc hai người (SC-014, BR-M07-09, Q-55): người xác nhận phải khác người
-     * lập và người gửi.
-     */
-    private static void requireNotTicketAuthor(MedicationReconciliation ticket, Long userId) {
-        if (Objects.equals(ticket.getSubmittedById(), userId) || Objects.equals(ticket.getCreatedById(), userId)) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "TWO_PERSON_RULE",
-                    "Người xác nhận không được trùng với người lập hoặc gửi phiếu (SC-014, BR-M07-09)");
-        }
-    }
-
-    /** Quy tắc hai người: người xác nhận không được là người đã ghi dòng. */
-    private static void requireNotItemAuthor(List<ReconciliationItem> items, Long userId) {
-        for (ReconciliationItem item : items) {
-            if (Objects.equals(item.getCreatedById(), userId)) {
-                throw new BusinessException(
-                        HttpStatus.CONFLICT,
-                        "TWO_PERSON_RULE",
-                        "Người xác nhận không được trùng với người đã ghi dòng đối chiếu (SC-014, BR-M07-09)");
-            }
-        }
-    }
-
-    /**
-     * Phiếu có dòng tạo đơn nội bộ (thêm mới, đổi liều) thì người xác nhận phải là
-     * bác sĩ có quyền kê đơn.
-     */
-    private void requireDoctorForInternalPrescriptions(List<ReconciliationItem> items, long residentId) {
-        for (ReconciliationItem item : items) {
-            if (!createsPrescription(item) || item.getNewPrescriptionJson() == null) {
-                continue;
-            }
-            try {
-                CreatePrescriptionBody newPrescription =
-                        objectMapper.readValue(item.getNewPrescriptionJson(), CreatePrescriptionBody.class);
-                if (newPrescription.getPrescriber() != null
-                        && !"EXTERNAL"
-                                .equalsIgnoreCase(
-                                        newPrescription.getPrescriber().getType())
-                        && !prescribingAuthority.canPrescribe(residentId)) {
-                    throw new BusinessException(
-                            HttpStatus.FORBIDDEN,
-                            "PRESCRIBING_DOCTOR_REQUIRED",
-                            "Cần bác sĩ có quyền kê đơn để xác nhận phiếu có tạo đơn nội bộ (BR-M07-09)");
-                }
-            } catch (JsonProcessingException e) {
-                // ignore parse exception here
-            }
-        }
     }
 
     /**

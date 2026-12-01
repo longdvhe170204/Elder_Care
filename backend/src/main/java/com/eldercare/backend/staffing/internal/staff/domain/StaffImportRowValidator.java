@@ -66,19 +66,11 @@ public final class StaffImportRowValidator {
                     "email",
                     StaffImportData.ErrorCode.INVALID_EMAIL_FORMAT,
                     "Email không đúng định dạng");
-        // Q-473: chức danh ứng vai trò thì tạo tài khoản (tên đăng nhập trống lấy số điện thoại); bộ phận theo Q-299
-        String username = row.text("Tên đăng nhập"), department = row.text("Bộ phận");
+        // Q-473: chức danh ứng vai trò thì tạo tài khoản (tên đăng nhập do hệ thống sinh khi xác nhận, Q-493); bộ phận
+        // theo Q-299
+        String department = row.text("Bộ phận");
         var role = StaffPositions.role(position);
-        if (role.isEmpty()) {
-            if (username != null)
-                error(
-                        errors,
-                        row.rowNumber(),
-                        "username",
-                        StaffImportData.ErrorCode.USERNAME_NOT_ALLOWED,
-                        "Chức danh không dùng hệ thống nên không có tài khoản");
-            username = null;
-        } else {
+        if (role.isPresent()) {
             boolean manager = role.get() == Role.NURSING_HOME_MANAGER;
             if (!manager && department == null)
                 error(
@@ -94,7 +86,6 @@ public final class StaffImportRowValidator {
                         "department",
                         StaffImportData.ErrorCode.DEPARTMENT_NOT_ALLOWED,
                         "Quản lý viện không thuộc bộ phận");
-            if (username == null && phone != null && phone.matches("0[0-9]{9}")) username = phone;
         }
         return new StaffImportData.Row(
                 row.rowNumber(),
@@ -104,7 +95,6 @@ public final class StaffImportRowValidator {
                 day,
                 row.text("Chuyên môn"),
                 email,
-                username,
                 department,
                 null,
                 role.isPresent());

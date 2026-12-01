@@ -169,9 +169,8 @@ class FR_043c_PortalConfirmationIT extends ChangeTestBase {
     }
 
     @Test
-    void FR_043c_minorChange_needsNoSending() throws Exception {
+    void FR_043c_removeInPackageService_canBeSentForConfirmation() throws Exception {
         Setup s = activeSetup();
-        // Bớt suất ăn thuộc gói của hợp đồng: thay đổi nhỏ (R19: dấu thuộc gói theo hợp đồng hiện hành)
         ObjectNode body = request(
                 s.contractId(),
                 "[\"SERVICE\"]",
@@ -180,15 +179,18 @@ class FR_043c_PortalConfirmationIT extends ChangeTestBase {
         body.remove("representativeConfirmation");
         long id = createChange(body).get("approvalRequestId").asLong();
 
-        MvcResult result = sendRaw(id).andExpect(status().isConflict()).andReturn();
-        assertThat(result.getResponse().getContentAsString()).contains("CONFIRMATION_NOT_REQUIRED");
+        sendRaw(id).andExpect(status().isOk());
     }
 
     @Test
     void FR_043c_noAnswerAfterThreshold_remindedOnce() throws Exception {
         Setup s = activeSetup();
+        // Lập thân yêu cầu (kèm đánh giá lại ra mức mới) trước khi đặt đồng hồ về trưa: đặt trước thì lần đánh giá lại
+        // mang
+        // giờ sớm hơn đánh giá đầu vào của activeSetup (Q-478) và không còn là lần gần nhất
+        ObjectNode body = unconfirmedCareLevel(s);
         noonOf(today());
-        long id = createChange(unconfirmedCareLevel(s)).get("approvalRequestId").asLong();
+        long id = createChange(body).get("approvalRequestId").asLong();
         sendRaw(id).andExpect(status().isOk());
 
         noonOf(today().plusDays(1));

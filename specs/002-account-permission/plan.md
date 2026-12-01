@@ -425,3 +425,10 @@ Test không bị ảnh hưởng: test của 000 và của module khác dùng b�
 - Cổng của phiên lưu ở `login_session.portal` (chủ dự án: hỏi mỗi lần đăng nhập, đổi không cần đăng nhập lại). `CurrentUser` giữ nguyên giao diện: `type()`, `roles()`, `staffId()`, `familyMemberId()` theo cổng (`Portals.session`), nên module khác không phải sửa. Quyền ma trận lọc vai trò theo cổng ở `RolePermissionCalculator` (bộ đệm theo cặp tài khoản, cổng) vì `PermissionService` đọc vai trò từ cơ sở dữ liệu theo id tài khoản, không theo `CurrentUser.roles()`.
 - `account.type` = `STAFF` khi tài khoản có hồ sơ nhân viên (kể cả có thêm hồ sơ người thân): tài khoản có phần nhân viên do Quản lý viện quản lý; Hành chính không cấp lại mật khẩu, kích hoạt lại tài khoản gộp. Tài khoản người thân nhận thêm hồ sơ nhân viên đổi `type` thành `STAFF`.
 - Giới hạn: chặn trùng số kiểm ở tầng dịch vụ, không có ràng buộc `UNIQUE` (số nằm ở bảng của 008, 012, `family_member` chưa có cột chuẩn hóa); hai lệnh đồng thời cùng số có thể lọt, xác suất thấp. Job Không hoạt động (FR-010) chỉ xét tài khoản loại `FAMILY_MEMBER`, tài khoản gộp không chuyển Không hoạt động theo luật người thân.
+
+## Ghi chú T111, T112: tự sinh tên đăng nhập, mật khẩu (2026-12-01, Q-493, nhánh `impl/auto-account-credentials`)
+
+- Tên đăng nhập sinh trong `AccountService` (không thêm lớp mới): một truy vấn `existingUsernames` cho tên gốc và 49 hậu tố; hết 50 tên thì 422 `FR-001a`. Số điện thoại theo `PhoneNumbers.key` để cùng khóa với luật một số một tài khoản (BR-M15-26); tài khoản gắn vào tài khoản có sẵn (Q-462) giữ tên cũ.
+- `ResidentProfileView` thêm `profileCode` (SPI do 002 khai báo, 001 cài) thay vì gọi API của 001 để giữ chiều phụ thuộc M01 → M15 như cũ.
+- Mật khẩu tạm người cao tuổi đi đúng đường của cấp lại FR-051a (buộc đổi, đăng nhập QR làm hết hiệu lực), nên không đổi `LoginService`.
+- Lối tạo sau Hoàn tất tiếp nhận nằm trong popup sẵn có (không thêm mẫu màn); form tạo mở bằng `Sheet` lồng, dùng lại component của màn Tài khoản.

@@ -378,7 +378,7 @@ class ResidencyChangeRules {
             for (ServiceChange line : change.services()) {
                 if (line.action() == ServiceChange.Action.ADD) {
                     // R19: dấu thuộc gói theo hợp đồng hiện hành, bỏ qua dấu người lập gửi
-                    BigDecimal price = IsMinorChange.inPackage(base, line.serviceId())
+                    BigDecimal price = PackageServices.inPackage(base, line.serviceId())
                             ? BigDecimal.ZERO
                             : line.customUnitPrice() != null
                                     ? BigDecimal.valueOf(line.customUnitPrice())

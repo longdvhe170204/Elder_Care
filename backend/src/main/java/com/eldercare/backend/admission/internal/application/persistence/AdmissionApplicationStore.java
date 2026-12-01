@@ -39,7 +39,8 @@ public class AdmissionApplicationStore {
             + " version, created_by, created_at FROM admission_record WHERE kind = 'APPLICATION'";
 
     private static final String SELECT_OPINION = "SELECT id, application_id, opinion, source_type,"
-            + " source_family_member_id, note, created_by, created_at, status FROM admission_record WHERE kind = 'OPINION'";
+            + " source_family_member_id, note, evidence_file_id, created_by, created_at, status FROM admission_record"
+            + " WHERE kind = 'OPINION'";
 
     private final JdbcTemplate jdbc;
     private final BusinessTime time;
@@ -194,6 +195,7 @@ public class AdmissionApplicationStore {
             OpinionChoice opinion,
             OpinionSource source,
             String note,
+            Long evidenceFileId,
             long recordedBy,
             Instant recordedAt) {
         var keys = new GeneratedKeyHolder();
@@ -201,17 +203,18 @@ public class AdmissionApplicationStore {
                 connection -> {
                     var statement = connection.prepareStatement(
                             "INSERT INTO admission_record (kind, resident_id, application_id, opinion, source_type,"
-                                    + " source_family_member_id, note, created_by, created_at, status)"
-                                    + " SELECT 'OPINION', a.resident_id, a.id, ?, ?, ?, ?, ?, ?, 'ACTIVE'"
+                                    + " source_family_member_id, note, evidence_file_id, created_by, created_at, status)"
+                                    + " SELECT 'OPINION', a.resident_id, a.id, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE'"
                                     + " FROM admission_record a WHERE a.id = ?",
                             Statement.RETURN_GENERATED_KEYS);
                     statement.setString(1, opinion.name());
                     statement.setString(2, source.type().name());
                     statement.setObject(3, source.familyMemberId());
                     statement.setObject(4, note);
-                    statement.setLong(5, recordedBy);
-                    statement.setObject(6, utc(recordedAt));
-                    statement.setLong(7, applicationId);
+                    statement.setObject(5, evidenceFileId);
+                    statement.setLong(6, recordedBy);
+                    statement.setObject(7, utc(recordedAt));
+                    statement.setLong(8, applicationId);
                     return statement;
                 },
                 keys);
@@ -292,6 +295,7 @@ public class AdmissionApplicationStore {
                         OpinionSourceType.valueOf(rs.getString("source_type")),
                         rs.getObject("source_family_member_id", Long.class)),
                 rs.getString("note"),
+                rs.getObject("evidence_file_id", Long.class),
                 rs.getLong("created_by"),
                 rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                 OpinionStatus.valueOf(rs.getString("status")));

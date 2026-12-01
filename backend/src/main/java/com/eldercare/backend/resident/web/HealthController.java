@@ -82,12 +82,6 @@ class HealthController {
         return ok(records.saveDraft(ResidentProfileService.target(id), ifMatch, body.content()));
     }
 
-    @PostMapping("/residents/{id}/initial-health-record/confirm")
-    ResponseEntity<InitialHealthRecordBody> confirmInitialRecord(
-            @PathVariable long id, @RequestHeader("If-Match") String ifMatch) {
-        return ok(records.confirm(ResidentProfileService.target(id), ifMatch));
-    }
-
     @PostMapping("/initial-health-records/{id}/correct")
     @ApiResponse(responseCode = "201", description = "Đã lưu (cách A, B) hoặc yêu cầu phê duyệt Chờ duyệt (cách C)")
     ResponseEntity<CorrectionResultBody> correctInitialRecord(
@@ -143,19 +137,6 @@ class HealthController {
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
             @Valid @RequestBody ReasonBody body) {
         return HealthItemBody.of(items.exclude(items.targetOf(id), id, body.reason()));
-    }
-
-    @PostMapping("/health-items/{id}/verify")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "OK"),
-        @ApiResponse(
-                responseCode = "409",
-                description = "ALREADY_VERIFIED, PROFILE_CLOSED",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    HealthItemBody verifyItem(
-            @PathVariable long id, @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        return HealthItemBody.of(items.verify(items.targetOf(id), id));
     }
 
     private static ResponseEntity<InitialHealthRecordBody> ok(RecordView view) {

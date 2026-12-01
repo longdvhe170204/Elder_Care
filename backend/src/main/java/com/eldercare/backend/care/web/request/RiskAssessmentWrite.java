@@ -6,8 +6,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Nhận định khả năng tự quyết trong thỏa thuận rủi ro (schema {@code SelfDeterminationAssessment} của api-005, giống
- * api-001). Tên schema riêng để không đè schema cùng tên của 001 trong OpenAPI sinh ra; {@code at} do server ghi.
+ * Nhận định khả năng tự quyết trong thỏa thuận rủi ro (schema {@code SelfDeterminationAssessment} của api-005; từ Q-476
+ * api-001 không còn schema này). Tên schema riêng để không đè schema cùng tên của 001 trong OpenAPI sinh ra; {@code at} do server ghi.
  */
 @Schema(
         name = "CareSelfDeterminationAssessment",

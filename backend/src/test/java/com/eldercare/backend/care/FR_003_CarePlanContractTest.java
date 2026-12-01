@@ -120,6 +120,8 @@ class FR_003_CarePlanContractTest {
         assertThat(schemas.get("CarePlanComparison").getProperties()).containsOnlyKeys("added", "removed", "changed");
     }
 
+    // Q-476 (3): phiếu nguyện vọng bỏ nhận định tự quyết nên api-001 không còn công bố SelfDeterminationAssessment;
+    // thỏa thuận lựa chọn có rủi ro (8.1) không đổi, api-005 giữ schema của mình. OpinionSource vẫn chép đúng api-001.
     @Test
     void FR_002a_riskAgreementReferencesResolveToUnmodifiedPublished001Schemas() throws Exception {
         var schemas = care().getComponents().getSchemas();
@@ -127,9 +129,10 @@ class FR_003_CarePlanContractTest {
                 .getComponents()
                 .getSchemas();
         assertThat(schemas).containsKeys("SelfDeterminationAssessment", "OpinionSource", "RiskAgreement");
-        for (String schema : List.of("SelfDeterminationAssessment", "OpinionSource")) {
-            assertThat(schemas.get(schema)).isEqualTo(shared.get(schema));
-        }
+        assertThat(schemas.get("OpinionSource")).isEqualTo(shared.get("OpinionSource"));
+        assertThat(shared).doesNotContainKey("SelfDeterminationAssessment");
+        assertThat(schemas.get("SelfDeterminationAssessment").getRequired())
+                .containsExactlyInAnyOrder("canSelfDetermine", "supportMethod", "reviewDate");
         Schema<?> agreement = schemas.get("RiskAgreement");
         assertThat(property(agreement, "selfDeterminationAssessment").get$ref())
                 .isEqualTo("#/components/schemas/SelfDeterminationAssessment");

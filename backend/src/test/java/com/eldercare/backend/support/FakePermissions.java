@@ -52,13 +52,9 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
 
     /** Q-473: test của 000 không tạo tài khoản kèm hồ sơ. */
     @Override
-    public String createStaffAccount(long staffId, String username) {
+    public com.eldercare.backend.administration.account.api.dto.StaffAccountCredentials createStaffAccount(
+            long staffId) {
         throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Set<String> usernamesTaken(java.util.Collection<String> usernames) {
-        return Set.of();
     }
 
     @Override

@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Phần của lượt đăng ký trong lệnh Hoàn tất tiếp nhận và Hủy tiếp nhận của 001 (FR-002, FR-004a; research T-08, T-09a),
  * do {@code M02StatusParticipant} gọi trong transaction của lệnh (001 đã khóa dòng hồ sơ; ở đây khóa tiếp theo người, đúng thứ tự khóa của research T-03). Hoàn tất tiếp nhận: lượt Đã tiếp nhận, ghi ý kiến Hiệu lực
  * lúc đó, phát {@link AdmissionCompleted}. Hủy tiếp nhận: lượt Đã hủy. Người chưa có lượt mở thì không có gì để chuyển.
- * Hợp đồng Nháp, Chờ ký, hồ sơ chờ và giường theo user story của chúng.
+ * Hợp đồng Nháp, hồ sơ chờ và giường theo user story của chúng.
  */
 @Component
 public class AdmissionTransition {

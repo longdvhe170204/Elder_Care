@@ -86,7 +86,7 @@ class US7_SettlementIT extends BalanceTestBase {
     @Test
     void Q16_Q23_conditionsForEnding_confirmBuildsVersionedStatement_signedCopyOnce_postDeathItem_afterFinalReminder()
             throws Exception {
-        long a = sentForSignature(TestUsers.nextId(), 20_000_000L);
+        long a = signedContract(TestUsers.nextId(), 20_000_000L);
         long p = TestUsers.nextId();
         representatives.representative(a, p);
         relationships.name(p, "[Người đại diện kiểm thử]");
@@ -214,7 +214,7 @@ class US7_SettlementIT extends BalanceTestBase {
                 .andExpect(jsonPath("$.errorCode").value("NOT_CURRENT_VERSION"));
 
         // US10 #5, Q-387: người qua đời còn nợ, Quản lý viện duyệt ngoại lệ, Kế toán xác nhận → mục Hoàn thành
-        long b = sentForSignature(TestUsers.nextId(), null);
+        long b = signedContract(TestUsers.nextId(), null);
         finalized(b, 3_000_000);
         finalPeriods.condition(b, new FinalPeriodConditionView(true, List.of()));
         endings.settlementInfo(b, new SettlementInfoView(null, null, null, time.today(), EndCase.DEATH, time.today()));
@@ -226,7 +226,7 @@ class US7_SettlementIT extends BalanceTestBase {
                 .andExpect(jsonPath("$.hasException").value(true))
                 .andExpect(jsonPath("$.debtOrRefundAmount").value(-3_000_000));
         assertThat(item(b)).isEqualTo(PostDeathItemStatus.COMPLETED);
-        long c = sentForSignature(TestUsers.nextId(), null);
+        long c = signedContract(TestUsers.nextId(), null);
         assertThat(item(c)).as("sổ chưa từng có giao dịch khác 0").isEqualTo(PostDeathItemStatus.NOT_APPLICABLE);
 
         // US7 #6, FR-024: giao dịch sau trạng thái cuối → nhắc Kế toán mỗi CFG-M02-09 tới khi xác nhận lại

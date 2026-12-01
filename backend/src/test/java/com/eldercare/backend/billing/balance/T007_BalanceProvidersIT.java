@@ -91,7 +91,8 @@ class T007_BalanceProvidersIT extends MySqlIntegrationTestBase {
                 .isEqualTo(new Target(TRANSACTION, Long.toString(ids[1]), resident, null));
         assertThat(of(classifications, p -> TRANSACTION.equals(p.entityType())).fieldGroups())
                 .containsEntry("amount", InfoGroup.FINANCE)
-                .containsEntry("bankTransactionCode", InfoGroup.FINANCE);
+                .containsEntry("bankTransactionCode", InfoGroup.FINANCE)
+                .containsEntry("billFileId", InfoGroup.FINANCE);
         assertThat(of(classifications, p -> LEDGER.equals(p.entityType())).fieldGroups())
                 .containsEntry("paymentCode", InfoGroup.FINANCE);
 

@@ -11,17 +11,19 @@ public final class Payments {
 
     private Payments() {}
 
-    public record Cash(Ledger ledger, long amount, String payerName, Instant receivedAt, String note) {}
+    /** Tiền mặt; Q-484: một lệnh tối đa một dòng số dư và một dòng cọc như chuyển khoản. */
+    public record Cash(List<TransferLine> lines, String payerName, Instant receivedAt, String note) {
+
+        /** Một dòng (dạng trước Q-484). */
+        public Cash(Ledger ledger, long amount, String payerName, Instant receivedAt, String note) {
+            this(List.of(new TransferLine(ledger, amount)), payerName, receivedAt, note);
+        }
+    }
 
     public record TransferLine(Ledger ledger, long amount) {}
 
     public record Transfer(
-            List<TransferLine> lines,
-            LocalDate receivedOn,
-            String bankTransactionCode,
-            String payerName,
-            String note,
-            boolean confirmDuplicateCode) {}
+            List<TransferLine> lines, LocalDate receivedOn, long billFileId, String payerName, String note) {}
 
     @Schema(name = "PaymentResult")
     public record Result(List<BalanceTransactionView> transactions, BalanceDetails balance) {}

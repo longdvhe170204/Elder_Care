@@ -36,7 +36,9 @@ public class MedicationAlertRequestListener {
             UNRECONCILED,
             "Chưa đối chiếu thuốc",
             UNRECONCILED_ESCALATED,
-            "Chưa đối chiếu thuốc quá hạn lần hai: báo thêm Trưởng tầng, Quản lý viện");
+            "Chưa đối chiếu thuốc quá hạn lần hai: báo thêm Trưởng tầng, Quản lý viện",
+            "CHUA_PHAN_CONG_DIEU_DUONG",
+            "Người cao tuổi chưa có Điều dưỡng phụ trách, sắp tới giờ thuốc");
     private static final Pattern SOURCE = Pattern.compile("([A-Za-z]+):(\\d+)(?:-\\d+)?");
 
     private final AlertService alerts;

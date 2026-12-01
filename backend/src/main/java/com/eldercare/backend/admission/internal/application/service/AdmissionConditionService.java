@@ -61,7 +61,11 @@ public class AdmissionConditionService implements AdmissionConditionApi {
                 "Hợp đồng Hiệu lực, không sớm hơn ngày bắt đầu",
                 "FR-004 (b), FR-075",
                 "M02"),
-        DEPOSIT_ROW(AdmissionContractConditions.DEPOSIT, "Đặt cọc Đã đáp ứng hoặc Không yêu cầu", "FR-004 (c)", "M11"),
+        DEPOSIT_ROW(
+                AdmissionContractConditions.DEPOSIT,
+                "Tiền ban đầu: đặt cọc Đã đáp ứng, số dư đủ ứng trước tháng đầu",
+                "FR-004 (c), Q-484",
+                "M11"),
         BED_ROW(BED, "Nội trú đã có phân bổ giường", "FR-004 (d)", "M03"),
         LEVEL_ROW(
                 AdmissionContractConditions.CONTRACT_LEVEL,

@@ -12,18 +12,10 @@ public record HealthRecordContentBody(
         String cognition,
         String initialNeedsNote,
         String nutritionNeeds,
-        String currentMedications,
-        String rehabilitationNeeds) {
+        String currentMedications) {
 
     public InitialHealthRecordContent content() {
         return new InitialHealthRecordContent(
-                bloodType,
-                mobility,
-                selfCareAbility,
-                cognition,
-                initialNeedsNote,
-                nutritionNeeds,
-                currentMedications,
-                rehabilitationNeeds);
+                bloodType, mobility, selfCareAbility, cognition, initialNeedsNote, nutritionNeeds, currentMedications);
     }
 }

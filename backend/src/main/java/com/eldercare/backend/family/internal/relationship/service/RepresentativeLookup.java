@@ -1,10 +1,14 @@
 package com.eldercare.backend.family.internal.relationship.service;
 
+import com.eldercare.backend.admission.api.dto.RepresentativeDetails;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
 import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.family.api.FamilyRightsApi;
+import com.eldercare.backend.family.api.dto.IdDocumentView;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyRelationship;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -17,10 +21,12 @@ class RepresentativeLookup implements RepresentativePort {
 
     private final RelationshipQueries queries;
     private final BusinessTime time;
+    private final FamilyRightsApi rights;
 
-    RepresentativeLookup(RelationshipQueries queries, BusinessTime time) {
+    RepresentativeLookup(RelationshipQueries queries, BusinessTime time, FamilyRightsApi rights) {
         this.queries = queries;
         this.time = time;
+        this.rights = rights;
     }
 
     @Override
@@ -41,5 +47,19 @@ class RepresentativeLookup implements RepresentativePort {
                 .filter(FamilyRelationship::representative)
                 .map(FamilyRelationship::familyMemberId)
                 .findFirst();
+    }
+
+    @Override
+    public List<RepresentativeDetails> activeRepresentatives(long residentId) {
+        return rights.representatives(residentId).stream()
+                .map(m -> new RepresentativeDetails(
+                        m.familyMemberId(),
+                        m.fullName(),
+                        m.phoneNumber(),
+                        m.relationship(),
+                        rights.idDocument(m.familyMemberId())
+                                .map(IdDocumentView::number)
+                                .orElse(null)))
+                .toList();
     }
 }

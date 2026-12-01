@@ -23,6 +23,8 @@ Mô tả dưới đây thay mô tả của các bảng đã gộp (mô tả cũ 
 
 **`room`** (`phong`) – nhóm 1. Giữ mọi cột, `uq_room_code`, khóa ngoại `floor_id` → `floor`, `room_type_id` → `room_type`. Thêm `allowed_care_levels JSON NOT NULL DEFAULT (JSON_ARRAY())` (thay `room_allowed_care_level`, mảng mã `M01.CARE_LEVEL`).
 
+**`floor.care_level`** *(Q-480, chủ dự án chốt 2026-11-30, migration `V003_96`)*: `ENUM('BASIC','FREQUENT','SPECIAL') NULL`, mức chăm sóc của tầng. Phòng thuộc tầng có mức thì `room.allowed_care_levels` luôn là `[care_level]` (`StructureService` ghi khi tạo, sửa phòng và khi đổi mức tầng). `NULL` chỉ ở tầng có sẵn mà các phòng không cùng đúng một mức; API bắt buộc mức khi tạo, sửa tầng.
+
 **`area`, `floor`, `room_type` + `room_type_care_level`, `bed_transfer_reason`, `day_care_rest_area`, `day_care_session`** – nhóm 1, giữ bảng, id, cột, ràng buộc như `V003_01`, `V003_05` (sửa 2026-11-09).
 
 **`room_isolation_history`** (`lich_su_cach_ly_phong`), **`bed_backfill_request`** (`yeu_cau_nhap_bu`) – nhóm 3, giữ bảng, id, trigger chỉ thêm (sửa 2026-11-09); khai `DataGroup=RECORD` bằng `COMMENT`.

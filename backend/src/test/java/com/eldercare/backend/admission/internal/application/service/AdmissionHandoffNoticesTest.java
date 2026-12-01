@@ -6,7 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.eldercare.backend.admission.api.dto.DepositStatus;
 import com.eldercare.backend.admission.api.events.AdmissionHandoffNotice;
-import com.eldercare.backend.admission.api.events.ContractSentForSignature;
+import com.eldercare.backend.admission.api.events.ContractSigned;
 import com.eldercare.backend.admission.api.events.DepositStatusChanged;
 import com.eldercare.backend.admission.internal.application.domain.AdmissionApplication;
 import com.eldercare.backend.admission.internal.application.persistence.AdmissionApplicationStore;
@@ -58,10 +58,10 @@ class AdmissionHandoffNoticesTest {
     @Test
     void Q_466_sentWithDeposit_notifiesAccountant_withoutDeposit_nothing() {
         var n = notices(ResidentStatus.ADMISSION_IN_PROGRESS);
-        n.onSent(new ContractSentForSignature(3, 9111, false));
+        n.onSigned(new ContractSigned(3, 9111, false));
         assertThat(published).isEmpty();
 
-        n.onSent(new ContractSentForSignature(3, 9111, true));
+        n.onSigned(new ContractSigned(3, 9111, true));
         var notice = only();
         assertThat(notice.kind()).isEqualTo(AdmissionHandoffNotice.Kind.DEPOSIT_NEEDED);
         assertThat(notice.subjectId()).isEqualTo(7);
@@ -90,7 +90,7 @@ class AdmissionHandoffNoticesTest {
     @Test
     void Q_466_residentAlreadyInResidence_noNotice() {
         var n = notices(ResidentStatus.IN_RESIDENCE);
-        n.onSent(new ContractSentForSignature(3, 9111, true));
+        n.onSigned(new ContractSigned(3, 9111, true));
         n.onDeposit(new DepositStatusChanged(3, 9111, DepositStatus.SATISFIED, 5L, 9L, Instant.now()));
         assertThat(published).isEmpty();
     }
