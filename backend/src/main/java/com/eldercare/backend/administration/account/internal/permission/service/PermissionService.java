@@ -242,7 +242,7 @@ class PermissionService implements PermissionApi {
         }
         boolean in = scope.inScope(user, target, at);
         // Đọc được dữ liệu nguồn của người cao tuổi: lỗi đang mở của bản ghi đó coi là đã khắc phục (CHK059)
-        if (target.residentId() != null) {
+        if (target.residentId() != null && dataErrors.hasOpen(target.residentId())) {
             dataErrors.markFixed(target.residentId());
         }
         return in;

@@ -1,6 +1,8 @@
 package com.eldercare.backend.staffing.internal.shift.persistence;
 
+import com.eldercare.backend.administration.shared.api.dto.HistoryRow;
 import com.eldercare.backend.common.error.NotFoundException;
+import com.eldercare.backend.staffing.internal.domain.StaffingHistoryData.LeadDetails;
 import com.eldercare.backend.staffing.internal.shift.domain.*;
 import java.sql.*;
 import java.time.*;
@@ -9,6 +11,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /** Chỉ bảng M09; đọc hiện hành FOR UPDATE dùng sau khóa nhân viên để chặn chồng ca đồng thời. */
 @Repository
@@ -59,7 +66,8 @@ public class ShiftStore {
         return new WorkShift(
                 r.getLong("id"),
                 r.getLong("schedule_id"),
-                templates.computeIfAbsent(r.getLong("template_id"), catalogs::templateLogicalId),
+                templates.computeIfAbsent(
+                        r.getLong("template_id"), t -> readOnce("template", t, () -> catalogs.templateLogicalId(t))),
                 instant(r, "starts_at"),
                 instant(r, "ends_at"),
                 r.getString("scope_type"),
@@ -116,14 +124,73 @@ public class ShiftStore {
     }
 
     public WorkShift shift(long id, boolean lock) {
-        return jdbc.query("SELECT * FROM work_shift WHERE id=?" + (lock ? " FOR UPDATE" : ""), SHIFT, id).stream()
+        if (!lock) return find(id).orElseThrow(NotFoundException::new);
+        return jdbc.query("SELECT * FROM work_shift WHERE id=? FOR UPDATE", SHIFT, id).stream()
                 .findFirst()
                 .orElseThrow(NotFoundException::new);
     }
 
     public Optional<WorkShift> find(long id) {
-        return jdbc.query("SELECT * FROM work_shift WHERE id=?", SHIFT, id).stream()
-                .findFirst();
+        return readOnce(
+                "shift",
+                id,
+                () -> jdbc.query("SELECT * FROM work_shift WHERE id=?", SHIFT, id).stream()
+                        .findFirst());
+    }
+
+    /**
+     * Ca, nhân viên ca, lịch sử người phụ trách ca chỉ đọc một lần: trong yêu cầu đọc (GET, gồm nhiều transaction chỉ đọc
+     * nhỏ và phần ghi JSON kiểm quyền xem trường ngoài transaction) thì giữ đến hết yêu cầu, như kiểm quyền và phân công
+     * (FR-027, FR-033 áp từ thao tác kế tiếp); ngoài yêu cầu, trong transaction chỉ đọc (MySQL REPEATABLE READ trả cùng
+     * kết quả khi đọc lại) thì giữ đến hết transaction. Transaction ghi, đọc có khóa thì đọc mỗi lần (đo 2026-12-02:
+     * {@code GET /me/shifts} đọc lại 2–4 lần mỗi ca; {@code GET /staff} 831 lần đọc lịch sử người phụ trách).
+     */
+    @SuppressWarnings("unchecked")
+    private <T> T readOnce(String kind, long id, java.util.function.Supplier<T> read) {
+        Map<String, Object> rows = readCache();
+        if (rows == null) return read.get();
+        String key = kind + ":" + id;
+        if (rows.containsKey(key)) return (T) rows.get(key);
+        T value = read.get();
+        rows.put(key, value);
+        return value;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> readCache() {
+        boolean inTransaction = TransactionSynchronizationManager.isActualTransactionActive();
+        boolean readOnly = TransactionSynchronizationManager.isCurrentTransactionReadOnly();
+        if (inTransaction && !readOnly) return null;
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request
+                && "GET".equals(request.getRequest().getMethod())) {
+            Object rows = request.getAttribute(READ_IN_REQUEST, RequestAttributes.SCOPE_REQUEST);
+            if (rows == null) {
+                rows = new HashMap<String, Object>();
+                request.setAttribute(READ_IN_REQUEST, rows, RequestAttributes.SCOPE_REQUEST);
+            }
+            return (Map<String, Object>) rows;
+        }
+        if (!inTransaction || !TransactionSynchronizationManager.isSynchronizationActive()) return null;
+        return TransactionSynchronizationManager.getSynchronizations().stream()
+                .filter(ReadCache.class::isInstance)
+                .map(ReadCache.class::cast)
+                .findFirst()
+                .orElseGet(() -> {
+                    var created = new ReadCache();
+                    TransactionSynchronizationManager.registerSynchronization(created);
+                    return created;
+                })
+                .rows;
+    }
+
+    private static final String READ_IN_REQUEST = ShiftStore.class.getName() + ".read";
+
+    private List<HistoryRow<LeadDetails>> leads(long shiftId) {
+        return readOnce("leads", shiftId, () -> List.copyOf(histories.shiftLeads(shiftId)));
+    }
+
+    private static final class ReadCache implements TransactionSynchronization {
+        private final Map<String, Object> rows = new HashMap<>();
     }
 
     public List<WorkShift> atFloor(long floor, Instant at) {
@@ -213,7 +280,7 @@ public class ShiftStore {
                 .filter(m -> m.presentAt(at))
                 .map(ShiftMember::staffId)
                 .collect(java.util.stream.Collectors.toSet());
-        return histories.shiftLeads(shiftId).stream()
+        return leads(shiftId).stream()
                 .filter(h -> !h.startsAt().isAfter(at)
                         && (h.endsAt() == null || h.endsAt().isAfter(at)))
                 .map(h -> h.valueId())
@@ -246,7 +313,7 @@ public class ShiftStore {
             var member = memberships.get(shift.id());
             if (member == null) throw new java.util.NoSuchElementException();
             if (member.approvedLeaveRequestId() != null) continue;
-            for (var period : histories.shiftLeads(shift.id())) {
+            for (var period : leads(shift.id())) {
                 if (!Objects.equals(period.valueId(), staff)) continue;
                 Instant start = java.util.stream.Stream.of(shift.startsAt(), period.startsAt(), member.addedAt())
                         .filter(Objects::nonNull)
@@ -300,10 +367,14 @@ public class ShiftStore {
     }
 
     public List<ShiftMember> members(long id, boolean lock) {
+        if (!lock)
+            return readOnce(
+                    "members",
+                    id,
+                    () -> List.copyOf(jdbc.query(
+                            "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id", (r, i) -> member(r), id)));
         return jdbc.query(
-                "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id" + (lock ? " FOR UPDATE" : ""),
-                (r, i) -> member(r),
-                id);
+                "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id FOR UPDATE", (r, i) -> member(r), id);
     }
 
     /** Nhân viên của mọi ca trong lịch, theo id ca; ca không có nhân viên thì không có khóa. */

@@ -19,10 +19,14 @@ import com.eldercare.backend.common.notification.FamilyRight;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Fallback;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Mức xem theo nhóm thông tin (002 T023; research A-08; FR-022, FR-034, BR-M15-11): xét từng vai trò của tài khoản,
@@ -136,9 +140,28 @@ class FieldVisibilityService implements FieldVisibilityApi {
                 .filter(a -> a.kind() == AssignmentKind.SHIFT_MEMBER || a.kind() == AssignmentKind.SHIFT_LEAD)
                 .filter(a ->
                         a.floorAreaId() != null && a.from().isBefore(end) && (a.to() == null || a.to().isAfter(start)))
-                .anyMatch(a -> dutyApi.assignedFloorManager(a.floorAreaId(), time.now())
-                        .equals(user.staffId()));
+                .anyMatch(a -> floorManager(dutyApi, a.floorAreaId()).equals(user.staffId()));
         return allowed ? Visibility.FULL : Visibility.NONE;
+    }
+
+    private static final String FLOOR_MANAGERS_IN_REQUEST = FieldVisibilityService.class.getName() + ".floorManagers";
+
+    /**
+     * Trưởng tầng hiện tại của tầng; trong một yêu cầu đọc (GET) mỗi tầng tra một lần, vì danh sách nhân viên kiểm liên hệ
+     * cho từng người (đo 2026-12-02); yêu cầu kế tiếp tra lại (FR-033).
+     */
+    @SuppressWarnings("unchecked")
+    private Optional<Long> floorManager(DutyApi dutyApi, long floor) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)
+                || !"GET".equals(request.getRequest().getMethod()))
+            return dutyApi.assignedFloorManager(floor, time.now());
+        var managers = (Map<Long, Optional<Long>>)
+                request.getAttribute(FLOOR_MANAGERS_IN_REQUEST, RequestAttributes.SCOPE_REQUEST);
+        if (managers == null) {
+            managers = new HashMap<>();
+            request.setAttribute(FLOOR_MANAGERS_IN_REQUEST, managers, RequestAttributes.SCOPE_REQUEST);
+        }
+        return managers.computeIfAbsent(floor, f -> dutyApi.assignedFloorManager(f, time.now()));
     }
 
     /**
