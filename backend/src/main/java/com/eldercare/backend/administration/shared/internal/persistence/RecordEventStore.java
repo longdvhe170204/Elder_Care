@@ -7,7 +7,12 @@ import com.eldercare.backend.administration.shared.internal.domain.EventRow;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -74,6 +79,23 @@ public class RecordEventStore {
                 kind,
                 entityType,
                 entityId);
+    }
+
+    /** Như {@link #list} cho nhiều đối tượng trong một câu; theo đối tượng, {@code occurred_at}, {@code id}. */
+    public Map<Long, List<EventRow>> listMany(String kind, String entityType, Collection<Long> entityIds) {
+        var result = new LinkedHashMap<Long, List<EventRow>>();
+        if (entityIds.isEmpty()) return result;
+        var args = new ArrayList<Object>(List.of(kind, entityType));
+        args.addAll(entityIds);
+        jdbc.query(
+                COLUMNS + " WHERE kind = ? AND entity_type = ? AND entity_id IN ("
+                        + String.join(",", Collections.nCopies(entityIds.size(), "?"))
+                        + ") ORDER BY entity_id, occurred_at, id",
+                (org.springframework.jdbc.core.RowCallbackHandler)
+                        rs -> result.computeIfAbsent(rs.getLong("entity_id"), e -> new ArrayList<>())
+                                .add(row(rs)),
+                args.toArray());
+        return result;
     }
 
     /** Ghi nội dung, thời điểm xác nhận của dòng nháp. */

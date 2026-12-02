@@ -185,6 +185,12 @@ public class EndOfLifeWishService {
         return store.findActive(residentId).isPresent();
     }
 
+    /** Như {@link #hasActive} cho nhiều người trong một lần đọc (danh sách hồ sơ). */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> residentsWithActive(java.util.Collection<Long> residentIds) {
+        return store.residentsWithActive(residentIds);
+    }
+
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.END_OF_LIFE_WISHES, operation = Operation.CREATE)
     @Transactional

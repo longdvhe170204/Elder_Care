@@ -114,6 +114,7 @@ Optional<BanDongYView> hienHanh(long nctId);   // phạm vi người thân, dong
                                                // dongYThongBao: thông báo không khẩn về người cao tuổi (Q-353)
 boolean baoGom(long nctId, long nguoiThanId);  // dùng trong DieuKienChuThich "1"
 Optional<Long> daiDienPhapLuat(long nctId);    // bổ sung 2026-10-18 (012 FR-020c): người thân ký bản đồng ý Hiệu lực với DAI_DIEN_PHAP_LUAT
+Set<Long> nguoiCoHienHanh(Collection<Long> nctIds); // bổ sung 2026-12-03 (A duyệt): như hienHanh có giá trị, cho cả trang danh sách hồ sơ trong một lần đọc
 ```
 
 M01 cài `DieuKienChuThich` với `maChuThich() = "1"` cho 002 (BR-M01-08, DBR-03).
@@ -192,7 +193,7 @@ Mỗi sự kiện gửi 009 mang mức, nhóm người nhận, loại thông tin
 | --- | --- | --- | --- |
 | Bean `ThamGiaChuyenTrangThai` | 003, 004, 005, 006, 007, 010, 011, 012, 013 | Điều kiện, tác động ở bảng trạng thái | Bean giả trả Đạt / Chưa đạt theo cấu hình (CHK035) |
 | `YeuCauDoiMucApi.thayTheBoiDanhGia(nctId, danhGiaId)` (MANDATORY); `coYeuCauDoiMucChuaKetThuc(nctId)` | M02 (004) | FR-036, FR-036a; job nhắc | Bản giả |
-| `HopDongApi.loaiLuuTruHienHanh(nctId, ngay)`; `lichSuLoaiLuuTru(nctId)` | 004 | FR-009, FR-052, FR-053 | Bản giả |
+| `HopDongApi.loaiLuuTruHienHanh(nctId, ngay)`, `loaiLuuTruHienHanhTheoLo(nctIds, ngay)` (bổ sung 2026-12-03, A duyệt: danh sách hồ sơ đọc một lần; người không có loại lưu trú thì không có khóa); `lichSuLoaiLuuTru(nctId)` | 004 | FR-009, FR-052, FR-053 | Bản giả |
 | `LuotVangApi.dangMo()` trả mốc dự kiến trở lại | 004 (FR-048, FR-049) | FR-050 | Bản giả |
 
 Ba giao diện trên được khai báo trong `resident.api` dưới dạng SPI, M02 cài, để không có vòng M01 ↔ M02 (bổ sung theo plan 004, research T-02); chữ ký giữ nguyên.

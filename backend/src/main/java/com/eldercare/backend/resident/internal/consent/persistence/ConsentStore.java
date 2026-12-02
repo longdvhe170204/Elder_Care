@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -94,6 +96,16 @@ public class ConsentStore {
                 .query(SELECT + " WHERE resident_id = ? AND status = 'ACTIVE'", (rs, i) -> map(rs), residentId)
                 .stream()
                 .findFirst();
+    }
+
+    /** Người cao tuổi có bản đồng ý Hiệu lực trong {@code residentIds}, một câu cho cả danh sách hồ sơ. */
+    public Set<Long> residentsWithActive(Collection<Long> residentIds) {
+        if (residentIds.isEmpty()) return Set.of();
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT DISTINCT resident_id FROM consent WHERE status = 'ACTIVE' AND resident_id IN ("
+                        + String.join(",", Collections.nCopies(residentIds.size(), "?")) + ")",
+                Long.class,
+                residentIds.toArray()));
     }
 
     /** Lịch sử bản đồng ý của người cao tuổi, mới nhất trước (FR-010, FR-016). */

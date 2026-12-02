@@ -113,16 +113,22 @@ class ShiftController {
     List<ShiftResponses.Schedule> list(@RequestParam String month, @RequestParam(required = false) Long scopeId) {
         return schedules.schedules(ShiftRequests.parseMonth(month), scopeId).stream()
                 .map(s -> {
-                    // Nhân viên cả lịch đọc một lần, không đọc lại từng ca (đo 2026-12-02: 310 ca/tháng)
+                    // Nhân viên, tỷ lệ của cả lịch đọc một lần, không đọc lại từng ca (đo 2026-12-02, 03: 310 ca/tháng)
                     var members = schedules.scheduleMembers(s.id());
+                    var shifts = schedules.scheduleShifts(s.id());
+                    var latestRatios =
+                            ratios.latest(shifts.stream().map(WorkShift::id).toList());
                     return new ShiftResponses.Schedule(
                             s.id(),
                             s.month().toString(),
                             s.scopeType(),
                             s.scopeId(),
                             s.status(),
-                            schedules.scheduleShifts(s.id()).stream()
-                                    .map(shift -> body(shift, members.getOrDefault(shift.id(), List.of())))
+                            shifts.stream()
+                                    .map(shift -> body(
+                                            shift,
+                                            members.getOrDefault(shift.id(), List.of()),
+                                            Optional.ofNullable(latestRatios.get(shift.id()))))
                                     .toList(),
                             s.version());
                 })
@@ -299,6 +305,13 @@ class ShiftController {
     }
 
     private ShiftResponses.Shift body(WorkShift shift, List<ShiftMember> shiftMembers) {
+        return body(shift, shiftMembers, ratios.latest(shift.id()));
+    }
+
+    private ShiftResponses.Shift body(
+            WorkShift shift,
+            List<ShiftMember> shiftMembers,
+            Optional<com.eldercare.backend.staffing.internal.ratio.domain.StaffingRatioCalculation> latestRatio) {
         List<String> commands = List.of();
         if ("DRAFT".equals(shift.status()))
             commands = permissions
@@ -335,7 +348,7 @@ class ShiftController {
                 shift.leadStaffId(),
                 shift.missingLead(),
                 members,
-                ratios.latest(shift.id()).map(ShiftResponses.StaffingRatio::of).orElse(null),
+                latestRatio.map(ShiftResponses.StaffingRatio::of).orElse(null),
                 commands,
                 shift.version());
     }

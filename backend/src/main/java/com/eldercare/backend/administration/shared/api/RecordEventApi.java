@@ -5,7 +5,9 @@ import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
 import com.eldercare.backend.administration.shared.api.dto.RecordEvent;
 import com.eldercare.backend.administration.shared.api.dto.SharedKind;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -30,4 +32,10 @@ public interface RecordEventApi {
 
     /** Theo {@code occurred_at}, {@code id}. */
     <T> List<RecordEvent<T>> list(SharedKind<T> kind, EntityRef parent);
+
+    /**
+     * Như {@link #list(SharedKind, EntityRef)} cho nhiều đối tượng cùng loại trong một lần đọc; đối tượng không có dòng thì
+     * không có khóa.
+     */
+    <T> Map<Long, List<RecordEvent<T>>> listMany(SharedKind<T> kind, String entityType, Collection<Long> entityIds);
 }

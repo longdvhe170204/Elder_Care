@@ -17,8 +17,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -154,6 +157,16 @@ public class TreatmentWishStore {
                 .queryForList("SELECT resident_id FROM wish WHERE id = ? AND kind = 'TREATMENT'", Long.class, id)
                 .stream()
                 .findFirst();
+    }
+
+    /** Như {@link #existsActive} cho nhiều người trong một câu (danh sách hồ sơ). */
+    public Set<Long> residentsWithActive(Collection<Long> residentIds) {
+        if (residentIds.isEmpty()) return Set.of();
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT DISTINCT resident_id FROM wish WHERE kind = 'TREATMENT' AND status = 'ACTIVE' AND resident_id IN ("
+                        + String.join(",", Collections.nCopies(residentIds.size(), "?")) + ")",
+                Long.class,
+                residentIds.toArray()));
     }
 
     public boolean existsActive(long residentId) {

@@ -6,7 +6,9 @@ import com.eldercare.backend.administration.shared.api.dto.NewSimpleRecord;
 import com.eldercare.backend.administration.shared.api.dto.RecordChange;
 import com.eldercare.backend.administration.shared.api.dto.SharedKind;
 import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -29,6 +31,9 @@ public interface SimpleRecordApi {
     <T> Change<SimpleRecord<T>> change(SharedKind<T> kind, long id, int version, RecordChange<T> change);
 
     <T> Optional<SimpleRecord<T>> findByUniqueKey(SharedKind<T> kind, String uniqueKey);
+
+    /** Như {@link #findByUniqueKey} cho nhiều khóa trong một lần đọc; khóa không có dòng thì không có trong kết quả. */
+    <T> Map<String, SimpleRecord<T>> findByUniqueKeys(SharedKind<T> kind, Collection<String> uniqueKeys);
 
     /** {@code statuses} rỗng là mọi trạng thái; theo {@code id}. */
     <T> List<SimpleRecord<T>> listByResident(SharedKind<T> kind, long residentId, Set<String> statuses);

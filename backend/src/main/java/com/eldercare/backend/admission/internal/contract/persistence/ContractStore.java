@@ -333,6 +333,23 @@ public class ContractStore {
                 .toList();
     }
 
+    /** Như {@link #ofResident} cho nhiều người trong một lần đọc; người không có hợp đồng thì không có khóa. */
+    public Map<Long, List<Contract>> ofResidents(Collection<Long> residentIds) {
+        Map<Long, List<Contract>> result = new HashMap<>();
+        if (residentIds.isEmpty()) return result;
+        List<Contract> rows = jdbc.query(
+                "SELECT * FROM contract WHERE resident_id IN ("
+                        + String.join(",", Collections.nCopies(residentIds.size(), "?")) + ") ORDER BY start_date, id",
+                (rs, i) -> map(rs),
+                residentIds.toArray());
+        Map<Long, Map<String, Object>> drafts =
+                drafts(rows.stream().map(Contract::id).toList());
+        for (Contract c : rows)
+            result.computeIfAbsent(c.residentId(), k -> new ArrayList<>())
+                    .add(drafts.containsKey(c.id()) ? withChildren(c, drafts.get(c.id())) : withChildren(c));
+        return result;
+    }
+
     /** Hợp đồng của người theo thứ tự ngày bắt đầu, id; không lọc trạng thái. */
     public List<Contract> ofResident(long residentId) {
         return jdbc
@@ -472,6 +489,21 @@ public class ContractStore {
                 "SELECT * FROM contract_version WHERE kind = 'CONTENT' AND contract_id = ? ORDER BY sequence_no",
                 (rs, i) -> version(rs),
                 contractId);
+    }
+
+    /** Như {@link #versions(long)} cho nhiều hợp đồng trong một câu; hợp đồng không có phiên bản thì không có khóa. */
+    public Map<Long, List<ContractVersion>> versions(Collection<Long> contractIds) {
+        Map<Long, List<ContractVersion>> result = new HashMap<>();
+        if (contractIds.isEmpty()) return result;
+        jdbc.query(
+                        "SELECT * FROM contract_version WHERE kind = 'CONTENT' AND contract_id IN ("
+                                + String.join(",", Collections.nCopies(contractIds.size(), "?"))
+                                + ") ORDER BY contract_id, sequence_no",
+                        (rs, i) -> version(rs),
+                        contractIds.toArray())
+                .forEach(v -> result.computeIfAbsent(v.contractId(), k -> new ArrayList<>())
+                        .add(v));
+        return result;
     }
 
     // ---- Chi tiết -------------------------------------------------------------------------------------------------
