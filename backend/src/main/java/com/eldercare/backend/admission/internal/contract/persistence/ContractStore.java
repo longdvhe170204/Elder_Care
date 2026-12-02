@@ -28,7 +28,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -321,8 +324,12 @@ public class ContractStore {
             sql.append(overdue ? " AND overdue_since IS NOT NULL" : " AND overdue_since IS NULL");
         }
         sql.append(" ORDER BY id DESC");
-        return jdbc.query(sql.toString(), (rs, i) -> map(rs), args.toArray()).stream()
-                .map(this::withChildren)
+        List<Contract> rows = jdbc.query(sql.toString(), (rs, i) -> map(rs), args.toArray());
+        // Bản nháp của mọi hợp đồng đọc một lần (đo 2026-12-02: mỗi hợp đồng một câu)
+        Map<Long, Map<String, Object>> drafts =
+                drafts(rows.stream().map(Contract::id).toList());
+        return rows.stream()
+                .map(c -> drafts.containsKey(c.id()) ? withChildren(c, drafts.get(c.id())) : withChildren(c))
                 .toList();
     }
 
@@ -405,6 +412,24 @@ public class ContractStore {
                         date)
                 .stream()
                 .findFirst();
+    }
+
+    /** Như {@link #versionAt} cho nhiều hợp đồng trong một câu; hợp đồng không có phiên bản thì không có khóa. */
+    public Map<Long, ContractVersion> versionsAt(Collection<Long> contractIds, LocalDate date) {
+        if (contractIds.isEmpty()) return Map.of();
+        List<Object> args = new ArrayList<>(contractIds);
+        args.add(date);
+        Map<Long, ContractVersion> result = new HashMap<>();
+        jdbc.query(
+                        "SELECT * FROM (SELECT v.*, ROW_NUMBER() OVER (PARTITION BY v.contract_id"
+                                + " ORDER BY v.effective_from DESC, v.sequence_no DESC) AS rn FROM contract_version v"
+                                + " WHERE v.kind = 'CONTENT' AND v.contract_id IN ("
+                                + String.join(", ", Collections.nCopies(contractIds.size(), "?"))
+                                + ") AND v.effective_from <= ?) x WHERE x.rn = 1",
+                        (rs, i) -> version(rs),
+                        args.toArray())
+                .forEach(v -> result.put(v.contractId(), v));
+        return result;
     }
 
     /** Phiên bản nội dung mới nhất (số thứ tự lớn nhất), nền cho phụ lục kế tiếp. */
@@ -491,10 +516,32 @@ public class ContractStore {
         return array.toString();
     }
 
+    private Map<Long, Map<String, Object>> drafts(List<Long> contractIds) {
+        if (contractIds.isEmpty()) return Map.of();
+        Map<Long, Map<String, Object>> result = new HashMap<>();
+        jdbc.query(
+                "SELECT contract_id, services, arrival_schedule FROM contract_version WHERE kind = 'DRAFT'"
+                        + " AND contract_id IN (" + String.join(", ", Collections.nCopies(contractIds.size(), "?"))
+                        + ")",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("services", rs.getString("services"));
+                    row.put("arrival_schedule", rs.getString("arrival_schedule"));
+                    result.put(rs.getLong("contract_id"), row);
+                },
+                contractIds.toArray());
+        return result;
+    }
+
     private Contract withChildren(Contract contract) {
-        Map<String, Object> draft = jdbc.queryForMap(
-                "SELECT services, arrival_schedule FROM contract_version WHERE kind = 'DRAFT' AND contract_id = ?",
-                contract.id());
+        return withChildren(
+                contract,
+                jdbc.queryForMap(
+                        "SELECT services, arrival_schedule FROM contract_version WHERE kind = 'DRAFT' AND contract_id = ?",
+                        contract.id()));
+    }
+
+    private Contract withChildren(Contract contract, Map<String, Object> draft) {
         List<ServiceLine> services = new ArrayList<>();
         for (JsonNode node : json.readTree(String.valueOf(draft.get("services")))) {
             services.add(new ServiceLine(

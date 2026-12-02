@@ -106,6 +106,30 @@ class ShiftScheduleIT extends MySqlIntegrationTestBase {
                 reason);
     }
 
+    /** {@code GET /shift-schedules} đọc nhân viên của cả lịch một lần, kết quả như đọc từng ca. */
+    @Test
+    void scheduleMembers_sameAsPerShiftMembers() {
+        long first = staff(Role.CAREGIVER), second = staff(Role.CAREGIVER);
+        long template = template("FACILITY", false, LocalTime.of(7, 0), LocalTime.of(15, 0));
+        long schedule = schedule("FACILITY", null);
+        long a = service.addShift(
+                        schedule, etag(schedule), input(template, first, null, 0, 8, false, null), Target.UNSPECIFIED)
+                .shiftId();
+        long b = service.addShift(
+                        schedule, etag(schedule), input(template, second, null, 8, 16, false, null), Target.UNSPECIFIED)
+                .shiftId();
+
+        var members = service.scheduleMembers(schedule);
+
+        assertThat(members).containsOnlyKeys(a, b);
+        assertThat(members.get(a)).isEqualTo(service.members(a));
+        assertThat(members.get(b)).isEqualTo(service.members(b));
+    }
+
+    private String etag(long schedule) {
+        return "\"" + jdbc.queryForObject("SELECT version FROM shift_schedule WHERE id=?", Long.class, schedule) + "\"";
+    }
+
     @Test
     void FR_055_publicationStoresSnapshotAndAuditButDraftEditsHaveNoPerEditAudit() {
         long worker = staff(Role.CAREGIVER);

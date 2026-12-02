@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
@@ -53,28 +54,29 @@ class ResidencyStatisticsService implements ResidencyStatisticsApi {
         Map<Long, List<Contract>> byResident = contracts.list(null, SIGNED, null).stream()
                 .filter(c -> scope.facilityWide() || scope.residentIds().contains(c.residentId()))
                 .collect(Collectors.groupingBy(Contract::residentId));
-        return byResident.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(e -> view(e.getKey(), e.getValue(), date))
-                .flatMap(Optional::stream);
+        Map<Long, Contract> covering = new TreeMap<>();
+        byResident.forEach((resident, all) -> covering(all, date).ifPresent(c -> covering.put(resident, c)));
+        // Phiên bản của mọi hợp đồng đọc một lần (đo 2026-12-02: mỗi hợp đồng một câu)
+        Map<Long, ContractVersion> versions = contracts.versionsAt(
+                covering.values().stream().map(Contract::id).toList(), date);
+        return covering.entrySet().stream().map(e -> {
+            Contract contract = e.getValue();
+            ResidenceType type = Optional.ofNullable(versions.get(contract.id()))
+                    .map(ContractVersion::content)
+                    .map(content ->
+                            ResidenceType.valueOf(content.get("residenceType").asString()))
+                    .orElse(contract.content().residenceType());
+            return new ResidenceTypeAtDateView(e.getKey(), type, contract.status());
+        });
     }
 
-    private Optional<ResidenceTypeAtDateView> view(long residentId, List<Contract> all, LocalDate date) {
-        Optional<Contract> covering = all.stream()
+    private Optional<Contract> covering(List<Contract> all, LocalDate date) {
+        return all.stream()
                 .filter(c -> SIGNED.contains(c.status()))
                 .filter(c -> !c.content().startDate().isAfter(date))
                 .filter(c -> c.status() == ContractStatus.ACTIVE || !date.isAfter(lastDay(c)))
                 .max(Comparator.comparing((Contract c) -> c.content().startDate())
                         .thenComparing(Contract::id));
-        return covering.map(contract -> {
-            ResidenceType type = contracts
-                    .versionAt(contract.id(), date)
-                    .map(ContractVersion::content)
-                    .map(content ->
-                            ResidenceType.valueOf(content.get("residenceType").asString()))
-                    .orElse(contract.content().residenceType());
-            return new ResidenceTypeAtDateView(residentId, type, contract.status());
-        });
     }
 
     /** Phiên bản nội dung của hợp đồng đã ký có loại lưu trú khác phiên bản liền trước (theo số thứ tự). */

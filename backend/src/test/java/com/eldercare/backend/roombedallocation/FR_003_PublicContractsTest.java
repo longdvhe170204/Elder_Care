@@ -31,7 +31,7 @@ class FR_003_PublicContractsTest {
     void FR_003_allPublicInterfacesExposeTheContractOperations() throws Exception {
         Map<String, Integer> contracts = Map.of(
                 "ResidentLocationApi",
-                7, // 2026-11-12: hasAllocationStartingBy (004 FR-021)
+                8, // 2026-11-12: hasAllocationStartingBy (004 FR-021); 2026-12-02: floorOn theo lô (đọc gộp báo cáo)
                 "LocationHistoryApi",
                 4,
                 "BedAllocationCommandApi",

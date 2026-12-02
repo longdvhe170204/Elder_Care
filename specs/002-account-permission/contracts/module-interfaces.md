@@ -103,6 +103,7 @@ List<TaiKhoanView> dangHoatDongCoVaiTro(VaiTro vaiTro); // bổ sung 2026-10-22:
 Optional<TaiKhoanView> theoId(long taiKhoanId);           // bổ sung 2026-10-22: 000 báo người yêu cầu khi áp dụng không thành (000 FR-038);
                                                           // TaiKhoanView thêm nhanVienId (null với người thân, người cao tuổi)
 Optional<TaiKhoanView> theoNhanVien(long nhanVienId);      // 008: vai trò hệ thống để xếp ca (008 FR-002)
+Map<Long, TaiKhoanView> theoNhanVien(Collection<Long> nhanVienIds); // theo lô, một lần đọc: 008 danh sách nhân viên (2026-12-02, chủ dự án duyệt); nhân viên chưa có tài khoản thì không có khóa
 Optional<TaiKhoanView> theoNguoiThan(long nguoiThanId);    // 009: trạng thái tài khoản không chặn gửi ngoài ứng dụng (CHK036)
 Optional<TaiKhoanView> theoNguoiCaoTuoi(long nguoiCaoTuoiId); // bổ sung 2026-10-18: 009 nhóm người nhận (f) (009 FR-007), 012 kênh người cao tuổi
 boolean coVaiTro(long taiKhoanId, VaiTro... vaiTro);       // 008: chặn giao Phụ trách bộ phận cho AC-01, AC-14 (FR-019f);

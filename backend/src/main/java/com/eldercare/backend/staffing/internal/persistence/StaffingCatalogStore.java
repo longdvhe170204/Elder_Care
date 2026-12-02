@@ -6,6 +6,7 @@ import com.eldercare.backend.administration.shared.api.CatalogApi;
 import com.eldercare.backend.administration.shared.api.dto.CatalogItem;
 import com.eldercare.backend.administration.shared.api.dto.NewCatalogItem;
 import com.eldercare.backend.common.data.CatalogStatus;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.data.TechnicalLocks;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.staffing.internal.credential.domain.CredentialType;
@@ -30,7 +31,19 @@ public class StaffingCatalogStore {
         this.locks = locks;
     }
 
+    /**
+     * Đọc một lần trong yêu cầu đọc hoặc transaction chỉ đọc ({@link ReadCache}; đo 2026-12-02: {@code GET /assets} đọc
+     * 186 lần, mỗi tài sản một lần để tra Trưởng bộ phận).
+     */
+    @SuppressWarnings("unchecked")
     public List<CatalogItem<DepartmentAttributes>> departments() {
+        Map<String, Object> rows = ReadCache.rows();
+        if (rows == null) return readDepartments();
+        return (List<CatalogItem<DepartmentAttributes>>)
+                rows.computeIfAbsent("StaffingCatalogStore.departments", k -> readDepartments());
+    }
+
+    private List<CatalogItem<DepartmentAttributes>> readDepartments() {
         return catalogs.list(DEPARTMENT, null, false).stream()
                 .sorted(Comparator.comparingLong(this::departmentId))
                 .toList();
@@ -56,8 +69,14 @@ public class StaffingCatalogStore {
         return department(logicalId).orElseThrow(NotFoundException::new);
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-02: {@code GET /staff} mỗi nhân viên một lần). */
     public Long departmentLogicalId(Long physicalId) {
-        return physicalId == null ? null : departmentId(catalogs.require(DEPARTMENT, physicalId));
+        if (physicalId == null) return null;
+        Map<String, Object> rows = ReadCache.rows();
+        if (rows == null) return departmentId(catalogs.require(DEPARTMENT, physicalId));
+        return (Long) rows.computeIfAbsent(
+                "StaffingCatalogStore.departmentLogicalId:" + physicalId,
+                k -> departmentId(catalogs.require(DEPARTMENT, physicalId)));
     }
 
     public long addDepartment(String name, boolean active, Instant at) {

@@ -94,6 +94,16 @@ public class PermissionDataErrors {
      * đang mở. Transaction riêng như {@link #record}: lần kiểm phạm vi có thể chạy trong transaction chỉ đọc của nơi gọi
      * (tra cứu nhật ký, báo cáo).
      */
+    /**
+     * Bản ghi còn lỗi dữ liệu đang mở không: đọc ngoài transaction của nơi gọi (thấy lỗi vừa ghi ở transaction riêng của
+     * {@link #record}), để chỉ mở transaction riêng của {@link #markFixed} khi có lỗi cần đóng (đo 2026-12-02).
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public boolean hasOpen(long recordId) {
+        return records.listByStatus(PermissionDataErrorContent.KIND, Set.of(PermissionDataErrorContent.OPEN)).stream()
+                .anyMatch(open -> Objects.equals(open.content().recordId(), recordId));
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markFixed(long recordId) {
         Instant now = time.now();

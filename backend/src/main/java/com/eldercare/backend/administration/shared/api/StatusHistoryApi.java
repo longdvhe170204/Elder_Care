@@ -4,7 +4,9 @@ import com.eldercare.backend.administration.shared.api.dto.HistoryEntry;
 import com.eldercare.backend.administration.shared.api.dto.HistoryRow;
 import com.eldercare.backend.administration.shared.api.dto.HistoryTrack;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -26,4 +28,10 @@ public interface StatusHistoryApi {
 
     /** Theo {@code starts_at}, {@code id}. */
     <D> List<HistoryRow<D>> list(HistoryTrack<D> track, long entityId);
+
+    /**
+     * Như {@link #list(HistoryTrack, long)} cho nhiều đối tượng trong một lần đọc; đối tượng không có dòng thì không có
+     * khóa.
+     */
+    <D> Map<Long, List<HistoryRow<D>>> listMany(HistoryTrack<D> track, Collection<Long> entityIds);
 }

@@ -238,6 +238,15 @@ public class ShiftScheduleService {
         return store.scheduleShifts(id);
     }
 
+    /**
+     * Nhân viên của mọi ca trong lịch, đọc một lần cho danh sách lịch ({@code GET /shift-schedules}); quyền như
+     * {@link #scheduleShifts}: ca mang phạm vi của lịch nên xem được lịch là xem được ca.
+     */
+    public Map<Long, List<ShiftMember>> scheduleMembers(long id) {
+        require(Operation.VIEW, targetOfSchedule(id));
+        return store.scheduleMembers(id);
+    }
+
     public boolean canRead(WorkShift shift) {
         if (!permissions
                 .permissions(users.getObject())

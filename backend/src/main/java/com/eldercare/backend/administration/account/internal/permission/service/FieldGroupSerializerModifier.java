@@ -9,6 +9,7 @@ import com.eldercare.backend.administration.account.api.dto.InfoGroup;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.account.api.dto.Visibility;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,10 @@ import tools.jackson.databind.ser.ValueSerializerModifier;
 public class FieldGroupSerializerModifier extends ValueSerializerModifier {
 
     public static final String HIDDEN_FIELDS = "hiddenFields";
+
+    // Kết quả kiểm theo (đối tượng, nhóm) trong một lần ghi JSON: mỗi trường và hiddenFields không kiểm lại (đo
+    // 2026-12-02)
+    private static final Object CHECKED = FieldGroupSerializerModifier.class.getName() + ".checked";
 
     private final ObjectProvider<CurrentUser> currentUser;
     private final ObjectProvider<FieldVisibilityApi> visibility;
@@ -73,15 +78,25 @@ public class FieldGroupSerializerModifier extends ValueSerializerModifier {
     }
 
     /** Trường bị ẩn với người xem: theo nhóm thông tin, hoặc do DTO tự khai ({@link SelfHiddenFields}). */
-    private boolean hidden(Object bean, String name, InfoGroup group) {
+    private boolean hidden(Object bean, String name, InfoGroup group, SerializationContext ctxt) {
         if (bean instanceof SelfHiddenFields s && s.selfHiddenFields().contains(name)) {
             return true;
         }
-        return group != null && !visible(bean, group);
+        return group != null && !visible(bean, group, ctxt);
     }
 
-    private boolean visible(Object bean, InfoGroup group) {
+    @SuppressWarnings("unchecked")
+    private boolean visible(Object bean, InfoGroup group, SerializationContext ctxt) {
         Target target = bean instanceof VisibilityTarget t ? t.visibilityTarget() : Target.UNSPECIFIED;
+        var checked = (Map<List<Object>, Boolean>) ctxt.getAttribute(CHECKED);
+        if (checked == null) {
+            checked = new HashMap<>();
+            ctxt.setAttribute(CHECKED, checked);
+        }
+        return checked.computeIfAbsent(List.of(target, group), key -> check(target, group));
+    }
+
+    private boolean check(Target target, InfoGroup group) {
         try {
             return visibility.getObject().canView(currentUser.getObject(), group, target) == Visibility.FULL;
         } catch (IllegalStateException noCurrentUser) {
@@ -101,7 +116,7 @@ public class FieldGroupSerializerModifier extends ValueSerializerModifier {
 
         @Override
         public void serializeAsProperty(Object bean, JsonGenerator gen, SerializationContext ctxt) throws Exception {
-            if (!hidden(bean, getName(), group)) {
+            if (!hidden(bean, getName(), group, ctxt)) {
                 super.serializeAsProperty(bean, gen, ctxt);
             }
         }
@@ -124,7 +139,7 @@ public class FieldGroupSerializerModifier extends ValueSerializerModifier {
             gen.writeName(getName());
             gen.writeStartArray();
             for (String name : names) {
-                if (hidden(bean, name, grouped.get(name))) {
+                if (hidden(bean, name, grouped.get(name), ctxt)) {
                     gen.writeString(name);
                 }
             }

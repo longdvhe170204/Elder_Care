@@ -46,7 +46,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -1104,6 +1106,23 @@ public class AccountService implements AccountApi {
     @Override
     public Optional<AccountView> byStaff(long staffId) {
         return store.byStaff(staffId).map(this::view);
+    }
+
+    @Override
+    public Map<Long, AccountView> byStaff(Collection<Long> staffIds) {
+        var rows = store.byStaff(staffIds);
+        var roles = store.roles(rows.stream().map(Account::id).toList());
+        Map<Long, AccountView> result = new HashMap<>();
+        for (var account : rows)
+            result.put(
+                    account.staffId(),
+                    new AccountView(
+                            account.id(),
+                            account.type(),
+                            account.status(),
+                            Set.copyOf(roles.getOrDefault(account.id(), Set.of())),
+                            account.staffId()));
+        return result;
     }
 
     @Override

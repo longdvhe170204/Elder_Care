@@ -207,7 +207,7 @@ public class StaffService {
 
     @Transactional(readOnly = true)
     public List<StaffProfile> list(String q, String status, Long departmentId) {
-        return staff.all().stream()
+        var rows = staff.all().stream()
                 .filter(s -> canRead(s.id()))
                 .filter(s -> q == null
                         || s.fullName()
@@ -215,15 +215,21 @@ public class StaffService {
                                 .contains(q.toLowerCase(java.util.Locale.ROOT)))
                 .filter(s -> status == null || s.status().equals(status))
                 .filter(s -> departmentId == null || Objects.equals(s.departmentId(), departmentId))
-                .map(this::withAccount)
+                .toList();
+        // Tài khoản của mọi nhân viên đọc một lần (đo 2026-12-02: 2 câu cho mỗi nhân viên)
+        var accountsByStaff =
+                employmentEffects.accounts(rows.stream().map(StaffProfile::id).toList());
+        return rows.stream()
+                .map(s -> withAccount(s, Optional.ofNullable(accountsByStaff.get(s.id()))))
                 .toList();
     }
 
     private StaffProfile withAccount(StaffProfile profile) {
-        Long accountId = employmentEffects
-                .account(profile.id())
-                .map(AccountView::accountId)
-                .orElse(null);
+        return withAccount(profile, employmentEffects.account(profile.id()));
+    }
+
+    private StaffProfile withAccount(StaffProfile profile, Optional<AccountView> account) {
+        Long accountId = account.map(AccountView::accountId).orElse(null);
         if (Objects.equals(accountId, profile.accountId())) return profile;
         return new StaffProfile(
                 profile.id(),

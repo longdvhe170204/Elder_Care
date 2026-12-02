@@ -20,6 +20,7 @@ import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 /** T016: chỉ các endpoint thuộc lập/công bố lịch; lệnh sau công bố thuộc T041. */
@@ -111,16 +112,20 @@ class ShiftController {
     @GetMapping("/shift-schedules")
     List<ShiftResponses.Schedule> list(@RequestParam String month, @RequestParam(required = false) Long scopeId) {
         return schedules.schedules(ShiftRequests.parseMonth(month), scopeId).stream()
-                .map(s -> new ShiftResponses.Schedule(
-                        s.id(),
-                        s.month().toString(),
-                        s.scopeType(),
-                        s.scopeId(),
-                        s.status(),
-                        schedules.scheduleShifts(s.id()).stream()
-                                .map(this::body)
-                                .toList(),
-                        s.version()))
+                .map(s -> {
+                    // Nhân viên cả lịch đọc một lần, không đọc lại từng ca (đo 2026-12-02: 310 ca/tháng)
+                    var members = schedules.scheduleMembers(s.id());
+                    return new ShiftResponses.Schedule(
+                            s.id(),
+                            s.month().toString(),
+                            s.scopeType(),
+                            s.scopeId(),
+                            s.status(),
+                            schedules.scheduleShifts(s.id()).stream()
+                                    .map(shift -> body(shift, members.getOrDefault(shift.id(), List.of())))
+                                    .toList(),
+                            s.version());
+                })
                 .toList();
     }
 
@@ -266,6 +271,8 @@ class ShiftController {
         return ResponseEntity.ok().build();
     }
 
+    // Một transaction chỉ đọc, phân công đọc một lần cho cả danh sách ca (đo 2026-12-02)
+    @Transactional(readOnly = true)
     @GetMapping("/me/shifts")
     @ApiResponse(responseCode = "200", description = "OK")
     List<ShiftResponses.MyShift> mine(
@@ -273,11 +280,11 @@ class ShiftController {
         LocalDate begin = from == null ? time.today() : from;
         LocalDate end = to == null ? begin.plusMonths(1) : to;
         var staff = users.getObject().staffId();
-        return schedules.ownShifts(begin, end).stream()
-                .map(shift -> ShiftResponses.MyShift.of(
-                        body(shift),
-                        staff.flatMap(id -> assignments.scopeEndsAt(id, shift.id()))
-                                .orElse(null)))
+        var shifts = schedules.ownShifts(begin, end);
+        Map<Long, Instant> scopeEnds =
+                staff.map(id -> assignments.scopeEndsAt(id, shifts)).orElse(Map.of());
+        return shifts.stream()
+                .map(shift -> ShiftResponses.MyShift.of(body(shift), scopeEnds.get(shift.id())))
                 .toList();
     }
 
@@ -288,6 +295,10 @@ class ShiftController {
     }
 
     private ShiftResponses.Shift body(WorkShift shift) {
+        return body(shift, schedules.members(shift.id()));
+    }
+
+    private ShiftResponses.Shift body(WorkShift shift, List<ShiftMember> shiftMembers) {
         List<String> commands = List.of();
         if ("DRAFT".equals(shift.status()))
             commands = permissions
@@ -311,7 +322,7 @@ class ShiftController {
         assignmentCommands.addAll(schedules.assignmentCommands(shift));
         if (personal.canGive(shift)) assignmentCommands.add("createPersonalHandover");
         commands = List.copyOf(assignmentCommands);
-        var members = schedules.members(shift.id()).stream()
+        var members = shiftMembers.stream()
                 .map(m -> new ShiftResponses.Staff(
                         m.staffId(), m.onDutyDoctor(), m.absentAt() != null, m.approvedLeaveRequestId() != null))
                 .toList();
