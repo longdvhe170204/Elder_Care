@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -40,6 +41,8 @@ public class AssetController {
         this.types = types;
     }
 
+    // Một transaction chỉ đọc cho cả danh sách: vị trí, lệnh từng tài sản không mở transaction riêng (đo 2026-12-02)
+    @Transactional(readOnly = true)
     @GetMapping("/assets")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<AssetResponse> list(

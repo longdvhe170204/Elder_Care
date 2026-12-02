@@ -46,13 +46,14 @@ public class ShiftStore {
             r.getString("status"),
             r.getObject("created_by", Long.class),
             r.getLong("version"));
-    private final RowMapper<WorkShift> SHIFT = this::shiftRow;
+    private final RowMapper<WorkShift> SHIFT = (r, i) -> shiftRow(r, new HashMap<>());
 
-    private WorkShift shiftRow(ResultSet r, int i) throws SQLException {
+    /** {@code templates}: id mẫu ca đã đổi sang id logic trong cùng lần đọc, để mỗi mẫu chỉ tra danh mục một lần. */
+    private WorkShift shiftRow(ResultSet r, Map<Long, Long> templates) throws SQLException {
         return new WorkShift(
                 r.getLong("id"),
                 r.getLong("schedule_id"),
-                catalogs.templateLogicalId(r.getLong("template_id")),
+                templates.computeIfAbsent(r.getLong("template_id"), catalogs::templateLogicalId),
                 instant(r, "starts_at"),
                 instant(r, "ends_at"),
                 r.getString("scope_type"),
@@ -258,7 +259,11 @@ public class ShiftStore {
     }
 
     public List<WorkShift> scheduleShifts(long id) {
-        return jdbc.query("SELECT * FROM work_shift WHERE schedule_id=? ORDER BY starts_at,id", SHIFT, id);
+        var templates = new HashMap<Long, Long>();
+        return jdbc.query(
+                "SELECT * FROM work_shift WHERE schedule_id=? ORDER BY starts_at,id",
+                (r, i) -> shiftRow(r, templates),
+                id);
     }
 
     public List<WorkShift> reportShifts(Instant from, Instant to) {
@@ -276,15 +281,33 @@ public class ShiftStore {
     public List<ShiftMember> members(long id, boolean lock) {
         return jdbc.query(
                 "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id" + (lock ? " FOR UPDATE" : ""),
-                (r, i) -> new ShiftMember(
-                        r.getLong("staff_id"),
-                        r.getBoolean("on_duty_doctor"),
-                        instant(r, "absent_at"),
-                        instant(r, "withdrawn_on_resignation_at"),
-                        instant(r, "added_at"),
-                        r.getObject("approved_leave_request_id", Long.class),
-                        instant(r, "left_at")),
+                (r, i) -> member(r),
                 id);
+    }
+
+    /** Nhân viên của mọi ca trong lịch, theo id ca; ca không có nhân viên thì không có khóa. */
+    public Map<Long, List<ShiftMember>> scheduleMembers(long scheduleId) {
+        var result = new HashMap<Long, List<ShiftMember>>();
+        jdbc.query(
+                "SELECT m.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE s.schedule_id=?"
+                        + " ORDER BY m.shift_id,m.staff_id",
+                r -> {
+                    result.computeIfAbsent(r.getLong("shift_id"), k -> new ArrayList<>())
+                            .add(member(r));
+                },
+                scheduleId);
+        return result;
+    }
+
+    private static ShiftMember member(ResultSet r) throws SQLException {
+        return new ShiftMember(
+                r.getLong("staff_id"),
+                r.getBoolean("on_duty_doctor"),
+                instant(r, "absent_at"),
+                instant(r, "withdrawn_on_resignation_at"),
+                instant(r, "added_at"),
+                r.getObject("approved_leave_request_id", Long.class),
+                instant(r, "left_at"));
     }
 
     public List<WorkShift> forStaff(long staff, Long exclude, boolean lock) {
