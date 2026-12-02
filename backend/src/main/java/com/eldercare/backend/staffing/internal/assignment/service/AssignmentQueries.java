@@ -33,7 +33,9 @@ public class AssignmentQueries implements AssignmentApi {
 
     public List<AssignmentView> history(long staff, Instant from, Instant to) {
         var views = new ArrayList<AssignmentView>();
-        for (var a : store.history(staff, from, to)) {
+        var rows = store.history(staff, from, to);
+        shifts.prefetch(rows.stream().map(a -> a.shiftId()).toList());
+        for (var a : rows) {
             var s = shifts.shift(a.shiftId(), false);
             Instant cut =
                     a.actualEndAt() != null ? a.actualEndAt() : a.endsAt().isBefore(s.endsAt()) ? a.endsAt() : null;

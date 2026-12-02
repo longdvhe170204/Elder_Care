@@ -2,6 +2,8 @@ package com.eldercare.backend.reporting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 import com.eldercare.backend.administration.account.api.dto.ScopeFilter;
 import com.eldercare.backend.admission.api.ResidencyStatisticsApi;
@@ -187,5 +189,27 @@ class MetricResidentsTest {
 
         assertThat(value(metric, regular).value()).isEqualByComparingTo("1");
         assertThat(value(new InResidenceMetric(records), regular).value()).isEqualByComparingTo("1");
+    }
+
+    /**
+     * FR-022, FR-060 theo tầng: tầng tại ngày của các hồ sơ đọc một lần cho cả lô qua 003 (đo 2026-12-02:
+     * {@code GET /reports/RESIDENTS} đọc toàn bộ phân bổ 68 lần, mỗi người một lần).
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void FR_022_floorOnDate_readOnceForAllResidents() {
+        atDay();
+        var location = mock(ResidentLocationApi.class);
+        when(location.floorOn(anyCollection(), eq(DAY))).thenReturn(Map.of(1L, 10L, 2L, 20L));
+        var withFloors = new ResidentRecords(
+                new StaticListableBeanFactory(Map.of("r", residents)).getBeanProvider(ResidentStatisticsApi.class),
+                new StaticListableBeanFactory(Map.of("a", residency)).getBeanProvider(ResidencyStatisticsApi.class),
+                new StaticListableBeanFactory(Map.of("l", location)).getBeanProvider(ResidentLocationApi.class));
+
+        assertThat(included(new ResidentsAtDateMetric(withFloors), ReportFilters.NONE))
+                .extracting(r -> r.residentId(), r -> r.floorAreaId())
+                .containsExactlyInAnyOrder(tuple(1L, 10L), tuple(2L, 20L), tuple(4L, null));
+        verify(location, times(1)).floorOn(anyCollection(), eq(DAY));
+        verify(location, never()).floorOn(anyLong(), any());
     }
 }

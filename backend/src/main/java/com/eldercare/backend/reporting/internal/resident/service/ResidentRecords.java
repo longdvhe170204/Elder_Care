@@ -3,6 +3,7 @@ package com.eldercare.backend.reporting.internal.resident.service;
 import com.eldercare.backend.administration.account.api.dto.ScopeFilter;
 import com.eldercare.backend.admission.api.ResidencyStatisticsApi;
 import com.eldercare.backend.admission.api.dto.ResidenceTypeAtDateView;
+import com.eldercare.backend.admission.api.dto.ResidenceTypeChangeView;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.reporting.internal.metric.domain.DetailRow;
 import com.eldercare.backend.reporting.internal.metric.domain.MetricRecord;
@@ -10,11 +11,16 @@ import com.eldercare.backend.reporting.internal.metric.domain.ReportFilters;
 import com.eldercare.backend.resident.api.ResidentStatisticsApi;
 import com.eldercare.backend.resident.api.dto.ResidentChangeView;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
+import com.eldercare.backend.resident.api.dto.ResidentStatusAtDateView;
 import com.eldercare.backend.resident.api.dto.StatusCommand;
 import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -157,17 +163,18 @@ public class ResidentRecords {
                                 ResidenceTypeAtDateView::residentId,
                                 v -> v.residenceType().name(),
                                 (a, b) -> a));
-        ResidentLocationApi location = locations.getIfAvailable();
-        return api.statusAtDate(rough, date)
+        List<ResidentStatusAtDateView> statuses = api.statusAtDate(rough, date).toList();
+        // Tầng của cả lô đọc một lần (đo 2026-12-02: mỗi người một lần đọc toàn bộ phân bổ)
+        Map<Long, Long> floors = floorsOn(
+                statuses.stream().map(ResidentStatusAtDateView::residentId).toList(), date);
+        return statuses.stream()
                 .map(v -> new ResidentAtDateRecord(
                         v.residentId(),
                         date,
                         v.status(),
                         v.careLevel().map(Enum::name).orElse(null),
                         typeOf.getOrDefault(v.residentId(), UNDETERMINED),
-                        location == null
-                                ? null
-                                : location.floorOn(v.residentId(), date).orElse(null)))
+                        floors.get(v.residentId())))
                 .filter(r -> filters.residenceType() == null
                         || filters.residenceType().equals(r.residenceType()))
                 .filter(r -> filters.careLevel() == null || filters.careLevel().equals(r.careLevel()));
@@ -178,48 +185,55 @@ public class ResidentRecords {
      * ngày) trong {@code [from, to)}. 004 chỉ lọc theo mã người cao tuổi nên đọc toàn viện; phạm vi áp theo tầng tại ngày.
      */
     public Stream<MovementRecord> movements(ScopeFilter rough, Instant from, Instant to) {
-        ResidentLocationApi location = locations.getIfAvailable();
-        BiFunction<Long, Instant, Long> floor = (resident, at) -> location == null
-                ? null
-                : location.floorOn(resident, LocalDate.ofInstant(at, BusinessTime.ZONE))
-                        .orElse(null);
         ResidentStatisticsApi api = residents.getIfAvailable();
-        Stream<MovementRecord> commands = api == null
-                ? Stream.empty()
-                : api.changes(rough, from, to).filter(v -> kindOf(v) != null).map(v -> {
-                    Map<String, Object> result = new LinkedHashMap<>();
-                    result.put("fromStatus", v.fromStatus().map(Enum::name).orElse(null));
-                    result.put("toStatus", v.toStatus().map(Enum::name).orElse(null));
-                    result.put(
-                            "careLevelAfter", v.careLevelAfter().map(Enum::name).orElse(null));
-                    return new MovementRecord(
-                            "001", v.residentId(), v.at(), kindOf(v), result, floor.apply(v.residentId(), v.at()));
-                });
         ResidencyStatisticsApi types = residency.getIfAvailable();
-        Stream<MovementRecord> typeChanges = types == null
-                ? Stream.empty()
+        List<ResidentChangeView> changes = api == null
+                ? List.of()
+                : api.changes(rough, from, to).filter(v -> kindOf(v) != null).toList();
+        List<ResidenceTypeChangeView> typeChangeViews = types == null
+                ? List.of()
                 : types.residenceTypeChanges(
                                 ScopeFilter.FACILITY,
                                 LocalDate.ofInstant(from, BusinessTime.ZONE),
                                 LocalDate.ofInstant(to.minusNanos(1), BusinessTime.ZONE))
-                        .map(c -> {
-                            Instant at = c.effectiveOn()
-                                    .atStartOfDay(BusinessTime.ZONE)
-                                    .toInstant();
-                            Map<String, Object> result = new LinkedHashMap<>();
-                            result.put("residenceTypeBefore", c.from().name());
-                            result.put("residenceTypeAfter", c.to().name());
-                            result.put("contractId", c.contractId());
-                            return new MovementRecord(
-                                    "004",
-                                    c.residentId(),
-                                    at,
-                                    RESIDENCE_TYPE_CHANGE,
-                                    result,
-                                    floor.apply(c.residentId(), at));
-                        })
-                        .filter(r -> !r.at().isBefore(from) && r.at().isBefore(to));
+                        .toList();
+        // Tầng tại ngày đọc một lần cho mỗi ngày có biến động thay vì mỗi biến động một lần (đo 2026-12-02)
+        Map<LocalDate, Set<Long>> wanted = new HashMap<>();
+        changes.forEach(
+                v -> wanted.computeIfAbsent(LocalDate.ofInstant(v.at(), BusinessTime.ZONE), d -> new HashSet<>())
+                        .add(v.residentId()));
+        typeChangeViews.forEach(c ->
+                wanted.computeIfAbsent(c.effectiveOn(), d -> new HashSet<>()).add(c.residentId()));
+        Map<LocalDate, Map<Long, Long>> floorsByDate = new HashMap<>();
+        wanted.forEach((date, ids) -> floorsByDate.put(date, floorsOn(ids, date)));
+        BiFunction<Long, Instant, Long> floor = (resident, at) -> floorsByDate
+                .getOrDefault(LocalDate.ofInstant(at, BusinessTime.ZONE), Map.of())
+                .get(resident);
+        Stream<MovementRecord> commands = changes.stream().map(v -> {
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("fromStatus", v.fromStatus().map(Enum::name).orElse(null));
+            result.put("toStatus", v.toStatus().map(Enum::name).orElse(null));
+            result.put("careLevelAfter", v.careLevelAfter().map(Enum::name).orElse(null));
+            return new MovementRecord(
+                    "001", v.residentId(), v.at(), kindOf(v), result, floor.apply(v.residentId(), v.at()));
+        });
+        Stream<MovementRecord> typeChanges = typeChangeViews.stream()
+                .map(c -> {
+                    Instant at = c.effectiveOn().atStartOfDay(BusinessTime.ZONE).toInstant();
+                    Map<String, Object> result = new LinkedHashMap<>();
+                    result.put("residenceTypeBefore", c.from().name());
+                    result.put("residenceTypeAfter", c.to().name());
+                    result.put("contractId", c.contractId());
+                    return new MovementRecord(
+                            "004", c.residentId(), at, RESIDENCE_TYPE_CHANGE, result, floor.apply(c.residentId(), at));
+                })
+                .filter(r -> !r.at().isBefore(from) && r.at().isBefore(to));
         return Stream.concat(commands, typeChanges);
+    }
+
+    private Map<Long, Long> floorsOn(Collection<Long> residentIds, LocalDate date) {
+        ResidentLocationApi location = locations.getIfAvailable();
+        return location == null || residentIds.isEmpty() ? Map.of() : location.floorOn(residentIds, date);
     }
 
     static DetailRow atDateRow(ResidentAtDateRecord r) {

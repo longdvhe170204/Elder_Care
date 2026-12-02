@@ -127,6 +127,17 @@ public class AllocationQueries implements BedAllocationApi, ResidentLocationApi,
     }
 
     @Override
+    public Map<Long, Long> floorOn(Collection<Long> residentIds, LocalDate date) {
+        if (residentIds.isEmpty()) return Map.of();
+        Set<Long> ids = new HashSet<>(residentIds);
+        Map<Long, Long> floors = new HashMap<>();
+        checkedAt(time.startOfDay(date)).stream()
+                .filter(row -> ids.contains(row.residentId()) && row.location().floorId() != null)
+                .forEach(row -> floors.put(row.residentId(), row.location().floorId()));
+        return Map.copyOf(floors);
+    }
+
+    @Override
     public boolean hasNoBed(long residentId) {
         return store.hasNoBed(residentId);
     }

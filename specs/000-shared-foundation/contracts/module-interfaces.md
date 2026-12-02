@@ -238,6 +238,7 @@ public record HistoryTrack<D>(String entityType, String attribute, Class<D> deta
 <D> Optional<HistoryRow<D>> open(HistoryTrack<D> track, long entityId);
 <D> Optional<HistoryRow<D>> at(HistoryTrack<D> track, long entityId, Instant at);
 <D> List<HistoryRow<D>> list(HistoryTrack<D> track, long entityId);             // theo starts_at
+<D> Map<Long, List<HistoryRow<D>>> listMany(HistoryTrack<D> track, Collection<Long> entityIds); // như list cho nhiều đối tượng, một lần đọc; không có dòng thì không có khóa (2026-12-02, A duyệt)
 record HistoryEntry<D>(HistoryKind kind, String valueBefore, String value, Long valueId, Instant startsAt, String command, Long actorId, boolean bySystem, Reason reason, String basisType, Long basisId, D details, Long floorAreaId, String uniqueKey) {}
 record HistoryRow<D>(long id, HistoryKind kind, String valueBefore, String value, Long valueId, Instant startsAt, Instant endsAt, String command, Long actorId, boolean bySystem, String reason, String basisType, Long basisId, D details, Long floorAreaId) {}
 enum HistoryKind { POINT, PERIOD }

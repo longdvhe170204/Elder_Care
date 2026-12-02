@@ -6,7 +6,9 @@ import com.eldercare.backend.administration.shared.api.StatusHistoryApi;
 import com.eldercare.backend.administration.shared.api.dto.*;
 import com.eldercare.backend.common.Reason;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Repository;
 
 /** T050: lịch sử chỉ thêm/đóng một lần qua API bảng chung, không suy quá khứ từ con trỏ hiện tại. */
@@ -20,6 +22,11 @@ public class StaffingHistoryStore {
 
     public List<HistoryRow<LeadDetails>> shiftLeads(long shift) {
         return histories.list(SHIFT_LEAD, shift);
+    }
+
+    /** Người phụ trách của nhiều ca trong một lần đọc; ca chưa có người phụ trách thì không có khóa. */
+    public Map<Long, List<HistoryRow<LeadDetails>>> shiftLeads(Collection<Long> shifts) {
+        return histories.listMany(SHIFT_LEAD, shifts);
     }
 
     public void addShiftLead(long shift, long staff, Instant at, String basis, Long actor, String reason) {

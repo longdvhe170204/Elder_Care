@@ -11,8 +11,11 @@ import com.eldercare.backend.administration.shared.api.dto.HistoryTrack;
 import com.eldercare.backend.common.error.ReasonRequiredException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -112,6 +115,16 @@ public class FakeStatusHistoryApi implements StatusHistoryApi {
                 .map(r -> (HistoryRow<D>) r.row())
                 .sorted(Comparator.comparing((HistoryRow<D> r) -> r.startsAt()).thenComparingLong(HistoryRow::id))
                 .toList();
+    }
+
+    @Override
+    public synchronized <D> Map<Long, List<HistoryRow<D>>> listMany(HistoryTrack<D> track, Collection<Long> entityIds) {
+        var result = new LinkedHashMap<Long, List<HistoryRow<D>>>();
+        for (long id : entityIds) {
+            var rows = list(track, id);
+            if (!rows.isEmpty()) result.put(id, rows);
+        }
+        return result;
     }
 
     private static String key(HistoryTrack<?> track) {

@@ -185,6 +185,40 @@ public class ShiftStore {
 
     private static final String READ_IN_REQUEST = ShiftStore.class.getName() + ".read";
 
+    /**
+     * Đọc trước, trong một câu, các ca chưa có trong bộ nhớ đọc (xem {@link #readOnce}) và người phụ trách của các ca tầng,
+     * khu trong đó; ngoài bộ nhớ đọc thì không làm gì (đo 2026-12-02: {@code GET /staff} 189 câu đọc ca theo id, 189 câu
+     * đọc người phụ trách, mỗi ca một câu).
+     */
+    @SuppressWarnings("unchecked")
+    public void prefetch(Collection<Long> shiftIds) {
+        Map<String, Object> rows = readCache();
+        if (rows == null) return;
+        var missing = shiftIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey("shift:" + id))
+                .toList();
+        if (!missing.isEmpty()) {
+            missing.forEach(id -> rows.put("shift:" + id, Optional.empty()));
+            jdbc.query(
+                            "SELECT * FROM work_shift WHERE id IN ("
+                                    + String.join(",", Collections.nCopies(missing.size(), "?")) + ")",
+                            shifts(),
+                            missing.toArray())
+                    .forEach(s -> rows.put("shift:" + s.id(), Optional.of(s)));
+        }
+        var noLeads = shiftIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey("leads:" + id))
+                .filter(id -> ((Optional<WorkShift>) rows.get("shift:" + id))
+                        .filter(s -> Set.of("FLOOR", "AREA").contains(s.scopeType()))
+                        .isPresent())
+                .toList();
+        if (noLeads.isEmpty()) return;
+        var leads = histories.shiftLeads(noLeads);
+        noLeads.forEach(id -> rows.put("leads:" + id, List.copyOf(leads.getOrDefault(id, List.of()))));
+    }
+
     private List<HistoryRow<LeadDetails>> leads(long shiftId) {
         return readOnce("leads", shiftId, () -> List.copyOf(histories.shiftLeads(shiftId)));
     }
@@ -303,6 +337,9 @@ public class ShiftStore {
     public List<ShiftLeadPeriod> leadPeriods(long staff, Instant from, Instant to) {
         var result = new ArrayList<ShiftLeadPeriod>();
         var range = staffRange(staff, from, to, false);
+        var cache = readCache();
+        if (cache != null) range.forEach(s -> cache.putIfAbsent("shift:" + s.id(), Optional.of(s)));
+        prefetch(range.stream().map(WorkShift::id).toList());
         // Dòng thành viên của nhân viên ở các ca trong khoảng, đọc một lần thay vì mỗi ca một lần (đo 2026-12-02)
         Map<Long, ShiftMember> memberships =
                 range.stream().anyMatch(s -> Set.of("FLOOR", "AREA").contains(s.scopeType()))

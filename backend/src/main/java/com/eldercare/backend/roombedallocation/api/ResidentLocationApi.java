@@ -18,6 +18,9 @@ public interface ResidentLocationApi {
 
     Optional<Long> floorOn(long residentId, LocalDate date);
 
+    /** Như {@link #floorOn(long, LocalDate)} cho nhiều người trong một lần đọc; người không có tầng thì không có khóa. */
+    Map<Long, Long> floorOn(Collection<Long> residentIds, LocalDate date);
+
     boolean hasNoBed(long residentId);
 
     Optional<BedAllocationView> currentOrFutureAllocation(long residentId);

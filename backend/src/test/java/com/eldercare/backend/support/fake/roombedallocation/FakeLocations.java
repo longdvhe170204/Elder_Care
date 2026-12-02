@@ -198,6 +198,12 @@ public class FakeLocations implements LocationApi, ResidentLocationApi, Location
                 .map(LocationView::floorId);
     }
 
+    public Map<Long, Long> floorOn(Collection<Long> residents, LocalDate date) {
+        var found = new HashMap<Long, Long>();
+        for (long id : residents) floorOn(id, date).ifPresent(floor -> found.put(id, floor));
+        return found;
+    }
+
     public boolean hasNoBed(long resident) {
         return current(resident).isEmpty();
     }

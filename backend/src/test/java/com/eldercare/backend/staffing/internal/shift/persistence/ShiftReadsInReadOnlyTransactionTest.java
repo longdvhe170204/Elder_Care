@@ -7,7 +7,10 @@ import static org.mockito.Mockito.*;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.staffing.internal.persistence.StaffingCatalogStore;
 import com.eldercare.backend.staffing.internal.persistence.StaffingHistoryStore;
+import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -102,5 +105,35 @@ class ShiftReadsInReadOnlyTransactionTest {
         begin(false);
         store.members(5);
         assertThat(reads("SELECT * FROM shift_staff WHERE shift_id=?")).isEqualTo(3);
+    }
+
+    /**
+     * {@code GET /staff}: mỗi nhân viên đọc ca và người phụ trách của các ca mình làm; đọc gộp các ca chưa có trong bộ
+     * nhớ của yêu cầu bằng một câu (đo 2026-12-02: 189 câu đọc ca theo id, 189 câu đọc người phụ trách cho 35 nhân viên).
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void readRequest_prefetchReadsMissingShiftsAndLeadsInOneQuery() {
+        Instant t0 = Instant.parse("2026-12-01T00:00:00Z");
+        var floorShift =
+                new WorkShift(5, 1, 1, t0, t0.plusSeconds(28800), "FLOOR", 10L, false, "PUBLISHED", null, false, 0);
+        var otherShift =
+                new WorkShift(6, 1, 1, t0, t0.plusSeconds(28800), "FLOOR", 11L, false, "PUBLISHED", null, false, 0);
+        when(jdbc.query(startsWith("SELECT * FROM work_shift WHERE id IN"), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(floorShift, otherShift));
+        when(histories.shiftLeads(anyCollection())).thenReturn(Map.of());
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(new MockHttpServletRequest("GET", "/api/v1/staff")));
+
+        store.prefetch(List.of(5L, 6L, 7L));
+        store.prefetch(List.of(5L, 6L, 7L));
+
+        assertThat(store.find(5)).contains(floorShift);
+        assertThat(store.find(7)).isEmpty();
+        assertThat(store.leadStaffAt(6, t0.plusSeconds(60))).isEmpty();
+        assertThat(reads("SELECT * FROM work_shift WHERE id IN")).isEqualTo(1);
+        assertThat(reads("SELECT * FROM work_shift WHERE id=?")).isZero();
+        verify(histories, times(1)).shiftLeads(anyCollection());
+        verify(histories, never()).shiftLeads(anyLong());
     }
 }
