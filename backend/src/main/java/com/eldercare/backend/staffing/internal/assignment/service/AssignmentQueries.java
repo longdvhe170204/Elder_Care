@@ -12,6 +12,7 @@ import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** T021: phân công thật; thành viên ca không tự có phạm vi cả tầng khi chưa được phân công. */
@@ -31,6 +32,12 @@ public class AssignmentQueries implements AssignmentApi {
         this.parameters = parameters;
     }
 
+    /**
+     * Trong transaction của nơi gọi thì đọc trong đó; ngoài transaction (kiểm quyền xem liên hệ nhân viên khi ghi JSON, FR-052)
+     * thì không mở transaction riêng cho mỗi lần đọc (đo 2026-12-02: {@code GET /staff} 35 transaction, 5 câu mỗi
+     * transaction).
+     */
+    @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
     public List<AssignmentView> history(long staff, Instant from, Instant to) {
         var views = new ArrayList<AssignmentView>();
         var rows = store.history(staff, from, to);

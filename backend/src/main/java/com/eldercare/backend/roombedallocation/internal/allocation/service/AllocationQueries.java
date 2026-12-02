@@ -4,6 +4,7 @@ import com.eldercare.backend.administration.account.api.dto.ScopeFilter;
 import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
 import com.eldercare.backend.administration.account.api.spi.BedAllocationView;
 import com.eldercare.backend.administration.account.api.spi.InvalidPermissionDataException;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.resident.api.spi.ContractApi;
@@ -66,8 +67,19 @@ public class AllocationQueries implements BedAllocationApi, ResidentLocationApi,
         return floors.stream().findFirst();
     }
 
+    /**
+     * Đọc một lần cho mỗi thời điểm trong yêu cầu đọc hoặc transaction chỉ đọc ({@link ReadCache}; đo 2026-12-02:
+     * {@code GET /shifts/{id}/source-data} đọc toàn bộ phân bổ 46 lần, mỗi người cao tuổi một lần).
+     */
+    @SuppressWarnings("unchecked")
     private List<AllocationLocation> checkedAt(Instant at) {
-        var rows = store.at(at);
+        Map<String, Object> cache = ReadCache.rows();
+        if (cache == null) return readCheckedAt(at);
+        return (List<AllocationLocation>) cache.computeIfAbsent("AllocationQueries.at:" + at, k -> readCheckedAt(at));
+    }
+
+    private List<AllocationLocation> readCheckedAt(Instant at) {
+        var rows = List.copyOf(store.at(at));
         Set<Long> residents = new HashSet<>();
         Set<Long> beds = new HashSet<>();
         for (var row : rows) {

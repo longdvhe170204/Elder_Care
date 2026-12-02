@@ -4,7 +4,9 @@ import com.eldercare.backend.administration.account.api.dto.AccountView;
 import com.eldercare.backend.administration.account.api.dto.StaffAccountCredentials;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.common.Role;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -39,6 +41,9 @@ public interface AccountApi {
     Optional<AccountView> byId(long accountId);
 
     Optional<AccountView> byStaff(long staffId);
+
+    /** Như {@link #byStaff(long)} cho nhiều nhân viên trong một lần đọc; nhân viên chưa có tài khoản thì không có khóa. */
+    Map<Long, AccountView> byStaff(Collection<Long> staffIds);
 
     Optional<AccountView> byFamilyMember(long familyMemberId);
 

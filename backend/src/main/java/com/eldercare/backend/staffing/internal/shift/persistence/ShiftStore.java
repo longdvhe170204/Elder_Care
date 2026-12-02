@@ -1,6 +1,7 @@
 package com.eldercare.backend.staffing.internal.shift.persistence;
 
 import com.eldercare.backend.administration.shared.api.dto.HistoryRow;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.staffing.internal.domain.StaffingHistoryData.LeadDetails;
 import com.eldercare.backend.staffing.internal.shift.domain.*;
@@ -11,11 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 /** Chỉ bảng M09; đọc hiện hành FOR UPDATE dùng sau khóa nhân viên để chặn chồng ca đồng thời. */
 @Repository
@@ -156,34 +152,9 @@ public class ShiftStore {
         return value;
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> readCache() {
-        boolean inTransaction = TransactionSynchronizationManager.isActualTransactionActive();
-        boolean readOnly = TransactionSynchronizationManager.isCurrentTransactionReadOnly();
-        if (inTransaction && !readOnly) return null;
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request
-                && "GET".equals(request.getRequest().getMethod())) {
-            Object rows = request.getAttribute(READ_IN_REQUEST, RequestAttributes.SCOPE_REQUEST);
-            if (rows == null) {
-                rows = new HashMap<String, Object>();
-                request.setAttribute(READ_IN_REQUEST, rows, RequestAttributes.SCOPE_REQUEST);
-            }
-            return (Map<String, Object>) rows;
-        }
-        if (!inTransaction || !TransactionSynchronizationManager.isSynchronizationActive()) return null;
-        return TransactionSynchronizationManager.getSynchronizations().stream()
-                .filter(ReadCache.class::isInstance)
-                .map(ReadCache.class::cast)
-                .findFirst()
-                .orElseGet(() -> {
-                    var created = new ReadCache();
-                    TransactionSynchronizationManager.registerSynchronization(created);
-                    return created;
-                })
-                .rows;
+        return ReadCache.rows();
     }
-
-    private static final String READ_IN_REQUEST = ShiftStore.class.getName() + ".read";
 
     /**
      * Đọc trước, trong một câu, các ca chưa có trong bộ nhớ đọc (xem {@link #readOnce}) và người phụ trách của các ca tầng,
@@ -221,10 +192,6 @@ public class ShiftStore {
 
     private List<HistoryRow<LeadDetails>> leads(long shiftId) {
         return readOnce("leads", shiftId, () -> List.copyOf(histories.shiftLeads(shiftId)));
-    }
-
-    private static final class ReadCache implements TransactionSynchronization {
-        private final Map<String, Object> rows = new HashMap<>();
     }
 
     public List<WorkShift> atFloor(long floor, Instant at) {

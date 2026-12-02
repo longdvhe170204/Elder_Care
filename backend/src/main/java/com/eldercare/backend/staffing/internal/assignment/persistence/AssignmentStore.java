@@ -1,6 +1,7 @@
 package com.eldercare.backend.staffing.internal.assignment.persistence;
 
 import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.staffing.internal.assignment.domain.*;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
@@ -69,12 +70,24 @@ public class AssignmentStore {
                 .orElseThrow(NotFoundException::new);
     }
 
+    /**
+     * Không khóa thì đọc một lần trong yêu cầu đọc hoặc transaction chỉ đọc ({@link ReadCache}; đo 2026-12-02:
+     * {@code GET /shifts/{id}/source-data} đọc lại 22 lần, mỗi người cao tuổi một lần).
+     */
+    @SuppressWarnings("unchecked")
     public List<StaffAssignment> inShift(long id, boolean lock) {
-        return jdbc.query(
+        Map<String, Object> rows = lock ? null : ReadCache.rows();
+        if (rows == null) return readInShift(id, lock);
+        return (List<StaffAssignment>)
+                rows.computeIfAbsent("AssignmentStore.inShift:" + id, k -> readInShift(id, false));
+    }
+
+    private List<StaffAssignment> readInShift(long id, boolean lock) {
+        return List.copyOf(jdbc.query(
                 "SELECT * FROM staff_assignment WHERE kind='CARE' AND shift_id=? ORDER BY id"
                         + (lock ? " FOR UPDATE" : ""),
                 ROW,
-                id);
+                id));
     }
 
     public List<StaffAssignment> inSchedule(long id) {

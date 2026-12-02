@@ -311,6 +311,13 @@ public class FakePermissions implements PermissionApi, ScopeApi, FieldVisibility
     }
 
     @Override
+    public Map<Long, AccountView> byStaff(java.util.Collection<Long> staffIds) {
+        var found = new HashMap<Long, AccountView>();
+        for (long id : staffIds) byStaff(id).ifPresent(a -> found.put(id, a));
+        return found;
+    }
+
+    @Override
     public Optional<AccountView> byFamilyMember(long familyMemberId) {
         return find(u -> u.familyMemberId().equals(Optional.of(familyMemberId)));
     }

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -87,6 +88,15 @@ public class AccountStore {
                 .findFirst();
     }
 
+    public List<Account> byStaff(Collection<Long> staffIds) {
+        if (staffIds.isEmpty()) return List.of();
+        return jdbc.query(
+                "SELECT " + COLUMNS + " FROM account WHERE staff_id IN ("
+                        + String.join(",", Collections.nCopies(staffIds.size(), "?")) + ")",
+                AccountStore::row,
+                staffIds.toArray());
+    }
+
     public Optional<Account> byFamilyMember(long familyMemberId) {
         return jdbc
                 .query(
@@ -135,6 +145,23 @@ public class AccountStore {
     }
 
     /** Vai trò đang gán (còn hiệu lực lúc này). */
+    /** Như {@link #roles(long)} cho nhiều tài khoản trong một câu; tài khoản không có vai trò thì không có khóa. */
+    public Map<Long, Set<Role>> roles(Collection<Long> accountIds) {
+        Map<Long, Set<Role>> result = new HashMap<>();
+        if (accountIds.isEmpty()) return result;
+        List<Object> args = new ArrayList<>(accountIds);
+        args.add(utc(time.now()));
+        jdbc.query(
+                "SELECT account_id, role FROM permission_assignment WHERE kind = 'ROLE_ASSIGNMENT' AND account_id IN ("
+                        + String.join(",", Collections.nCopies(accountIds.size(), "?"))
+                        + ") AND effective_to IS NULL AND effective_from <= ?",
+                (org.springframework.jdbc.core.RowCallbackHandler)
+                        rs -> result.computeIfAbsent(rs.getLong("account_id"), id -> EnumSet.noneOf(Role.class))
+                                .add(role(rs.getString("role"))),
+                args.toArray());
+        return result;
+    }
+
     public Set<Role> roles(long accountId) {
         Set<Role> roles = EnumSet.noneOf(Role.class);
         jdbc.query(

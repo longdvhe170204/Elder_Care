@@ -67,4 +67,19 @@ class ScopeEndsForShiftsTest {
         for (var s : List.of(early, late, free))
             assertThat(queries.scopeEndsAt(STAFF, s.id())).isEqualTo(java.util.Optional.ofNullable(ends.get(s.id())));
     }
+
+    /**
+     * Kiểm quyền xem liên hệ nhân viên (FR-052) gọi {@code history} khi ghi JSON, ngoài transaction, mỗi nhân viên một lần:
+     * không mở transaction riêng cho mỗi lần đọc (đo 2026-12-02: {@code GET /staff} 35 transaction, 5 câu mỗi transaction);
+     * trong transaction của nơi gọi thì đọc trong đó.
+     */
+    @Test
+    void FR_052_historyJoinsCallerTransaction_opensNoneOfItsOwn() throws Exception {
+        var tx = AssignmentQueries.class
+                .getMethod("history", long.class, Instant.class, Instant.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class);
+        assertThat(tx).isNotNull();
+        assertThat(tx.propagation()).isEqualTo(org.springframework.transaction.annotation.Propagation.SUPPORTS);
+        assertThat(tx.readOnly()).isTrue();
+    }
 }
