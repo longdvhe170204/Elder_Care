@@ -700,7 +700,7 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ResidencyEnding' } } } } } }
     post:
       tags: [residency-ending]
-      summary: Lập hồ sơ kết thúc lưu trú (Hành chính; Bác sĩ với Xuất viện, Chuyển cơ sở vì lý do y tế)
+      summary: Lập hồ sơ kết thúc lưu trú (chỉ Hành chính; bỏ đường Bác sĩ 2026-12-02)
       description: |
         Người cao tuổi Đang lưu trú, Tạm vắng hoặc Điều trị tại bệnh viện; tối đa một hồ sơ chưa ở trạng thái cuối (FR-062).
         Chuyển cơ sở thiếu nơi chuyển đến: 422. Trong cùng một lần tạo bảng kỳ cuối nháp ở 010 tới ngày kết thúc dự kiến (FR-066).

@@ -73,7 +73,6 @@ public class ResidencyEndingService {
 
     private static final Set<ResidentStatus> CAN_END =
             Set.of(ResidentStatus.IN_RESIDENCE, ResidentStatus.TEMPORARILY_ABSENT, ResidentStatus.HOSPITALIZED);
-    private static final Set<EndCase> MEDICAL_CASES = Set.of(EndCase.DISCHARGE, EndCase.TRANSFER_TO_ANOTHER_FACILITY);
 
     private final ResidencyEndingStore store;
     private final ResidencyLock residencyLock;
@@ -193,7 +192,7 @@ public class ResidencyEndingService {
     // ---- Lệnh -----------------------------------------------------------------------------------------------------
 
     /**
-     * Lập hồ sơ kết thúc (FR-062, FR-066): Hành chính, hoặc Bác sĩ với Xuất viện, Chuyển cơ sở vì lý do y tế. Mỗi người tối đa
+     * Lập hồ sơ kết thúc (FR-062, FR-066): chỉ Hành chính (BF-10, E chốt 2026-11-28: bỏ đường Bác sĩ). Mỗi người tối đa
      * một hồ sơ Đang chuẩn bị. Trong cùng transaction tạo bảng kỳ cuối nháp ở 010 (tác động kèm lệnh, Q-306).
      */
     @BusinessCommand
@@ -201,7 +200,7 @@ public class ResidencyEndingService {
     @Transactional
     public ResidencyEnding create(Target target, NewEndingInput input, Reason reason) {
         CurrentUser user = currentUser.getObject();
-        requireCreateRole(user, input);
+        requireOffice(user);
         if (input.endCase() == EndCase.DEATH) {
             throw new InvalidValueException("endCase không nhận DEATH: qua đời có luồng riêng (FR-070)");
         }
@@ -273,7 +272,7 @@ public class ResidencyEndingService {
     @RequiresPermission(function = Function.RESIDENCY_END_DEATH, operation = Operation.UPDATE)
     @Transactional
     public ResidencyEnding changeDate(Target target, long id, LocalDate newDate, Reason reason) {
-        requireOfficeOrDoctor(currentUser.getObject());
+        requireOffice(currentUser.getObject());
         ResidencyEnding ending = lockedPreparing(id);
         LocalDate overdue = newDate.isBefore(time.today()) ? newDate.plusDays(1) : null;
         store.updateExpectedEndDate(id, newDate, overdue);
@@ -298,7 +297,7 @@ public class ResidencyEndingService {
     @Transactional
     public void cancel(Target target, long id, Reason reason) {
         CurrentUser user = currentUser.getObject();
-        requireOfficeOrDoctor(user);
+        requireOffice(user);
         ResidencyEnding ending = lockedPreparing(id);
         store.cancel(id, reason.value(), user.accountId(), time.now());
         finalPeriods.getObject().cancelStop(ending.residentId());
@@ -322,7 +321,7 @@ public class ResidencyEndingService {
     @Transactional
     public void recordHandover(Target target, long id, HandoverInput input) {
         CurrentUser user = currentUser.getObject();
-        requireOfficeOrDoctor(user);
+        requireOffice(user);
         validate(input);
         // Bỏ trống nhân viên bàn giao: chính người ghi (Hành chính không xem được hồ sơ nhân viên, Phụ lục 27)
         long handoverStaffId = input.handoverStaffId() != null
@@ -384,22 +383,14 @@ public class ResidencyEndingService {
 
     // ---- Dùng trong module -----------------------------------------------------------------------------------------
 
-    /** Hành chính hoặc Bác sĩ quản lý hồ sơ kết thúc; Kế toán chỉ xem và lập ngoại lệ ý tiền (Phụ lục 27 chú thích 39). */
-    static void requireOfficeOrDoctor(CurrentUser user) {
-        if (!user.roles().contains(Role.OFFICE_STAFF) && !user.roles().contains(Role.DOCTOR)) {
-            throw new PermissionDeniedException("Chỉ Hành chính hoặc Bác sĩ thao tác hồ sơ kết thúc lưu trú (FR-062)");
+    /**
+     * Chỉ Hành chính quản lý hồ sơ kết thúc (BF-10, E chốt 2026-11-28: bỏ đường Bác sĩ; Bác sĩ vẫn ghi nhận qua đời ở luồng
+     * riêng); Kế toán chỉ xem và lập ngoại lệ ý tiền (Phụ lục 27 chú thích 39).
+     */
+    static void requireOffice(CurrentUser user) {
+        if (!user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException("Chỉ Hành chính thao tác hồ sơ kết thúc lưu trú (FR-062)");
         }
-    }
-
-    private static void requireCreateRole(CurrentUser user, NewEndingInput input) {
-        if (user.roles().contains(Role.OFFICE_STAFF)) {
-            return;
-        }
-        if (user.roles().contains(Role.DOCTOR) && input.medicalReason() && MEDICAL_CASES.contains(input.endCase())) {
-            return;
-        }
-        throw new PermissionDeniedException(
-                "Hành chính lập hồ sơ kết thúc; Bác sĩ chỉ lập Xuất viện, Chuyển cơ sở vì lý do y tế (FR-062)");
     }
 
     private ResidencyEnding lockedPreparing(long id) {

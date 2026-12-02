@@ -596,7 +596,7 @@ Loại "Ngoại lệ điều kiện kết thúc lưu trú" có ngày hiệu lự
 
 #### H. Kết thúc lưu trú
 
-- **FR-062**: Hành chính MUST lập được hồ sơ kết thúc lưu trú cho người cao tuổi đang ở Đang lưu trú, Tạm vắng hoặc Điều trị tại bệnh viện, gồm: trường hợp (Hết hợp đồng, Xuất viện, Chuyển cơ sở, Chấm dứt hợp đồng), ngày kết thúc dự kiến, lý do, người yêu cầu, nơi chuyển đến (với Chuyển cơ sở). Mỗi người MUST có tối đa một hồ sơ kết thúc lưu trú chưa ở trạng thái cuối. Bác sĩ MUST lập được hồ sơ với trường hợp Xuất viện hoặc Chuyển cơ sở vì lý do y tế. *(Nguồn: 6.8, UC-17, 4.4 dòng "Kết thúc lưu trú, qua đời": BS T, HC T)*
+- **FR-062**: Hành chính MUST lập được hồ sơ kết thúc lưu trú cho người cao tuổi đang ở Đang lưu trú, Tạm vắng hoặc Điều trị tại bệnh viện, gồm: trường hợp (Hết hợp đồng, Xuất viện, Chuyển cơ sở, Chấm dứt hợp đồng), ngày kết thúc dự kiến, lý do, người yêu cầu, nơi chuyển đến (với Chuyển cơ sở). Mỗi người MUST có tối đa một hồ sơ kết thúc lưu trú chưa ở trạng thái cuối. *(Sửa 2026-12-02, E chốt 2026-11-28: bỏ đường Bác sĩ; chỉ Hành chính lập, thao tác hồ sơ kết thúc; Bác sĩ vẫn ghi nhận qua đời.)* *(Nguồn: 6.8, UC-17, 4.4 dòng "Kết thúc lưu trú, qua đời": BS T, HC T)*
 - **FR-063**: Hệ thống MUST tạo và tự kiểm tra danh sách điều kiện kết thúc, mỗi điều kiện có trạng thái Đạt / Chưa đạt / Đạt (ngoại lệ) và căn cứ:
   (a) chi phí kỳ cuối đã chốt, theo feature 010 FR-034a — xem FR-066;
   (b) không còn đồ gửi ở Đang giữ, Đang được người cao tuổi sử dụng hoặc Hư hỏng (feature 013 FR-025, BR-M12-03, Q-148); đồ Thất lạc không tính ở (b), sự cố của nó thuộc (d) (đồng bộ spec 013);
@@ -651,7 +651,7 @@ Loại "Ngoại lệ điều kiện kết thúc lưu trú" có ngày hiệu lự
 | Lượt vắng | (chưa có) | Cho tạm vắng; Chuyển viện (001) | Đang mở | Hành chính, Trưởng tầng; Điều dưỡng, Bác sĩ với Chuyển viện | FR-048; bản ghi đón hợp lệ với Tạm vắng (012) | Giường theo FR-054; tra chính sách từng ngày (FR-052) |
 | Lượt vắng | Đang mở | Gia hạn dự kiến trở lại | Đang mở | Hành chính, Trưởng tầng | Có lý do | Lưu lịch sử mốc; báo feature 001, 011 |
 | Lượt vắng | Đang mở | Ghi nhận trở về; Chuyển viện khi đang Tạm vắng (FR-057); Kết thúc lưu trú; Ghi nhận qua đời | Đã đóng (trạng thái cuối) | Người thực hiện lệnh tương ứng; hệ thống | — | FR-057, FR-059; bản đã đóng chỉ đính chính (FR-061) |
-| Hồ sơ kết thúc lưu trú | (chưa có) | Lập hồ sơ kết thúc | Đang chuẩn bị | Hành chính; Bác sĩ (Xuất viện, Chuyển cơ sở vì lý do y tế) | FR-062 | Đặt mốc dừng tính phí; tạo kỳ cuối nháp (FR-066); tạo danh sách điều kiện (FR-063) |
+| Hồ sơ kết thúc lưu trú | (chưa có) | Lập hồ sơ kết thúc | Đang chuẩn bị | Hành chính (bỏ đường Bác sĩ 2026-12-02) | FR-062 | Đặt mốc dừng tính phí; tạo kỳ cuối nháp (FR-066); tạo danh sách điều kiện (FR-063) |
 | Hồ sơ kết thúc lưu trú | Đang chuẩn bị | Đổi ngày kết thúc dự kiến | Đang chuẩn bị | Hành chính | Có lý do | Tính lại kỳ cuối; gỡ dấu "quá ngày dự kiến" (FR-066, FR-066a) |
 | Hồ sơ kết thúc lưu trú | Đang chuẩn bị | Kết thúc lưu trú (001) | Hoàn tất (trạng thái cuối) | Hành chính | FR-065, FR-066 | FR-065; đặt dấu "đã đóng" (FR-072) |
 | Hồ sơ kết thúc lưu trú | Đang chuẩn bị | Hủy hồ sơ kết thúc; Ghi nhận qua đời | Đã hủy (trạng thái cuối) | Hành chính; hệ thống | Có lý do | Các ngày sau mốc lại là sự kiện tính phí (FR-066); khi qua đời: chuyển điều kiện chưa đạt sang danh sách việc (FR-067) |

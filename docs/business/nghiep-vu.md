@@ -531,7 +531,7 @@ Trường hợp qua đời, ghi nhận: thời điểm; địa điểm; người
 
 **Trình tự kết thúc lưu trú.**
 
-1. Hành chính (hoặc bác sĩ, với xuất viện/chuyển cơ sở vì lý do y tế) lập **hồ sơ kết thúc lưu trú**: trường hợp, ngày kết thúc dự kiến, lý do, nơi chuyển đến (nếu chuyển cơ sở). Từ lúc này sự kiện sau ngày kết thúc dự kiến không còn là sự kiện tính phí (15.2), và lệnh lập hồ sơ tạo bảng kỳ cuối nháp.
+1. Hành chính lập **hồ sơ kết thúc lưu trú** *(Sửa 2026-12-02, E chốt 2026-11-28: bỏ đường Bác sĩ; chỉ Hành chính lập, thao tác hồ sơ kết thúc; Bác sĩ vẫn ghi nhận qua đời.)*: trường hợp, ngày kết thúc dự kiến, lý do, nơi chuyển đến (nếu chuyển cơ sở). Từ lúc này sự kiện sau ngày kết thúc dự kiến không còn là sự kiện tính phí (15.2), và lệnh lập hồ sơ tạo bảng kỳ cuối nháp.
 2. Hệ thống tự kiểm tra danh sách điều kiện: chi phí kỳ cuối đã chốt; không còn đồ gửi ở Đang giữ, Đang được sử dụng hoặc Hư hỏng (đồ Thất lạc không tính ở điều kiện này, nhưng sự cố của nó thuộc điều kiện cảnh báo/sự cố mở); không còn thuốc gia đình gửi; không còn cảnh báo/sự cố mở; đã ghi nhận bàn giao người cao tuổi (người nhận, thời điểm, nhân viên bàn giao). Bốn điều kiện đầu có thể được quản lý viện duyệt ngoại lệ; bàn giao người cao tuổi không có ngoại lệ.
 3. Khi mọi điều kiện đạt, lệnh **Kết thúc lưu trú** được thực hiện trong ngày kết thúc dự kiến; hợp đồng chuyển Kết thúc hoặc Chấm dứt, giường được giải phóng, lịch tương lai bị hủy.
 4. Đổi ngày kết thúc dự kiến thì kỳ cuối được tính lại. Quá ngày kết thúc dự kiến mà lệnh chưa thực hiện được thì hồ sơ mang dấu "quá ngày dự kiến", Hành chính lập được chi phí cho các sự kiện sau ngày đó, điều kiện chi phí về chưa đạt, hành chính được nhắc hằng ngày đặt ngày mới.
