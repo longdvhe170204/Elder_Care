@@ -20,6 +20,7 @@ import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 /** T016: chỉ các endpoint thuộc lập/công bố lịch; lệnh sau công bố thuộc T041. */
@@ -270,6 +271,8 @@ class ShiftController {
         return ResponseEntity.ok().build();
     }
 
+    // Một transaction chỉ đọc, phân công đọc một lần cho cả danh sách ca (đo 2026-12-02)
+    @Transactional(readOnly = true)
     @GetMapping("/me/shifts")
     @ApiResponse(responseCode = "200", description = "OK")
     List<ShiftResponses.MyShift> mine(
@@ -277,11 +280,11 @@ class ShiftController {
         LocalDate begin = from == null ? time.today() : from;
         LocalDate end = to == null ? begin.plusMonths(1) : to;
         var staff = users.getObject().staffId();
-        return schedules.ownShifts(begin, end).stream()
-                .map(shift -> ShiftResponses.MyShift.of(
-                        body(shift),
-                        staff.flatMap(id -> assignments.scopeEndsAt(id, shift.id()))
-                                .orElse(null)))
+        var shifts = schedules.ownShifts(begin, end);
+        Map<Long, Instant> scopeEnds =
+                staff.map(id -> assignments.scopeEndsAt(id, shifts)).orElse(Map.of());
+        return shifts.stream()
+                .map(shift -> ShiftResponses.MyShift.of(body(shift), scopeEnds.get(shift.id())))
                 .toList();
     }
 

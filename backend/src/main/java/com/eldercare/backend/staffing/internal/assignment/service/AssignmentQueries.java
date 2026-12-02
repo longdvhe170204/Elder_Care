@@ -7,6 +7,7 @@ import com.eldercare.backend.common.Role;
 import com.eldercare.backend.staffing.internal.assignment.domain.*;
 import com.eldercare.backend.staffing.internal.assignment.domain.PrimaryAssigneeResolver.TargetRef;
 import com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore;
+import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import java.time.*;
 import java.util.*;
@@ -71,6 +72,32 @@ public class AssignmentQueries implements AssignmentApi {
                 .filter(a -> Objects.equals(a.shiftId(), shiftId))
                 .map(a -> a.scopeEndsAt() != null ? a.scopeEndsAt() : a.to().plus(margin))
                 .max(Comparator.naturalOrder());
+    }
+
+    /**
+     * Như {@link #scopeEndsAt(long, long)} cho nhiều ca ({@code GET /me/shifts}): đọc phân công một lần cho cả khoảng các
+     * ca thay vì mỗi ca một lần (đo 2026-12-02); ca không có phân công của nhân viên thì không có trong kết quả.
+     */
+    public Map<Long, Instant> scopeEndsAt(long staff, List<WorkShift> shiftList) {
+        if (shiftList.isEmpty()) return Map.of();
+        Instant from = shiftList.stream()
+                .map(WorkShift::startsAt)
+                .min(Comparator.naturalOrder())
+                .orElseThrow();
+        Instant to = shiftList.stream()
+                .map(WorkShift::endsAt)
+                .max(Comparator.naturalOrder())
+                .orElseThrow();
+        Duration margin = parameters.read(ParameterCode.CFG_M15_07).asDuration();
+        var ids = new HashSet<Long>();
+        shiftList.forEach(s -> ids.add(s.id()));
+        var ends = new HashMap<Long, Instant>();
+        for (var a : history(staff, from, to)) {
+            if (a.shiftId() == null || !ids.contains(a.shiftId())) continue;
+            Instant end = a.scopeEndsAt() != null ? a.scopeEndsAt() : a.to().plus(margin);
+            ends.merge(a.shiftId(), end, (x, y) -> x.isAfter(y) ? x : y);
+        }
+        return ends;
     }
 
     public List<AssignmentView> activeAt(long staff, Instant at) {

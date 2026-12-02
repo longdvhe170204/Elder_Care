@@ -48,6 +48,12 @@ public class ShiftStore {
             r.getLong("version"));
     private final RowMapper<WorkShift> SHIFT = (r, i) -> shiftRow(r, new HashMap<>());
 
+    /** Cho truy vấn nhiều ca: mỗi lần đọc một bộ nhớ id mẫu ca riêng, mỗi mẫu tra danh mục một lần. */
+    private RowMapper<WorkShift> shifts() {
+        var templates = new HashMap<Long, Long>();
+        return (r, i) -> shiftRow(r, templates);
+    }
+
     /** {@code templates}: id mẫu ca đã đổi sang id logic trong cùng lần đọc, để mỗi mẫu chỉ tra danh mục một lần. */
     private WorkShift shiftRow(ResultSet r, Map<Long, Long> templates) throws SQLException {
         return new WorkShift(
@@ -123,7 +129,7 @@ public class ShiftStore {
     public List<WorkShift> atFloor(long floor, Instant at) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND scope_id=? AND status NOT IN ('DRAFT','CANCELLED') AND starts_at<=? AND ends_at>? ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 floor,
                 sql(at),
                 sql(at));
@@ -133,7 +139,7 @@ public class ShiftStore {
         return jdbc
                 .query(
                         "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND scope_id=? AND status NOT IN ('DRAFT','CANCELLED') AND starts_at>? ORDER BY starts_at,id LIMIT 1",
-                        SHIFT,
+                        shifts(),
                         floor,
                         sql(at))
                 .stream()
@@ -143,7 +149,7 @@ public class ShiftStore {
     public List<WorkShift> floorRange(long floor, Instant from, Instant to) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND scope_id=? AND status NOT IN ('DRAFT','CANCELLED') AND starts_at<? AND ends_at>? ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 floor,
                 sql(to),
                 sql(from));
@@ -153,7 +159,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE status NOT IN ('DRAFT','CANCELLED') AND starts_at<=? AND ends_at>?"
                         + (facilityOnly ? " AND scope_type='FACILITY'" : "") + " ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 sql(at),
                 sql(at));
     }
@@ -161,7 +167,7 @@ public class ShiftStore {
     public List<WorkShift> due(Instant at) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE (status='PUBLISHED' AND starts_at<=?) OR (status='IN_PROGRESS' AND ends_at<=?) OR status='AWAITING_HANDOVER' ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 sql(at),
                 sql(at));
     }
@@ -181,7 +187,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT s.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE m.staff_id=? AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<? AND s.ends_at>?"
                         + extra + " ORDER BY s.starts_at,s.id",
-                SHIFT,
+                shifts(),
                 args);
     }
 
@@ -189,7 +195,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT s.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE m.staff_id=? AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<=? AND s.ends_at>? AND m.approved_leave_request_id IS NULL AND "
                         + MEMBER_FROM + "<=? AND " + MEMBER_TO + ">? ORDER BY s.starts_at,s.id",
-                SHIFT,
+                shifts(),
                 staff,
                 sql(at),
                 sql(at),
@@ -216,14 +222,29 @@ public class ShiftStore {
                 .toList();
     }
 
+    private Map<Long, ShiftMember> staffMemberships(long staff, Instant from, Instant to) {
+        var rows = new HashMap<Long, ShiftMember>();
+        jdbc.query(
+                "SELECT m.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE m.staff_id=? AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<? AND s.ends_at>?",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> rows.put(r.getLong("shift_id"), member(r)),
+                staff,
+                sql(to),
+                sql(from));
+        return rows;
+    }
+
     public List<ShiftLeadPeriod> leadPeriods(long staff, Instant from, Instant to) {
         var result = new ArrayList<ShiftLeadPeriod>();
-        for (var shift : staffRange(staff, from, to, false)) {
+        var range = staffRange(staff, from, to, false);
+        // Dòng thành viên của nhân viên ở các ca trong khoảng, đọc một lần thay vì mỗi ca một lần (đo 2026-12-02)
+        Map<Long, ShiftMember> memberships =
+                range.stream().anyMatch(s -> Set.of("FLOOR", "AREA").contains(s.scopeType()))
+                        ? staffMemberships(staff, from, to)
+                        : Map.of();
+        for (var shift : range) {
             if (!Set.of("FLOOR", "AREA").contains(shift.scopeType())) continue;
-            var member = members(shift.id()).stream()
-                    .filter(m -> m.staffId() == staff)
-                    .findFirst()
-                    .orElseThrow();
+            var member = memberships.get(shift.id());
+            if (member == null) throw new java.util.NoSuchElementException();
             if (member.approvedLeaveRequestId() != null) continue;
             for (var period : histories.shiftLeads(shift.id())) {
                 if (!Objects.equals(period.valueId(), staff)) continue;
@@ -253,7 +274,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE scope_type=? AND scope_id=?"
                         + (activeOnly ? " AND status NOT IN ('CLOSED','CANCELLED')" : "") + " ORDER BY id",
-                SHIFT,
+                shifts(),
                 type,
                 id);
     }
@@ -269,7 +290,7 @@ public class ShiftStore {
     public List<WorkShift> reportShifts(Instant from, Instant to) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE status NOT IN ('DRAFT','CANCELLED') AND starts_at<? AND ends_at>? ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 sql(to),
                 sql(from));
     }

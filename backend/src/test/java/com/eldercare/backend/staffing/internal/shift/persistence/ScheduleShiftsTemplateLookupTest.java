@@ -42,4 +42,27 @@ class ScheduleShiftsTemplateLookupTest {
                 .allSatisfy(s -> assertThat(s.shiftTemplateId()).isEqualTo(105L));
         verify(catalogs, times(1)).templateLogicalId(5);
     }
+
+    /** Ca của một nhân viên trong khoảng ({@code GET /me/shifts}, lịch sử phân công): cũng tra mỗi mẫu một lần. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void staffRange_looksUpEachTemplateOnce() throws Exception {
+        var jdbc = mock(JdbcTemplate.class);
+        var catalogs = mock(StaffingCatalogStore.class);
+        when(catalogs.templateLogicalId(5)).thenReturn(105L);
+        var row = mock(ResultSet.class);
+        when(row.getLong("template_id")).thenReturn(5L);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(call -> {
+            RowMapper<Object> mapper = call.getArgument(1);
+            var rows = new ArrayList<>();
+            for (int i = 0; i < 3; i++) rows.add(mapper.mapRow(row, i));
+            return rows;
+        });
+        var store = new ShiftStore(jdbc, catalogs, mock(StaffingHistoryStore.class), mock(RecordEventApi.class));
+
+        var shifts = store.staffRange(1, java.time.Instant.EPOCH, java.time.Instant.EPOCH.plusSeconds(60), false);
+
+        assertThat(shifts).hasSize(3);
+        verify(catalogs, times(1)).templateLogicalId(5);
+    }
 }
