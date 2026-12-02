@@ -8,7 +8,12 @@ import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.resident.internal.health.domain.InitialHealthRecord;
 import com.eldercare.backend.resident.internal.health.domain.InitialHealthRecordContent;
 import com.eldercare.backend.resident.internal.health.domain.InitialHealthRecordData;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -27,6 +32,17 @@ public class InitialHealthRecordStore {
     public Optional<InitialHealthRecord> findByResidentId(long residentId) {
         return records.findByUniqueKey(InitialHealthRecordData.KIND, InitialHealthRecordData.uniqueKey(residentId))
                 .map(InitialHealthRecordStore::record);
+    }
+
+    /** Người cao tuổi đã có hồ sơ trong {@code residentIds}, một lần đọc cho cả danh sách hồ sơ. */
+    public Set<Long> residentsWithRecord(Collection<Long> residentIds) {
+        Map<String, Long> byKey = new HashMap<>();
+        for (long id : residentIds) byKey.put(InitialHealthRecordData.uniqueKey(id), id);
+        Set<Long> result = new HashSet<>();
+        records.findByUniqueKeys(InitialHealthRecordData.KIND, byKey.keySet())
+                .keySet()
+                .forEach(key -> result.add(byKey.get(key)));
+        return result;
     }
 
     public Optional<InitialHealthRecord> findById(long id) {

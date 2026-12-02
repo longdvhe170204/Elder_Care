@@ -55,6 +55,11 @@ public class StaffingRatioService implements M09TimedTask {
         return store.latest(shift);
     }
 
+    /** Như {@link #latest(long)} cho nhiều ca trong một lần đọc; ca chưa có lần tính thì không có khóa. */
+    public java.util.Map<Long, StaffingRatioCalculation> latest(java.util.Collection<Long> shifts) {
+        return store.latest(shifts);
+    }
+
     /** FR-035: được các lệnh/port nội bộ gọi trong cùng transaction, đọc đầu vào sau khóa lịch và ca. */
     @Transactional
     public List<com.eldercare.backend.staffing.internal.shift.service.PublicationWarning> recalculate(

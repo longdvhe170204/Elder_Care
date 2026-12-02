@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -62,6 +63,18 @@ public class SimpleRecordStore {
     public Optional<SimpleRow> findByUniqueKey(String kind, String uniqueKey) {
         return jdbc.query(COLUMNS + " WHERE kind = ? AND unique_key = ?", (rs, i) -> row(rs), kind, uniqueKey).stream()
                 .findFirst();
+    }
+
+    public List<SimpleRow> findByUniqueKeys(String kind, Collection<String> uniqueKeys) {
+        if (uniqueKeys.isEmpty()) return List.of();
+        var args = new ArrayList<Object>();
+        args.add(kind);
+        args.addAll(uniqueKeys);
+        return jdbc.query(
+                COLUMNS + " WHERE kind = ? AND unique_key IN ("
+                        + String.join(",", Collections.nCopies(uniqueKeys.size(), "?")) + ")",
+                (rs, i) -> row(rs),
+                args.toArray());
     }
 
     /** Dòng bất kỳ loại đang giữ {@code uniqueKey}, khác {@code exceptId}. */

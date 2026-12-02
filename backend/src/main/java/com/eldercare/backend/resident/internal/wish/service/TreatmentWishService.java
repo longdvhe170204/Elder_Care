@@ -181,6 +181,12 @@ public class TreatmentWishService {
         return store.existsActive(residentId);
     }
 
+    /** Như {@link #hasActive} cho nhiều người trong một lần đọc (danh sách hồ sơ). */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> residentsWithActive(java.util.Collection<Long> residentIds) {
+        return store.residentsWithActive(residentIds);
+    }
+
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.CREATE)
     @Transactional

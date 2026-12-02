@@ -96,6 +96,12 @@ public class InitialHealthRecordService implements HealthRecordApi {
         return records.findByResidentId(residentId).isPresent();
     }
 
+    /** Như {@link #exists} cho nhiều người trong một lần đọc (danh sách hồ sơ). */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> residentsWithRecord(java.util.Collection<Long> residentIds) {
+        return records.residentsWithRecord(residentIds);
+    }
+
     @RequiresPermission(function = Function.ALLERGY_CONDITION, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public Optional<RecordView> get(Target target) {

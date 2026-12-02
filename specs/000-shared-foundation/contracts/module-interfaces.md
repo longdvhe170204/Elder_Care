@@ -253,6 +253,7 @@ enum HistoryKind { POINT, PERIOD }
 <T> RecordEvent<T> require(SharedKind<T> kind, long id);
 <T> Optional<RecordEvent<T>> findByUniqueKey(SharedKind<T> kind, String uniqueKey);
 <T> List<RecordEvent<T>> list(SharedKind<T> kind, EntityRef parent);                     // theo occurred_at, id
+<T> Map<Long, List<RecordEvent<T>>> listMany(SharedKind<T> kind, String entityType, Collection<Long> entityIds); // như list cho nhiều đối tượng cùng loại, một lần đọc; không có dòng thì không có khóa (2026-12-03, A duyệt)
 record NewRecordEvent<T>(T content, Long replyToId, Long actorId, boolean bySystem, Instant occurredAt, Instant deviceAt, Instant confirmedAt, Long floorAreaId, String uniqueKey) {} // confirmedAt null là nháp
 record RecordEvent<T>(long id, EntityRef parent, T content, Long replyToId, Long actorId, boolean bySystem, Instant occurredAt, Instant deviceAt, Instant confirmedAt, Long floorAreaId) {}
 ```
@@ -265,6 +266,7 @@ record RecordEvent<T>(long id, EntityRef parent, T content, Long replyToId, Long
 <T> SimpleRecord<T> lockForUpdate(SharedKind<T> kind, long id);                  // SELECT … FOR UPDATE
 <T> Change<SimpleRecord<T>> change(SharedKind<T> kind, long id, int version, RecordChange<T> change); // 409 RECORD_LOCKED khi đã khóa
 <T> Optional<SimpleRecord<T>> findByUniqueKey(SharedKind<T> kind, String uniqueKey);
+<T> Map<String, SimpleRecord<T>> findByUniqueKeys(SharedKind<T> kind, Collection<String> uniqueKeys); // như findByUniqueKey cho nhiều khóa, một lần đọc; khóa không có dòng thì không có trong kết quả (2026-12-03, A duyệt)
 <T> List<SimpleRecord<T>> listByResident(SharedKind<T> kind, long residentId, Set<String> statuses);
 <T> List<SimpleRecord<T>> listByParent(SharedKind<T> kind, EntityRef parent);
 <T> List<SimpleRecord<T>> listByStatus(SharedKind<T> kind, Set<String> statuses); // theo id; statuses không rỗng (đổi api 2026-10-30, 002 T098; chỉ mục (kind, status) ở V000_14)

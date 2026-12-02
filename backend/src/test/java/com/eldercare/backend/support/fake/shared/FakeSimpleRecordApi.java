@@ -102,6 +102,14 @@ public class FakeSimpleRecordApi implements SimpleRecordApi {
     }
 
     @Override
+    public <T> Map<String, SimpleRecord<T>> findByUniqueKeys(
+            SharedKind<T> kind, java.util.Collection<String> uniqueKeys) {
+        var result = new java.util.LinkedHashMap<String, SimpleRecord<T>>();
+        for (String key : uniqueKeys) this.<T>findByUniqueKey(kind, key).ifPresent(r -> result.put(key, r));
+        return result;
+    }
+
+    @Override
     public <T> List<SimpleRecord<T>> listByResident(SharedKind<T> kind, long residentId, Set<String> statuses) {
         return this.<T>records(kind)
                 .filter(r -> Objects.equals(r.residentId(), residentId))
