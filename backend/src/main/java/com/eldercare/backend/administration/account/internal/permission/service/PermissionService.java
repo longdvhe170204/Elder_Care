@@ -22,6 +22,7 @@ import com.eldercare.backend.administration.account.internal.permission.domain.P
 import com.eldercare.backend.administration.account.internal.permission.domain.RoleGrant;
 import com.eldercare.backend.administration.account.internal.permission.persistence.PermissionChanges;
 import com.eldercare.backend.administration.account.internal.scope.service.PermissionDataErrors;
+import com.eldercare.backend.administration.account.internal.scope.service.ReadRequestNow;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.notification.FamilyRight;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -105,7 +106,7 @@ class PermissionService implements PermissionApi {
         if (user.isScheduler()) {
             return PermissionResult.allowed(PermissionBasis.SCHEDULER);
         }
-        return evaluate(user, key, target, time.now(), roles.current(user));
+        return evaluate(user, key, target, ReadRequestNow.of(time), roles.current(user));
     }
 
     /** Quyền vai trò, nhiệm vụ, phạm vi tại {@code at} (FR-041a); trạng thái tài khoản tại {@code at} do người gọi kiểm. */
