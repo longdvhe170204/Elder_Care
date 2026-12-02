@@ -29,8 +29,11 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 public class ActiveAssignments {
     private static final String READ_IN_REQUEST = ActiveAssignments.class.getName() + ".read";
-    // Đọc dư hai bên để các lần gọi sau trong cùng yêu cầu (thời điểm lệch vài mili giây) dùng lại; covers vẫn lọc đúng
-    private static final Duration REQUEST_PAD = Duration.ofMinutes(1);
+    // Đọc dư hai bên (giây) để các lần gọi sau trong cùng yêu cầu (thời điểm lệch vài mili giây) dùng lại; covers vẫn
+    // lọc
+    // đúng. Là khoảng đọc kỹ thuật, không phải mốc nghiệp vụ nên không đặt kiểu Duration (TimeArchTest, constitution
+    // XIII)
+    private static final long REQUEST_PAD_SECONDS = 60;
 
     // ObjectProvider: 008, 003 đã cài; context không có bean (test không nạp module đó) thì dùng mặc định an toàn
     private final ObjectProvider<AssignmentApi> assignments;
@@ -80,7 +83,7 @@ public class ActiveAssignments {
         if (reads == null) return history(staffId, from, to);
         Read read = reads.get(staffId);
         if (read == null || from.isBefore(read.from()) || to.isAfter(read.to())) {
-            Instant wideFrom = from.minus(REQUEST_PAD), wideTo = to.plus(REQUEST_PAD);
+            Instant wideFrom = from.minusSeconds(REQUEST_PAD_SECONDS), wideTo = to.plusSeconds(REQUEST_PAD_SECONDS);
             read = new Read(wideFrom, wideTo, history(staffId, wideFrom, wideTo));
             reads.put(staffId, read);
         }
