@@ -58,9 +58,15 @@ public class SosController {
     })
     public ResponseEntity<SosStatusResponse> press(
             @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody(required = false) LocationReportRequest location) {
         ResidentDevice device = device(token);
-        var status = sos.press(device.residentId(), device.accountId(), device.deviceId(), idempotencyKey);
+        var status = sos.press(
+                device.residentId(),
+                device.accountId(),
+                device.deviceId(),
+                idempotencyKey,
+                location == null ? null : location.toReport());
         return ResponseEntity.status(HttpStatus.CREATED).body(SosStatusResponse.of(status));
     }
 
@@ -76,6 +82,60 @@ public class SosController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** Số để cụ gọi (viện, 115, người đại diện); app lưu sẵn trong máy để dùng khi mất mạng. */
+    @GetMapping("/contacts")
+    @ApiResponse(responseCode = "200", description = "OK")
+    public SosContactsResponse contacts(
+            @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token) {
+        var contacts = sos.contacts(device(token).residentId());
+        return new SosContactsResponse(
+                (String) contacts.get("facilityPhone"), "115", (String) contacts.get("familyName"), (String)
+                        contacts.get("familyPhone"));
+    }
+
+    /** Số để cụ gọi; họ tên và số người đại diện rỗng khi chưa có. */
+    public record SosContactsResponse(
+            @Schema(types = {"string", "null"}) String facilityPhone,
+            String emergencyNumber,
+            @Schema(types = {"string", "null"}) String familyName,
+            @Schema(types = {"string", "null"}) String familyPhone) {}
+
+    /** Tầng và phòng để người cao tuổi chọn bằng nút lớn, thay cho gõ chữ; kèm tầng và phòng của giường cụ. */
+    @GetMapping("/floors")
+    @ApiResponse(responseCode = "200", description = "Tầng đang hoạt động kèm phòng")
+    public SosFloorsResponse floors(
+            @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token) {
+        var floors = sos.floors(device(token).residentId());
+        return new SosFloorsResponse(
+                floors.ownFloorId(),
+                floors.ownRoomId(),
+                floors.floors().stream()
+                        .map(f -> new SosFloor(
+                                f.id(),
+                                f.name(),
+                                f.buildingName(),
+                                f.rooms().stream()
+                                        .map(r -> new SosRoom(r.id(), r.name()))
+                                        .toList()))
+                        .toList());
+    }
+
+    /** Phản hồi danh sách tầng của người cao tuổi. */
+    public record SosFloorsResponse(
+            @Schema(types = {"integer", "null"}) Long ownFloorId,
+            @Schema(types = {"integer", "null"}) Long ownRoomId,
+            java.util.List<SosFloor> floors) {}
+
+    /** Một tầng kèm phòng. */
+    public record SosFloor(
+            long id,
+            String name,
+            @Schema(types = {"string", "null"}) String buildingName,
+            java.util.List<SosRoom> rooms) {}
+
+    /** Một phòng của tầng. */
+    public record SosRoom(long id, String name) {}
+
     @PostMapping("/{id}/place")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Đã ghi"),
@@ -89,7 +149,22 @@ public class SosController {
             @RequestBody SosPlaceRequest request) {
         ResidentDevice device = device(token);
         if (request == null || request.place() == null) throw new InvalidValueException("Chưa chọn nơi đang ở");
-        sos.place(device.residentId(), id, request.place());
+        sos.place(device.residentId(), id, request.place(), request.floorId(), request.roomId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Cụ bấm nhầm, hủy ngay sau khi gửi; chỉ khi chưa ai tiếp nhận và còn trong thời gian cho phép (409 nếu không). */
+    @PostMapping("/{id}/cancel")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Đã hủy"),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = M05ProblemBody.class)))
+    })
+    public ResponseEntity<Void> cancel(
+            @Parameter(hidden = true) @RequestHeader(value = DEVICE_TOKEN, required = false) String token,
+            @PathVariable long id) {
+        sos.cancel(device(token).residentId(), id);
         return ResponseEntity.noContent().build();
     }
 

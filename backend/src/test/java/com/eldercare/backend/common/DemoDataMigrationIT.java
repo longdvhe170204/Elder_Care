@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eldercare.backend.support.MySqlIntegrationTestBase;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -13,8 +14,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /**
  * Dữ liệu demo (quickstart 002 mục 1; {@code db/demo/V900_01}, {@code V900_02}, chủ dự án chọn 2026-11-17): migration của
  * profile demo chạy được trên schema mới cùng mọi migration chính; A (9001), B (9002) Đang lưu trú có phân bổ giường Đang
- * hiệu lực ở Tầng 3 (mức cơ bản, V900_29 dời theo mức của tầng, Q-480); ca ngày tầng 1 có Người phụ trách ca, phân công A;
- * Trưởng tầng giao tầng 1.
+ * hiệu lực ở tầng 9003 (mức cơ bản, V900_29 dời theo mức của tầng, Q-480; V900_33 đổi tên thành Tầng 1); ca ngày tầng
+ * 9001 (mức đặc biệt, nay Tầng 3) có Người phụ trách ca, phân công A; Trưởng tầng giao tầng 9001.
  */
 class DemoDataMigrationIT extends MySqlIntegrationTestBase {
 
@@ -50,14 +51,33 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " ORDER BY a.resident_id",
                         Long.class))
                 .containsExactly(9003L, 9003L);
+        // V900_33: tầng cơ bản (9003) tên Tầng 1, phòng P101 → P111; tầng đặc biệt (9001) tên Tầng 3, phòng P301 → P304
+        assertThat(jdbc.queryForList(
+                        "SELECT CONCAT(f.code,':',f.name,':',f.care_level,':',MIN(r.code),'-',MAX(r.code)) FROM floor f"
+                                + " JOIN room r ON r.floor_id=f.id WHERE f.id IN (9001,9003) GROUP BY f.id ORDER BY f.id",
+                        String.class))
+                .containsExactly("T3:Tầng 3:SPECIAL:P301-P304", "T1:Tầng 1:BASIC:P101-P111");
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM work_shift WHERE template_id=9001 AND scope_id=9001", Integer.class))
                 .isEqualTo(days);
+        // V900_32 ghi cùng @demo_at vào hồ sơ 9026 và chỉ phân công ca chưa kết thúc tại mốc đó.
+        // Dùng mốc đã ghi để kết quả không đổi khi test chạy qua giờ kết thúc ca.
+        var assignmentsSeededAt =
+                jdbc.queryForObject("SELECT created_at FROM staff_profile WHERE id=9026", LocalDateTime.class);
+        int remainingDayShifts = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_shift WHERE template_id=9001 AND scope_type='FLOOR'"
+                        + " AND scope_id=9003 AND ends_at > ?",
+                Integer.class,
+                assignmentsSeededAt);
+        assertThat(remainingDayShifts).isPositive();
+        // Phân công của A ở ca tầng 9001 (V900_17) chưa kết thúc chuyển Hủy, A được phân công lại ở tầng đang ở (9003).
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id"
-                                + " WHERE s.template_id=9001 AND a.target_type='RESIDENT' AND a.target_id=9001",
-                        Integer.class))
-                .isEqualTo(2 * days);
+                                + " WHERE s.template_id=9001 AND a.target_type='RESIDENT' AND a.target_id=9001"
+                                + " AND a.status<>'CANCELLED' AND s.scope_id=9003 AND s.ends_at > ?",
+                        Integer.class,
+                        assignmentsSeededAt))
+                .isEqualTo(2 * remainingDayShifts);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM staff_assignment WHERE kind='FLOOR_MANAGER' AND staff_id=9003"
                                 + " AND floor_area_id=9001 AND status='ACTIVE'",
@@ -241,7 +261,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " WHERE a.license_plate IS NOT NULL",
                         Integer.class))
                 .isEqualTo(2);
-        // V900_17, V900_19–21 và V900_30 (9033, 9034 nội trú ngắn ngày): hai mươi hai người Đang lưu trú có giường, hợp
+        // V900_17, V900_19–21 và V900_34 (9033, 9034 nội trú ngắn ngày): hai mươi hai người Đang lưu trú có giường, hợp
         // đồng Hiệu lực, sổ số dư, người đại diện.
         assertThat(jdbc.queryForList(
                         "SELECT r.id FROM resident r WHERE r.status='IN_RESIDENCE'"
@@ -254,15 +274,21 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                 .containsExactlyInAnyOrder(
                         9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9033L,
                         9034L, 9101L, 9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
-        // V900_17: mười người có phân công Điều dưỡng phụ trách trong mọi ca từ ngày nạp.
+        // V900_32: hai mươi người Đang lưu trú có Điều dưỡng phụ trách trong mọi ca chưa kết thúc ở tầng mình;
+        // ca đã kết thúc giữ nguyên phân công cũ, không thuộc phạm vi cập nhật.
+        int remainingShifts = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_shift WHERE scope_type='FLOOR' AND scope_id=9003 AND ends_at > ?",
+                Integer.class,
+                assignmentsSeededAt);
         assertThat(jdbc.queryForList(
                         "SELECT COUNT(*) FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id"
-                                + " WHERE a.target_type='RESIDENT' AND a.assigned_nurse"
-                                + " AND s.starts_at >= TIMESTAMP(DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR))"
+                                + " WHERE a.target_type='RESIDENT' AND a.assigned_nurse AND a.status<>'CANCELLED'"
+                                + " AND s.ends_at > ?"
                                 + " GROUP BY a.target_id",
-                        Integer.class))
-                .containsOnly(2 * days)
-                .hasSize(10);
+                        Integer.class,
+                        assignmentsSeededAt))
+                .containsOnly(remainingShifts)
+                .hasSize(20);
         // V900_17: dòng dịch vụ của hợp đồng có quantity là số dương (ContractStore đọc bằng decimalValue,
         // ContractRules
         // bắt > 0); quantity JSON null làm backend dừng khi khởi động (CareDailyJob đọc hợp đồng, 2026-11-25)

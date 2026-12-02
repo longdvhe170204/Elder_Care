@@ -17,6 +17,7 @@ import com.eldercare.backend.incident.internal.incident.domain.IncidentView;
 import com.eldercare.backend.incident.internal.incident.persistence.FallMonitoringStore;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentProgressionStore;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentStore;
+import com.eldercare.backend.incident.internal.incident.service.IncidentCloseRule;
 import com.eldercare.backend.incident.internal.incident.service.IncidentQueryService;
 import java.time.Instant;
 import java.util.List;
@@ -40,7 +41,8 @@ class FR_041_JoinHandlingCommandTest {
             mock(ScopeApi.class),
             mock(AccountApi.class),
             null,
-            mock(FallMonitoringStore.class));
+            mock(FallMonitoringStore.class),
+            new IncidentCloseRule(null, null));
 
     @BeforeEach
     void defaults() {

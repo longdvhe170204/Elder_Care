@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.List;
 
 /** Nguồn để Trưởng tầng đối chiếu và chọn mốc từ kế hoạch trước khi lập công việc. */
-public record CareShiftSources(ShiftView shift, List<ResidentSources> residents) {
+public record CareShiftSources(ShiftView shift, List<ShiftMemberView> members, List<ResidentSources> residents) {
     public record ResidentSources(
             long residentId,
             String attendance,

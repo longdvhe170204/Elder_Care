@@ -126,7 +126,7 @@ public class StaffStatisticsService implements StaffStatisticsApi {
     }
 
     public Stream<HandoverReportView> openHandovers(ScopeFilter scope) {
-        return handoverViews(scope, store.openHandovers(), id -> shifts.find(id).orElse(null));
+        return Stream.empty(); // Q-476: các bản cuối ca cũ chỉ nằm trong báo cáo lịch sử.
     }
 
     private Stream<HandoverReportView> handoverViews(

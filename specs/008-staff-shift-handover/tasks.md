@@ -304,3 +304,13 @@ Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nh�
 - [x] T120 Web: form thêm nhân viên trong `Dialog` (DESIGN.md mục 0 ghi lệch mẫu chờ duyệt), chức danh là ô chọn có "Khác", ô "Gửi tài khoản qua tin nhắn" khi kênh đã cấu hình, kết quả gửi ở form và bảng mật khẩu tạm của import
 - [x] T121 *(Bổ sung 2026-12-01, Q-493)* Backend: `StaffCreateInput.createAccount` thay `username`; `StaffService.create(input, createAccount, sendSms)`; import bỏ cột "Tên đăng nhập" (`HEADERS` bảy cột, hướng dẫn trong mẫu), bỏ `StaffImportData.Row.username`, `checkUsernames` và ba mã lỗi tên đăng nhập; tên, mật khẩu lấy từ `AccountApi.createStaffAccount(staffId)` (002 T111). Hợp đồng api-008 sửa theo. Test `StaffCreateWithAccountIT` (tên là số điện thoại, không có số thì `nv-<id>`), `StaffImportIT`, `StaffImportRowValidatorTest`.
 - [x] T122 *(Bổ sung 2026-12-01, Q-493)* Web: `StaffProfileForm` ô "Tạo tài khoản" (bật sẵn khi chức danh dùng hệ thống) thay ô Tên đăng nhập, kết quả hiện tên đăng nhập; `StaffImportPanel` bỏ cột Tên đăng nhập ở xem trước, sửa hướng dẫn; `npm run gen:api`. Test `StaffForms.test.jsx`, `StaffImportPanel.test.jsx`.
+
+
+## Phase 13 — Q-494: chỉ giữ bàn giao việc còn lại có duyệt
+
+- [x] T123 Đồng bộ nghiệp vụ, spec, hợp đồng và glossary; thêm trạng thái/lệnh duyệt, chỉ định, nhận.
+- [x] T124 Test trước và cài backend: Trưởng tầng đúng tầng duyệt, người được chỉ định nhận; Điều dưỡng nhận thay Nhân viên chăm sóc; kiểm lại và chuyển nguyên tử.
+- [x] T125 Ngừng luồng bàn giao cuối ca, điều kiện đóng ca, checklist và nhắc cũ; giữ lịch sử.
+- [x] T126 Web: lập đơn, Trưởng tầng duyệt/chỉ định, người được chỉ định nhận; kiểm thử, lint/build.
+- [x] T127 Mobile: cùng luồng và quyền, trực tuyến; analyze/test.
+- [x] T128 Chạy kiểm tra phù hợp, ghi kết quả và giới hạn ở progress.md.

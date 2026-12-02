@@ -235,7 +235,7 @@ class HandoverIT extends MySqlIntegrationTestBase {
     void createHandoverAnyTimeDuringShift() {
         // Chủ dự án 2026-11-28: bấm lập bàn giao được bất cứ lúc nào trong ca, không chờ mốc CFG-M09-04
         clock.setTo(starts.plusSeconds(3600));
-        assertThat(service.canCreate(shift)).isTrue();
+        assertThat(service.canCreate(shift)).isFalse(); // Q-476: chỉ giữ dữ liệu cuối ca cũ cho lịch sử.
         long id = draft();
         assertThat(service.record(id).status()).isEqualTo("DRAFT");
         // Hoàn tất sớm: bàn giao Đã lập, ca chưa đóng (còn ghi mục phát sinh sau khi lập tới hết ca)
@@ -276,7 +276,7 @@ class HandoverIT extends MySqlIntegrationTestBase {
         assertThat(notPrepared()).isZero();
         clock.setTo(ends);
         job.runNow();
-        assertThat(notPrepared()).isEqualTo(1);
+        assertThat(notPrepared()).isZero(); // Q-476: ngừng nhắc bàn giao cuối ca.
     }
 
     private long notPrepared() {
@@ -316,6 +316,98 @@ class HandoverIT extends MySqlIntegrationTestBase {
             assertThat(List.of(confirm.get(), comment.get())).containsExactlyInAnyOrder(true, false);
         }
         assertThat(service.record(id).status()).isIn("CONFIRMED", "HAS_COMMENTS");
+    }
+
+    /**
+     * Ca có việc chăm sóc quá hạn (hiện ở "Lịch hôm nay" của người cao tuổi) và một sự cố mức Nhẹ: cả hai vào danh sách nguồn
+     * của bàn giao; sự cố Nhẹ đưa vào bàn giao không cần ghi chú, còn việc bắt buộc quá hạn và sự cố Trung bình thì cần
+     * (FR-041, Q-83). Người nhận ca sau xác nhận thấy đủ mục.
+     */
+    @Test
+    void FR_041_minorIncidentHandedOverWithCareTask() {
+        long minor = TestUsers.nextId(), medium = TestUsers.nextId();
+        alerts.source(
+                floor,
+                shift,
+                List.of(
+                        new com.eldercare.backend.incident.api.dto.AlertHandoverView(
+                                minor,
+                                "INCIDENT",
+                                resident,
+                                null,
+                                "Va nhẹ vào thành giường",
+                                "IN_PROGRESS",
+                                "LOW",
+                                starts.plusSeconds(1800)),
+                        new com.eldercare.backend.incident.api.dto.AlertHandoverView(
+                                medium,
+                                "INCIDENT",
+                                resident,
+                                null,
+                                "Ngã khi đi vệ sinh",
+                                "IN_PROGRESS",
+                                "MEDIUM",
+                                starts.plusSeconds(2400))));
+        long id = draft();
+
+        var sources = service.sources(id, false);
+        assertThat(sources)
+                .filteredOn(s -> "INCIDENT".equals(s.group()))
+                .extracting(s -> s.sourceId(), s -> s.level(), s -> s.critical())
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(String.valueOf(minor), "LOW", false),
+                        org.assertj.core.groups.Tuple.tuple(String.valueOf(medium), "MEDIUM", true));
+        assertThat(sources)
+                .filteredOn(s -> "TASK".equals(s.group()))
+                .singleElement()
+                .satisfies(s -> {
+                    assertThat(s.sourceId()).isEqualTo(String.valueOf(task));
+                    assertThat(s.critical()).isTrue();
+                });
+
+        service.addHandoverItem(id, etag(id), incidentItem(minor, "Va nhẹ vào thành giường", null));
+        long mediumItem = service.addHandoverItem(id, etag(id), incidentItem(medium, "Ngã khi đi vệ sinh", null));
+        service.addHandoverItem(
+                id,
+                etag(id),
+                new HandoverItemInput(
+                        "TASK",
+                        "M04.TASK",
+                        String.valueOf(task),
+                        resident,
+                        null,
+                        "Công việc kiểm thử",
+                        "Chưa làm kịp, ca sau làm giúp",
+                        false));
+        assessment(id);
+
+        // Sự cố Trung bình thiếu ghi chú thì chưa hoàn tất được; sự cố Nhẹ không bị đòi ghi chú
+        assertThatThrownBy(() -> service.complete(id)).isInstanceOfSatisfying(BusinessException.class, e -> {
+            assertThat(e.errorCode()).isEqualTo("CRITICAL_ITEM_NOTE_REQUIRED");
+            assertThat((List<?>) e.properties().get("unmetConditions"))
+                    .singleElement()
+                    .satisfies(c -> assertThat(c.toString()).contains("Mục " + mediumItem + " cần ghi chú"));
+        });
+        service.updateItem(
+                id, mediumItem, etag(id), incidentItem(medium, "Ngã khi đi vệ sinh", "Theo dõi đau hông mỗi 2 giờ"));
+        service.complete(id);
+
+        current.set(receiver);
+        service.confirm(id);
+        assertThat(service.record(id).status()).isEqualTo("CONFIRMED");
+        assertThat(service.items(id))
+                .extracting(HandoverItem::group, HandoverItem::sourceId, HandoverItem::note)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("INCIDENT", String.valueOf(minor), null),
+                        org.assertj.core.groups.Tuple.tuple(
+                                "INCIDENT", String.valueOf(medium), "Theo dõi đau hông mỗi 2 giờ"),
+                        org.assertj.core.groups.Tuple.tuple(
+                                "TASK", String.valueOf(task), "Chưa làm kịp, ca sau làm giúp"));
+    }
+
+    private HandoverItemInput incidentItem(long id, String description, String note) {
+        return new HandoverItemInput(
+                "INCIDENT", "M05.INCIDENT", String.valueOf(id), resident, null, description, note, false);
     }
 
     private CurrentUser receivingFloorManager() {

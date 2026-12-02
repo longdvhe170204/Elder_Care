@@ -1,0 +1,85 @@
+package com.eldercare.backend.care.internal.dailyschedule.service;
+
+import static com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineKinds.DAILY_ROUTINES;
+
+import com.eldercare.backend.care.api.spi.TaskSourcePort;
+import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
+import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineAttributes.Version;
+import com.eldercare.backend.common.time.BusinessTime;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.stereotype.Component;
+
+/**
+ * Q-475 (chủ dự án 2026-12-01): mốc sinh hoạt có loại công việc (Tắm, xoa bóp…) là việc mặc định của mọi người cao tuổi;
+ * căn cứ {@code DAILY_ROUTINE} là mã mốc, giờ là giờ mốc trong ngày theo phiên bản của ngày đó. Chỉ trả căn cứ, công việc
+ * do Trưởng tầng lập (Q-306).
+ */
+@Component
+public class DailyRoutineTaskSource implements TaskSourcePort {
+    private final CareCatalogStore catalogs;
+
+    public DailyRoutineTaskSource(CareCatalogStore catalogs) {
+        this.catalogs = catalogs;
+    }
+
+    @Override
+    public Set<SourceType> managedTypes() {
+        return EnumSet.of(SourceType.DAILY_ROUTINE);
+    }
+
+    @Override
+    public SourceValidation validate(SourceType type, long sourceId, long residentId, Instant plannedAt) {
+        if (type != SourceType.DAILY_ROUTINE) return new SourceValidation(false, false, false, false);
+        var date = LocalDate.ofInstant(plannedAt, BusinessTime.ZONE);
+        return version(sourceId, date)
+                .map(v -> new SourceValidation(true, true, at(date, v).equals(plannedAt), false))
+                .orElse(new SourceValidation(false, true, false, false));
+    }
+
+    @Override
+    public List<SourceView> sources(long residentId, Instant from, Instant to) {
+        var out = new ArrayList<SourceView>();
+        var routines = catalogs.list(DAILY_ROUTINES);
+        var last = LocalDate.ofInstant(to, BusinessTime.ZONE);
+        for (var date = LocalDate.ofInstant(from, BusinessTime.ZONE); !date.isAfter(last); date = date.plusDays(1)) {
+            var day = date;
+            for (var routine : routines)
+                routine.attributes()
+                        .on(day)
+                        .filter(DailyRoutineTaskSource::isTask)
+                        .ifPresent(v -> {
+                            var at = at(day, v);
+                            if (!at.isBefore(from) && at.isBefore(to))
+                                out.add(new SourceView(SourceType.DAILY_ROUTINE, routine.id(), at, v.name()));
+                        });
+        }
+        return out;
+    }
+
+    /** Loại công việc của mốc vào ngày của {@code at}; mốc ngừng hoặc không gắn loại thì trống. */
+    public Optional<Long> taskType(long routineId, Instant at) {
+        return version(routineId, LocalDate.ofInstant(at, BusinessTime.ZONE)).map(Version::taskTypeId);
+    }
+
+    private Optional<Version> version(long routineId, LocalDate date) {
+        return catalogs.list(DAILY_ROUTINES).stream()
+                .filter(r -> r.id() == routineId)
+                .findFirst()
+                .flatMap(r -> r.attributes().on(date))
+                .filter(DailyRoutineTaskSource::isTask);
+    }
+
+    private static boolean isTask(Version version) {
+        return version.active() && version.taskTypeId() != null;
+    }
+
+    private static Instant at(LocalDate date, Version version) {
+        return date.atTime(version.time()).atZone(BusinessTime.ZONE).toInstant();
+    }
+}

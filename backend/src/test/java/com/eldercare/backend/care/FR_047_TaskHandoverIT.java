@@ -30,16 +30,36 @@ class FR_047_TaskHandoverIT extends CareOverdueTestBase {
     }
 
     @Test
-    void FR_047_confirmationClosesListedNormalOverdueAndIsIdempotent() throws Exception {
+    void Q476_retiredConfirmationDoesNotCloseNormalOverdue() throws Exception {
         long id = create();
         jdbc.update("UPDATE care_task SET status='OVERDUE' WHERE id=?", id);
         var api = context.getBean("careTaskHandover", ShiftTaskApi.class);
         long handover = TestUsers.nextId();
         var result = api.onHandoverConfirmed(handover, shiftId, null, Set.of(id), time.now());
-        assertThat(result.closedTaskIds()).containsExactly(id);
-        assertThat(context.getBean(CareTaskStore.class).get(id, false).status()).isEqualTo(TaskStatus.NOT_PERFORMED);
+        assertThat(result.closedTaskIds()).isEmpty();
+        assertThat(context.getBean(CareTaskStore.class).get(id, false).status()).isEqualTo(TaskStatus.OVERDUE);
         assertThat(api.onHandoverConfirmed(handover, shiftId, null, Set.of(id), time.now())
                         .closedTaskIds())
                 .isEmpty();
+    }
+
+    @Test
+    void Q476_personalReceiptMovesTaskIntoReceiverShiftAndKeepsTimeAndStatus() throws Exception {
+        long id = create();
+        var before = taskStore.get(id, false);
+        long next = TestUsers.nextId();
+        long receiver = new TestUsers(jdbc, time)
+                .staff(com.eldercare.backend.common.Role.NURSING_STAFF)
+                .staffId();
+        var old = shifts.shift(shiftId).orElseThrow();
+        shifts.shift(new ShiftView(next, floor, old.endsAt(), old.endsAt().plusSeconds(28800), true));
+        context.getBean(com.eldercare.backend.care.internal.overdue.service.CareTaskHandoverProjection.class)
+                .transfer(List.of(id), caregiver.staffId(), receiver, next);
+        var after = taskStore.get(id, false);
+        assertThat(after.shiftId()).isEqualTo(next);
+        assertThat(after.performerId()).isEqualTo(receiver);
+        assertThat(after.carryover()).isEqualTo("FROM_PREVIOUS_SHIFT");
+        assertThat(after.plannedAt()).isEqualTo(before.plannedAt());
+        assertThat(after.status()).isEqualTo(before.status());
     }
 }

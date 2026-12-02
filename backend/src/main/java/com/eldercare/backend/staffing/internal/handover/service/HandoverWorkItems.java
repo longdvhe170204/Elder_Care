@@ -1,16 +1,9 @@
 package com.eldercare.backend.staffing.internal.handover.service;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
-import com.eldercare.backend.administration.account.api.dto.AccountType;
-import com.eldercare.backend.common.work.WorkFlow;
 import com.eldercare.backend.common.work.WorkItem;
 import com.eldercare.backend.common.work.WorkItemSource;
-import com.eldercare.backend.common.work.WorkStep;
-import com.eldercare.backend.common.work.WorkSubject;
-import com.eldercare.backend.common.work.WorkSubjectType;
-import com.eldercare.backend.staffing.internal.handover.domain.HandoverRecord;
 import com.eldercare.backend.staffing.internal.handover.persistence.HandoverStore;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -36,18 +29,7 @@ class HandoverWorkItems implements WorkItemSource {
     @Override
     @Transactional(readOnly = true)
     public List<WorkItem> items() {
-        if (currentUser.getObject().type() != AccountType.STAFF) return List.of();
-        var result = new ArrayList<WorkItem>();
-        for (HandoverRecord h : store.prepared()) {
-            if (!handovers.allowedCommands(h.id()).contains("confirm")) continue;
-            result.add(new WorkItem(
-                    WorkFlow.HANDOVER,
-                    new WorkSubject(WorkSubjectType.HANDOVER, h.id()),
-                    null,
-                    "Bàn giao ca số " + h.shiftId(),
-                    List.of(WorkStep.CONFIRM_HANDOVER),
-                    h.finalizedAt() == null ? h.createdAt() : h.finalizedAt()));
-        }
-        return result;
+        // Q-476: không còn việc xác nhận bản bàn giao cuối ca.
+        return List.of();
     }
 }

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class FR_047a_PendingHandoverIT extends CareOverdueTestBase {
     @Test
-    void FR_047a_nextShiftStartReleasesPreviousPerformerUntilConfirmation() throws Exception {
+    void Q476_nextShiftStartDoesNotTransferBeforeDesignatedRecipientReceives() throws Exception {
         long id = create();
         var old = shifts.shift(shiftId).orElseThrow();
         long next = TestUsers.nextId();
@@ -19,8 +19,8 @@ class FR_047a_PendingHandoverIT extends CareOverdueTestBase {
         shifts.onShift(caregiver.staffId(), old.endsAt(), false);
         context.getBean(CareTaskDueStep.class).run(old.endsAt());
         var task = taskStore.get(id, false);
-        assertThat(task.carryover()).isEqualTo("AWAITING_HANDOVER_CONFIRMATION");
-        assertThat(task.performerId()).isNull();
+        assertThat(task.carryover()).isNull();
+        assertThat(task.performerId()).isEqualTo(caregiver.staffId());
         assertThat(task.plannedAt()).isEqualTo(taskStore.get(id, false).plannedAt());
         context.getBean(CareTaskDueStep.class).run(old.endsAt());
         assertThat(taskStore.get(id, false).version()).isEqualTo(task.version());

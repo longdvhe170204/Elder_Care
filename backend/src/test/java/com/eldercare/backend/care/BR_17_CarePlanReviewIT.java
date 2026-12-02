@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RecordApplicationEvents
 class BR_17_CarePlanReviewIT extends MySqlIntegrationTestBase {
-    private static final PermissionKey APPROVE = new PermissionKey(Function.CARE_PLAN, Operation.APPROVE);
+    private static final PermissionKey APPROVE = new PermissionKey(Function.CARE_PLAN, Operation.UPDATE);
 
     @Autowired
     CarePlanReviewApi review;

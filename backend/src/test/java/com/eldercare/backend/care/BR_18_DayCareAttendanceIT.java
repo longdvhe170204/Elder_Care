@@ -354,7 +354,10 @@ class BR_18_DayCareAttendanceIT extends MySqlIntegrationTestBase {
         selfReturnPickup(pickup, at);
         leave(id, pickup, at.plusSeconds(60))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.attendance.checkoutType").value("SELF_RETURN"));
+                .andExpect(jsonPath("$.attendance.checkoutType").value("SELF_RETURN"))
+                // Mã bản ghi đến, về để màn điểm danh đính chính đúng dòng (FR-015)
+                .andExpect(jsonPath("$.attendance.arrivalRecordId").isNumber())
+                .andExpect(jsonPath("$.attendance.departureRecordId").isNumber());
         assertThat(session().attendance())
                 .as("về sớm vẫn là Có mặt, hệ số 100%")
                 .isEqualTo(Attendance.PRESENT);

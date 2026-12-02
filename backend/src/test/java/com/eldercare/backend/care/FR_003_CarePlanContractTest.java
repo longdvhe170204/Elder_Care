@@ -3,7 +3,6 @@ package com.eldercare.backend.care;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import java.nio.file.Files;
@@ -33,50 +32,43 @@ class FR_003_CarePlanContractTest {
         assertThat(paths)
                 .containsKeys(
                         "/residents/{residentId}/care-plans",
+                        "/residents/{residentId}/care-plan",
+                        "/residents/{residentId}/care-plan-template",
                         "/care-plans/{id}",
-                        "/care-plans/{id}/items",
                         "/care-plans/{id}/risk-agreements",
                         "/care-plans/compare");
-        var create = paths.get("/residents/{residentId}/care-plans").getPost();
-        assertThat(create.getOperationId()).isEqualTo("createCarePlan");
-        assertThat(create.getResponses()).containsOnlyKeys("201", "409");
-        assertThat(create.getResponses().get("201").getHeaders()).containsKey("ETag");
-        assertThat(create.getParameters())
+        // Q-477: một lệnh Lưu kế hoạch thay lập Nháp, lưu mục, Ban hành, Bỏ bản nháp
+        var save = paths.get("/residents/{residentId}/care-plan").getPut();
+        assertThat(save.getOperationId()).isEqualTo("saveCarePlan");
+        assertThat(save.getResponses()).containsKeys("200", "403", "409", "422");
+        assertThat(save.getParameters())
                 .extracting(parameter -> parameter.get$ref())
                 .contains("#/components/parameters/ResidentId", "#/components/parameters/IdempotencyKey");
+        assertThat(paths.get("/residents/{residentId}/care-plans").getPost()).isNull();
         assertThat(paths.get("/care-plans/{id}")
                         .getGet()
                         .getResponses()
                         .get("200")
                         .getHeaders())
                 .containsKey("ETag");
-        for (String suffix : List.of("items", "risk-agreements")) {
+        for (String suffix : List.of("risk-agreements")) {
             var replace = paths.get("/care-plans/{id}/" + suffix).getPut();
             assertThat(replace.getResponses()).containsOnlyKeys("200", "409", "412", "422");
             assertThat(replace.getParameters())
                     .extracting(parameter -> parameter.get$ref())
                     .contains("#/components/parameters/IfMatch", "#/components/parameters/IdempotencyKey");
         }
-        assertThat(paths).doesNotContainKey("/care-plans/{id}/withdraw-approval");
-        assertThat(paths.get("/care-plans/{id}/retract").getPost().getOperationId())
-                .isEqualTo("retractCarePlan");
-        var submitBody = paths.get("/care-plans/{id}/submit")
-                .getPost()
-                .getRequestBody()
-                .getContent()
-                .get("application/json")
-                .getSchema();
-        assertThat(submitBody.getProperties()).containsOnlyKeys("changeReason");
-        assertThat(submitBody.getRequired()).isNullOrEmpty();
-        for (String action : List.of("submit", "retract", "approve", "return", "cancel")) {
-            Operation operation = paths.get("/care-plans/{id}/" + action).getPost();
-            assertThat(operation).isNotNull();
-            assertThat(operation.getParameters())
-                    .extracting(parameter -> parameter.get$ref())
-                    .contains("#/components/parameters/IdempotencyKey")
-                    .doesNotContain("#/components/parameters/IfMatch");
-            assertThat(operation.getResponses()).containsKeys("200", "409");
-        }
+        // Q-475 bỏ duyệt; Q-477 bỏ bản Nháp
+        assertThat(paths)
+                .doesNotContainKeys(
+                        "/care-plans/{id}/withdraw-approval",
+                        "/care-plans/{id}/submit",
+                        "/care-plans/{id}/retract",
+                        "/care-plans/{id}/approve",
+                        "/care-plans/{id}/return",
+                        "/care-plans/{id}/items",
+                        "/care-plans/{id}/issue",
+                        "/care-plans/{id}/cancel");
         assertThat(paths.get("/care-plans/compare").getGet().getParameters())
                 .extracting(parameter -> parameter.getName())
                 .containsExactly("from", "to");

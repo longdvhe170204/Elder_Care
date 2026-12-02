@@ -41,6 +41,27 @@ class BR_48_HandoverIT extends AlertHandoverTestBase {
         });
     }
 
+    /** Sự cố mức Nhẹ đang mở cũng vào danh sách bàn giao của tầng và được chuyển sang Điều dưỡng ca sau khi xác nhận. */
+    @Test
+    void BR_48_minorIncidentListedForHandoverAndMovedToNextNurse() {
+        long incident = insertIncident("IN_PROGRESS", DAY_NURSE, false);
+        jdbc.update("UPDATE incident SET level = 'LOW' WHERE id = ?", incident);
+
+        assertThat(api.open(floor, PREVIOUS_SHIFT))
+                .filteredOn(v -> v.id() == incident && "INCIDENT".equals(v.group()))
+                .singleElement()
+                .satisfies(v -> {
+                    assertThat(v.level()).isEqualTo("LOW");
+                    assertThat(v.status()).isEqualTo("IN_PROGRESS");
+                });
+
+        confirm();
+
+        assertThat(incidentAssignee(incident)).isEqualTo(NIGHT_NURSE);
+        assertThat(jdbc.queryForObject("SELECT level FROM incident WHERE id = ?", String.class, incident))
+                .isEqualTo("LOW");
+    }
+
     private void confirm() {
         transaction.executeWithoutResult(status -> api.onHandoverConfirmed(1, PREVIOUS_SHIFT, NEXT_SHIFT, floor));
     }

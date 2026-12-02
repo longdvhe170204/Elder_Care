@@ -66,18 +66,28 @@ paths:
       x-fr: [FR-007, FR-008, FR-009]
       parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CarePlan' } } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' } }
-    post:
+  /residents/{residentId}/care-plan:
+    put:
       x-implementation-phase: 3
-      operationId: createCarePlan
+      operationId: saveCarePlan
       tags: [ke-hoach]
-      summary: Lập phiên bản Nháp (Bác sĩ; V002_96, BF-01 bước 16, sửa 2026-11-29)
-      description: 'Q-456: "Lập kế hoạch" / "Sửa kế hoạch". Nội dung khởi đầu luôn là bản sao phiên bản Chờ hiệu lực, không có thì phiên bản Hiệu lực, không có thì trống; copyCurrent giữ cho client cũ, bị bỏ qua. Đã có phiên bản Nháp/Chờ duyệt thì 409 OPEN_REVISION_EXISTS. Không có đường tạo tự động từ đánh giá (Q-280).'
-      x-fr: [FR-001, FR-003, FR-004]
+      summary: Lưu kế hoạch chăm sóc (Bác sĩ; Q-495, không còn bản Nháp)
+      description: 'Q-495: gửi toàn bộ danh sách mục cùng basePlanId là kế hoạch đang mở để sửa (Chờ hiệu lực nếu có, không thì Hiệu lực; null khi chưa có). Mục giữ id của kế hoạch đó thì giữ gốc so sánh; id = null là mục mới. Hệ thống tạo phiên bản mới trong một giao dịch: chưa có kế hoạch Hiệu lực thì Hiệu lực ngay, có thì Chờ hiệu lực từ ngày hôm sau (Q-34), bản Chờ hiệu lực trước chuyển Đã hủy. 409 PLAN_CHANGED khi basePlanId không còn là kế hoạch mới nhất (tải lại); 409 EMPTY_PLAN khi không có mục. Lý do thay đổi ghi từ các yêu cầu xem xét Đang mở (Q-450).'
+      x-fr: [FR-002, FR-003, FR-004]
+      x-br: [BR-M04-19]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { copyCurrent: { type: boolean, default: true } } } } } }
-      responses:
-        '201': { description: Đã lập, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlan' } } } }
-        '409': { $ref: '#/components/responses/CarePlanConditionProblem' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlanSave' } } } }
+      responses: { '200': { description: Hiệu lực hoặc Chờ hiệu lực, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlan' } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
+  /residents/{residentId}/care-plan-template:
+    get:
+      x-implementation-phase: 3
+      operationId: getCarePlanTemplate
+      tags: [ke-hoach]
+      summary: Mẫu mặc định cho kế hoạch đầu tiên, không lưu gì (Q-497 điểm 4, Q-495)
+      description: 'Mỗi mốc sinh hoạt cố định đang dùng có loại công việc (không thuộc nhóm uống thuốc) thành một mục làm mỗi ngày đúng giờ mốc; id = null.'
+      x-fr: [FR-002, FR-056]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CarePlanItem' } } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' } }
   /care-plans/{id}:
     get:
       x-implementation-phase: 3
@@ -87,18 +97,6 @@ paths:
       x-fr: [FR-001, FR-002, FR-007]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses: { '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlan' } } } } }
-  /care-plans/{id}/items:
-    put:
-      x-implementation-phase: 3
-      operationId: replaceCarePlanItems
-      tags: [ke-hoach]
-      summary: Thay toàn bộ danh sách mục của bản Nháp
-      description: 'Chỉ khi Nháp; phiên bản khác 409 REVISION_LOCKED (BR-M04-19). Mục thiếu khung nhận khung của loại công việc rồi CFG-M04-02.'
-      x-fr: [FR-002, FR-003, FR-004]
-      x-br: [BR-M04-19]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CarePlanItem' } } } } }
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '412': { $ref: '#/components/responses/CarePlanProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
   /care-plans/{id}/risk-agreements:
     put:
       x-implementation-phase: 3
@@ -113,59 +111,6 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RiskAgreement' } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '412': { $ref: '#/components/responses/CarePlanProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
-  /care-plans/{id}/submit:
-    post:
-      x-implementation-phase: 3
-      operationId: submitCarePlan
-      tags: [ke-hoach]
-      summary: Gửi Bác sĩ duyệt
-      description: 'Q-456: không nhập ngày hiệu lực. Có ít nhất một mục, mọi mục đủ trường FR-002; bắt buộc changeReason khi đã có phiên bản trước (422 REASON_REQUIRED).'
-      x-fr: [FR-003, FR-005]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { changeReason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '200': { description: Chờ duyệt }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/retract:
-    post:
-      x-implementation-phase: 3
-      operationId: retractCarePlan
-      tags: [ke-hoach]
-      summary: Rút lại bản Chờ duyệt về Nháp (chỉ người lập, Q-456)
-      x-fr: [FR-003]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: Nháp }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/approve:
-    post:
-      x-implementation-phase: 3
-      operationId: approveCarePlan
-      tags: [ke-hoach]
-      summary: Duyệt (Bác sĩ; Điều dưỡng được gán quyền)
-      description: 'Q-456: người cao tuổi chưa có phiên bản Hiệu lực thì chuyển Hiệu lực từ ngày duyệt; đã có thì chuyển Chờ hiệu lực từ ngày hôm sau ngày duyệt (Q-34); phiên bản Chờ hiệu lực trước (nếu có) chuyển Đã hủy. Người lập tự duyệt: bắt buộc reason, đánh dấu tự duyệt (Q-10). Không sửa nội dung, ngày.'
-      x-fr: [FR-003, FR-004, FR-005]
-      x-br: [BR-M04-19]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '200': { description: Hiệu lực hoặc Chờ hiệu lực }, '403': { $ref: '#/components/responses/CarePlanProblem' }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
-  /care-plans/{id}/return:
-    post:
-      x-implementation-phase: 3
-      operationId: returnCarePlan
-      tags: [ke-hoach]
-      summary: Trả lại về Nháp (bắt buộc lý do)
-      x-fr: [FR-003]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { $ref: '#/components/requestBodies/CarePlanReason' }
-      responses: { '200': { description: Nháp }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' }, '422': { $ref: '#/components/responses/CarePlanProblem' } }
-  /care-plans/{id}/cancel:
-    post:
-      x-implementation-phase: 3
-      operationId: cancelCarePlan
-      tags: [ke-hoach]
-      summary: Hủy phiên bản Nháp hoặc Chờ duyệt (người lập, người có quyền duyệt)
-      description: 'Q-458: bắt buộc reason, trừ khi người lập tự bỏ bản Nháp của mình (allowedCommands có discardDraft thay cho cancel).'
-      x-fr: [FR-003]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '200': { description: Đã hủy }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
   /care-plan-reviews/queue:
     get:
       x-implementation-phase: 3
@@ -201,6 +146,18 @@ paths:
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/CarePlanReason' }
       responses: { '200': { description: Đã đóng }, '409': { $ref: '#/components/responses/CarePlanConditionProblem' } }
+  /residents/{residentId}/care-plan-linked-schedule:
+    get:
+      x-implementation-phase: 3
+      operationId: getCarePlanLinkedSchedule
+      tags: [ke-hoach]
+      summary: Thuốc và bữa của người cao tuổi trong ngày, chỉ xem cạnh danh sách việc (Q-497)
+      description: 'Q-497: liều của đơn thuốc định kỳ Hiệu lực (007) và giờ bữa (011) trong ngày date (mặc định hôm nay). Bác sĩ không nhập tay hai loại này vào kế hoạch.'
+      x-fr: [FR-002]
+      parameters:
+        - { $ref: '#/components/parameters/ResidentId' }
+        - { name: date, in: query, required: false, schema: { type: string, format: date } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CarePlanLinkedSchedule' } } } }, '403': { $ref: '#/components/responses/CarePlanProblem' } }
   /care-plans/compare:
     get:
       x-implementation-phase: 3
@@ -687,34 +644,35 @@ paths:
                   $ref: "#/components/schemas/CareTask"
       operationId: listShiftCareTasks
       x-implementation-phase: 4
-  /care-tasks/month-drafts:
+  /care-tasks/week-drafts:
     post:
       x-implementation-phase: 11
-      operationId: copyCareTaskMonthFromPlans
+      operationId: copyCareTaskWeekFromPlans
       tags: [cong-viec]
-      summary: Chép từ kế hoạch cho cả tháng của tầng, tạo công việc Nháp (Trưởng tầng; Q-453, FR-054)
+      summary: Chép từ kế hoạch cho một tuần của tầng, tạo công việc Nháp (Trưởng tầng; Q-497, FR-054)
+      description: 'Q-497: mỗi mốc của mục kế hoạch Hiệu lực và mỗi bữa của người cao tuổi (việc Hỗ trợ ăn) trong các ca đã công bố của tầng từ thứ Hai tới Chủ nhật; người thực hiện tự giao theo vai trò. Liều thuốc không sinh công việc.'
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthRequest' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekDraftRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
     get:
       x-implementation-phase: 11
-      operationId: listCareTaskMonthDrafts
+      operationId: listCareTaskWeekDrafts
       tags: [cong-viec]
-      summary: Công việc Nháp của tầng trong tháng (Q-453)
+      summary: Công việc Nháp của tầng trong tuần (Q-497)
       parameters:
         - { name: floorAreaId, in: query, required: true, schema: { type: integer, format: int64 } }
-        - { name: month, in: query, required: true, schema: { type: string, example: '2026-12' } }
+        - { name: weekStart, in: query, required: true, schema: { type: string, format: date } }
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CareMonthDraft' } } } } } }
-  /care-tasks/month-drafts/publish:
+  /care-tasks/week-drafts/publish:
     post:
       x-implementation-phase: 11
-      operationId: publishCareTaskMonth
+      operationId: publishCareTaskWeek
       tags: [cong-viec]
-      summary: Công bố công việc tháng, Nháp sang Chưa đến hạn (Trưởng tầng; Q-453)
+      summary: Công bố công việc tuần, Nháp sang Chưa đến hạn (Trưởng tầng; Q-497)
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthRequest' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekDraftRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthPublishResult' } } } } }
-  /care-tasks/month-drafts/{id}/discard:
+  /care-tasks/week-drafts/{id}/discard:
     post:
       x-implementation-phase: 11
       operationId: discardCareTaskDraft
@@ -722,6 +680,25 @@ paths:
       summary: Bỏ một công việc Nháp (Trưởng tầng; Q-453)
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: OK } }
+  /shifts/{shiftId}/care-tasks/plan-week:
+    post:
+      x-implementation-phase: 11
+      operationId: planCareTaskWeek
+      tags: [cong-viec]
+      summary: Lập một mục kế hoạch cho cả tuần chứa ca (Trưởng tầng; chủ dự án 2026-11-30)
+      description: 'Tạo công việc đã công bố cho mọi mốc của mục kế hoạch trong các ca đã công bố của tầng, từ thứ Hai tới Chủ nhật của tuần chứa ca, theo ngày của mục và chỉ các mốc cùng giờ trong ngày với plannedAt. Người làm là performerId nếu được phân công trong ca và đúng vai trò, không thì người phụ trách khớp vai trò. Mốc đã qua, đã có công việc hoặc không đạt kiểm tra FR-017 thì bỏ qua và đếm.'
+      parameters: [ { name: shiftId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CareWeekPlanRequest' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
+  /shifts/{shiftId}/care-tasks/plan-from-care-plans:
+    post:
+      x-implementation-phase: 11
+      operationId: planShiftFromCarePlans
+      tags: [cong-viec]
+      summary: Gửi phân công, lập việc của ca từ kế hoạch (Trưởng tầng; Q-496)
+      description: 'Tạo công việc đã công bố cho mọi mốc của mục kế hoạch Hiệu lực và mỗi bữa (việc Hỗ trợ ăn) của người cao tuổi trong ca, giao theo vai trò cho người phụ trách đã phân trong ca (không có thì là việc chung). Mốc đã qua, đã có công việc hoặc không đạt kiểm tra FR-017 thì bỏ qua và đếm; gửi lại chỉ lập mốc còn thiếu.'
+      parameters: [ { name: shiftId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CareMonthCopyResult' } } } } }
   /shifts/{shiftId}/care-tasks/plan:
     post:
       tags:
@@ -1078,6 +1055,12 @@ components:
         sourceId: { type: integer, format: int64 }
         reference: { type: string }
         raisedAt: { type: string, format: date-time }
+    CarePlanSave:
+      type: object
+      required: [items]
+      properties:
+        basePlanId: { type: [integer, 'null'], format: int64, description: 'Kế hoạch đang mở để sửa; null khi người cao tuổi chưa có kế hoạch' }
+        items: { type: array, items: { $ref: '#/components/schemas/CarePlanItem' } }
     CarePlanQueueRow:
       type: object
       properties:
@@ -1086,8 +1069,6 @@ components:
         profileCode: { type: string }
         reasons: { type: array, items: { $ref: '#/components/schemas/CarePlanReview' } }
         draftId: { type: [integer, 'null'], format: int64 }
-        draftReturned: { type: boolean }
-        pendingApproval: { type: boolean, description: 'Bản đã gửi Bác sĩ duyệt (Q-457 sửa 2026-11-26); waitingSince khi đó là lúc gửi' }
         createdBy: { type: [string, 'null'], description: 'Người lập bản đang xử lý' }
         waitingSince: { type: string, format: date-time }
     CarePlanApprovedRow:
@@ -1152,6 +1133,14 @@ components:
           type: boolean
         lateAbsenceReported:
           type: boolean
+        arrivalRecordId:
+          type: integer
+          format: int64
+          description: Bản ghi điểm danh đến, dùng để đính chính giờ đến
+        departureRecordId:
+          type: integer
+          format: int64
+          description: Bản ghi điểm danh về, dùng để đính chính giờ về
 
 
     CoMat:
@@ -1263,6 +1252,7 @@ components:
         medicationDoses: { type: array, items: { type: object, additionalProperties: true }, description: 'Chỉ điều dưỡng; từ 006, chỉ hiển thị' }
         openAlerts: { type: array, items: { type: object, additionalProperties: true } }
         handoverTasks: { type: object, additionalProperties: true }
+        commonSchedule: { type: array, description: 'Lịch chung của viện trong giờ ca, chỉ để xem (bổ sung 2026-11-30): mốc sinh hoạt cố định đang dùng (FR-056) và buổi hoạt động mở cho toàn viện (014)', items: { type: object, properties: { at: { type: string, format: date-time }, kind: { type: string, enum: [ROUTINE, ACTIVITY] }, name: { type: string } } } }
     DuLieuNguonCa:
       type: object
       properties:
@@ -1277,12 +1267,24 @@ components:
         active: { type: boolean }
         effectiveFrom: { type: string, format: date }
         version: { type: integer, format: int32 }
+        taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-497: loại công việc; có thì mốc thành mục mặc định của kế hoạch đầu tiên' }
+    CarePlanLinkedSchedule:
+      type: object
+      properties:
+        medications: { type: array, items: { $ref: '#/components/schemas/CarePlanLinkedEntry' } }
+        meals: { type: array, items: { $ref: '#/components/schemas/CarePlanLinkedEntry' } }
+    CarePlanLinkedEntry:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        name: { type: string, description: 'Tên bữa, hoặc tên thuốc (rỗng khi người xem không được xem)' }
     DailyRoutineWrite:
       type: object
       required: [name, time]
       properties:
         name: { type: string, maxLength: 200 }
         time: { type: string, pattern: '^[0-9]{2}:[0-9]{2}$' }
+        taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-497: không bắt buộc; loại công việc hiệu lực, không thuộc nhóm uống thuốc' }
     TaskType:
       type: object
       properties:
@@ -1301,6 +1303,7 @@ components:
         upperLimit: { type: integer }
         vitalSignType: { type: string }
         certificates: { type: array, items: { type: string } }
+        estimatedMinutes: { type: integer, minimum: 1, maximum: 600, description: 'Thời lượng dự kiến (phút) của một lần làm; màn Phân công chăm sóc cộng để so tải nhân viên (Q-496)' }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
     ResultValue:
       type: object
@@ -1470,6 +1473,10 @@ components:
             type: string
             enum: [record, notPerform, claim, cancel]
           description: 'record, notPerform: POST /care-tasks/{id}/record, /not-perform; claim: POST /care-tasks/{id}/claim; cancel: POST /care-tasks/{id}/cancel (Trưởng tầng, công việc Chưa đến giờ). Chủ dự án duyệt 2026-11-17.'
+        onBehalf:
+          type: boolean
+          readOnly: true
+          description: 'Q-497: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc")'
     CareTaskDetail:
       allOf:
         - $ref: "#/components/schemas/CareTask"
@@ -1562,6 +1569,17 @@ components:
             floorAreaId:
               type: integer
               format: int64
+        members:
+          type: array
+          description: Nhân viên còn có mặt trong ca kèm vai trò công việc (Q-496, màn Phân công chăm sóc trong ca).
+          items:
+            type: object
+            properties:
+              staffId:
+                type: integer
+                format: int64
+              role:
+                type: string
         residents:
           type: array
           items:
@@ -1625,12 +1643,22 @@ components:
         - REWORK
         # Đổi api 2026-11-23, chủ dự án duyệt 2026-11-28: việc tiếp theo của sự cố đang mở (007 FR-045b)
         - INCIDENT_FOLLOW_UP
-    CareMonthRequest:
+        # Q-475, chủ dự án 2026-12-01: mốc sinh hoạt có loại công việc, việc mặc định của người chưa có kế hoạch
+        - DAILY_ROUTINE
+    CareWeekDraftRequest:
       type: object
-      required: [floorAreaId, month]
+      required: [floorAreaId, weekStart]
       properties:
         floorAreaId: { type: integer, format: int64 }
-        month: { type: string, example: '2026-12' }
+        weekStart: { type: string, format: date, description: 'Ngày thứ Hai của tuần' }
+    CareWeekPlanRequest:
+      type: object
+      required: [residentId, planItemId, plannedAt]
+      properties:
+        residentId: { type: integer, format: int64 }
+        planItemId: { type: integer, format: int64 }
+        plannedAt: { type: string, format: date-time, description: 'Mốc đang lập; chỉ lập các mốc cùng giờ trong ngày' }
+        performerId: { type: [integer, 'null'], format: int64 }
     CareMonthCopyResult:
       type: object
       properties:

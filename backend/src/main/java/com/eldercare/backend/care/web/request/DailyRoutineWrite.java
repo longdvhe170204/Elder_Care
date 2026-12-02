@@ -8,4 +8,7 @@ public record DailyRoutineWrite(
         String name,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, pattern = "^[0-9]{2}:[0-9]{2}$")
-        String time) {}
+        String time,
+
+        /** Q-475: loại công việc (không bắt buộc); có thì mốc thành mục mặc định của kế hoạch đầu tiên. */
+        Long taskTypeId) {}

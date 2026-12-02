@@ -291,7 +291,7 @@ paths:
       x-fr: [FR-029, FR-050d]
       x-br: [BR-M04-06]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, minLength: 1 }, reason: { $ref: '#/components/schemas/Reason' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, minLength: 1 }, reason: { $ref: '#/components/schemas/Reason' }, falseAlarm: { type: boolean, description: 'Chỉ SOS: đóng là báo nhầm (Điều dưỡng, Trưởng tầng, Bác sĩ), Bác sĩ trực được báo; Đổi api 2026-11-30, chờ A duyệt' } } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' }, '422': { $ref: '#/components/responses/Problem' } }
   /alerts/{id}/follow-ups:
     post:
@@ -428,7 +428,7 @@ paths:
   /incidents/{id}/move-to-monitoring:
     post:
       tags: [incidents]
-      summary: Chuyển theo dõi (cần ít nhất một diễn biến đánh giá và một diễn biến xử lý)
+      summary: Chuyển theo dõi (cần ít nhất một diễn biến)
       x-fr: [FR-045]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' } }
@@ -689,15 +689,29 @@ paths:
       summary: Người cao tuổi bấm nút SOS; tạo hoặc gộp cảnh báo Khẩn cấp
       description: |
         Không cần phiên đăng nhập; xác định người cao tuổi bằng token thiết bị (research S-23).
-        Từ chối khi Tạm vắng, Điều trị tại bệnh viện, trạng thái cuối, hoặc người bán trú không Có mặt; lỗi kèm contacts.
+        Từ chối khi Tạm vắng, Điều trị tại bệnh viện, trạng thái cuối, hoặc người bán trú không Có mặt; lỗi kèm contacts (kèm familyName, familyPhone của người liên hệ chính khi Tạm vắng, Điều trị tại bệnh viện). Thân yêu cầu không bắt buộc: LocationReport lúc bấm; Tạm vắng, Điều trị tại bệnh viện thì hệ thống báo người liên hệ chính (kèm vị trí) và báo để biết bác sĩ, trưởng tầng, không tạo cảnh báo.
       x-fr: [FR-026, FR-047d, FR-047e]
       x-br: [BR-M05-27]
       security: [ { deviceToken: [] } ]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/LocationReport' } } } }
       responses:
         '201': { description: Đã gửi, content: { application/json: { schema: { $ref: '#/components/schemas/SosStatus' } } } }
         '401': { description: 'INVALID_DEVICE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/SosProblem' } } } }
         '409': { description: 'NOT_AT_FACILITY, NOT_PRESENT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/SosProblem' } } } }
+  /family-portal/sos-outside/{id}:
+    get:
+      tags: [family-portal]
+      summary: Người liên hệ chính xem vị trí lúc người cao tuổi bấm SOS khi không ở viện (mở từ thông báo)
+      description: |
+        Chỉ tài khoản người thân là người liên hệ chính hiện tại của người cao tuổi đó; người khác 403.
+        Tọa độ rỗng khi máy của người cao tuổi không gửi được vị trí. Đề xuất 2026-11-30, cần chủ dự án duyệt
+        (FR-047h trước đây không đưa vị trí cho người thân).
+      x-fr: [FR-047d, FR-047h]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: integer, format: int64 }, residentId: { type: integer, format: int64 }, residentStatus: { type: string }, latitude: { type: [number, 'null'] }, longitude: { type: [number, 'null'] }, accuracyMeters: { type: [number, 'null'] }, measuredAt: { type: [string, 'null'], format: date-time }, pressedAt: { type: string, format: date-time } } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
   /sos/current:
     get:
       tags: [alerts]
@@ -707,17 +721,45 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SosStatus' } } } }
         '204': { description: Không có cảnh báo SOS đang mở }
+  /sos/contacts:
+    get:
+      tags: [alerts]
+      summary: Số để người cao tuổi gọi (viện, 115, người đại diện); app lưu sẵn trong máy để dùng khi mất mạng
+      description: Đề xuất 2026-12-01 cùng với đề xuất gửi vị trí cho người nhà; cần chủ dự án duyệt.
+      x-fr: [FR-047d]
+      security: [ { deviceToken: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { facilityPhone: { type: [string, 'null'] }, emergencyNumber: { type: string }, familyName: { type: [string, 'null'] }, familyPhone: { type: [string, 'null'] } } } } } }
+  /sos/floors:
+    get:
+      tags: [alerts]
+      summary: Tầng đang hoạt động kèm phòng, và tầng, phòng của giường cụ, để người cao tuổi chọn bằng nút lớn sau khi bấm (không gõ chữ)
+      x-fr: [FR-047f]
+      security: [ { deviceToken: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { ownFloorId: { type: [integer, 'null'], format: int64 }, ownRoomId: { type: [integer, 'null'], format: int64 }, floors: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string }, buildingName: { type: [string, 'null'] }, rooms: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string } } } } } } } } } } } }
   /sos/{id}/place:
     post:
       tags: [alerts]
-      summary: Người cao tuổi chọn nhanh nơi đang ở sau khi bấm (một lần)
+      summary: Người cao tuổi chọn nhanh nơi đang ở sau khi bấm (chọn lại được đến khi có người tới, tối đa 5 lần)
       x-fr: [FR-047f]
       security: [ { deviceToken: [] } ]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" } } } } }
+        content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: string, enum: [ROOM, RESTROOM, CORRIDOR, COMMON_ROOM, YARD, OTHER], description: "CORRIDOR, COMMON_ROOM bổ sung 2026-10-22 (Q-373)" }, floorId: { type: integer, format: int64, description: "Tầng cụ chọn trong GET /sos/floors, không bắt buộc; khác tầng của giường thì người chịu trách nhiệm vẫn là tầng giường (cảnh báo không chuyển tầng); tầng cụ chọn được báo thêm và xem được cảnh báo, tầng giường cũng được báo; floorName kèm tòa nhà (Đổi api 2026-11-29, chờ chủ dự án duyệt)" }, roomId: { type: integer, format: int64, description: "Phòng cụ chọn trong danh sách phòng của tầng, không bắt buộc, phải thuộc floorId; tên tầng và phòng hiện ở placeNote của cảnh báo (Đổi api 2026-11-29, chờ chủ dự án duyệt)" } } } } }
       responses: { '204': { description: Đã ghi }, '409': { $ref: '#/components/responses/Problem' } }
+  /sos/{id}/cancel:
+    post:
+      tags: [alerts]
+      summary: Người cao tuổi bấm nhầm, hủy ngay sau khi gửi (chỉ khi chưa ai tiếp nhận và trong 30 giây)
+      description: Đề xuất 2026-12-01; cảnh báo đóng với kết quả "Cụ tự hủy", người đã nhận tin SOS nhận thêm tin cụ đã hủy.
+      x-fr: [FR-047d]
+      security: [ { deviceToken: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '204': { description: Đã hủy }
+        '409': { $ref: '#/components/responses/Problem' }
   /sos/{id}/location:
     post:
       tags: [alerts]
@@ -868,7 +910,7 @@ paths:
   /call-115-attempts/{id}/result:
     post:
       tags: [emergency]
-      summary: Người bấm chọn kết quả gọi (một lần); Đã gọi được thì thêm diễn biến CALL_EMERGENCY vào sự cố liên kết
+      summary: Người bấm chọn kết quả gọi (chọn lại được đến khi có người tới, tối đa 5 lần); Đã gọi được thì thêm diễn biến CALL_EMERGENCY vào sự cố liên kết
       x-fr: [FR-047k, FR-048b]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [result], properties: { result: { type: string, enum: [CONNECTED, NOT_CONNECTED] } } } } } }

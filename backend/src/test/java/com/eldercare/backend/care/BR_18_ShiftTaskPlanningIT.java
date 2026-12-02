@@ -230,15 +230,19 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     ResultActions monthCommand(String path, String body) throws Exception {
-        return mvc.perform(post("/api/v1/care-tasks/month-drafts" + path)
-                .header("Idempotency-Key", "month-" + TestUsers.nextId())
+        return mvc.perform(post("/api/v1/care-tasks/week-drafts" + path)
+                .header("Idempotency-Key", "week-" + TestUsers.nextId())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
 
+    /** Q-475: thứ Hai của tuần chứa hôm nay. */
+    LocalDate weekStart() {
+        return time.today().with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
     String month() {
-        return "{\"floorAreaId\":" + floor + ",\"month\":\""
-                + time.today().toString().substring(0, 7) + "\"}";
+        return "{\"floorAreaId\":" + floor + ",\"weekStart\":\"" + weekStart() + "\"}";
     }
 
     int countStatus(String status) {
@@ -262,9 +266,9 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(0));
         assertThat(countStatus("DRAFT")).isEqualTo(1);
-        mvc.perform(get("/api/v1/care-tasks/month-drafts")
+        mvc.perform(get("/api/v1/care-tasks/week-drafts")
                         .param("floorAreaId", Long.toString(floor))
-                        .param("month", time.today().toString().substring(0, 7)))
+                        .param("weekStart", weekStart().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.residentId==" + residentId + ")]").isNotEmpty());
         // Nhân viên không thấy việc Nháp trên checklist
@@ -287,7 +291,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         monthCommand("", month()).andExpect(status().isOk());
         long id = jdbc.queryForObject(
                 "SELECT id FROM care_task WHERE resident_id=? AND status='DRAFT'", Long.class, residentId);
-        mvc.perform(post("/api/v1/care-tasks/month-drafts/" + id + "/discard").header("Idempotency-Key", "del-" + id))
+        mvc.perform(post("/api/v1/care-tasks/week-drafts/" + id + "/discard").header("Idempotency-Key", "del-" + id))
                 .andExpect(status().isOk());
         assertThat(countStatus("DRAFT")).isZero();
         monthCommand("/publish", month()).andExpect(jsonPath("$.published").value(0));
@@ -304,20 +308,255 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q475_planWithoutPerformerIsAssignedByRole() throws Exception {
+        var body = row(residentId, sourceId, planned)
+                .replace("\"performerId\":" + caregiver.staffId(), "\"performerId\":null");
+        plan("[" + body + "]").andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE resident_id=? AND shift_id=?",
+                        Long.class,
+                        residentId,
+                        shiftId))
+                .isEqualTo(caregiver.staffId());
+    }
+
+    @Test
+    void Q475_planWithoutMatchingRoleBecomesSharedTask() throws Exception {
+        var nurse = new TestUsers(jdbc, time).staff(Role.NURSING_STAFF);
+        shifts.assignments(
+                residentId, shiftId, List.of(new CareAssignmentView(nurse.staffId(), Role.NURSING_STAFF, true)));
+        shifts.onShift(nurse.staffId(), planned, true);
+        var body = row(residentId, sourceId, planned)
+                .replace("\"performerId\":" + caregiver.staffId(), "\"performerId\":null");
+        plan("[" + body + "]").andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE resident_id=? AND shift_id=?",
+                        Long.class,
+                        residentId,
+                        shiftId))
+                .isNull();
+    }
+
+    @Test
+    void Q475_weekMustStartOnMonday() throws Exception {
+        monthCommand(
+                        "",
+                        "{\"floorAreaId\":" + floor + ",\"weekStart\":\""
+                                + weekStart().plusDays(1) + "\"}")
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void Q475_weekCopyCreatesEatingTaskFromMealUnlessPlanHasEatingItem() throws Exception {
+        // Chỉ một loại Hỗ trợ ăn hiệu lực trong giao dịch test
+        jdbc.update("UPDATE catalog_item SET status='INACTIVE' WHERE catalog_type='M04.TASK_TYPE'"
+                + " AND JSON_UNQUOTE(JSON_EXTRACT(attributes,'$.group'))='EATING_ASSISTANCE'");
+        long eating = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.TASK_TYPE','M04','Hỗ trợ ăn kiểm thử','ACTIVE',?)",
+                eating,
+                "{\"group\":\"EATING_ASSISTANCE\",\"professional\":false,\"resultType\":\"EATING\",\"defaultRole\":\"CAREGIVER\",\"defaultImportance\":\"IMPORTANT\",\"billable\":false,\"certificates\":[]}");
+        long dailyMeal = TestUsers.nextId();
+        var mealAt = planned.plusSeconds(3600);
+        org.mockito.Mockito.when(meals.mealsOnDate(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(new com.eldercare.backend.nutrition.api.dto.DailyMealView(
+                        dailyMeal, 1, mealAt.atZone(BusinessTime.ZONE).toLocalDate(), mealAt, false)));
+        org.mockito.Mockito.when(meals.isInMealSchedule(dailyMeal, residentId)).thenReturn(true);
+        shifts.onShift(caregiver.staffId(), mealAt, true);
+
+        monthCommand("", month())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2));
+        var meal = jdbc.queryForMap(
+                "SELECT task_type_id, performer_id, importance FROM care_task WHERE resident_id=? AND basis_type='MEAL'",
+                residentId);
+        assertThat(((Number) meal.get("task_type_id")).longValue()).isEqualTo(eating);
+        assertThat(((Number) meal.get("performer_id")).longValue()).isEqualTo(caregiver.staffId());
+        assertThat(meal.get("importance")).isEqualTo("IMPORTANT");
+
+        // Mục kế hoạch đã là việc hỗ trợ ăn (vd. mốc "Ăn sáng"): không lập thêm việc theo bữa
+        jdbc.update("UPDATE care_task SET status='CANCELLED' WHERE resident_id=?", residentId);
+        jdbc.update(
+                "UPDATE catalog_item SET attributes=JSON_SET(attributes,'$.group','EATING_ASSISTANCE') WHERE id=?",
+                typeId);
+        monthCommand("", month()).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE resident_id=? AND basis_type='MEAL' AND status<>'CANCELLED'",
+                        Integer.class,
+                        residentId))
+                .isZero();
+    }
+
+    @Test
     void Q453_onlyFloorManagerCopiesMonth() throws Exception {
         user.set(caregiver.user());
         monthCommand("", month()).andExpect(status().isForbidden());
         assertThat(countStatus("DRAFT")).isZero();
     }
 
-    private long effectiveItem(int revision, LocalDate effectiveFrom, LocalTime due) {
+    /** Ca đã công bố cùng tầng, lệch [days] ngày so với ca của fixture, Nhân viên chăm sóc phụ trách người cao tuổi. */
+    long addShift(int days) {
+        long id = TestUsers.nextId();
+        var start = time.now().minusSeconds(3600).plus(java.time.Duration.ofDays(days));
+        shifts.shift(new ShiftView(id, floor, start, start.plusSeconds(18000), true));
+        shifts.assignments(residentId, id, List.of(new CareAssignmentView(caregiver.staffId(), Role.CAREGIVER, true)));
+        shifts.members(id, List.of(new ShiftMemberView(caregiver.staffId(), Role.CAREGIVER)));
+        var at = planned.plus(java.time.Duration.ofDays(days));
+        shifts.onShift(caregiver.staffId(), at, true);
+        shifts.qualified(
+                caregiver.staffId(), Set.of(), at.atZone(BusinessTime.ZONE).toLocalDate(), true);
+        return id;
+    }
+
+    ResultActions planWeek(Long performer) throws Exception {
+        return mvc.perform(post("/api/v1/shifts/" + shiftId + "/care-tasks/plan-week")
+                .header("Idempotency-Key", "week-" + TestUsers.nextId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"residentId\":" + residentId + ",\"planItemId\":" + sourceId + ",\"plannedAt\":\"" + planned
+                        + "\",\"performerId\":" + performer + "}"));
+    }
+
+    int tasksIn(long shift, String status) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM care_task WHERE shift_id=? AND resident_id=? AND status=?",
+                Integer.class,
+                shift,
+                residentId,
+                status);
+    }
+
+    @Test
+    void weekPlanCreatesPlanItemInPublishedShiftsOfTheSameWeekOnly() throws Exception {
+        // Tuần tính từ thứ Hai tới Chủ nhật; Chủ nhật thì ngày mai đã sang tuần sau
+        org.junit.jupiter.api.Assumptions.assumeFalse(time.today().getDayOfWeek() == java.time.DayOfWeek.SUNDAY);
+        long tomorrow = addShift(1), nextWeek = addShift(7);
+        create();
+        // Từ ngày mai mục có thêm một giờ khác trong ngày: chỉ lập mốc cùng giờ với mốc đang lập
+        var otherHour = planned.plusSeconds(3600).atZone(BusinessTime.ZONE).toLocalTime();
+        jdbc.update(
+                "UPDATE care_plan SET status='EXPIRED',effective_to=? WHERE resident_id=? AND revision=1",
+                time.today(),
+                residentId);
+        sourceId = effectiveItem(
+                2, time.today().plusDays(1), planned.atZone(BusinessTime.ZONE).toLocalTime(), otherHour);
+        planWeek(caregiver.staffId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(1));
+        assertThat(tasksIn(tomorrow, "NOT_YET_DUE")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE shift_id=? AND resident_id=?",
+                        Long.class,
+                        tomorrow,
+                        residentId))
+                .isEqualTo(caregiver.staffId());
+        assertThat(tasksIn(nextWeek, "NOT_YET_DUE")).isZero();
+        // Mốc ở ca đang lập đã có công việc: không tạo trùng; gọi lại cũng không tạo thêm
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+        planWeek(null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(0));
+    }
+
+    @Test
+    void weekPlanOnlyFloorManager() throws Exception {
+        user.set(caregiver.user());
+        planWeek(null).andExpect(status().isForbidden());
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isZero();
+    }
+
+    ResultActions planShift() throws Exception {
+        return mvc.perform(post("/api/v1/shifts/" + shiftId + "/care-tasks/plan-from-care-plans")
+                .header("Idempotency-Key", "shift-" + TestUsers.nextId()));
+    }
+
+    @Test
+    void Q478_sendCreatesPublishedShiftTasksAssignedByRoleOnlyOnce() throws Exception {
+        planShift().andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT performer_id FROM care_task WHERE shift_id=? AND resident_id=?",
+                        Long.class,
+                        shiftId,
+                        residentId))
+                .isEqualTo(caregiver.staffId());
+        // Gửi lại chỉ lập mốc còn thiếu
+        planShift().andExpect(status().isOk()).andExpect(jsonPath("$.created").value(0));
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+    }
+
+    @Test
+    void Q475_routineWithTaskTypeBecomesTaskForResidentWithoutPlan() throws Exception {
+        // Người cao tuổi thứ hai cùng tầng, chưa có kế hoạch chăm sóc
+        long other = TestUsers.nextId();
+        residents.resident(other, "[Họ tên kiểm thử 2]", Gender.FEMALE, ResidentStatus.IN_RESIDENCE);
+        contracts.period(
+                other,
+                new ResidenceTypePeriod(
+                        ResidenceType.LONG_TERM_RESIDENTIAL, time.today().minusDays(1), Optional.empty()));
+        beds.allocate(other, new BedAllocationView(TestUsers.nextId(), TestUsers.nextId(), TestUsers.nextId(), floor));
+        shifts.assignments(other, shiftId, List.of(new CareAssignmentView(caregiver.staffId(), Role.CAREGIVER, true)));
+        long routine = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.DAILY_ROUTINE','M04',?,'ACTIVE',?)",
+                routine,
+                "Xoa bóp kiểm thử",
+                "{\"versions\":[{\"from\":\"" + time.today() + "\",\"name\":\"Xoa bóp kiểm thử\",\"time\":\""
+                        + planned.atZone(BusinessTime.ZONE).toLocalTime() + "\",\"active\":true,\"taskTypeId\":"
+                        + typeId + "}]}");
+
+        planShift().andExpect(status().isOk());
+        var task = jdbc.queryForMap(
+                "SELECT resident_id, task_type_id, performer_id, planned_at, status FROM care_task"
+                        + " WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                routine);
+        assertThat(((Number) task.get("resident_id")).longValue()).isEqualTo(other);
+        assertThat(((Number) task.get("task_type_id")).longValue()).isEqualTo(typeId);
+        assertThat(((Number) task.get("performer_id")).longValue()).isEqualTo(caregiver.staffId());
+        assertThat(task.get("status")).isEqualTo("NOT_YET_DUE");
+        // Người đã có kế hoạch Hiệu lực làm theo kế hoạch: không lập thêm từ mốc
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE basis_type='DAILY_ROUTINE' AND resident_id=?",
+                        Integer.class,
+                        residentId))
+                .isZero();
+        // Gửi lại không tạo trùng
+        planShift().andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                        Integer.class,
+                        routine))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void Q478_onlyFloorManagerSendsShiftAssignment() throws Exception {
+        user.set(caregiver.user());
+        planShift().andExpect(status().isForbidden());
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isZero();
+    }
+
+    @Test
+    void Q478_sourceDataListsShiftMembersAndTaskTypeMinutes() throws Exception {
+        mvc.perform(get("/api/v1/shifts/" + shiftId + "/source-data"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].staffId").value(caregiver.staffId()))
+                .andExpect(jsonPath("$.members[0].role").value("CAREGIVER"));
+        jdbc.update(
+                "UPDATE catalog_item SET attributes=JSON_SET(attributes,'$.estimatedMinutes',15) WHERE id=?", typeId);
+        mvc.perform(get("/api/v1/task-types"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$[?(@.id==" + typeId + ")].estimatedMinutes").value(15));
+    }
+
+    private long effectiveItem(int revision, LocalDate effectiveFrom, LocalTime... due) {
         long planId = TestUsers.nextId(), itemId = TestUsers.nextId();
         var data = new com.eldercare.backend.care.internal.careplan.domain.CarePlanItemData(
                 typeId,
                 "Mục kiểm thử",
                 "TIMES_PER_DAY",
                 null,
-                1,
+                due.length,
                 null,
                 List.of(due),
                 List.of(),
@@ -348,4 +587,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
 
     @Autowired
     FakeM04Switches fakeSwitches;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.eldercare.backend.nutrition.api.MealScheduleApi meals;
 }

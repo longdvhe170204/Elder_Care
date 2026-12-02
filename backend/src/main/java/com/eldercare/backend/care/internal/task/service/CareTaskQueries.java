@@ -114,6 +114,6 @@ public class CareTaskQueries {
                     List.copyOf(planOccurrences),
                     other));
         }
-        return new CareShiftSources(s, List.copyOf(rows));
+        return new CareShiftSources(s, List.copyOf(staff.members(id)), List.copyOf(rows));
     }
 }

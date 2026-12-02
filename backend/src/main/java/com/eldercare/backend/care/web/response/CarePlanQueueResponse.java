@@ -5,8 +5,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Một dòng hàng chờ "Cần lập hoặc sửa kế hoạch" (FR-059, Q-448). {@code draftId} rỗng khi chưa có bản đang xử lý;
- * {@code pendingApproval} là bản đã gửi Bác sĩ duyệt, {@code waitingSince} khi đó là lúc gửi.
+ * Một dòng hàng chờ "Cần lập hoặc sửa kế hoạch" (FR-059, Q-448). {@code draftId} rỗng khi chưa có bản Nháp (Q-475: không
+ * còn bản chờ duyệt).
  */
 @Schema(name = "CarePlanQueueRow")
 public record CarePlanQueueResponse(
@@ -15,7 +15,5 @@ public record CarePlanQueueResponse(
         String profileCode,
         List<CarePlanReviewResponse> reasons,
         Long draftId,
-        boolean draftReturned,
-        boolean pendingApproval,
         String createdBy,
         Instant waitingSince) {}

@@ -28,8 +28,6 @@ import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.events.InfectionSuspicionChanged;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
-import com.eldercare.backend.incident.internal.alert.domain.ProgressionGroup;
-import com.eldercare.backend.incident.internal.alert.domain.ProgressionTypeView;
 import com.eldercare.backend.incident.internal.alert.service.IncidentCatalogService;
 import com.eldercare.backend.incident.internal.governance.domain.ResidentItemClosed;
 import com.eldercare.backend.incident.internal.incident.domain.IncidentState;
@@ -42,7 +40,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,8 +55,6 @@ public class IncidentHandlingService {
     private static final Set<String> OPEN = Set.of("NEW", "IN_PROGRESS", "MONITORING");
     private static final Set<String> INFECTION_OUTCOMES = Set.of("CONFIRMED_INFECTION", "RULED_OUT", "UNDETERMINED");
     private static final Set<Role> HANDLER_ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
-    /** BR-M05-09 sửa theo chốt BF-06 (2026-11-25): sự cố Trung bình, Khẩn cấp do Điều dưỡng, Trưởng tầng hoặc Bác sĩ đóng. */
-    private static final Set<Role> SERIOUS_CLOSER_ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
 
     private final IncidentStore incidents;
     private final IncidentProgressionStore progressions;
@@ -70,6 +65,8 @@ public class IncidentHandlingService {
     private final AuditLogApi audit;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final BusinessTime time;
+    private final IncidentCloseRule closeRule;
+    private final java.util.Optional<com.eldercare.backend.resident.api.ResidentApi> residents;
 
     public IncidentHandlingService(
             IncidentStore incidents,
@@ -80,7 +77,9 @@ public class IncidentHandlingService {
             PermissionApi permissions,
             AuditLogApi audit,
             org.springframework.context.ApplicationEventPublisher events,
-            BusinessTime time) {
+            BusinessTime time,
+            IncidentCloseRule closeRule,
+            java.util.Optional<com.eldercare.backend.resident.api.ResidentApi> residents) {
         this.incidents = incidents;
         this.progressions = progressions;
         this.catalog = catalog;
@@ -90,22 +89,36 @@ public class IncidentHandlingService {
         this.audit = audit;
         this.events = events;
         this.time = time;
+        this.closeRule = closeRule;
+        this.residents = residents;
     }
 
-    /** Đang xử lý → Đang theo dõi; cần ít nhất một diễn biến đánh giá và một diễn biến xử lý. */
+    /** Đang xử lý → Đang theo dõi; cần ít nhất một diễn biến (đề xuất 2026-12-01, trước đây cần cả đánh giá và xử lý). */
     @Transactional
     public void moveToMonitoring(long incidentId, CurrentUser user) {
         var incident = lockForHandling(incidentId, user, HANDLER_ROLES);
         requireStatus(incident, "IN_PROGRESS");
-        Map<Long, ProgressionGroup> groups = catalog.progressionTypes().stream()
-                .collect(Collectors.toMap(ProgressionTypeView::id, ProgressionTypeView::group));
-        var recorded =
-                progressions.typeIds(incidentId).stream().map(groups::get).collect(Collectors.toSet());
-        if (!recorded.contains(ProgressionGroup.EVALUATION) || !recorded.contains(ProgressionGroup.ACTION)) {
-            throw blocked("Cần ít nhất một diễn biến đánh giá và một diễn biến xử lý");
+        if (progressions.typeIds(incidentId).isEmpty()) {
+            throw blocked("Cần ghi ít nhất một diễn biến trước khi chuyển sang theo dõi");
         }
         incidents.changeStatus(incidentId, "IN_PROGRESS", "MONITORING", incident.version());
         audit(MOVED_TO_MONITORING, incident, "MONITORING", null);
+        // Cụ còn ở viện: báo Bác sĩ trực để bác sĩ quyết định lập kế hoạch theo dõi. Cụ đã đi bệnh viện thì không báo
+        boolean atHospital = incident.residentId() != null
+                && residents
+                        .map(api -> api.status(incident.residentId())
+                                == com.eldercare.backend.resident.api.dto.ResidentStatus.HOSPITALIZED)
+                        .orElse(false);
+        if (incident.residentId() != null && !atHospital) {
+            var now = time.now();
+            events.publishEvent(new com.eldercare.backend.incident.api.events.IncidentNotificationCreated(
+                    incidentId,
+                    incident.level().name(),
+                    ENTITY + ":" + incidentId + ":MONITORING",
+                    now,
+                    IncidentNotices.movedToMonitoring(
+                            incidentId, incident.residentId(), incident.floorAreaId(), user.accountId(), now)));
+        }
     }
 
     /** Đối tượng của sự cố cho lớp phạm vi của {@code @RequiresPermission} (lệnh {@code @BusinessCommand}). */
@@ -129,7 +142,8 @@ public class IncidentHandlingService {
     @Transactional
     public void close(long incidentId, String resolution, String infectionOutcome, CurrentUser user) {
         var incident = incidents.lock(incidentId).orElseThrow(NotFoundException::new);
-        var closers = incident.level() == IncidentLevel.LOW ? HANDLER_ROLES : SERIOUS_CLOSER_ROLES;
+        // Nhẹ, Trung bình: Điều dưỡng, Trưởng tầng, Bác sĩ; Khẩn cấp: Bác sĩ (không có Bác sĩ trực thì như các mức kia)
+        var closers = closeRule.closers(incident.level());
         requireHandler(incident, user, closers);
         if (resolution == null || resolution.isBlank()) throw new InvalidValueException("Thiếu kết quả xử lý");
         if (resolution.length() > IncidentRecordService.MAX_TEXT) {

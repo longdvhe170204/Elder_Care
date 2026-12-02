@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1")
 class ShiftController {
+    private final com.eldercare.backend.staffing.internal.handover.service.PersonalHandoverService personal;
     private final ShiftScheduleService schedules;
     private final ShiftQueries query;
     private final BusinessTime time;
@@ -38,6 +39,7 @@ class ShiftController {
 
     ShiftController(
             ShiftScheduleService schedules,
+            com.eldercare.backend.staffing.internal.handover.service.PersonalHandoverService personal,
             ShiftQueries query,
             BusinessTime time,
             ObjectProvider<CurrentUser> users,
@@ -46,6 +48,7 @@ class ShiftController {
             com.eldercare.backend.staffing.internal.ratio.service.StaffingRatioService ratios,
             com.eldercare.backend.staffing.internal.shift.service.PostPublicationService postPublication,
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentQueries assignments) {
+        this.personal = personal;
         this.schedules = schedules;
         this.query = query;
         this.time = time;
@@ -306,7 +309,7 @@ class ShiftController {
         var assignmentCommands = new ArrayList<>(commands);
         assignmentCommands.addAll(postPublication.allowedCommands(shift));
         assignmentCommands.addAll(schedules.assignmentCommands(shift));
-        if (handovers.canCreate(shift.id())) assignmentCommands.add("createHandover");
+        if (personal.canGive(shift)) assignmentCommands.add("createPersonalHandover");
         commands = List.copyOf(assignmentCommands);
         var members = schedules.members(shift.id()).stream()
                 .map(m -> new ShiftResponses.Staff(

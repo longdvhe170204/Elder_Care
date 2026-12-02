@@ -25,6 +25,7 @@ public record TaskTypeResponse(
         Integer upperLimit,
         String vitalSignType,
         Set<String> certificates,
+        Integer estimatedMinutes,
         CatalogStatus status) {
     public static TaskTypeResponse of(CatalogItem<TaskTypeAttributes> row) {
         var a = row.attributes();
@@ -44,6 +45,7 @@ public record TaskTypeResponse(
                 a.upperLimit(),
                 a.vitalSignType(),
                 a.certificates(),
+                a.estimatedMinutes(),
                 row.status());
     }
 }

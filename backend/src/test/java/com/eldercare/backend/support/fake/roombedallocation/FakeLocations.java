@@ -89,6 +89,16 @@ public class FakeLocations implements LocationApi, ResidentLocationApi, Location
         return Optional.ofNullable(floors.get(id));
     }
 
+    public java.util.List<FloorView> activeFloors() {
+        return floors.values().stream().filter(FloorView::active).toList();
+    }
+
+    public java.util.List<RoomView> activeRooms(long floorId) {
+        return rooms.values().stream()
+                .filter(r -> r.active() && r.floorId() == floorId)
+                .toList();
+    }
+
     public Optional<AreaView> area(long id) {
         return Optional.ofNullable(areas.get(id));
     }
