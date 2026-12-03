@@ -63,6 +63,13 @@ public class CostQueries {
                 .toList();
     }
 
+    /** Tiến độ khoản của các bảng người dùng đã được xem trong danh sách (cùng quyền xem với {@link #list}). */
+    public Map<Long, com.eldercare.backend.billing.internal.period.domain.StatementProgress> progress(
+            Collection<Long> statementIds) {
+        staff();
+        return statements.progress(statementIds);
+    }
+
     public CostItemView item(long id) {
         staff();
         var row = items.item(id);
