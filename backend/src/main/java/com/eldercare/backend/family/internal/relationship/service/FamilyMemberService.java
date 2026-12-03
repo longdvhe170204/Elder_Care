@@ -334,6 +334,7 @@ public class FamilyMemberService {
         }
         if (command.setFirstRepresentative()) {
             rights.add(FamilyRight.REQUEST_SERVICES);
+            rights.add(FamilyRight.VIEW_COSTS); // FR-010a, Q-498
         }
         long id = store.insertRelationship(
                 command.familyMemberId(),
@@ -462,6 +463,7 @@ public class FamilyMemberService {
                 reason);
         boolean servicesTurnedOn =
                 enableRight(relationship, FamilyRight.REQUEST_SERVICES, now, "SET_FIRST_REPRESENTATIVE");
+        boolean costsTurnedOn = enableRight(relationship, FamilyRight.VIEW_COSTS, now, "SET_FIRST_REPRESENTATIVE");
         files.attach(evidenceFileId, EVIDENCE_OWNER_TYPE, relationshipId);
         auditLog.write(AuditLogEntry.builder()
                 .action(FIRST_REPRESENTATIVE_SET)
@@ -475,6 +477,9 @@ public class FamilyMemberService {
         changed(updated, RelationshipChange.REPRESENTATIVE_CHANGED, now);
         if (servicesTurnedOn) {
             events.publishEvent(rightChanged(updated, FamilyRight.REQUEST_SERVICES, true, now));
+        }
+        if (costsTurnedOn) {
+            events.publishEvent(rightChanged(updated, FamilyRight.VIEW_COSTS, true, now));
         }
         return updated;
     }

@@ -425,7 +425,7 @@ Khởi phát: Hành chính lập quan hệ người thân cho một người cao
 
 | Bước | Vai trò | Hoạt động | Trạng thái / kết quả | Căn cứ |
 | ---- | ------- | --------- | -------------------- | ------ |
-| 1 | Hành chính | Lập hồ sơ người thân và quan hệ; đặt người đại diện đầu tiên kèm bằng chứng (không cần duyệt); đặt người liên hệ chính | Quan hệ: Hiệu lực; mọi quyền mặc định tắt | 14.1, Q-127, DBR-02 |
+| 1 | Hành chính | Lập hồ sơ người thân và quan hệ; đặt người đại diện đầu tiên kèm bằng chứng (không cần duyệt); đặt người liên hệ chính | Quan hệ: Hiệu lực; mọi quyền mặc định tắt, trừ: người liên hệ chính có "nhận thông báo khẩn"; người đại diện có "được yêu cầu thay đổi dịch vụ" và "xem chi phí" (Q-498) | 14.1, Q-127, Q-498, DBR-02 |
 | 2 | Hành chính | Ghi nhận phiếu đăng ký người thân có chữ ký người đại diện, kèm bản scan. Mỗi quyền ghi trên phiếu có hiệu lực ngay. Quyền xem sức khỏe chỉ bật khi bản đồng ý chia sẻ dữ liệu bao gồm người thân đó | Quyền: bật theo phiếu | 14.1, Q-126, BR-M01-08 |
 | 3 | Hành chính (hoặc Quản lý viện) | Tạo tài khoản cổng sau khi xác minh danh tính trực tiếp hoặc gọi lại số đã đăng ký | Tài khoản người thân: hoạt động | 19.1, Q-16 |
 | 4 | Người đại diện (qua cổng); Hành chính | Lập yêu cầu: thêm/bỏ người được phép đón, đổi quyền của một người thân, bật/tắt dấu "được tự về", thêm/thôi người đại diện | Yêu cầu: Chờ xác nhận; quyền cũ vẫn áp dụng, riêng yêu cầu **bỏ** người được phép đón có hiệu lực ngay | BR-M10-07, Q-118 |
@@ -458,7 +458,7 @@ Khởi phát: Hành chính lập quan hệ người thân cho một người cao
 
 **Điểm đã làm rõ**
 
-- Mọi quyền của người thân mặc định tắt khi lập quan hệ; quyền chỉ bật qua phiếu đăng ký có chữ ký người đại diện, hoặc qua yêu cầu BR-M10-07 (Q-126).
+- Mọi quyền của người thân mặc định tắt khi lập quan hệ; quyền chỉ bật qua phiếu đăng ký có chữ ký người đại diện, hoặc qua yêu cầu BR-M10-07 (Q-126). Ngoại lệ: người liên hệ chính luôn nhận thông báo khẩn (Q-96); người đại diện tự có quyền "được yêu cầu thay đổi dịch vụ" và "xem chi phí" trong thời gian giữ vai trò (Q-498, sửa 2026-12-03).
 - Lượt thăm không có bước duyệt tay và không có trạng thái "Đăng ký" hay "Từ chối" (Q-119).
 - Người thực hiện quy trình đón là người có quyền thực hiện lệnh nguồn mà lượt đón phục vụ, không phải một vai trò riêng (Q-121).
 - Phí người thân ở lại tính theo **đêm**, không theo ngày (Q-123, BR-M10-04).
