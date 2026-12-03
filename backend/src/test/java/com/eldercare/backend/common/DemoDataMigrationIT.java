@@ -261,8 +261,8 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " WHERE a.license_plate IS NOT NULL",
                         Integer.class))
                 .isEqualTo(2);
-        // V900_17, V900_19–21 và V900_34 (9033, 9034 nội trú ngắn ngày): hai mươi hai người Đang lưu trú có giường, hợp
-        // đồng Hiệu lực, sổ số dư, người đại diện.
+        // V900_17, V900_19–21, V900_34 (9033, 9034 nội trú ngắn ngày), V900_35 (9041, demo qua đời tại viện): hai
+        // mươi ba người Đang lưu trú có giường, hợp đồng Hiệu lực, sổ số dư, người đại diện.
         assertThat(jdbc.queryForList(
                         "SELECT r.id FROM resident r WHERE r.status='IN_RESIDENCE'"
                                 + " AND EXISTS (SELECT 1 FROM bed_allocation a WHERE a.resident_id=r.id AND a.status='ACTIVE')"
@@ -273,7 +273,17 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                         Long.class))
                 .containsExactlyInAnyOrder(
                         9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9033L,
-                        9034L, 9101L, 9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
+                        9034L, 9041L, 9101L, 9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
+        // V900_35: 9042 Điều trị tại bệnh viện (demo Hành chính ghi nhận qua đời ngoài viện): lượt vắng Bệnh viện Đang
+        // mở, giường Giữ, phân bổ giường còn hiệu lực
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM resident r JOIN absence a ON a.open_resident_id=r.id"
+                                + " AND a.absence_type='HOSPITAL'"
+                                + " JOIN bed_allocation ba ON ba.resident_id=r.id AND ba.status='ACTIVE'"
+                                + " JOIN bed b ON b.id=ba.bed_id AND b.state='HELD'"
+                                + " WHERE r.id=9042 AND r.status='HOSPITALIZED'",
+                        Integer.class))
+                .isEqualTo(1);
         // V900_32: hai mươi người Đang lưu trú có Điều dưỡng phụ trách trong mọi ca chưa kết thúc ở tầng mình;
         // ca đã kết thúc giữ nguyên phân công cũ, không thuộc phạm vi cập nhật.
         int remainingShifts = jdbc.queryForObject(
