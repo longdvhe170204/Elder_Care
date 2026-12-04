@@ -5,6 +5,7 @@ import com.eldercare.backend.administration.account.api.RequiresPermission;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.Target;
+import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
@@ -14,6 +15,7 @@ import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
 import com.eldercare.backend.administration.shared.api.dto.RecordEvent;
+import com.eldercare.backend.billing.api.dto.CostStatementType;
 import com.eldercare.backend.billing.balance.internal.document.service.FamilyCostsRight;
 import com.eldercare.backend.billing.balance.internal.export.domain.BalanceExportRecords;
 import com.eldercare.backend.billing.balance.internal.export.domain.BalanceExportRecords.BalanceExportRecord;
@@ -21,10 +23,14 @@ import com.eldercare.backend.billing.balance.internal.export.domain.BalanceExpor
 import com.eldercare.backend.billing.balance.internal.export.domain.BalanceStatement;
 import com.eldercare.backend.billing.balance.internal.export.domain.ExportFormat;
 import com.eldercare.backend.billing.balance.internal.export.domain.IncomeExpenseReport;
+import com.eldercare.backend.billing.balance.internal.export.domain.StatementSource;
+import com.eldercare.backend.billing.balance.internal.export.domain.StatementText;
 import com.eldercare.backend.billing.balance.internal.export.persistence.ConfirmedEntries;
 import com.eldercare.backend.billing.balance.internal.export.service.BalanceExportDocument.ResidentStatement;
 import com.eldercare.backend.billing.balance.internal.settlement.service.SettlementService;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.BalanceEntry;
+import com.eldercare.backend.billing.internal.provision.domain.CostForBalancePort;
+import com.eldercare.backend.billing.internal.provision.domain.FinalizedCostStatement;
 import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.document.FacilityInfo;
 import com.eldercare.backend.common.error.BusinessException;
@@ -36,6 +42,8 @@ import com.eldercare.backend.resident.api.ResidentApi;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -43,9 +51,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Xuất sao kê và báo cáo thu chi (017 T038, US8; FR-025 → FR-027; UC-88; research E-11; Q-381, Q-386). Lệnh của Kế toán
@@ -73,6 +84,11 @@ public class BalanceExportService {
     private final AuditLogApi audit;
     private final CurrentUser user;
     private final BusinessTime time;
+    private final ObjectProvider<CostForBalancePort> costs;
+    private final ObjectProvider<FamilyRelationshipApi> relationships;
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final DateTimeFormatter PERIOD = DateTimeFormatter.ofPattern("MM/yyyy");
 
     BalanceExportService(
             ConfirmedEntries entries,
@@ -85,7 +101,9 @@ public class BalanceExportService {
             ParameterApi parameters,
             AuditLogApi audit,
             CurrentUser user,
-            BusinessTime time) {
+            BusinessTime time,
+            ObjectProvider<CostForBalancePort> costs,
+            ObjectProvider<FamilyRelationshipApi> relationships) {
         this.entries = entries;
         this.statistics = statistics;
         this.records = records;
@@ -97,6 +115,8 @@ public class BalanceExportService {
         this.audit = audit;
         this.user = user;
         this.time = time;
+        this.costs = costs;
+        this.relationships = relationships;
     }
 
     /** FR-025 (a): sao kê của một hoặc nhiều hồ sơ. */
@@ -113,28 +133,35 @@ public class BalanceExportService {
         return store(Type.BALANCE_STATEMENT, format, from, to, ids, rows, content);
     }
 
-    /** FR-025 (b), Q-386: báo cáo thu chi thu gọn theo khoảng. */
+    /** FR-025 (b), Q-386, Q-501: tổng hợp số dư theo khoảng. */
     @RequiresPermission(function = Function.STATEMENT_REPORT, operation = Operation.CREATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
     public Export incomeExpense(Target target, LocalDate from, LocalDate to, ExportFormat format) {
         checkRange(from, to);
         IncomeExpenseReport report = statistics.report(from, to);
-        Map<Long, String> names = new HashMap<>();
-        report.debtors()
-                .forEach(d -> names.put(
-                        d.residentId(), residents.identity(d.residentId()).fullName()));
+        // Q-501: mã hồ sơ, họ tên của người còn nợ và người có dòng ở phần III
+        Map<Long, BalanceExportDocument.Person> people = new HashMap<>();
+        java.util.stream.Stream.concat(
+                        report.debtors().stream().map(IncomeExpenseReport.Debtor::residentId),
+                        report.rows().stream().map(IncomeExpenseReport.Row::residentId))
+                .distinct()
+                .forEach(id -> {
+                    var identity = residents.identity(id);
+                    people.put(id, new BalanceExportDocument.Person(identity.profileCode(), identity.fullName()));
+                });
         FacilityInfo facility = facility();
+        Instant createdAt = time.now();
         byte[] content = format == ExportFormat.PDF
-                ? BalanceExportDocument.incomeExpensePdf(facility, null, report, names, from, to)
-                : BalanceExportDocument.incomeExpenseExcel(facility, report, names, from, to);
+                ? BalanceExportDocument.incomeExpensePdf(facility, null, report, people, from, to, createdAt)
+                : BalanceExportDocument.incomeExpenseExcel(facility, report, people, from, to, createdAt);
         return store(
                 Type.INCOME_EXPENSE,
                 format,
                 from,
                 to,
                 List.of(),
-                3 + report.debtors().size(),
+                7 + report.debtors().size() + report.rows().size(),
                 content);
     }
 
@@ -182,23 +209,63 @@ public class BalanceExportService {
 
     private List<ResidentStatement> statements(List<Long> ids, LocalDate from, LocalDate to) {
         Instant end = time.startOfDay(to.plusDays(1));
-        Map<Long, List<BalanceEntry>> byResident =
-                entries.upTo(ids, end).stream().collect(Collectors.groupingBy(BalanceEntry::residentId));
+        Map<Long, String> labels = new HashMap<>();
+        Map<Long, List<BalanceEntry>> byResident = entries.forStatement(ids, end).stream()
+                .map(source -> StatementText.line(source, recipientName(source), statementLabel(source, labels)))
+                .collect(Collectors.groupingBy(BalanceEntry::residentId));
         List<ResidentStatement> statements = new ArrayList<>();
         for (long id : ids) {
+            var identity = residents.identity(id);
             statements.add(new ResidentStatement(
-                    residents.identity(id).fullName(),
+                    new BalanceExportDocument.Person(identity.profileCode(), identity.fullName()),
                     BalanceStatement.of(byResident.getOrDefault(id, List.of()), from, to)));
         }
         return statements;
     }
 
+    /** Q-502: họ tên người nhận tiền hoàn (người thân theo id, hoặc họ tên ghi tay). */
+    private String recipientName(StatementSource source) {
+        if (source.recipient() == null) {
+            return null;
+        }
+        JsonNode recipient = JSON.readTree(source.recipient());
+        if (recipient.has("familyMemberId")) {
+            FamilyRelationshipApi api = relationships.getIfAvailable();
+            return api == null
+                    ? null
+                    : api.familyMemberName(recipient.get("familyMemberId").asLong())
+                            .orElse(null);
+        }
+        return recipient.has("fullName") ? recipient.get("fullName").asString() : null;
+    }
+
+    /** Q-502: tên bảng chi phí của giao dịch trừ theo bảng ("Bảng chi phí tháng 11/2026"). */
+    private String statementLabel(StatementSource source, Map<Long, String> labels) {
+        Long id = source.costStatementId();
+        if (id == null) {
+            return null;
+        }
+        return labels.computeIfAbsent(id, key -> {
+            CostForBalancePort port = costs.getIfAvailable();
+            return port == null
+                    ? null
+                    : port.finalizedStatement(key)
+                            .map(FinalizedCostStatement::statement)
+                            .map(s -> (s.statementType() == CostStatementType.SUPPLEMENTARY
+                                            ? "Bảng chi phí bổ sung tháng "
+                                            : "Bảng chi phí tháng ")
+                                    + YearMonth.parse(s.period()).format(PERIOD))
+                            .orElse(null);
+        });
+    }
+
     private byte[] statementFile(
             List<ResidentStatement> statements, LocalDate from, LocalDate to, ExportFormat format) {
         FacilityInfo facility = facility();
+        Instant createdAt = time.now();
         return format == ExportFormat.PDF
-                ? BalanceExportDocument.statementPdf(facility, null, statements, from, to)
-                : BalanceExportDocument.statementExcel(facility, statements, from, to);
+                ? BalanceExportDocument.statementPdf(facility, null, statements, from, to, createdAt)
+                : BalanceExportDocument.statementExcel(facility, statements, from, to, createdAt);
     }
 
     private Export store(

@@ -32,16 +32,19 @@ final class DocumentReaders {
         }
     }
 
-    /** Mọi ô có chữ của trang tính đầu, theo thứ tự dòng rồi cột. */
+    /** Mọi ô có chữ của mọi trang tính (sao kê mỗi người một trang tính, Q-502), theo thứ tự trang, dòng, cột. */
     static List<String> excelCells(byte[] xlsx) {
-        try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(xlsx));
-                Stream<Row> rows = workbook.getFirstSheet().openStream()) {
+        try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(xlsx))) {
             List<String> cells = new ArrayList<>();
-            rows.forEach(row -> row.forEach(cell -> {
-                if (cell != null && !cell.getText().isBlank()) {
-                    cells.add(cell.getText());
+            for (var sheet : workbook.getSheets().toList()) {
+                try (Stream<Row> rows = sheet.openStream()) {
+                    rows.forEach(row -> row.forEach(cell -> {
+                        if (cell != null && !cell.getText().isBlank()) {
+                            cells.add(cell.getText());
+                        }
+                    }));
                 }
-            }));
+            }
             return cells;
         } catch (IOException e) {
             throw new UncheckedIOException(e);

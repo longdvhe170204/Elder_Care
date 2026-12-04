@@ -208,6 +208,14 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " AND h.attribute=parameter.code) ORDER BY code",
                         String.class))
                 .hasSize(6);
+        // V900_35: tên viện "Elder Care", không địa chỉ, mã số thuế, điện thoại; chủ tài khoản "ELDER CARE"
+        assertThat(jdbc.queryForObject(
+                        "SELECT CONCAT(JSON_UNQUOTE(f.current_value->'$.name'), '|',"
+                                + " JSON_CONTAINS_PATH(f.current_value, 'one', '$.address', '$.taxCode', '$.phone'), '|',"
+                                + " JSON_UNQUOTE(a.current_value->'$.accountHolder'))"
+                                + " FROM parameter f JOIN parameter a ON a.code='CFG-M11-10' WHERE f.code='CFG-M11-11'",
+                        String.class))
+                .isEqualTo("Elder Care|0|ELDER CARE");
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM catalog_item m JOIN parameter p ON p.code='CFG-M08-04'"
                                 + " WHERE m.catalog_type='M08.MEAL' AND JSON_CONTAINS_PATH(p.current_value, 'one',"

@@ -13,7 +13,7 @@ Feature 017 là phần 15.9, 15.9a của module M11 (UC-12, UC-85 → UC-88, UC-
 4. Số ngày còn đủ tiền, tình trạng "Sắp hết tiền", "Còn nợ", báo theo bảng chuyển; dấu "số dư không đủ" cho mua hộ (mục D; BR-M11-13, 15).
 5. Điều kiện quyết toán cho 004, mục việc sau qua đời, lệnh Xác nhận quyết toán dựng bảng quyết toán PDF có phiên bản (mục E, J; BR-M11-22, DBR-38).
 6. Phiếu báo phí PDF và Excel cho mỗi bảng chi phí Đã chốt (mục J; BR-M11-21, 23; DBR-37).
-7. Sao kê số dư và báo cáo thu chi thu gọn, xuất Excel và PDF cùng số liệu; người thân tải sao kê (mục F; UC-88, Q-381, Q-386).
+7. Sao kê số dư và tổng hợp số dư thu gọn, xuất Excel và PDF cùng số liệu; người thân tải sao kê (mục F; UC-88, Q-381, Q-386).
 
 Hướng kỹ thuật:
 - Gói `billing.sodu` trong M11 cùng 010; dùng port nội bộ `ChiPhiChoSoDuPort` của 010 (thêm `bangDaChot`, 010 research P-12), cài `SoDuMuaHoPort`; cài `TrangThaiDatCocPort`, `MucViecSauQuaDoiPort` (`QUYET_TOAN`) và bean `ThamGiaChuyenTrangThai` với hai mã điều kiện `KT_H_QUYET_TOAN`, `KT_H_XAC_NHAN_QUYET_TOAN` (004 research T-09, cập nhật 2026-10-22) (research E-01, E-02).
@@ -45,7 +45,7 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - So nội dung PDF bằng trích chữ (OpenPDF `PdfTextExtractor`) và Excel bằng đọc lại ô; SC-016 so byte khi tải lại.
 
 **Target Platform**: Như 000.
-- Web: số dư và giao dịch trên hồ sơ; ghi nhận tiền nộp (tiền mặt, chuyển khoản); hoàn, điều chỉnh, cấn trừ; hộp duyệt của Quản lý viện; tình trạng số dư; quyết toán và bảng quyết toán; phiếu báo phí; sao kê, báo cáo thu chi; cổng người thân trên trình duyệt (số dư, nộp tiền, chứng từ, sao kê).
+- Web: số dư và giao dịch trên hồ sơ; ghi nhận tiền nộp (tiền mặt, chuyển khoản); hoàn, điều chỉnh, cấn trừ; hộp duyệt của Quản lý viện; tình trạng số dư; quyết toán và bảng quyết toán; phiếu báo phí; sao kê, tổng hợp số dư; cổng người thân trên trình duyệt (số dư, nộp tiền, chứng từ, sao kê).
 - App nhân viên: không có màn của 017.
 - App người thân: số dư, thông tin nộp tiền (mã QR), tải phiếu báo phí, bảng quyết toán, sao kê (khi mở `mobile/`).
 
@@ -143,7 +143,7 @@ backend/src/main/java/com/eldercare/backend/billing/
     ├── tinhtrang/   # PhiMotNgay, TinhTrang, QuyetDinhBao, SoDuMuaHoPort
     ├── quyettoan/   # DieuKienQuyetToan, bean trạng thái, MucViecSauQuaDoiPort, xác nhận, bảng quyết toán
     ├── chungtu/     # phiếu báo phí
-    ├── xuat/        # sao kê, báo cáo thu chi
+    ├── xuat/        # sao kê, tổng hợp số dư
     └── lich/        # job hằng ngày
 
 backend/src/main/java/com/eldercare/backend/common/bieumau/   # dùng chung, tạo ở 007 T104; 017 thêm VietQR ảnh nếu cần
@@ -181,7 +181,7 @@ Plan không tự sửa các điểm dưới đây (constitution I, IX). Đề ng
 2. **Hồ sơ đã kết thúc vẫn có giao dịch mới**: FR-034 cho xác nhận lại khi hồ sơ ở trạng thái cuối có giao dịch mới; điều kiện của 004 lúc đó không còn ý nghĩa (lệnh Kết thúc lưu trú đã chạy). Plan vẫn cho xác nhận lại và tạo phiên bản bảng mới (FR-024, Q-224); không đổi hồ sơ. Ghi lại để thống nhất cách hiểu.
 3. **Danh sách việc sau qua đời và ngoại lệ**: 004 không có ngoại lệ cho mục của danh sách việc sau qua đời; FR-034 "đã có ngoại lệ được duyệt" chỉ áp cho hồ sơ kết thúc lưu trú. Với người qua đời, Kế toán chỉ xác nhận được khi ba ý tiền đã đạt. Đề nghị xác nhận, hoặc nêu rõ nếu người qua đời còn nợ cần một đường ngoại lệ (cần Q mới). *(Đã xử lý 2026-10-22: chủ dự án chọn giữ plan: không có ngoại lệ cho người qua đời. Còn mở: danh sách việc sau qua đời có thể không đóng được khi gia đình không trả; đề nghị mở Q mới (ví dụ Quản lý viện duyệt đóng mục quyết toán dù còn nợ, khoản nợ vẫn theo dõi).)* *(Đã xử lý tiếp 2026-10-22: chủ dự án mở Q-387 — có ngoại lệ do Quản lý viện duyệt cho mục quyết toán khi người qua đời còn nợ; 004 FR-071a, 017 FR-023, FR-034.)*
 4. **Tên, mẫu chứng từ** đối chiếu Nghị định 123/2020/NĐ-CP (24.4, Q-377) trước khi vận hành; plan in dòng "Chứng từ này không thay thế hóa đơn" ở mọi chứng từ, không dùng chữ "hóa đơn", "phiếu thu" trong tên.
-5. **Báo cáo thu chi "danh sách người còn nợ tại cuối khoảng"** (FR-025 (b)): plan tính theo số dư (tổng giao dịch Đã xác nhận tới hết ngày cuối khoảng) < 0, không trừ tổng chi phí chưa chốt (khác tình trạng "Còn nợ" của FR-017, vốn tính cả chi phí chưa chốt và chỉ có cho hiện tại). Đề nghị xác nhận. *(Đã xử lý 2026-10-22: chủ dự án chọn theo plan: số dư cuối khoảng < 0.)*
+5. **Tổng hợp số dư "danh sách người còn nợ tại cuối khoảng"** (FR-025 (b)): plan tính theo số dư (tổng giao dịch Đã xác nhận tới hết ngày cuối khoảng) < 0, không trừ tổng chi phí chưa chốt (khác tình trạng "Còn nợ" của FR-017, vốn tính cả chi phí chưa chốt và chỉ có cho hiện tại). Đề nghị xác nhận. *(Đã xử lý 2026-10-22: chủ dự án chọn theo plan: số dư cuối khoảng < 0.)*
 
 ## Ghi chú triển khai
 
