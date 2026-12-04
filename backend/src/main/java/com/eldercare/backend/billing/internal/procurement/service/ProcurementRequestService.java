@@ -234,8 +234,10 @@ public class ProcurementRequestService {
         var row = locked(id);
         requireStatus(row, PENDING_APPROVAL);
         long approved = input.approvedAmount() == null ? row.estimatedTotal() : input.approvedAmount();
-        if (approved < 0 || approved > row.estimatedTotal())
-            throw new InvalidValueException("Số được duyệt từ 0 tới tổng dự kiến; không duyệt tăng");
+        // BF-18 (2026-12-04): duyệt 0 đồng thực chất là từ chối mà thiếu lý do từ chối; muốn không chi thì dùng Từ chối
+        if (approved <= 0 || approved > row.estimatedTotal())
+            throw new InvalidValueException(
+                    "Số được duyệt lớn hơn 0 và không quá tổng dự kiến; không chi thì Từ chối kèm lý do");
         String reduction = approved < row.estimatedTotal() ? new Reason(input.reason()).value() : null;
         var columns = new LinkedHashMap<String, Object>();
         columns.put("approved_amount", approved);
@@ -288,6 +290,9 @@ public class ProcurementRequestService {
         var receipts = input.receiptFileIds() == null ? List.<Long>of() : List.copyOf(input.receiptFileIds());
         if (receipts.isEmpty() || receipts.stream().anyMatch(Objects::isNull))
             throw conflict("RECEIPT_REQUIRED", "Ghi đã mua cần chứng từ (ảnh hóa đơn hoặc phiếu bán hàng)");
+        // BF-18 (2026-12-04): như mua gấp, ngày mua không sau hôm nay
+        if (input.purchasedOn().isAfter(time.today()))
+            throw conflict("PURCHASE_DATE_IN_FUTURE", "Ngày mua không sau hôm nay");
         // BR-M11-18 (Q-468): vượt quá CFG-M11-07 vẫn ghi được, bắt buộc lý do; Quản lý viện chấp nhận phần vượt trước
         // khi
         // Kế toán đối chiếu (giống mua hộ, BR-M11-07).

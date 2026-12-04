@@ -48,7 +48,7 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (không có v�
 | Q14 | Lập liều thuốc X chưa có giá; 004 tạo phiên bản lùi từ 01/10 | Khoản `THIEU_DON_GIA`, không số tiền, HC nhận Nhẹ; sau `PhienBanDonGiaDaTao`: tính lại, gỡ dấu | US2 #9, FR-012 |
 | Q15 | *(Bỏ theo Q-395, đánh dấu 2026-11-12: không chạy)* Trạng thái có mặt đổi hệ số 50% → 70% → 30% khi khoản Nháp | 161.538; 69.231 | US2 #10, FR-013 |
 | Q16 | Gửi chốt khi còn khoản Nháp; đủ điều kiện | 409 `CON_KHOAN_NHAP` liệt kê; `CHO_CHOT`, QL nhận | US3 #1, #2 |
-| Q17 | QL trả lại một khoản; chốt khi còn Đã kiểm tra chưa duyệt; chốt khi đủ | Khoản Nháp, bảng Đang mở; 409; `DA_CHOT`, khoản Đã chốt, `BangChiPhiDaChot`, người thân có quyền chi phí nhận Trung bình | US3 #3 → #5 |
+| Q17 | QL trả lại một khoản; chốt khi còn khoản nhập tay Đã kiểm tra chưa duyệt riêng; chốt khi chỉ còn khoản theo sự kiện Đã kiểm tra (duyệt cùng lệnh) | Khoản Nháp, bảng Đang mở; 409; `DA_CHOT`, khoản Đã chốt, `BangChiPhiDaChot`, người thân có quyền chi phí nhận Trung bình | US3 #3 → #5 |
 | Q18 | Sửa, xóa khoản Đã chốt bằng API; `UPDATE` trực tiếp; gọi đính chính 000 | Không có endpoint; trigger chặn; 409 `KHONG_HO_TRO_DINH_CHINH` | US3 #6, SC-004 |
 | Q19 | Gửi chốt tháng 10 tổng 13.200.000 so tháng 9 9.800.000 | Cảnh báo tăng 34,7% kèm ba loại; không chặn | US3 #7, BR-M11-07 |
 | Q20 | Chốt bảng A khi bảng B chưa xong; chốt bảng B cuối cùng | Kỳ vẫn Chờ chốt; kỳ `DA_CHOT` | US3 #8, Q-131 |

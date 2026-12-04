@@ -42,8 +42,13 @@ class CostStatementController {
             @RequestParam(required = false) Long residentId,
             @RequestParam(required = false) @Schema(allowableValues = {"OPEN", "AWAITING_FINALIZATION", "FINALIZED"})
                     String status) {
-        return queries.list(periodId, residentId, status).stream()
-                .map(CostStatementBody::of)
+        var rows = queries.list(periodId, residentId, status);
+        var progress = queries.progress(rows.stream().map(r -> r.id()).toList());
+        return rows.stream()
+                .map(r -> CostStatementBody.of(
+                        r,
+                        progress.getOrDefault(
+                                r.id(), com.eldercare.backend.billing.internal.period.domain.StatementProgress.EMPTY)))
                 .toList();
     }
 
