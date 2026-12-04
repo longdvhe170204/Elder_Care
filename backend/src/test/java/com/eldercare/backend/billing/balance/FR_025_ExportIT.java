@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.eldercare.backend.billing.api.dto.CostStatementType;
 import com.eldercare.backend.billing.api.events.CostStatementFinalized;
 import com.eldercare.backend.common.notification.FamilyRight;
+import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import com.eldercare.backend.support.TestUsers;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
@@ -80,7 +81,11 @@ class FR_025_ExportIT extends BalanceTestBase {
         as(office);
         mvc.perform(get("/api/v1/balance-exports/" + xlsxId + "/file")).andExpect(status().isForbidden());
 
-        // báo cáo thu chi: hồ sơ b còn nợ 700.000 đồng
+        // tổng hợp số dư: hồ sơ b còn nợ 700.000 đồng. Mục III (Q-501) tra họ tên mọi người có giao dịch, gồm giao dịch
+        // test khác để lại trong schema test: đặt sẵn những người đó trong bản giả
+        jdbc.queryForList("SELECT DISTINCT resident_id FROM balance_transaction", Long.class).stream()
+                .filter(id -> !residents.has(id))
+                .forEach(id -> residents.resident(id, "Người cao tuổi " + id, null, ResidentStatus.IN_RESIDENCE));
         long reportId = id(export(accountant, "income-expense-report", "{" + range + ",\"format\":\"XLSX\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("INCOME_EXPENSE")));

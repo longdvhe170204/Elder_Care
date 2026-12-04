@@ -91,13 +91,35 @@ public final class PdfDocument {
             6,
             44);
 
+    /** Như {@link #COMPACT} nhưng cách tiêu đề mục với bảng ngay dưới (sao kê khổ ngang, 017 Q-502). */
+    private static final Style LANDSCAPE_COMPACT = new Style(
+            COMPACT.margin(),
+            COMPACT.text(),
+            COMPACT.bold(),
+            COMPACT.small(),
+            COMPACT.title(),
+            COMPACT.heading(),
+            COMPACT.titleSpacing(),
+            COMPACT.headingBefore(),
+            COMPACT.headingAfter(),
+            COMPACT.fieldAfter(),
+            COMPACT.cellPadding(),
+            6,
+            COMPACT.tableAfter(),
+            COMPACT.signatureBefore(),
+            COMPACT.signatureHeight());
+
     private final ByteArrayOutputStream out = new ByteArrayOutputStream();
     private final Style style;
     private final Document document;
 
     private PdfDocument(Style style) {
+        this(style, PageSize.A4);
+    }
+
+    private PdfDocument(Style style, Rectangle page) {
         this.style = style;
-        this.document = new Document(PageSize.A4, style.margin(), style.margin(), style.margin(), style.margin());
+        this.document = new Document(page, style.margin(), style.margin(), style.margin(), style.margin());
         PdfWriter.getInstance(document, out);
         document.open();
     }
@@ -145,17 +167,45 @@ public final class PdfDocument {
         return pdf;
     }
 
+    /** Như {@link #a4} nhưng khổ ngang, cho bảng nhiều cột tiền (tổng hợp số dư, sao kê; 017 Q-501, Q-502). */
+    public static PdfDocument a4Landscape(FacilityInfo facility, byte[] logo, String title) {
+        return create(DEFAULT, PageSize.A4.rotate(), facility, logo, title);
+    }
+
+    /** Khổ ngang, trình bày gọn như {@link #a4Compact}: sao kê một người vừa một trang cả khối ký (017 Q-502). */
+    public static PdfDocument a4LandscapeCompact(FacilityInfo facility, byte[] logo, String title) {
+        return create(LANDSCAPE_COMPACT, PageSize.A4.rotate(), facility, logo, title);
+    }
+
     private static PdfDocument create(Style style, FacilityInfo facility, byte[] logo, String title) {
-        PdfDocument pdf = new PdfDocument(style);
+        return create(style, PageSize.A4, facility, logo, title);
+    }
+
+    private static PdfDocument create(Style style, Rectangle page, FacilityInfo facility, byte[] logo, String title) {
+        PdfDocument pdf = new PdfDocument(style, page);
+        pdf.start(facility, logo, title);
+        return pdf;
+    }
+
+    /**
+     * Sang trang mới rồi in lại đầu trang thông tin viện và tiêu đề, cho file gồm nhiều chứng từ in tách riêng (sao kê
+     * nhiều người cao tuổi, 017 Q-502).
+     */
+    public PdfDocument newPage(FacilityInfo facility, byte[] logo, String title) {
+        document.newPage();
+        start(facility, logo, title);
+        return this;
+    }
+
+    private void start(FacilityInfo facility, byte[] logo, String title) {
         if (facility != null) {
-            pdf.header(facility, logo);
+            header(facility, logo);
         }
         Paragraph heading = new Paragraph(title, style.title());
         heading.setAlignment(Element.ALIGN_CENTER);
         heading.setSpacingBefore(style.titleSpacing());
         heading.setSpacingAfter(style.titleSpacing());
-        pdf.add(heading);
-        return pdf;
+        add(heading);
     }
 
     public PdfDocument paragraph(String text) {
@@ -298,25 +348,34 @@ public final class PdfDocument {
      * cột sau rộng); {@code null} thì các cột đều nhau.
      */
     public PdfDocument table(List<String> headers, List<List<String>> rows, float[] relativeWidths) {
+        return table(headers, rows, relativeWidths, new boolean[headers.size()]);
+    }
+
+    /** Như {@link #table(List, List, float[])} nhưng cột có {@code rightAligned[i]} căn phải (cột tiền, 017 Q-501). */
+    public PdfDocument table(
+            List<String> headers, List<List<String>> rows, float[] relativeWidths, boolean[] rightAligned) {
         PdfPTable table = relativeWidths == null ? new PdfPTable(headers.size()) : new PdfPTable(relativeWidths);
         table.setWidthPercentage(100);
         table.setHeaderRows(1);
         // Cách đoạn chữ ngay trên (demo 2026-11-27: dòng tổng của báo cáo thu chi dính sát bảng); kiểu gọn giữ 0
         table.setSpacingBefore(style.tableBefore());
         table.setSpacingAfter(style.tableAfter());
-        for (String header : headers) {
-            PdfPCell cell = new PdfPCell(new Phrase(header, style.bold()));
+        for (int c = 0; c < headers.size(); c++) {
+            PdfPCell cell = new PdfPCell(new Phrase(headers.get(c), style.bold()));
             cell.setBackgroundColor(new Color(0xEE, 0xEE, 0xEE));
             cell.setPadding(style.cellPadding());
+            if (rightAligned[c]) cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
             table.addCell(cell);
         }
         for (List<String> row : rows) {
             if (row.size() != headers.size()) {
                 throw new IllegalArgumentException("Dòng có " + row.size() + " ô, bảng có " + headers.size() + " cột");
             }
-            for (String value : row) {
+            for (int c = 0; c < row.size(); c++) {
+                String value = row.get(c);
                 PdfPCell cell = new PdfPCell(new Phrase(value == null ? "" : value, style.text()));
                 cell.setPadding(style.cellPadding());
+                if (rightAligned[c]) cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
                 table.addCell(cell);
             }
         }

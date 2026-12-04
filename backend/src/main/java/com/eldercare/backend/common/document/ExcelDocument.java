@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
+import org.dhatim.fastexcel.PaperSize;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.dhatim.fastexcel.reader.ReadableWorkbook;
@@ -51,6 +52,15 @@ public final class ExcelDocument {
             Workbook workbook = new Workbook(out, "ElderCare", "1.0");
             for (Sheet sheet : sheets) {
                 Worksheet worksheet = workbook.newWorksheet(sheet.name);
+                // In ra khổ A4 (017 Q-501: mặc định của thư viện là Letter)
+                worksheet.paperSize(PaperSize.A4_PAPER);
+                if (sheet.landscape) {
+                    // 017 Q-502: bảng nhiều cột tiền in ngang, vừa một trang theo chiều rộng
+                    worksheet.pageOrientation("landscape");
+                    worksheet.setFitToPage(true);
+                    worksheet.fitToWidth((short) 1);
+                    worksheet.fitToHeight((short) 0);
+                }
                 int[] row = {0};
                 sheet.parts.forEach(part -> part.accept(worksheet, row));
             }
@@ -113,6 +123,7 @@ public final class ExcelDocument {
 
         private final String name;
         private final List<BiConsumer<Worksheet, int[]>> parts = new ArrayList<>();
+        private boolean landscape;
 
         private Sheet(String name) {
             this.name = name;
@@ -135,8 +146,28 @@ public final class ExcelDocument {
             return this;
         }
 
+        /** In khổ ngang, co vừa một trang theo chiều rộng (017 Q-502). */
+        public Sheet landscape() {
+            this.landscape = true;
+            return this;
+        }
+
         public Sheet line(String text) {
             return text(text, "", false);
+        }
+
+        /** Một dòng chữ nhiều ô liền nhau từ cột A (ví dụ ô ký: Người lập biểu, Kế toán, Quản lý viện). */
+        public Sheet cells(List<String> values, boolean bold) {
+            parts.add((ws, row) -> {
+                for (int c = 0; c < values.size(); c++) {
+                    ws.value(row[0], c, values.get(c));
+                    if (bold) {
+                        ws.style(row[0], c).bold().set();
+                    }
+                }
+                row[0]++;
+            });
+            return this;
         }
 
         /** Bảng: dòng tiêu đề in đậm, mỗi dòng dữ liệu có đủ số ô như {@code columns}; ô {@code null} để trống. */

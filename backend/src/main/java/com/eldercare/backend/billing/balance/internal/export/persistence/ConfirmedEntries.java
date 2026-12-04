@@ -1,5 +1,6 @@
 package com.eldercare.backend.billing.balance.internal.export.persistence;
 
+import com.eldercare.backend.billing.balance.internal.export.domain.StatementSource;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.BalanceEntry;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.Ledger;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.PaymentMethod;
@@ -13,7 +14,7 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Đọc giao dịch Đã xác nhận cho sao kê, báo cáo thu chi (017 T038; FR-025); thời điểm là lúc xác nhận như sổ. */
+/** Đọc giao dịch Đã xác nhận cho sao kê, tổng hợp số dư (017 T038; FR-025); thời điểm là lúc xác nhận như sổ. */
 @Repository
 public class ConfirmedEntries {
 
@@ -52,6 +53,52 @@ public class ConfirmedEntries {
                             TransactionStatus.CONFIRMED,
                             PaymentMethod.valueOf(rs.getString("method")),
                             reference);
+                },
+                args.toArray());
+    }
+
+    /**
+     * Như {@link #upTo} cho các hồ sơ của sao kê, kèm người nộp, người nhận, ghi chú, lý do và thời điểm giao dịch được
+     * điều chỉnh để dựng diễn giải, tham chiếu (Q-502).
+     */
+    public List<StatementSource> forStatement(Collection<Long> residentIds, Instant endExclusive) {
+        if (residentIds.isEmpty()) {
+            return List.of();
+        }
+        String sql = "SELECT t.resident_id, t.ledger, t.type, t.amount, t.confirmed_at, t.method,"
+                + " t.bank_transaction_code, t.bill_file_id, t.cost_statement_id, t.payer_name, t.recipient, t.note, t.reason,"
+                + " o.confirmed_at AS original_at FROM balance_transaction t"
+                + " LEFT JOIN balance_transaction o ON o.id = t.original_transaction_id"
+                + " WHERE t.status = 'CONFIRMED' AND t.confirmed_at < ? AND t.resident_id IN ("
+                + String.join(",", residentIds.stream().map(id -> "?").toList())
+                + ") ORDER BY t.confirmed_at, t.id";
+        List<Object> args = new ArrayList<>();
+        args.add(Timestamp.from(endExclusive));
+        args.addAll(residentIds);
+        return jdbc.query(
+                sql,
+                (rs, i) -> {
+                    long statement = rs.getLong("cost_statement_id");
+                    Long costStatementId = rs.wasNull() ? null : statement;
+                    Timestamp original = rs.getTimestamp("original_at");
+                    return new StatementSource(
+                            new BalanceEntry(
+                                    rs.getLong("resident_id"),
+                                    Ledger.valueOf(rs.getString("ledger")),
+                                    TransactionType.valueOf(rs.getString("type")),
+                                    rs.getLong("amount"),
+                                    rs.getTimestamp("confirmed_at").toInstant(),
+                                    TransactionStatus.CONFIRMED,
+                                    PaymentMethod.valueOf(rs.getString("method")),
+                                    null),
+                            rs.getString("bank_transaction_code"),
+                            rs.getObject("bill_file_id", Long.class) != null,
+                            costStatementId,
+                            rs.getString("payer_name"),
+                            rs.getString("recipient"),
+                            rs.getString("note"),
+                            rs.getString("reason"),
+                            original == null ? null : original.toInstant());
                 },
                 args.toArray());
     }

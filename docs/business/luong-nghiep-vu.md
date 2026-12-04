@@ -19,7 +19,7 @@ Quy ước:
 | Lập lịch ca, đổi ca, nghỉ đột xuất, bàn giao ca (xoay ca bỏ theo Q-397) | BF-13 | 008, 015 | 13.2 → 13.5 |
 | Đồ gửi: tiếp nhận, bàn giao, trả, kiểm kê | BF-14 | 013 | 16 |
 | Hoạt động, chuyến đi ngoài viện, kiểm tra chất lượng | BF-15 | 014 | 8.8 → 8.10, BR-M04-23 |
-| Số dư, thu chi, báo sắp hết tiền, quyết toán | BF-16 | 017 | 6.5, 15.9 |
+| Số dư, báo sắp hết tiền, quyết toán | BF-16 | 017 | 6.5, 15.9 |
 | Nguy kịch và thực hiện nguyện vọng cuối đời | BF-17 | 007, 004 (Q-213) | 5.2, 9.5 |
 | Yêu cầu mua sắm của bộ phận, đối chiếu chứng từ | BF-18 | 019 | 13.1a, 15.10 |
 | Khai báo tạm trú, tài sản của viện | Không có BF riêng; mô tả bằng bảng trạng thái ở mục nghiệp vụ. 7.7 có bảng trạng thái tài sản và lịch xe (Q-231, Q-236, Q-240, Q-242, Q-243); kho nguyên liệu (12.7) bỏ theo Q-392; giường tạo kèm tài sản và chỉ ngừng dùng bằng Thanh lý (7.1, Q-237, Q-238) | 018 (tạm trú), 019 (tài sản) | 6.10, 7.7 |
@@ -609,7 +609,7 @@ Khởi phát: Trưởng tầng khai báo hoạt động. Luồng gồm ba phần
 
 ---
 
-## BF-16 – Số dư, thu chi và báo sắp hết tiền
+## BF-16 – Số dư và báo sắp hết tiền
 
 Khởi phát: hợp đồng đầu tiên của người cao tuổi chuyển Hiệu lực (Q-482), lúc đó sổ số dư và sổ tiền cọc được mở. Kết thúc: số dư và tiền cọc được quyết toán khi kết thúc lưu trú (BF-10 bước 6a).
 
@@ -618,12 +618,12 @@ Khởi phát: hợp đồng đầu tiên của người cao tuổi chuyển Hi�
 | 1 | Hệ thống | Khi hợp đồng đầu tiên chuyển Hiệu lực (Q-225, Q-482): mở sổ số dư và sổ tiền cọc; cấp mã nộp tiền không đổi | Số dư: 0 | 15.9, DBR-28, 29 |
 | 2 | Người thân (qua cổng) | Xem số tài khoản của viện, mã nộp tiền, mã QR (VietQR) có sẵn nội dung; chuyển khoản | — | 15.9, 23 |
 | 3 | Kế toán | Nộp tiền mặt hoặc thu cọc tiền mặt: ghi số tiền, người nộp, ghi chú (số chứng từ của phần mềm kế toán nếu có). Hệ thống không cấp số phiếu, không chốt quỹ (Q-385) | Giao dịch: Đã xác nhận; số dư hoặc sổ cọc tăng | UC-85; 15.9, BR-M11-16 |
-| 4 | Kế toán | Thấy tiền chuyển khoản về tài khoản của viện: ghi nhận khoản nộp (người cao tuổi theo mã nộp tiền trong nội dung, sổ số dư hoặc cọc, số tiền, ngày, ảnh chụp hoặc bản scan bill chuyển khoản; không nhập mã giao dịch ngân hàng, Q-483). Chuyển khoản gộp cọc và tiền nộp thì ghi trong một lệnh, hai giao dịch cùng bill. Tiền mặt, chuyển khoản dùng một form chung với Thu tiền ban đầu: một số tiền nhận, hệ thống lấp đủ cọc còn thiếu trước, còn lại vào số dư; điền sẵn số còn nợ (Q-484) | Giao dịch nộp tiền: Đã xác nhận; số dư hoặc sổ cọc tăng | UC-86, BR-M11-12, DBR-29, Q-385, Q-483 |
+| 4 | Kế toán | Thấy tiền chuyển khoản về tài khoản của viện: ghi nhận khoản nộp (người cao tuổi theo mã nộp tiền trong nội dung, sổ số dư hoặc cọc, số tiền, ngày, ảnh chụp hoặc bản scan bill chuyển khoản; không nhập mã giao dịch ngân hàng, Q-483). Chuyển khoản gộp cọc và tiền nộp thì ghi trong một lệnh, hai giao dịch cùng bill. Tiền mặt, chuyển khoản dùng một form chung với Thu tiền ban đầu: một số tiền nhận, hệ thống lấp đủ cọc còn thiếu trước, còn lại vào số dư; điền sẵn phần thiếu so với chi phí chưa chốt (Q-484, Q-499) | Giao dịch nộp tiền: Đã xác nhận; số dư hoặc sổ cọc tăng | UC-86, BR-M11-12, DBR-29, Q-385, Q-483 |
 | 7 | Hệ thống | Bảng chi phí Đã chốt (BF-09 bước 7): tạo giao dịch thanh toán bằng tổng bảng | Số dư giảm; số dư âm hiện "còn nợ" | BR-M11-11, DBR-30 |
 | 8 | Bộ lập lịch | Hằng ngày tính số ngày còn đủ tiền = (số dư − chi phí chưa chốt của mọi bảng chưa chốt) ÷ phí lưu trú ngày (Q-228, Q-223); chi phí chưa chốt chỉ gồm các khoản Hành chính đã lập, không ước tính (Q-334). Dưới [15 ngày] (CFG-M11-04) hoặc số dư âm: báo người đại diện mức Trung bình (người không có quyền xem chi phí chỉ nhận phần "chung") và Kế toán mức Nhẹ; nhắc lại mỗi [7 ngày] (CFG-M11-05); chiều tốt lên không báo ngay, trừ khi có giao dịch nộp tiền (Q-252): nộp làm số ngày vượt ngưỡng thì tính lại ngay, dừng nhắc và báo người đại diện mức Nhẹ "đã ghi nhận khoản nộp"; nộp chưa đủ thì vẫn báo "đã ghi nhận khoản nộp" kèm tình trạng, chu kỳ nhắc giữ nguyên (Q-257). Chuyển khoản tính tại lúc Kế toán ghi nhận; thông báo này vẫn gửi khi đang dừng nhắc; điều chỉnh giảm khoản nộp được duyệt thì tính lại ngay, tình trạng xấu đi thì báo như lần chuyển mới (Q-268). Còn nợ quá CFG-M11-05 thì báo thêm Quản lý viện | Thông báo "sắp hết tiền" / "còn nợ" / "đã ghi nhận khoản nộp" | UC-87, BR-M11-13, Q-252, Q-257, Q-268 |
 | 9 | Kế toán | Theo dõi danh sách số dư thấp và liên hệ gia đình | — | 15.9 |
 | 10 | Kế toán; Quản lý viện | Lập hoàn tiền (giữa kỳ không vượt số dư − chi phí chưa chốt), điều chỉnh (bắt buộc lý do; sửa sai một giao dịch thì trỏ giao dịch đó); Quản lý viện duyệt, lúc duyệt kiểm tra lại số tiền và người nhận | Giao dịch: Chờ duyệt → Đã xác nhận / Từ chối / Đã hủy | BR-M11-10, 14, Q-229 |
-| 11 | Kế toán | Xuất sao kê số dư (gồm giao dịch tiền cọc), báo cáo thu chi ra Excel hoặc PDF (Q-381) | — | UC-88; 15.9 |
+| 11 | Kế toán | Xuất sao kê số dư (gồm giao dịch tiền cọc), tổng hợp số dư ra Excel hoặc PDF (Q-381) | — | UC-88; 15.9 |
 
 **Điểm đã làm rõ**
 
