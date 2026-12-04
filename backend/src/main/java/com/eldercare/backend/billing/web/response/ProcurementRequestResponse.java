@@ -33,6 +33,15 @@ public record ProcurementRequestResponse(
         Long approvedAmount,
         Long actualAmount,
 
+        @Schema(description = "Ngày mua đã ghi (BF-18, bổ sung 2026-12-04)")
+        LocalDate purchasedOn,
+
+        @Schema(description = "Nhà cung cấp đã ghi (bổ sung 2026-12-04)")
+        String supplier,
+
+        @Schema(description = "Chứng từ đã ghi, mở qua GET /files/{id} (bổ sung 2026-12-04)")
+        List<Long> receiptFileIds,
+
         @Schema(description = "Lý do vượt số được duyệt quá CFG-M11-07 (BR-M11-18); có khi Phụ trách bộ phận ghi vượt")
         String excessReason,
 
@@ -111,6 +120,9 @@ public record ProcurementRequestResponse(
                 row.estimatedTotal(),
                 row.approvedAmount(),
                 row.actualAmount(),
+                row.purchasedOn(),
+                row.supplier(),
+                row.receiptFileIds() == null || row.receiptFileIds().isEmpty() ? null : row.receiptFileIds(),
                 row.excessReason(),
                 row.excessReason() == null ? null : row.excessApprovedAt() != null,
                 row.discrepancyResolution(),

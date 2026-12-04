@@ -442,6 +442,7 @@ Mỗi nhân viên và người thân có hộp thông báo của mình: thấy s
 | 004 | *(bổ sung 2026-11-20, Q-420)* Nhắc ghi nhận phụ lục đã ký mỗi CFG-M02-17 (`ADDENDUM_SIGNATURE_REMINDER`) | Hành chính | Nhẹ |
 | 004 | *(bổ sung 2026-11-20, Q-420)* Phụ lục chưa ký quá CFG-M02-18 kể từ ngày duyệt (`ADDENDUM_SIGNATURE_OVERDUE`) | Quản lý viện | Trung bình |
 | 004 | *(bổ sung 2026-11-20, Q-419)* Yêu cầu thay đổi lưu trú bị Trả về nháp (`RESIDENCY_CHANGE_RETURNED_TO_DRAFT`) | Người lập, Hành chính | Nhẹ |
+| 004 | *(bổ sung 2026-12-03, BF-08 bước 3a)* Yêu cầu thay đổi lưu trú đã duyệt, phụ lục Chờ ký: Hành chính sẽ liên hệ hẹn ký (`ADDENDUM_PENDING_SIGNATURE`, không kèm giá) | Mọi người đại diện hiện tại | Nhẹ |
 | 004 | *(bổ sung 2026-11-20, Q-422)* Yêu cầu thay đổi lưu trú bị Từ chối, Áp dụng không thành, Hủy (`RESIDENCY_CHANGE_OUTCOME`, không kèm giá) | Mọi người đại diện hiện tại | Nhẹ |
 | 004 | *(bổ sung 2026-11-20, Q-422)* Yêu cầu thay đổi lưu trú được gửi duyệt (`RESIDENCY_CHANGE_SUBMITTED`) | Người đại diện hiện tại, trừ người đã xác nhận | Nhẹ |
 | 005 | Nhắc công việc quá hạn (FR-043) | Người thực hiện (hoặc mọi nhân viên đủ điều kiện của tầng với công việc chung) | Nhẹ (Q-117) |

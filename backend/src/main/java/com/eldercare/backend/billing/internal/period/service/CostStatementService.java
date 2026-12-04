@@ -181,26 +181,53 @@ public class CostStatementService {
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Bảng chưa được gửi chốt", List.of());
         var all = items.lockItems(id);
-        // Bảng kỳ cuối, bảng bổ sung khi kết thúc lưu trú: Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã kiểm
-        // tra
-        // được duyệt cùng lệnh; khoản nhập tay, mua hộ, điều chỉnh vẫn phải duyệt riêng trước (BR-M11-04, BR-M11-08).
-        var ownApproval =
-                closesWithoutItemApproval(s, all) ? new HashSet<>(items.checkedItemsNeedingOwnApproval(id)) : null;
+        // BF-09 bước 7 (Q-467, mở rộng cho mọi bảng 2026-12-03): Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã
+        // kiểm tra được duyệt cùng lệnh (ghi người duyệt, lịch sử, nhật ký như lệnh Duyệt); khoản nhập tay, mua hộ,
+        // điều
+        // chỉnh vẫn phải duyệt riêng trước (BR-M11-04, BR-M11-08); người kiểm tra không tự duyệt khoản mình kiểm tra.
+        var ownApproval = new HashSet<>(items.checkedItemsNeedingOwnApproval(id));
+        long actor = access.user().accountId();
+        var approvable = all.stream()
+                .filter(i -> approvableOnFinalize(i, ownApproval, actor))
+                .toList();
         var blocked = all.stream()
                 .filter(i -> !Set.of("APPROVED", "CANCELLED").contains(i.status()))
-                .filter(i -> ownApproval == null || !i.status().equals("CHECKED") || ownApproval.contains(i.id()))
+                .filter(i -> !approvable.contains(i))
                 .map(i -> i.id())
                 .toList();
-        if (!blocked.isEmpty()) throw invalid("UNAPPROVED_ITEMS_REMAIN", "Bảng còn khoản chưa duyệt", blocked);
+        if (!blocked.isEmpty())
+            throw invalid(
+                    "UNAPPROVED_ITEMS_REMAIN",
+                    "Bảng còn khoản chưa thể chốt: khoản nháp, khoản nhập tay, mua hộ, điều chỉnh chưa duyệt riêng,"
+                            + " hoặc khoản do chính bạn kiểm tra",
+                    blocked);
+        if (!approvable.isEmpty()) {
+            var at = time.now();
+            for (var item : approvable) {
+                items.transition(item, "APPROVED", actor, at, null);
+                itemHistory.changed(item, "APPROVED", "APPROVE", null);
+                audit.write(AuditLogEntry.builder()
+                        .action(new AuditAction("COST_ITEM_APPROVE", false))
+                        .entity("M11.COST_ITEM", item.id())
+                        .resident(item.residentId())
+                        .before(Map.of("status", item.status()))
+                        .after(Map.of("status", "APPROVED"))
+                        .build());
+            }
+            all = items.lockItems(id);
+        }
         finalizeLocked(s, all);
     }
 
-    private static boolean closesWithoutItemApproval(CostStatementRecord s, List<CostItemRecord> all) {
-        return s.finalPeriod()
-                || s.statementType().equals("SUPPLEMENTARY")
-                        && all.stream()
-                                .filter(i -> !i.status().equals("CANCELLED"))
-                                .allMatch(i -> i.flags().contains("AFFECTS_TERMINATION"));
+    /** Khoản Đã kiểm tra được duyệt cùng lệnh chốt: theo sự kiện, có số tiền, không vượt đồng ý, không do người chốt kiểm. */
+    private static boolean approvableOnFinalize(CostItemRecord i, Set<Long> ownApproval, long actor) {
+        return i.status().equals("CHECKED")
+                && !ownApproval.contains(i.id())
+                && i.amount() != null
+                && !i.flags().contains("MISSING_UNIT_PRICE")
+                && !i.flags().contains("EXCEEDS_CONSENT")
+                && !i.flags().contains("URGENT_EXCESS")
+                && !Objects.equals(i.checkedBy(), actor);
     }
 
     /**
