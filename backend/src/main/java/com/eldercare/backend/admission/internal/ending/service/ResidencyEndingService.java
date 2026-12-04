@@ -6,8 +6,6 @@ import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.approval.api.ApprovalRequestApi;
-import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
-import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
@@ -49,8 +47,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Hồ sơ kết thúc lưu trú (004 US7; FR-062 → FR-068, BR-M02-19; research T-09): lập (kèm bảng kỳ cuối nháp ở 010), đổi ngày
@@ -359,26 +355,6 @@ public class ResidencyEndingService {
                         "recipientType",
                         input.recipientType().name()))
                 .build());
-    }
-
-    /**
-     * Lập yêu cầu ngoại lệ cho một điều kiện (a) → (d), (h) (FR-064): Hành chính, hoặc Kế toán với ý tiền của (h). Quản lý viện
-     * duyệt; áp dụng ngay ngày duyệt thêm dòng ngoại lệ ({@link EndingExceptionHandler}).
-     */
-    @BusinessCommand
-    @RequiresPermission(function = Function.RESIDENCY_END_DEATH, operation = Operation.CREATE)
-    @Transactional
-    public ApprovalRequestView requestException(Target target, long id, String conditionCode, Reason reason) {
-        ResidencyEnding ending = store.find(id).orElseThrow(NotFoundException::new);
-        if (!ending.preparing()) {
-            throw notPreparing();
-        }
-        ObjectNode content = JsonNodeFactory.instance.objectNode();
-        content.put("residencyEndingId", id);
-        content.put("conditionCode", conditionCode);
-        return approvals
-                .getObject()
-                .create(new CreateRequest(EndingExceptionHandler.TYPE, content, time.today(), reason, true));
     }
 
     // ---- Dùng trong module -----------------------------------------------------------------------------------------
