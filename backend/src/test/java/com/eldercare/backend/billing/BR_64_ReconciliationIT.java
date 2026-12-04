@@ -13,6 +13,35 @@ import org.junit.jupiter.api.Test;
  */
 class BR_64_ReconciliationIT extends ProcurementTestBase {
 
+    /**
+     * BF-18 (2026-12-04): Kế toán đối chiếu ngay trên yêu cầu nên phản hồi trả ngày mua, nhà cung cấp, chứng từ; duyệt 0
+     * đồng bị chặn (không chi thì Từ chối); ngày mua không sau hôm nay.
+     */
+    @Test
+    void BF18_requestCarriesPurchaseDetailsAndRejectsZeroApprovalAndFutureDate() throws Exception {
+        long zero = created(ingredientBody(kitchen));
+        command(zero, "submit").andExpect(status().isOk());
+        as(manager);
+        command(zero, "approve", "{\"approvedAmount\":0,\"reason\":\"Không chi\"}")
+                .andExpect(status().isUnprocessableEntity());
+
+        long id = approved(1_800_000);
+        as(kitchenLead);
+        String future = time.today().plusDays(1).toString();
+        command(id, "record-purchased", purchase(1_800_000, kitchenLead).replace("2026-11-05", future))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PURCHASE_DATE_IN_FUTURE"));
+        command(id, "record-purchased", purchase(1_800_000, kitchenLead)).andExpect(status().isOk());
+
+        as(accountant);
+        String row = "$[?(@.id==" + id + ")]";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(URL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(row + ".purchasedOn").value(org.hamcrest.Matchers.contains("2026-11-05")))
+                .andExpect(jsonPath(row + ".supplier").value(org.hamcrest.Matchers.contains("Chợ Bến Thành")))
+                .andExpect(jsonPath(row + ".receiptFileIds[*]").isNotEmpty());
+    }
+
     @Test
     void Q7_discrepancyIsRecordedThenResolvedByManager() throws Exception {
         long id = purchased(1_800_000, 1_950_000);

@@ -25,6 +25,40 @@ public class CostStatementStore {
             WHERE s.kind='STATEMENT'
             """;
 
+    /** Tiến độ khoản của các bảng (BF-09 danh sách "Việc tiếp theo"); cùng điều kiện duyệt riêng với CostItemStore. */
+    public Map<Long, StatementProgress> progress(Collection<Long> ids) {
+        var result = new HashMap<Long, StatementProgress>();
+        if (ids.isEmpty()) return result;
+        String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
+        jdbc.query(
+                """
+                SELECT s.id, s.first_export_id IS NOT NULL AS exported,
+                  COALESCE(SUM(i.status='DRAFT'),0) AS draft,
+                  COALESCE(SUM(i.status='CHECKED'),0) AS checked,
+                  COALESCE(SUM(i.status='CHECKED' AND NOT (i.origin='EVENT_BASED'
+                    OR (i.adjustment_type='LATE_ADDITION' AND i.source_id IS NOT NULL AND i.original_item_id IS NULL))),0)
+                    AS own,
+                  COALESCE(SUM(i.status='APPROVED'),0) AS approved,
+                  COALESCE(SUM(i.status<>'CANCELLED' AND FIND_IN_SET('MISSING_UNIT_PRICE',i.flags)>0),0) AS unpriced
+                FROM cost_statement s LEFT JOIN cost_item i ON i.statement_id=s.id
+                WHERE s.kind='STATEMENT' AND s.id IN (%s)
+                GROUP BY s.id,s.first_export_id
+                """.formatted(marks),
+                (ResultSet rs) -> {
+                    result.put(
+                            rs.getLong("id"),
+                            new StatementProgress(
+                                    rs.getInt("draft"),
+                                    rs.getInt("checked"),
+                                    rs.getInt("own"),
+                                    rs.getInt("approved"),
+                                    rs.getInt("unpriced"),
+                                    rs.getBoolean("exported")));
+                },
+                ids.toArray());
+        return result;
+    }
+
     public CostStatementRecord statement(long id) {
         return jdbc.query(SELECT + " AND s.id=?", this::map, id).stream()
                 .findFirst()
