@@ -14,4 +14,19 @@ public record CostStatementView(
         String status,
         List<CostTypeTotal> totalsByType,
         Long total,
-        List<CostItemView> items) {}
+        List<CostItemView> items,
+        CostStatementProgress progress) {
+    public CostStatementView(
+            long id,
+            String period,
+            long residentId,
+            CostStatementType statementType,
+            boolean finalPeriod,
+            LocalDate throughDate,
+            String status,
+            List<CostTypeTotal> totalsByType,
+            Long total,
+            List<CostItemView> items) {
+        this(id, period, residentId, statementType, finalPeriod, throughDate, status, totalsByType, total, items, null);
+    }
+}
