@@ -309,6 +309,7 @@ Khai các loại sau theo cách module nguồn đang khai loại thông báo (tr
 | `ADDENDUM_SIGNATURE_REMINDER` | `AddendumSignatureReminder` | Hành chính | Nhẹ | `M02.RESIDENCY_CHANGE` |
 | `ADDENDUM_SIGNATURE_OVERDUE` | `AddendumSignatureOverdue` | Quản lý viện | Trung bình | `M02.RESIDENCY_CHANGE` |
 | `RESIDENCY_CHANGE_RETURNED_TO_DRAFT` | `ResidencyChangeReturnedToDraft` | Người lập, Hành chính | Nhẹ | `M02.RESIDENCY_CHANGE` |
+| `ADDENDUM_PENDING_SIGNATURE` | `AddendumPendingSignatureNotice` (bổ sung 2026-12-03, lúc duyệt) | Mọi người đại diện hiệu lực | Nhẹ, không kèm giá | `M02.RESIDENCY_CHANGE` (app người thân) |
 | `RESIDENCY_CHANGE_OUTCOME` | `ResidencyChangeOutcomeNotice` | Mọi người đại diện hiệu lực | Nhẹ, không kèm giá | `M02.RESIDENCY_CHANGE` (app người thân) |
 | `RESIDENCY_CHANGE_SUBMITTED` | `ResidencyChangeSubmittedNotice` | Người đại diện hiệu lực (trừ người đã xác nhận) | Nhẹ | `M02.RESIDENCY_CHANGE` |
 | `CARE_LEVEL_KEEP_REVIEW_DUE` | `CareLevelKeepReviewDue` | Bác sĩ, Hành chính | Nhẹ | `M01.RESIDENT` |

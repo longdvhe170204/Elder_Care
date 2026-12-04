@@ -25,6 +25,7 @@ import com.eldercare.backend.admission.api.dto.ServiceView;
 import com.eldercare.backend.admission.api.dto.UnitPriceView;
 import com.eldercare.backend.admission.api.events.AddendumApplied;
 import com.eldercare.backend.admission.api.events.AddendumAppliedNotice;
+import com.eldercare.backend.admission.api.events.AddendumPendingSignatureNotice;
 import com.eldercare.backend.admission.api.events.DepositAmountChanged;
 import com.eldercare.backend.admission.api.events.ResidenceTypeChanged;
 import com.eldercare.backend.admission.api.events.ResidencyChangeOutcomeNotice;
@@ -667,6 +668,14 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                         "effectiveDate", actualEffectiveDate.toString()))
                 .basis(new Basis(null, request.id(), contract.id(), null))
                 .build());
+        // BF-08 bước 3a (Q-420, Q-422): người đại diện biết đã duyệt và còn phải ký phụ lục
+        events.publishEvent(new AddendumPendingSignatureNotice(
+                request.id(),
+                addendumId,
+                contract.residentId(),
+                names(change.changeTypes()),
+                actualEffectiveDate,
+                time.now()));
     }
 
     /**
