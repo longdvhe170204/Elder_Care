@@ -24,7 +24,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -161,7 +163,32 @@ public class ContractReadService implements ContractReadApi, ContractApi {
     @Override
     @Transactional(readOnly = true)
     public Optional<ResidenceType> currentResidenceType(long residentId, LocalDate date) {
-        return residenceTypeHistory(residentId).stream()
+        return current(residenceTypeHistory(residentId), date);
+    }
+
+    /**
+     * Danh sách hồ sơ (001 {@code GET /residents}): hợp đồng, phiên bản của mọi người đọc một lần (đo 2026-12-03: 3 câu
+     * cho mỗi người).
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, ResidenceType> currentResidenceTypes(Collection<Long> residentIds, LocalDate date) {
+        Map<Long, ResidenceType> result = new HashMap<>();
+        if (residentIds.isEmpty()) return result;
+        Map<Long, List<Contract>> contracts = store.ofResidents(residentIds);
+        List<Long> signed = contracts.values().stream()
+                .flatMap(List::stream)
+                .filter(c -> SIGNED.contains(c.status()))
+                .map(Contract::id)
+                .toList();
+        Map<Long, List<ContractVersion>> versions = signed.isEmpty() ? Map.of() : store.versions(signed);
+        contracts.forEach((resident, list) ->
+                current(periods(list, versions), date).ifPresent(type -> result.put(resident, type)));
+        return result;
+    }
+
+    private static Optional<ResidenceType> current(List<ResidenceTypePeriod> periods, LocalDate date) {
+        return periods.stream()
                 .filter(period -> !period.from().isAfter(date)
                         && (period.to().isEmpty() || !period.to().get().isBefore(date)))
                 .max(Comparator.comparing(ResidenceTypePeriod::from))
@@ -176,12 +203,22 @@ public class ContractReadService implements ContractReadApi, ContractApi {
     @Override
     @Transactional(readOnly = true)
     public List<ResidenceTypePeriod> residenceTypeHistory(long residentId) {
+        List<Contract> contracts = store.ofResident(residentId);
+        Map<Long, List<ContractVersion>> versions = new HashMap<>();
+        for (Contract contract : contracts)
+            if (SIGNED.contains(contract.status())) versions.put(contract.id(), store.versions(contract.id()));
+        return periods(contracts, versions);
+    }
+
+    /** Khoảng loại lưu trú từ các phiên bản nội dung của hợp đồng đã ký, theo ngày bắt đầu. */
+    private static List<ResidenceTypePeriod> periods(
+            List<Contract> contracts, Map<Long, List<ContractVersion>> versionsByContract) {
         List<ResidenceTypePeriod> periods = new ArrayList<>();
-        for (Contract contract : store.ofResident(residentId)) {
+        for (Contract contract : contracts) {
             if (!SIGNED.contains(contract.status())) {
                 continue;
             }
-            List<ContractVersion> versions = store.versions(contract.id());
+            List<ContractVersion> versions = versionsByContract.getOrDefault(contract.id(), List.of());
             for (int i = 0; i < versions.size(); i++) {
                 ContractVersion version = versions.get(i);
                 Optional<LocalDate> to = i + 1 < versions.size()

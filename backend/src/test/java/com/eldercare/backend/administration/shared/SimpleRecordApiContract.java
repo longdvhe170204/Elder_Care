@@ -13,6 +13,7 @@ import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.support.TestUsers;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -70,5 +71,22 @@ public interface SimpleRecordApiContract {
         assertThat(tx(() -> records().listByStatus(RECORD, Set.of(waiting, done))))
                 .extracting(SimpleRecord::id)
                 .containsExactly(first.id(), closed.id(), second.id());
+    }
+
+    /** Đọc nhiều khóa một lần (đo 2026-12-03: {@code GET /residents} mỗi người một câu đọc hồ sơ sức khỏe ban đầu). */
+    @Test
+    default void findByUniqueKeys_sameAsFindByUniqueKey_missingKeyAbsent() {
+        String a = "A" + TestUsers.nextId(), b = "B" + TestUsers.nextId(), missing = "M" + TestUsers.nextId();
+        SimpleRecord<Attributes> first = tx(() -> records().create(RECORD, record(null, null, "OPEN", a)));
+        SimpleRecord<Attributes> second = tx(() -> records().create(RECORD, record(null, null, "DONE", b)));
+
+        var found = tx(() -> records().findByUniqueKeys(RECORD, List.of(a, b, missing)));
+
+        assertThat(found).containsOnlyKeys(a, b);
+        assertThat(found.get(a)).isEqualTo(first);
+        assertThat(found.get(b)).isEqualTo(second);
+        assertThat(tx(() -> records().findByUniqueKeys(OTHER_RECORD, List.of(a))))
+                .isEmpty();
+        assertThat(tx(() -> records().findByUniqueKeys(RECORD, List.of()))).isEmpty();
     }
 }

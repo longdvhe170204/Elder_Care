@@ -211,6 +211,12 @@ public class ConsentService implements ConsentApi {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<Long> residentsWithCurrent(java.util.Collection<Long> residentIds) {
+        return store.residentsWithActive(residentIds);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean includes(long residentId, long familyMemberId) {
         return store.activeIncludes(residentId, familyMemberId);
     }

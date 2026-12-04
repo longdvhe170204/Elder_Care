@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 /** T017: cơ cấu theo hợp đồng Phase 3 đã duyệt, không lộ entity lưu trữ. */
@@ -32,6 +33,8 @@ public class RoomController {
         this.queries = queries;
     }
 
+    // Một transaction chỉ đọc cho cả danh sách, không mở transaction riêng cho từng phòng (đo 2026-12-02)
+    @Transactional(readOnly = true)
     @GetMapping
     @ApiResponses({
         @ApiResponse(

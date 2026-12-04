@@ -2,6 +2,7 @@ package com.eldercare.backend.admission;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.eldercare.backend.admission.api.events.AddendumPendingSignatureNotice;
 import com.eldercare.backend.admission.api.events.AddendumSignatureOverdue;
 import com.eldercare.backend.admission.api.events.AddendumSignatureReminder;
 import com.eldercare.backend.admission.api.events.ContractOverdueEscalated;
@@ -88,6 +89,15 @@ class M02EventsTest {
         assertThat(submitted.recipientGroups()).containsExactly(new RecipientGroup.Representative(11L));
         assertThat(submitted.causedBy()).contains(77L);
         assertThat(submitted.notifyCauser()).isFalse();
+
+        // BF-08 bước 3a: đã duyệt, phụ lục chờ ký; nguồn là yêu cầu để app người thân mở lịch sử đề nghị
+        NotificationRequest pending = single(new AddendumPendingSignatureNotice(
+                9L, 21L, 11L, Set.of("RESIDENCE_TYPE"), LocalDate.of(2030, 3, 9), AT));
+        assertThat(pending.level()).contains(NotificationLevel.LOW);
+        assertThat(pending.recipientGroups()).containsExactly(new RecipientGroup.Representative(11L));
+        assertThat(pending.sourceRecord().type()).isEqualTo("M02.RESIDENCY_CHANGE");
+        assertThat(pending.sourceRecord().id()).isEqualTo("9");
+        assertThat(pending.shortContent().orElseThrow()).contains("loại lưu trú", "09/03/2030", "chữ ký");
     }
 
     @Test

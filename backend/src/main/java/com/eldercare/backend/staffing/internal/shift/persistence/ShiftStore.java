@@ -1,6 +1,9 @@
 package com.eldercare.backend.staffing.internal.shift.persistence;
 
+import com.eldercare.backend.administration.shared.api.dto.HistoryRow;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.error.NotFoundException;
+import com.eldercare.backend.staffing.internal.domain.StaffingHistoryData.LeadDetails;
 import com.eldercare.backend.staffing.internal.shift.domain.*;
 import java.sql.*;
 import java.time.*;
@@ -46,13 +49,21 @@ public class ShiftStore {
             r.getString("status"),
             r.getObject("created_by", Long.class),
             r.getLong("version"));
-    private final RowMapper<WorkShift> SHIFT = this::shiftRow;
+    private final RowMapper<WorkShift> SHIFT = (r, i) -> shiftRow(r, new HashMap<>());
 
-    private WorkShift shiftRow(ResultSet r, int i) throws SQLException {
+    /** Cho truy vấn nhiều ca: mỗi lần đọc một bộ nhớ id mẫu ca riêng, mỗi mẫu tra danh mục một lần. */
+    private RowMapper<WorkShift> shifts() {
+        var templates = new HashMap<Long, Long>();
+        return (r, i) -> shiftRow(r, templates);
+    }
+
+    /** {@code templates}: id mẫu ca đã đổi sang id logic trong cùng lần đọc, để mỗi mẫu chỉ tra danh mục một lần. */
+    private WorkShift shiftRow(ResultSet r, Map<Long, Long> templates) throws SQLException {
         return new WorkShift(
                 r.getLong("id"),
                 r.getLong("schedule_id"),
-                catalogs.templateLogicalId(r.getLong("template_id")),
+                templates.computeIfAbsent(
+                        r.getLong("template_id"), t -> readOnce("template", t, () -> catalogs.templateLogicalId(t))),
                 instant(r, "starts_at"),
                 instant(r, "ends_at"),
                 r.getString("scope_type"),
@@ -109,20 +120,84 @@ public class ShiftStore {
     }
 
     public WorkShift shift(long id, boolean lock) {
-        return jdbc.query("SELECT * FROM work_shift WHERE id=?" + (lock ? " FOR UPDATE" : ""), SHIFT, id).stream()
+        if (!lock) return find(id).orElseThrow(NotFoundException::new);
+        return jdbc.query("SELECT * FROM work_shift WHERE id=? FOR UPDATE", SHIFT, id).stream()
                 .findFirst()
                 .orElseThrow(NotFoundException::new);
     }
 
     public Optional<WorkShift> find(long id) {
-        return jdbc.query("SELECT * FROM work_shift WHERE id=?", SHIFT, id).stream()
-                .findFirst();
+        return readOnce(
+                "shift",
+                id,
+                () -> jdbc.query("SELECT * FROM work_shift WHERE id=?", SHIFT, id).stream()
+                        .findFirst());
+    }
+
+    /**
+     * Ca, nhân viên ca, lịch sử người phụ trách ca chỉ đọc một lần: trong yêu cầu đọc (GET, gồm nhiều transaction chỉ đọc
+     * nhỏ và phần ghi JSON kiểm quyền xem trường ngoài transaction) thì giữ đến hết yêu cầu, như kiểm quyền và phân công
+     * (FR-027, FR-033 áp từ thao tác kế tiếp); ngoài yêu cầu, trong transaction chỉ đọc (MySQL REPEATABLE READ trả cùng
+     * kết quả khi đọc lại) thì giữ đến hết transaction. Transaction ghi, đọc có khóa thì đọc mỗi lần (đo 2026-12-02:
+     * {@code GET /me/shifts} đọc lại 2–4 lần mỗi ca; {@code GET /staff} 831 lần đọc lịch sử người phụ trách).
+     */
+    @SuppressWarnings("unchecked")
+    private <T> T readOnce(String kind, long id, java.util.function.Supplier<T> read) {
+        Map<String, Object> rows = readCache();
+        if (rows == null) return read.get();
+        String key = kind + ":" + id;
+        if (rows.containsKey(key)) return (T) rows.get(key);
+        T value = read.get();
+        rows.put(key, value);
+        return value;
+    }
+
+    private static Map<String, Object> readCache() {
+        return ReadCache.rows();
+    }
+
+    /**
+     * Đọc trước, trong một câu, các ca chưa có trong bộ nhớ đọc (xem {@link #readOnce}) và người phụ trách của các ca tầng,
+     * khu trong đó; ngoài bộ nhớ đọc thì không làm gì (đo 2026-12-02: {@code GET /staff} 189 câu đọc ca theo id, 189 câu
+     * đọc người phụ trách, mỗi ca một câu).
+     */
+    @SuppressWarnings("unchecked")
+    public void prefetch(Collection<Long> shiftIds) {
+        Map<String, Object> rows = readCache();
+        if (rows == null) return;
+        var missing = shiftIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey("shift:" + id))
+                .toList();
+        if (!missing.isEmpty()) {
+            missing.forEach(id -> rows.put("shift:" + id, Optional.empty()));
+            jdbc.query(
+                            "SELECT * FROM work_shift WHERE id IN ("
+                                    + String.join(",", Collections.nCopies(missing.size(), "?")) + ")",
+                            shifts(),
+                            missing.toArray())
+                    .forEach(s -> rows.put("shift:" + s.id(), Optional.of(s)));
+        }
+        var noLeads = shiftIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey("leads:" + id))
+                .filter(id -> ((Optional<WorkShift>) rows.get("shift:" + id))
+                        .filter(s -> Set.of("FLOOR", "AREA").contains(s.scopeType()))
+                        .isPresent())
+                .toList();
+        if (noLeads.isEmpty()) return;
+        var leads = histories.shiftLeads(noLeads);
+        noLeads.forEach(id -> rows.put("leads:" + id, List.copyOf(leads.getOrDefault(id, List.of()))));
+    }
+
+    private List<HistoryRow<LeadDetails>> leads(long shiftId) {
+        return readOnce("leads", shiftId, () -> List.copyOf(histories.shiftLeads(shiftId)));
     }
 
     public List<WorkShift> atFloor(long floor, Instant at) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND scope_id=? AND status NOT IN ('DRAFT','CANCELLED') AND starts_at<=? AND ends_at>? ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 floor,
                 sql(at),
                 sql(at));
@@ -132,7 +207,7 @@ public class ShiftStore {
         return jdbc
                 .query(
                         "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND scope_id=? AND status NOT IN ('DRAFT','CANCELLED') AND starts_at>? ORDER BY starts_at,id LIMIT 1",
-                        SHIFT,
+                        shifts(),
                         floor,
                         sql(at))
                 .stream()
@@ -142,7 +217,7 @@ public class ShiftStore {
     public List<WorkShift> floorRange(long floor, Instant from, Instant to) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND scope_id=? AND status NOT IN ('DRAFT','CANCELLED') AND starts_at<? AND ends_at>? ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 floor,
                 sql(to),
                 sql(from));
@@ -152,7 +227,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE status NOT IN ('DRAFT','CANCELLED') AND starts_at<=? AND ends_at>?"
                         + (facilityOnly ? " AND scope_type='FACILITY'" : "") + " ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 sql(at),
                 sql(at));
     }
@@ -160,7 +235,7 @@ public class ShiftStore {
     public List<WorkShift> due(Instant at) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE (status='PUBLISHED' AND starts_at<=?) OR (status='IN_PROGRESS' AND ends_at<=?) OR status='AWAITING_HANDOVER' ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 sql(at),
                 sql(at));
     }
@@ -180,7 +255,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT s.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE m.staff_id=? AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<? AND s.ends_at>?"
                         + extra + " ORDER BY s.starts_at,s.id",
-                SHIFT,
+                shifts(),
                 args);
     }
 
@@ -188,7 +263,7 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT s.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE m.staff_id=? AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<=? AND s.ends_at>? AND m.approved_leave_request_id IS NULL AND "
                         + MEMBER_FROM + "<=? AND " + MEMBER_TO + ">? ORDER BY s.starts_at,s.id",
-                SHIFT,
+                shifts(),
                 staff,
                 sql(at),
                 sql(at),
@@ -206,7 +281,7 @@ public class ShiftStore {
                 .filter(m -> m.presentAt(at))
                 .map(ShiftMember::staffId)
                 .collect(java.util.stream.Collectors.toSet());
-        return histories.shiftLeads(shiftId).stream()
+        return leads(shiftId).stream()
                 .filter(h -> !h.startsAt().isAfter(at)
                         && (h.endsAt() == null || h.endsAt().isAfter(at)))
                 .map(h -> h.valueId())
@@ -215,16 +290,34 @@ public class ShiftStore {
                 .toList();
     }
 
+    private Map<Long, ShiftMember> staffMemberships(long staff, Instant from, Instant to) {
+        var rows = new HashMap<Long, ShiftMember>();
+        jdbc.query(
+                "SELECT m.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE m.staff_id=? AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<? AND s.ends_at>?",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> rows.put(r.getLong("shift_id"), member(r)),
+                staff,
+                sql(to),
+                sql(from));
+        return rows;
+    }
+
     public List<ShiftLeadPeriod> leadPeriods(long staff, Instant from, Instant to) {
         var result = new ArrayList<ShiftLeadPeriod>();
-        for (var shift : staffRange(staff, from, to, false)) {
+        var range = staffRange(staff, from, to, false);
+        var cache = readCache();
+        if (cache != null) range.forEach(s -> cache.putIfAbsent("shift:" + s.id(), Optional.of(s)));
+        prefetch(range.stream().map(WorkShift::id).toList());
+        // Dòng thành viên của nhân viên ở các ca trong khoảng, đọc một lần thay vì mỗi ca một lần (đo 2026-12-02)
+        Map<Long, ShiftMember> memberships =
+                range.stream().anyMatch(s -> Set.of("FLOOR", "AREA").contains(s.scopeType()))
+                        ? staffMemberships(staff, from, to)
+                        : Map.of();
+        for (var shift : range) {
             if (!Set.of("FLOOR", "AREA").contains(shift.scopeType())) continue;
-            var member = members(shift.id()).stream()
-                    .filter(m -> m.staffId() == staff)
-                    .findFirst()
-                    .orElseThrow();
+            var member = memberships.get(shift.id());
+            if (member == null) throw new java.util.NoSuchElementException();
             if (member.approvedLeaveRequestId() != null) continue;
-            for (var period : histories.shiftLeads(shift.id())) {
+            for (var period : leads(shift.id())) {
                 if (!Objects.equals(period.valueId(), staff)) continue;
                 Instant start = java.util.stream.Stream.of(shift.startsAt(), period.startsAt(), member.addedAt())
                         .filter(Objects::nonNull)
@@ -252,19 +345,23 @@ public class ShiftStore {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE scope_type=? AND scope_id=?"
                         + (activeOnly ? " AND status NOT IN ('CLOSED','CANCELLED')" : "") + " ORDER BY id",
-                SHIFT,
+                shifts(),
                 type,
                 id);
     }
 
     public List<WorkShift> scheduleShifts(long id) {
-        return jdbc.query("SELECT * FROM work_shift WHERE schedule_id=? ORDER BY starts_at,id", SHIFT, id);
+        var templates = new HashMap<Long, Long>();
+        return jdbc.query(
+                "SELECT * FROM work_shift WHERE schedule_id=? ORDER BY starts_at,id",
+                (r, i) -> shiftRow(r, templates),
+                id);
     }
 
     public List<WorkShift> reportShifts(Instant from, Instant to) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE status NOT IN ('DRAFT','CANCELLED') AND starts_at<? AND ends_at>? ORDER BY starts_at,id",
-                SHIFT,
+                shifts(),
                 sql(to),
                 sql(from));
     }
@@ -274,17 +371,39 @@ public class ShiftStore {
     }
 
     public List<ShiftMember> members(long id, boolean lock) {
+        if (!lock)
+            return readOnce(
+                    "members",
+                    id,
+                    () -> List.copyOf(jdbc.query(
+                            "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id", (r, i) -> member(r), id)));
         return jdbc.query(
-                "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id" + (lock ? " FOR UPDATE" : ""),
-                (r, i) -> new ShiftMember(
-                        r.getLong("staff_id"),
-                        r.getBoolean("on_duty_doctor"),
-                        instant(r, "absent_at"),
-                        instant(r, "withdrawn_on_resignation_at"),
-                        instant(r, "added_at"),
-                        r.getObject("approved_leave_request_id", Long.class),
-                        instant(r, "left_at")),
-                id);
+                "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id FOR UPDATE", (r, i) -> member(r), id);
+    }
+
+    /** Nhân viên của mọi ca trong lịch, theo id ca; ca không có nhân viên thì không có khóa. */
+    public Map<Long, List<ShiftMember>> scheduleMembers(long scheduleId) {
+        var result = new HashMap<Long, List<ShiftMember>>();
+        jdbc.query(
+                "SELECT m.* FROM shift_staff m JOIN work_shift s ON s.id=m.shift_id WHERE s.schedule_id=?"
+                        + " ORDER BY m.shift_id,m.staff_id",
+                r -> {
+                    result.computeIfAbsent(r.getLong("shift_id"), k -> new ArrayList<>())
+                            .add(member(r));
+                },
+                scheduleId);
+        return result;
+    }
+
+    private static ShiftMember member(ResultSet r) throws SQLException {
+        return new ShiftMember(
+                r.getLong("staff_id"),
+                r.getBoolean("on_duty_doctor"),
+                instant(r, "absent_at"),
+                instant(r, "withdrawn_on_resignation_at"),
+                instant(r, "added_at"),
+                r.getObject("approved_leave_request_id", Long.class),
+                instant(r, "left_at"));
     }
 
     public List<WorkShift> forStaff(long staff, Long exclude, boolean lock) {

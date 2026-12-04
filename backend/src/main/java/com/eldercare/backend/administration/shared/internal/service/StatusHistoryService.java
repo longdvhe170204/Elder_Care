@@ -11,7 +11,10 @@ import com.eldercare.backend.administration.shared.internal.domain.HistoryRecord
 import com.eldercare.backend.administration.shared.internal.persistence.StatusHistoryStore;
 import com.eldercare.backend.common.error.ReasonRequiredException;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -89,6 +92,16 @@ class StatusHistoryService implements StatusHistoryApi {
         return store.list(track.entityType(), entityId, track.attribute()).stream()
                 .map(r -> row(track, r))
                 .toList();
+    }
+
+    @Override
+    public <D> Map<Long, List<HistoryRow<D>>> listMany(HistoryTrack<D> track, Collection<Long> entityIds) {
+        var result = new LinkedHashMap<Long, List<HistoryRow<D>>>();
+        if (entityIds.isEmpty()) return result;
+        store.listMany(track.entityType(), entityIds, track.attribute())
+                .forEach((entity, rows) ->
+                        result.put(entity, rows.stream().map(r -> row(track, r)).toList()));
+        return result;
     }
 
     private <D> HistoryRow<D> row(HistoryTrack<D> track, HistoryRecord r) {

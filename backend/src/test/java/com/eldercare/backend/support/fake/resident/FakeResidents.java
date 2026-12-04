@@ -40,6 +40,11 @@ public class FakeResidents implements ResidentApi {
         return this;
     }
 
+    /** Đã đặt người cao tuổi này chưa (test có truy vấn quét toàn bảng tự đặt người lạ do test khác để lại). */
+    public boolean has(long residentId) {
+        return residents.containsKey(residentId);
+    }
+
     private Entry entry(long residentId) {
         Entry e = residents.get(residentId);
         if (e == null) {

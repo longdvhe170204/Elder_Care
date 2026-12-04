@@ -48,6 +48,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -150,6 +151,9 @@ class ResidentController {
         this.treatmentWishes = treatmentWishes;
     }
 
+    // Một transaction chỉ đọc cho cả danh sách: lời gọi từng hồ sơ dùng chung, không mở transaction riêng (đo
+    // 2026-12-02)
+    @Transactional(readOnly = true)
     @GetMapping
     @Tag(name = "profiles")
     @ProblemResponses.Forbidden
@@ -159,12 +163,24 @@ class ResidentController {
             @RequestParam(required = false) List<ResidentStatus> status,
             @RequestParam(required = false) String cursor) {
         SearchPage page = profiles.search(q, status == null ? Set.of() : EnumSet.copyOf(status), cursor, 20);
+        // Cờ, loại lưu trú của cả trang đọc một lần, không đọc từng hồ sơ (đo 2026-12-03: 7 câu cho mỗi người)
+        List<Long> ids = page.items().stream().map(ProfileView::id).toList();
+        var flags = new ListFlags(
+                consents.residentsWithCurrent(ids),
+                endOfLifeWishes.residentsWithActive(ids),
+                treatmentWishes.residentsWithActive(ids),
+                isFamilyViewer() ? Set.of() : initialHealth.residentsWithRecord(ids));
+        Map<Long, String> types = residenceTypes(ids);
         return new ProfilePage(
                 page.items().stream()
-                        .map(view -> body(view).withResidenceType(residenceType(view.id())))
+                        .map(view -> body(view, flags).withResidenceType(types.get(view.id())))
                         .toList(),
                 page.nextCursor());
     }
+
+    /** Cờ của các hồ sơ trên một trang danh sách, đọc một lần. */
+    private record ListFlags(
+            Set<Long> consents, Set<Long> endOfLifeWishes, Set<Long> treatmentWishes, Set<Long> initialHealth) {}
 
     @PostMapping
     @Tag(name = "profiles")
@@ -186,6 +202,7 @@ class ResidentController {
                 .body(new CreateProfileResultBody(body(created.profile()), created.warnings()));
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/{id}")
     @Tag(name = "profiles")
     @ProblemResponses.NotFound
@@ -243,6 +260,11 @@ class ResidentController {
     }
 
     private ProfileBody body(ProfileView view) {
+        return body(view, null);
+    }
+
+    /** {@code flags} rỗng thì đọc cờ của riêng hồ sơ (chi tiết, lệnh ghi). */
+    private ProfileBody body(ProfileView view, ListFlags flags) {
         Set<String> commands = new HashSet<>(
                 permissions.allowedCommands(currentUser, ResidentProfileService.target(view.id()), COMMANDS));
         // Hành chính chỉ ghi tự khai về sức khỏe khi Đang tiếp nhận (Q-400, BR-M01-17): không loại trừ mục
@@ -278,11 +300,19 @@ class ResidentController {
         return ProfileBody.of(
                 view,
                 commands,
-                consents.current(view.id()).isPresent(),
-                endOfLifeWishes.hasActive(view.id()),
-                sees ? treatmentWishes.hasActive(view.id()) : null,
+                flags != null
+                        ? flags.consents().contains(view.id())
+                        : consents.current(view.id()).isPresent(),
+                flags != null ? flags.endOfLifeWishes().contains(view.id()) : endOfLifeWishes.hasActive(view.id()),
+                sees
+                        ? flags != null
+                                ? flags.treatmentWishes().contains(view.id())
+                                : treatmentWishes.hasActive(view.id())
+                        : null,
                 // Cờ có hồ sơ sức khỏe ban đầu cho nhân viên (Hành chính không đọc nội dung sau tiếp nhận, Q-400)
-                isFamilyViewer() ? null : initialHealth.exists(view.id()),
+                isFamilyViewer()
+                        ? null
+                        : flags != null ? flags.initialHealth().contains(view.id()) : initialHealth.exists(view.id()),
                 isFamilyViewer());
     }
 
@@ -321,6 +351,15 @@ class ResidentController {
         return source.currentResidenceType(residentId, time.today())
                 .map(Enum::name)
                 .orElse(null);
+    }
+
+    /** Như {@link #residenceType} cho cả trang danh sách, một lần đọc. */
+    private Map<Long, String> residenceTypes(List<Long> residentIds) {
+        var source = contracts.getIfAvailable();
+        Map<Long, String> result = new HashMap<>();
+        if (source == null) return result;
+        source.currentResidenceTypes(residentIds, time.today()).forEach((id, type) -> result.put(id, type.name()));
+        return result;
     }
 
     private boolean isFamilyViewer() {

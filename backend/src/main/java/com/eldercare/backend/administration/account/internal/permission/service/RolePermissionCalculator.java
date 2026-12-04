@@ -9,11 +9,15 @@ import com.eldercare.backend.administration.account.internal.permission.persiste
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Quyền vai trò của một tài khoản (002 research A-05; FR-025, FR-026a, BR-M15-18), theo thứ tự:
@@ -35,6 +39,8 @@ public class RolePermissionCalculator {
     private final PermissionReads reads;
     private final RoleCatalog roles;
     private final BusinessTime time;
+    private static final String CHECKED_IN_REQUEST = RolePermissionCalculator.class.getName() + ".checked";
+
     private final Map<CacheKey, Cached> cache = new ConcurrentHashMap<>();
 
     RolePermissionCalculator(PermissionReads reads, RoleCatalog roles, BusinessTime time) {
@@ -65,16 +71,43 @@ public class RolePermissionCalculator {
     }
 
     private Map<PermissionKey, Set<RoleGrant>> current(long accountId, AccountType portal) {
+        CacheKey key = new CacheKey(accountId, portal);
+        Map<CacheKey, Map<PermissionKey, Set<RoleGrant>>> checked = checkedInReadRequest();
+        if (checked != null && checked.containsKey(key)) {
+            return checked.get(key);
+        }
         Versions versions =
                 new Versions(reads.accountPermissionVersion(accountId), roles.versionSum(reads.openRoles(accountId)));
-        CacheKey key = new CacheKey(accountId, portal);
         Cached cached = cache.get(key);
+        Map<PermissionKey, Set<RoleGrant>> permissions;
         if (cached != null && cached.versions().equals(versions)) {
-            return cached.permissions();
+            permissions = cached.permissions();
+        } else {
+            permissions = at(accountId, time.now(), portal);
+            cache.put(key, new Cached(versions, permissions));
         }
-        Map<PermissionKey, Set<RoleGrant>> permissions = at(accountId, time.now(), portal);
-        cache.put(key, new Cached(versions, permissions));
+        if (checked != null) {
+            checked.put(key, permissions);
+        }
         return permissions;
+    }
+
+    /**
+     * Quyền đã kiểm số phiên bản trong yêu cầu GET đang chạy: yêu cầu đọc không đổi quyền, nên chỉ kiểm một lần dù danh
+     * sách kiểm quyền từng dòng (đo 2026-12-02: {@code GET /residents} 362 lần kiểm). Lệnh ghi, job: kiểm mỗi lần như cũ.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<CacheKey, Map<PermissionKey, Set<RoleGrant>>> checkedInReadRequest() {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)
+                || !"GET".equals(request.getRequest().getMethod())) {
+            return null;
+        }
+        Object checked = request.getAttribute(CHECKED_IN_REQUEST, RequestAttributes.SCOPE_REQUEST);
+        if (checked == null) {
+            checked = new HashMap<CacheKey, Map<PermissionKey, Set<RoleGrant>>>();
+            request.setAttribute(CHECKED_IN_REQUEST, checked, RequestAttributes.SCOPE_REQUEST);
+        }
+        return (Map<CacheKey, Map<PermissionKey, Set<RoleGrant>>>) checked;
     }
 
     /** Quyền tại thời điểm {@code at}, không qua bộ đệm (FR-026a). */

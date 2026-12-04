@@ -26,6 +26,7 @@ Optional<ViTriView> hienTai(long nctId);                      // khu – tầng 
 Map<Long, ViTriView> hienTai(Collection<Long> nctIds);        // theo lô: 005 checklist, 011 chia suất theo tầng
 Optional<ViTriView> taiThoiDiem(long nctId, Instant t);       // FR-035 (a); 007, 010
 Optional<Long> tangTaiNgay(long nctId, LocalDate ngay);       // 011, 016
+Map<Long, Long> tangTaiNgay(Collection<Long> nctIds, LocalDate ngay); // theo lô, một lần đọc: 016 báo cáo theo tầng (2026-12-02, chủ dự án duyệt); người không có tầng thì không có khóa
 boolean chuaCoGiuong(long nctId);                             // dấu FR-025a; 004, 016
 Optional<PhanBoView> phanBoHienHanhHoacTuongLai(long nctId);  // bổ sung theo plan 004: 004 FR-021 (giường từ ngày bắt đầu hợp đồng), FR-004 (d)
 boolean coPhanBoBatDauTruoc(long nctId, LocalDate ngay);     // bổ sung 2026-11-12 (chủ dự án duyệt): 004 FR-021, có phân bổ Hiệu lực hoặc Tương lai bắt đầu không muộn hơn ngày (PhanBoView không có ngày bắt đầu)

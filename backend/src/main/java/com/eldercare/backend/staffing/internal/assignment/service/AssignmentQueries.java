@@ -7,10 +7,12 @@ import com.eldercare.backend.common.Role;
 import com.eldercare.backend.staffing.internal.assignment.domain.*;
 import com.eldercare.backend.staffing.internal.assignment.domain.PrimaryAssigneeResolver.TargetRef;
 import com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore;
+import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** T021: phân công thật; thành viên ca không tự có phạm vi cả tầng khi chưa được phân công. */
@@ -30,9 +32,17 @@ public class AssignmentQueries implements AssignmentApi {
         this.parameters = parameters;
     }
 
+    /**
+     * Trong transaction của nơi gọi thì đọc trong đó; ngoài transaction (kiểm quyền xem liên hệ nhân viên khi ghi JSON, FR-052)
+     * thì không mở transaction riêng cho mỗi lần đọc (đo 2026-12-02: {@code GET /staff} 35 transaction, 5 câu mỗi
+     * transaction).
+     */
+    @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
     public List<AssignmentView> history(long staff, Instant from, Instant to) {
         var views = new ArrayList<AssignmentView>();
-        for (var a : store.history(staff, from, to)) {
+        var rows = store.history(staff, from, to);
+        shifts.prefetch(rows.stream().map(a -> a.shiftId()).toList());
+        for (var a : rows) {
             var s = shifts.shift(a.shiftId(), false);
             Instant cut =
                     a.actualEndAt() != null ? a.actualEndAt() : a.endsAt().isBefore(s.endsAt()) ? a.endsAt() : null;
@@ -71,6 +81,32 @@ public class AssignmentQueries implements AssignmentApi {
                 .filter(a -> Objects.equals(a.shiftId(), shiftId))
                 .map(a -> a.scopeEndsAt() != null ? a.scopeEndsAt() : a.to().plus(margin))
                 .max(Comparator.naturalOrder());
+    }
+
+    /**
+     * Như {@link #scopeEndsAt(long, long)} cho nhiều ca ({@code GET /me/shifts}): đọc phân công một lần cho cả khoảng các
+     * ca thay vì mỗi ca một lần (đo 2026-12-02); ca không có phân công của nhân viên thì không có trong kết quả.
+     */
+    public Map<Long, Instant> scopeEndsAt(long staff, List<WorkShift> shiftList) {
+        if (shiftList.isEmpty()) return Map.of();
+        Instant from = shiftList.stream()
+                .map(WorkShift::startsAt)
+                .min(Comparator.naturalOrder())
+                .orElseThrow();
+        Instant to = shiftList.stream()
+                .map(WorkShift::endsAt)
+                .max(Comparator.naturalOrder())
+                .orElseThrow();
+        Duration margin = parameters.read(ParameterCode.CFG_M15_07).asDuration();
+        var ids = new HashSet<Long>();
+        shiftList.forEach(s -> ids.add(s.id()));
+        var ends = new HashMap<Long, Instant>();
+        for (var a : history(staff, from, to)) {
+            if (a.shiftId() == null || !ids.contains(a.shiftId())) continue;
+            Instant end = a.scopeEndsAt() != null ? a.scopeEndsAt() : a.to().plus(margin);
+            ends.merge(a.shiftId(), end, (x, y) -> x.isAfter(y) ? x : y);
+        }
+        return ends;
     }
 
     public List<AssignmentView> activeAt(long staff, Instant at) {

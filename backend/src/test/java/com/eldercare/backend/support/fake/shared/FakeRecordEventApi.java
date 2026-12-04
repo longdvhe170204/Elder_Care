@@ -11,7 +11,9 @@ import com.eldercare.backend.administration.shared.api.dto.SharedKind;
 import com.eldercare.backend.common.error.AlreadyProcessedException;
 import com.eldercare.backend.common.error.NotFoundException;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -112,6 +114,17 @@ public class FakeRecordEventApi implements RecordEventApi {
                 .sorted(Comparator.comparing((RecordEvent<T> e) -> e.occurredAt())
                         .thenComparingLong(RecordEvent::id))
                 .toList();
+    }
+
+    @Override
+    public synchronized <T> Map<Long, List<RecordEvent<T>>> listMany(
+            SharedKind<T> kind, String entityType, Collection<Long> entityIds) {
+        var result = new LinkedHashMap<Long, List<RecordEvent<T>>>();
+        for (long id : entityIds) {
+            var rows = list(kind, new EntityRef(entityType, id));
+            if (!rows.isEmpty()) result.put(id, rows);
+        }
+        return result;
     }
 
     private <T> RecordEvent<T> draft(SharedKind<T> kind, long id) {

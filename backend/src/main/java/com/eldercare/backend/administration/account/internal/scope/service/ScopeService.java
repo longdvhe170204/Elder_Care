@@ -25,8 +25,10 @@ import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -34,6 +36,9 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Fallback;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Phạm vi dữ liệu (002 T052; research A-07; FR-028 → FR-035a), tính trong từng lần gọi từ phân công của 008 (khoảng
@@ -84,8 +89,10 @@ class ScopeService implements ScopeApi {
 
     @Override
     public boolean inScope(CurrentUser user, Target target) {
-        return inScope(user, target, time.now());
+        return inScope(user, target, ReadRequestNow.of(time));
     }
+
+    private static final String TRIPS_IN_REQUEST = ScopeService.class.getName() + ".trips";
 
     @Override
     public boolean inScope(CurrentUser user, Target target, Instant at) {
@@ -183,10 +190,22 @@ class ScopeService implements ScopeApi {
         return new ScopeFilter(false, assigned.floorAreaIds(), assigned.roomIds(), Set.copyOf(residents));
     }
 
-    /** Người tham gia chuyến Đang diễn ra mà nhân viên là Trưởng đoàn, Người đi cùng (FR-031, Q-161; T049). */
+    /**
+     * Người tham gia chuyến Đang diễn ra mà nhân viên là Trưởng đoàn, Người đi cùng (FR-031, Q-161; T049). Trong một yêu
+     * cầu đọc (GET) mỗi nhân viên tra một lần (đo 2026-12-02: 25 lần, mỗi lần một transaction).
+     */
+    @SuppressWarnings("unchecked")
     private List<Long> tripResidents(long staffId) {
         DutyApi api = duties.getIfAvailable();
-        return api == null ? List.of() : api.tripResidents(staffId);
+        if (api == null) return List.of();
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)
+                || !"GET".equals(request.getRequest().getMethod())) return api.tripResidents(staffId);
+        var trips = (Map<Long, List<Long>>) request.getAttribute(TRIPS_IN_REQUEST, RequestAttributes.SCOPE_REQUEST);
+        if (trips == null) {
+            trips = new HashMap<>();
+            request.setAttribute(TRIPS_IN_REQUEST, trips, RequestAttributes.SCOPE_REQUEST);
+        }
+        return trips.computeIfAbsent(staffId, api::tripResidents);
     }
 
     @Override

@@ -208,6 +208,14 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " AND h.attribute=parameter.code) ORDER BY code",
                         String.class))
                 .hasSize(6);
+        // V900_35: tên viện "Elder Care", không địa chỉ, mã số thuế, điện thoại; chủ tài khoản "ELDER CARE"
+        assertThat(jdbc.queryForObject(
+                        "SELECT CONCAT(JSON_UNQUOTE(f.current_value->'$.name'), '|',"
+                                + " JSON_CONTAINS_PATH(f.current_value, 'one', '$.address', '$.taxCode', '$.phone'), '|',"
+                                + " JSON_UNQUOTE(a.current_value->'$.accountHolder'))"
+                                + " FROM parameter f JOIN parameter a ON a.code='CFG-M11-10' WHERE f.code='CFG-M11-11'",
+                        String.class))
+                .isEqualTo("Elder Care|0|ELDER CARE");
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM catalog_item m JOIN parameter p ON p.code='CFG-M08-04'"
                                 + " WHERE m.catalog_type='M08.MEAL' AND JSON_CONTAINS_PATH(p.current_value, 'one',"
@@ -261,7 +269,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " WHERE a.license_plate IS NOT NULL",
                         Integer.class))
                 .isEqualTo(2);
-        // V900_17, V900_19–21, V900_34 (9033, 9034 nội trú ngắn ngày), V900_35 (9041, demo qua đời tại viện): hai
+        // V900_17, V900_19–21, V900_36 (9033, 9034 nội trú ngắn ngày), V900_37 (9041, demo qua đời tại viện): hai
         // mươi ba người Đang lưu trú có giường, hợp đồng Hiệu lực, sổ số dư, người đại diện.
         assertThat(jdbc.queryForList(
                         "SELECT r.id FROM resident r WHERE r.status='IN_RESIDENCE'"
@@ -274,7 +282,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                 .containsExactlyInAnyOrder(
                         9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9033L,
                         9034L, 9041L, 9101L, 9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
-        // V900_35: 9042 Điều trị tại bệnh viện (demo Hành chính ghi nhận qua đời ngoài viện): lượt vắng Bệnh viện Đang
+        // V900_37: 9042 Điều trị tại bệnh viện (demo Hành chính ghi nhận qua đời ngoài viện): lượt vắng Bệnh viện Đang
         // mở, giường Giữ, phân bổ giường còn hiệu lực
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM resident r JOIN absence a ON a.open_resident_id=r.id"

@@ -14,6 +14,7 @@ import com.eldercare.backend.administration.shared.api.dto.RecordEvent;
 import com.eldercare.backend.common.error.AlreadyProcessedException;
 import com.eldercare.backend.support.TestUsers;
 import java.time.Instant;
+import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
@@ -63,5 +64,24 @@ public interface RecordEventApiContract {
         assertThatThrownBy(() -> tx(() -> events().add(EVENT, parent(), event(T0, T0, null, key))))
                 .isInstanceOf(AlreadyProcessedException.class);
         assertThat(tx(() -> events().findByUniqueKey(EVENT, key))).contains(first);
+    }
+
+    /** Đọc nhiều đối tượng một lần (đo 2026-12-03: {@code GET /shift-schedules} 310 lần đọc tỷ lệ, mỗi ca một lần). */
+    @Test
+    default void listMany_sameAsListPerParent_parentWithoutEventsHasNoKey() {
+        EntityRef first = parent(), second = parent(), empty = parent();
+        tx(() -> events().add(EVENT, first, event(T0.plusSeconds(10), T0, null, null)));
+        tx(() -> events().add(EVENT, first, event(T0, T0, null, null)));
+        tx(() -> events().add(EVENT, second, event(T0, T0, null, null)));
+        tx(() -> events().add(OTHER_EVENT, empty, event(T0, T0, null, null)));
+
+        var rows = tx(() -> events().listMany(
+                        EVENT, first.entityType(), List.of(first.entityId(), second.entityId(), empty.entityId())));
+
+        assertThat(rows).containsOnlyKeys(first.entityId(), second.entityId());
+        assertThat(rows.get(first.entityId())).isEqualTo(tx(() -> events().list(EVENT, first)));
+        assertThat(rows.get(second.entityId())).isEqualTo(tx(() -> events().list(EVENT, second)));
+        assertThat(tx(() -> events().listMany(EVENT, first.entityType(), List.of())))
+                .isEmpty();
     }
 }

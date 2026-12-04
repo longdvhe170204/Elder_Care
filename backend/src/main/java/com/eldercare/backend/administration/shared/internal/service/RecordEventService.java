@@ -12,7 +12,10 @@ import com.eldercare.backend.administration.shared.internal.persistence.RecordEv
 import com.eldercare.backend.common.error.AlreadyProcessedException;
 import com.eldercare.backend.common.error.NotFoundException;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -83,6 +86,17 @@ class RecordEventService implements RecordEventApi {
         return store.list(kind.code(), parent.entityType(), parent.entityId()).stream()
                 .map(r -> event(kind, r))
                 .toList();
+    }
+
+    @Override
+    public <T> Map<Long, List<RecordEvent<T>>> listMany(
+            SharedKind<T> kind, String entityType, Collection<Long> entityIds) {
+        var result = new LinkedHashMap<Long, List<RecordEvent<T>>>();
+        if (entityIds.isEmpty()) return result;
+        store.listMany(kind.code(), entityType, entityIds)
+                .forEach((entity, rows) -> result.put(
+                        entity, rows.stream().map(r -> event(kind, r)).toList()));
+        return result;
     }
 
     private EventRow draft(SharedKind<?> kind, long id) {

@@ -19,7 +19,7 @@ Bản lập lại bỏ toàn bộ phần của bản cũ không còn trong spec 
 | `tinhtrang` | Số ngày còn đủ tiền, tình trạng, báo, dừng nhắc, dấu mua hộ | D |
 | `quyettoan` | Điều kiện quyết toán, bean trạng thái, mục việc sau qua đời, Xác nhận quyết toán, bảng quyết toán, nhắc sau trạng thái cuối, nhắc hoàn cọc | E, J |
 | `chungtu` | Phiếu báo phí | J |
-| `xuat` | Sao kê, báo cáo thu chi | F |
+| `xuat` | Sao kê, tổng hợp số dư | F |
 | `lich` | Job hằng ngày | D, E |
 
 ---
@@ -154,18 +154,19 @@ Không có SPI 017 khai báo cho module khác cài. Modulith `verify()` không c
 
 ---
 
-## E-11. Sao kê và báo cáo thu chi (mục F; FR-025 → FR-027; UC-88; Q-381, Q-386)
+## E-11. Sao kê và tổng hợp số dư (mục F; FR-025 → FR-027; UC-88; Q-381, Q-386, Q-501, Q-502)
 
 **Quyết định**:
 - `POST /xuat/sao-ke` (Kế toán; Quản lý viện xem được): danh sách hồ sơ, khoảng, định dạng `XLSX | PDF`; khoảng > CFG-M14-01 → 422. Hàm thuần `SaoKe(soDuDauKy, soDuCocDauKy, giaoDich[])` bảo đảm đầu kỳ + tổng = cuối kỳ cho từng sổ (SC-009); chỉ giao dịch Đã xác nhận.
 - `POST /xuat/bao-cao-thu-chi`: khoảng, định dạng. Hàm thuần `BaoCaoThuChi(giaoDich[], soDuCuoiKhoang[])`: tổng nộp (`NOP_TIEN_MAT`, `NOP_CHUYEN_KHOAN`, `THU_COC`), tổng đã trừ theo bảng (`THANH_TOAN_BANG`, lấy trị tuyệt đối; bảng tổng âm làm giảm tổng), tổng hoàn (`HOAN_TIEN`, `HOAN_COC`), danh sách hồ sơ có số dư < 0 tại hết ngày cuối khoảng kèm số còn nợ (plan điểm báo lại 5). Không tách theo phương thức, không có tổng điều chỉnh, tổng hoàn cọc riêng (Q-386).
+- *(Q-502, 2026-12-04)* Dòng sao kê đọc thêm người nộp, người nhận (JSON `recipient`, người thân tra tên qua `FamilyRelationshipApi`), ghi chú, lý do, thời điểm giao dịch gốc của điều chỉnh (`ConfirmedEntries.forStatement`); chuyển khoản có bill (Q-483, `bill_file_id`) ghi tham chiếu "Theo bill chuyển khoản"; tên bảng chi phí lấy kỳ qua `CostForBalancePort.finalizedStatement`. Chữ diễn giải, tham chiếu dựng ở hàm thuần `StatementText`. PDF khổ ngang trình bày gọn (`PdfDocument.a4LandscapeCompact`, `newPage` cho người kế tiếp); Excel mỗi người một trang tính khổ ngang.
 - File dựng một lần, lưu qua `FileApi` (`M11.FILE_XUAT`), ghi `lan_xuat_so_du` (FR-027); tải lại trả đúng file. PDF có thông tin viện (CFG-M11-11). *(R-15: `lan_xuat_so_du` → hành động `nhat_ky`)*
 - `common.tep` hiện chỉ nhận PDF, JPEG, PNG; plan thêm kiểu `.xlsx` cho tệp do hệ thống tạo (không mở cho `POST /tep`), sửa nhỏ ở `FileApi.upload` (chủ `common`).
 - **Cổng** `POST /cong/nguoi-cao-tuoi/{nctId}/sao-ke` (người thân có quyền xem chi phí; khoảng ≤ CFG-M14-01; `XLSX | PDF`) → cùng hàm, ghi `lan_xuat_so_du` với vai trò người thân, trả file. *(R-15: `lan_xuat_so_du` → hành động `nhat_ky`)*
 
 ---
 
-## E-12. Quyền (FR-028, FR-029; Phụ lục 27 dòng "Số dư, thu chi", "Sao kê, báo cáo thu chi", "Phiếu báo phí", "Bảng quyết toán")
+## E-12. Quyền (FR-028, FR-029; Phụ lục 27 dòng "Số dư", "Sao kê, tổng hợp số dư", "Phiếu báo phí", "Bảng quyết toán")
 
 **Quyết định** (khóa `Function` của 002, V002_09):
 

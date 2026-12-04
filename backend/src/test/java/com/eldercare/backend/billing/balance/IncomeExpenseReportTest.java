@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eldercare.backend.billing.balance.internal.export.domain.IncomeExpenseReport;
 import com.eldercare.backend.billing.balance.internal.export.domain.IncomeExpenseReport.Debtor;
+import com.eldercare.backend.billing.balance.internal.export.domain.IncomeExpenseReport.Movement;
+import com.eldercare.backend.billing.balance.internal.export.domain.IncomeExpenseReport.Row;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.BalanceEntry;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.Ledger;
+import com.eldercare.backend.billing.balance.internal.transaction.domain.TransactionStatus;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.TransactionType;
 import java.time.LocalDate;
 import java.util.List;
@@ -54,6 +57,47 @@ class IncomeExpenseReportTest {
         assertThat(report.totalPaid()).isZero();
         assertThat(report.totalDeducted()).isZero();
         assertThat(report.totalRefunded()).isZero();
+    }
+
+    @Test
+    void Q_501_eachLedgerReconcilesOpeningMovementsClosing_andRowsSumToTheBalanceLedger() {
+        List<BalanceEntry> entries = List.of(
+                // trước khoảng: đầu kỳ của 7 là 1.000.000 số dư, 500.000 cọc; của 8 là -200.000
+                entry(7, Ledger.BALANCE, TransactionType.CASH_PAYMENT, 1_000_000, "2026-09-20", "09:00"),
+                entry(7, Ledger.DEPOSIT, TransactionType.DEPOSIT_RECEIPT, 500_000, "2026-09-20", "09:05"),
+                entry(8, Ledger.BALANCE, TransactionType.STATEMENT_PAYMENT, -200_000, "2026-09-30", "22:00"),
+                // trong khoảng
+                entry(7, Ledger.BALANCE, TransactionType.BANK_TRANSFER_PAYMENT, 2_000_000, "2026-10-05", "08:30"),
+                entry(7, Ledger.BALANCE, TransactionType.STATEMENT_PAYMENT, -1_300_000, "2026-10-31", "22:00"),
+                entry(7, Ledger.BALANCE, TransactionType.ADJUSTMENT, -200_000, "2026-10-06", "10:00"),
+                entry(7, Ledger.DEPOSIT, TransactionType.DEPOSIT_OFFSET, -300_000, "2026-10-07", "10:00"),
+                entry(7, Ledger.BALANCE, TransactionType.DEPOSIT_OFFSET, 300_000, "2026-10-07", "10:00"),
+                entry(8, Ledger.BALANCE, TransactionType.REFUND, -100_000, "2026-10-08", "10:00"),
+                entry(8, Ledger.BALANCE, TransactionType.CASH_PAYMENT, 50_000, "2026-10-09", "10:00"),
+                BalanceEntries.withStatus(
+                        entry(8, Ledger.BALANCE, TransactionType.CASH_PAYMENT, 9_000_000, "2026-10-10", "10:00"),
+                        TransactionStatus.PENDING_APPROVAL),
+                // sau khoảng
+                entry(7, Ledger.BALANCE, TransactionType.CASH_PAYMENT, 7_777, "2026-11-01", "00:00"));
+
+        IncomeExpenseReport report = IncomeExpenseReport.of(entries, Map.of(8L, -250_000L), FROM, TO);
+
+        assertThat(report.rows())
+                .containsExactly(
+                        new Row(
+                                7,
+                                new Movement(1_000_000, 2_000_000, 1_300_000, 0, 300_000, -200_000),
+                                new Movement(500_000, 0, 0, 0, -300_000, 0)),
+                        new Row(8, new Movement(-200_000, 50_000, 0, 100_000, 0, 0), new Movement(0, 0, 0, 0, 0, 0)));
+        assertThat(report.rows().get(0).balance().closing()).isEqualTo(1_800_000);
+        assertThat(report.rows().get(1).balance().closing()).isEqualTo(-250_000);
+        Movement balance = report.balanceTotals();
+        assertThat(balance).isEqualTo(new Movement(800_000, 2_050_000, 1_300_000, 100_000, 300_000, -200_000));
+        assertThat(balance.closing()).isEqualTo(1_550_000);
+        assertThat(report.depositTotals().closing()).isEqualTo(200_000);
+        // ba tổng cũ vẫn là tổng hai sổ trong khoảng
+        assertThat(report.totalPaid()).isEqualTo(2_050_000);
+        assertThat(report.totalRefunded()).isEqualTo(100_000);
     }
 
     @Test

@@ -16,7 +16,10 @@ import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.VersionMismatchException;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -91,6 +94,14 @@ class SimpleRecordService implements SimpleRecordApi {
     @Override
     public <T> Optional<SimpleRecord<T>> findByUniqueKey(SharedKind<T> kind, String uniqueKey) {
         return store.findByUniqueKey(kind.code(), uniqueKey).map(r -> record(kind, r));
+    }
+
+    @Override
+    public <T> Map<String, SimpleRecord<T>> findByUniqueKeys(SharedKind<T> kind, Collection<String> uniqueKeys) {
+        var result = new LinkedHashMap<String, SimpleRecord<T>>();
+        if (uniqueKeys.isEmpty()) return result;
+        for (var row : store.findByUniqueKeys(kind.code(), uniqueKeys)) result.put(row.uniqueKey(), record(kind, row));
+        return result;
     }
 
     @Override

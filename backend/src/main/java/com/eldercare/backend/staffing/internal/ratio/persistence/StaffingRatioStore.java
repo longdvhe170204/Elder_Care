@@ -49,6 +49,18 @@ public class StaffingRatioStore {
         return history(shift).stream().max(ORDER);
     }
 
+    /**
+     * Như {@link #latest(long)} cho nhiều ca trong một lần đọc (đo 2026-12-03: {@code GET /shift-schedules} 310 lần, mỗi
+     * ca một lần); ca chưa có lần tính thì không có khóa.
+     */
+    public Map<Long, StaffingRatioCalculation> latest(Collection<Long> shifts) {
+        var result = new HashMap<Long, StaffingRatioCalculation>();
+        events.listMany(StaffingEventData.RATIO, "M09.SHIFT", shifts)
+                .forEach((shift, rows) ->
+                        rows.stream().map(this::view).max(ORDER).ifPresent(r -> result.put(shift, r)));
+        return result;
+    }
+
     public List<StaffingRatioCalculation> forReport(Instant from, Instant to) {
         var shifts = jdbc.query(
                 "SELECT id,ends_at FROM work_shift WHERE status NOT IN ('DRAFT','CANCELLED') AND starts_at<? AND ends_at>? ORDER BY starts_at,id",

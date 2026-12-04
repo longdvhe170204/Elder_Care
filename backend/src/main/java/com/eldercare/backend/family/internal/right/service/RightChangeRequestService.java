@@ -387,6 +387,10 @@ public class RightChangeRequestService {
                 && !replacesPendingGrant(residentId, relationship, command.right(), newValue)) {
             throw stateChanged("Quyền đã ở giá trị được yêu cầu");
         }
+        if (!newValue && command.right() == FamilyRight.VIEW_COSTS && relationship.representative()) {
+            throw RightGrantRules.requestNotAllowed(
+                    HttpStatus.CONFLICT, "Người đại diện luôn có quyền xem chi phí (FR-010a, Q-498)");
+        }
         if (newValue) {
             grants.check(residentId, relationship, command.right());
         }
@@ -780,6 +784,7 @@ public class RightChangeRequestService {
                 history.record(
                         relationship.id(), RelationshipAttribute.REPRESENTATIVE, true, at, command(), actor, reason);
                 setRight(relationship, FamilyRight.REQUEST_SERVICES, true, at, actor, reason);
+                setRight(relationship, FamilyRight.VIEW_COSTS, true, at, actor, reason); // FR-010a, Q-498
                 changed(relationship, at);
             }
             case REMOVE_REPRESENTATIVE -> {
@@ -790,6 +795,7 @@ public class RightChangeRequestService {
                 history.record(
                         relationship.id(), RelationshipAttribute.REPRESENTATIVE, false, at, command(), actor, reason);
                 setRight(relationship, FamilyRight.REQUEST_SERVICES, false, at, actor, reason);
+                setRight(relationship, FamilyRight.VIEW_COSTS, false, at, actor, reason); // FR-010a, Q-498
                 changed(relationship, at);
             }
         }

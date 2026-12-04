@@ -16,8 +16,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -152,6 +155,16 @@ public class EndOfLifeWishStore {
                 .query(SELECT + " AND resident_id = ? AND status = 'ACTIVE'", (rs, i) -> map(rs), residentId)
                 .stream()
                 .findFirst();
+    }
+
+    /** Người cao tuổi có phiếu Hiệu lực trong {@code residentIds}, một câu cho cả danh sách hồ sơ. */
+    public Set<Long> residentsWithActive(Collection<Long> residentIds) {
+        if (residentIds.isEmpty()) return Set.of();
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT DISTINCT resident_id FROM wish WHERE kind = 'END_OF_LIFE' AND status = 'ACTIVE' AND resident_id IN ("
+                        + String.join(",", Collections.nCopies(residentIds.size(), "?")) + ")",
+                Long.class,
+                residentIds.toArray()));
     }
 
     /** Lịch sử phiếu của người cao tuổi, mới nhất trước (FR-023b). */

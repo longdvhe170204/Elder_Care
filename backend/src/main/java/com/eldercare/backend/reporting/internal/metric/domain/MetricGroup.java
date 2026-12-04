@@ -41,7 +41,7 @@ public enum MetricGroup {
     INCURRED_COSTS,
     /** Tổng chi mua sắm theo bộ phận, theo trạng thái (Q-284). */
     PURCHASING,
-    /** Số dư, thu chi: Sắp hết tiền, Còn nợ (017). */
+    /** Số dư: Sắp hết tiền, Còn nợ (017). */
     BALANCES,
     /** Khai báo tạm trú cần làm (018). */
     RESIDENCE_REGISTRATION,

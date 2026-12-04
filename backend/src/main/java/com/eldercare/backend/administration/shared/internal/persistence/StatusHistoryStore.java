@@ -8,7 +8,12 @@ import com.eldercare.backend.administration.shared.internal.domain.HistoryRecord
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -84,6 +89,23 @@ public class StatusHistoryStore {
     public List<HistoryRecord> list(String entityType, long entityId, String attribute) {
         return jdbc.query(
                 COLUMNS + OF_TRACK + " ORDER BY starts_at, id", (rs, i) -> row(rs), entityType, entityId, attribute);
+    }
+
+    /** Theo đối tượng; trong mỗi đối tượng theo {@code starts_at}, {@code id}. */
+    public Map<Long, List<HistoryRecord>> listMany(String entityType, Collection<Long> entityIds, String attribute) {
+        var result = new LinkedHashMap<Long, List<HistoryRecord>>();
+        var args = new ArrayList<Object>(List.of(entityType, attribute));
+        args.addAll(entityIds);
+        jdbc.query(
+                COLUMNS.replace("SELECT ", "SELECT entity_id, ")
+                        + " WHERE entity_type = ? AND attribute = ? AND entity_id IN ("
+                        + String.join(",", Collections.nCopies(entityIds.size(), "?"))
+                        + ") ORDER BY entity_id, starts_at, id",
+                (org.springframework.jdbc.core.RowCallbackHandler)
+                        rs -> result.computeIfAbsent(rs.getLong("entity_id"), e -> new ArrayList<>())
+                                .add(row(rs)),
+                args.toArray());
+        return result;
     }
 
     /** Dòng bắt đầu muộn nhất không sau {@code at}; khoảng thì phải chưa kết thúc tại {@code at}. */

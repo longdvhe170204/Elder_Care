@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.eldercare.backend.administration.approval.api.events.RequestSubmitted;
+import com.eldercare.backend.admission.api.events.AddendumPendingSignatureNotice;
 import com.eldercare.backend.admission.api.events.ResidencyChangeOutcomeNotice;
 import com.eldercare.backend.admission.api.events.ResidencyChangeSubmittedNotice;
 import com.eldercare.backend.common.notification.ContentPart;
@@ -93,6 +94,25 @@ class FR_043g_RepresentativeNoticesIT extends ChangeTestBase {
         assertThat(notice.notificationRequests().getFirst().notifyCauser()).isFalse();
         assertThat(notice.notificationRequests().getFirst().causedBy())
                 .isEqualTo(java.util.Optional.ofNullable(notice.confirmerAccountId()));
+    }
+
+    /** BF-08 bước 3a (Q-420): duyệt xong, phụ lục Chờ ký thì người đại diện được báo một lần để hẹn ký. */
+    @Test
+    void BF08_approved_notifiesRepresentativesToSignAddendum() throws Exception {
+        Setup s = activeSetup();
+        long id = draftNonMinor(s);
+        submit(id);
+        managerApproves(id);
+
+        assertThat(events.stream(AddendumPendingSignatureNotice.class).filter(e -> e.requestId() == id))
+                .singleElement()
+                .satisfies(e -> {
+                    NotificationRequest n = e.notificationRequests().getFirst();
+                    assertThat(n.recipientGroups()).containsExactly(new RecipientGroup.Representative(s.residentId()));
+                    String content =
+                            n.content().stream().map(ContentPart::content).reduce("", String::concat);
+                    assertThat(content).contains("dịch vụ", "chữ ký");
+                });
     }
 
     private long outcomes(long requestId, ResidencyChangeOutcomeNotice.Outcome outcome) {

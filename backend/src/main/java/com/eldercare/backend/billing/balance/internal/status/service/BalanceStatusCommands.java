@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Danh sách Sắp hết tiền, Còn nợ (Kế toán, Quản lý viện; FR-016 → FR-018) và lệnh "dừng nhắc" của Quản lý viện cho hồ
- * sơ trạng thái cuối còn nợ (FR-020; chú thích ³² của dòng "Số dư, thu chi").
+ * sơ trạng thái cuối còn nợ (FR-020; chú thích ³² của dòng "Số dư").
  */
 @Service
 public class BalanceStatusCommands {
