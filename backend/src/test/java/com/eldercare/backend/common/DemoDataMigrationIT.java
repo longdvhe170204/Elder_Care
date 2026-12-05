@@ -252,6 +252,15 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " AND (name LIKE 'Ăn%' OR name LIKE '%thuốc%')",
                         String.class))
                 .isEmpty();
+        // V900_35 (Q-464): mốc sinh hoạt đang dùng có loại công việc không gắn loại tính phí; xoa bóp mặc định không
+        // sinh chi phí mỗi lần ghi nhận
+        assertThat(jdbc.queryForList(
+                        "SELECT r.name FROM catalog_item r JOIN catalog_item t"
+                                + " ON t.id = CAST(JSON_EXTRACT(r.attributes, '$.versions[last].taskTypeId') AS UNSIGNED)"
+                                + " WHERE r.catalog_type='M04.DAILY_ROUTINE' AND r.status='ACTIVE'"
+                                + " AND JSON_EXTRACT(t.attributes, '$.billable') = CAST('true' AS JSON)",
+                        String.class))
+                .isEmpty();
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM bed b WHERE NOT EXISTS (SELECT 1 FROM asset a WHERE a.bed_id=b.id)",
                         Integer.class))
