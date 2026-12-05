@@ -335,6 +335,18 @@ paths:
         '200': { description: Đã trả lại thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /medication-doses/{doseKey}/handoff-receipt:
+    post:
+      tags: [dose]
+      summary: Xử lý liều thuốc khi Điều dưỡng trong ca gặp sự cố (Q-490 mở rộng)
+      description: 'Điều dưỡng thay thế hoặc phụ trách xử lý liều đã có người khác Nhận thuốc (mất/hỏng, nhận bàn giao tiếp, hoặc xác nhận đã uống hộ); reason bắt buộc (422 REASON_REQUIRED).'
+      parameters: [ { $ref: '#/components/parameters/DoseKey' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HandoffDoseReceiptRequest' } } } }
+      responses:
+        '200': { description: Đã xử lý liều thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /floors/{floorAreaId}/temporary-nurses:
     get:
       tags: [dose]
@@ -898,6 +910,21 @@ components:
         timeCriticality: { type: string, enum: [NORMAL, CRITICAL] }
         requiredMeasurements: { type: array, items: { type: string }, description: 'Mã chỉ số phải đo trước khi dùng (BR-M07-26)' }
         hiddenFields: { type: array, items: { type: string } }
+    HandoffDoseReceiptRequest:
+      type: object
+      required: [outcome, reason]
+      properties:
+        outcome: { type: string, enum: [LOST_OR_DAMAGED, TAKE_OVER, ALREADY_ADMINISTERED] }
+        reason: { $ref: '#/components/schemas/Reason' }
+        administeredAt: { type: string, format: date-time }
+        measurements:
+          type: array
+          items:
+            type: object
+            required: [code, value]
+            properties:
+              code: { type: string }
+              value: { type: number }
     DoseResult:
       type: object
       properties:

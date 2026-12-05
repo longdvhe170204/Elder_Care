@@ -133,26 +133,26 @@ public class FamilyMedicationService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "INVALID_STATE",
-                    "Medication batch can only be confirmed for use when in PENDING_RECONCILIATION or HOLD_ONLY status");
+                    "Chỉ xác nhận sử dụng được khi lô đang Chờ đối chiếu hoặc Chỉ giữ hộ.");
         }
 
         if (batch.intakeChecksFailed()) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "INTAKE_CHECK_FAILED",
-                    "Có mục kiểm tra khi tiếp nhận Không đạt, không chọn được Được sử dụng (BR-M07-30)");
+                    "Thuốc có mục kiểm tra tiếp nhận không đạt, không thể xác nhận sử dụng.");
         }
 
         if (body.getPackagingRecognizable() == null || !body.getPackagingRecognizable()) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "PACKAGING_NOT_RECOGNIZABLE",
-                    "Medication packaging information cannot be recognized");
+                    "Chưa xác nhận bao bì nhận diện được thuốc.");
         }
 
         if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(businessTime.today())) {
             throw new BusinessException(
-                    HttpStatus.CONFLICT, "EXPIRED_MEDICATION", "Medication is expired, cannot be approved for use");
+                    HttpStatus.CONFLICT, "EXPIRED_MEDICATION", "Thuốc đã hết hạn dùng, không thể xác nhận sử dụng.");
         }
 
         Long medicationId = body.getMedicationId() != null ? body.getMedicationId() : batch.getMedicationId();
@@ -160,7 +160,7 @@ public class FamilyMedicationService {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "MEDICATION_REQUIRED",
-                    "Custom batch requires selecting catalog medication when confirming for use");
+                    "Cần chọn thuốc trong danh mục khớp với lô trước khi xác nhận sử dụng.");
         }
 
         // M07-10: Thuốc khác hàm lượng với đơn phải giữ hộ và báo bác sĩ xử lý, không tự ý thay thế
@@ -196,13 +196,13 @@ public class FamilyMedicationService {
                 throw new BusinessException(
                         HttpStatus.UNPROCESSABLE_ENTITY,
                         "RESIDENT_MISMATCH",
-                        "Prescription does not belong to this resident");
+                        "Đơn thuốc không thuộc người cao tuổi này.");
             }
             if (!p.getMedicationId().equals(medicationId)) {
                 throw new BusinessException(
                         HttpStatus.UNPROCESSABLE_ENTITY,
                         "MEDICATION_MISMATCH",
-                        "Prescription medication does not match batch medication");
+                        "Thuốc trên đơn không khớp với thuốc của lô gia đình gửi.");
             }
         }
 
@@ -235,7 +235,7 @@ public class FamilyMedicationService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "INVALID_STATE",
-                    "Only batches in PENDING_RECONCILIATION or IN_USE can transition to HOLD_ONLY");
+                    "Chỉ chuyển sang Giữ hộ được khi lô đang Chờ đối chiếu hoặc Được sử dụng.");
         }
 
         // Unbind active prescriptions
@@ -289,7 +289,7 @@ public class FamilyMedicationService {
                 throw new BusinessException(
                         HttpStatus.CONFLICT,
                         "NOT_EXPIRED",
-                        "Lô chưa qua ngày hạn dùng, không hủy do hết hạn (BR-M07-30)");
+                        "Thuốc chưa hết hạn, không thể hủy theo diện hết hạn dùng.");
             }
         } else if (body.getRepresentativeId() == null
                 || body.getRequestMethod() == null
@@ -297,7 +297,7 @@ public class FamilyMedicationService {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "REQUEST_BASIS_REQUIRED",
-                    "Hủy theo yêu cầu gia đình cần người đại diện và hình thức yêu cầu (BR-M07-19)");
+                    "Hủy theo yêu cầu gia đình cần đủ người đại diện và hình thức yêu cầu.");
         }
         batch.markDisposed(body.getReason(), body.getQuantity(), body.getWitness(), kind, actorId, businessTime.now());
         batchRepo.save(batch);
@@ -381,7 +381,7 @@ public class FamilyMedicationService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "INVALID_STATE",
-                    "Can only " + action + " batches in PENDING_RECONCILIATION or HOLD_ONLY status");
+                    "Chỉ thực hiện được khi lô đang Chờ đối chiếu hoặc Chỉ giữ hộ.");
         }
         return batch;
     }

@@ -203,4 +203,31 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
                         BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo("INTERNAL_PRESCRIBING_DISABLED"));
     }
+
+    @Test
+    void FR_042_recordPrnSucceeds_whenClosedBatchExistsWithBindings() {
+        FamilyMedicationBatchResponse closedBatch = receive();
+        PrescriptionResponse rx1 = prescriptionService.create(
+                PrescriptionService.target(residentId),
+                residentId,
+                guidance("FAMILY", "FAMILY_SENT", otcMedicationId),
+                nurseAccountId,
+                false);
+        ConfirmBatchUseBody confirm1 = new ConfirmBatchUseBody();
+        confirm1.setPrescriptionIds(List.of(rx1.id()));
+        confirm1.setPackagingRecognizable(true);
+        familyMedication.confirmUse(closedBatch.getId(), confirm1, nurseAccountId);
+        familyMedication.markDepleted(closedBatch.getId(), nurseAccountId);
+
+        FamilyMedicationBatchResponse activeBatch = receive();
+        ConfirmBatchUseBody confirm2 = new ConfirmBatchUseBody();
+        confirm2.setPrescriptionIds(List.of(rx1.id()));
+        confirm2.setPackagingRecognizable(true);
+        familyMedication.confirmUse(activeBatch.getId(), confirm2, nurseAccountId);
+
+        RecordPrnBody prn = new RecordPrnBody();
+        prn.setDosage(BigDecimal.ONE);
+        prn.setReason("Sốt nhẹ");
+        assertThat(prnService.recordPrn(rx1.id(), prn, nurseAccountId)).isNotNull();
+    }
 }
