@@ -660,7 +660,7 @@ public class BelongingHandoverService {
         if (p.kind() == HandoverType.FOUND) {
             reportFound(ctx, b, plan.moved(), currentAmount);
         }
-        notices(ctx, p.kind(), p.target(), record, p.typeName());
+        notices(ctx, p.kind(), p.target(), record, p.typeName(), movedId, command.reason());
         if (command.holderAbsent()) {
             events.publishEvent(details.forStaff(BelongingNotices.notice(
                     "BELONGING_HANDOVER_HOLDER_ABSENT",
@@ -713,7 +713,7 @@ public class BelongingHandoverService {
         if (!carriesIncident(p.kind())) {
             attachIncident(ctx, p.item(), HandoverType.REPORT_LOST, record, ctx.at(), command.reason());
         }
-        notices(ctx, HandoverType.REPORT_LOST, BelongingStatus.LOST, record, p.typeName());
+        notices(ctx, HandoverType.REPORT_LOST, BelongingStatus.LOST, record, p.typeName(), lostId, command.reason());
     }
 
     private static boolean wantsIncident(HandoverCommand.Item item) {
@@ -875,8 +875,18 @@ public class BelongingHandoverService {
         return record;
     }
 
-    /** FR-032: thất lạc, hư hỏng (Trung bình), tìm thấy (Nhẹ); sau qua đời chỉ người đại diện. */
-    private void notices(Context ctx, HandoverType kind, BelongingStatus target, long record, String typeName) {
+    /**
+     * FR-032: thất lạc, hư hỏng (Trung bình), tìm thấy (Nhẹ); sau qua đời chỉ người đại diện. Nội dung nêu người cao tuổi,
+     * mô tả đồ, loại, số lượng hoặc số tiền của phần được ghi và lý do (test luồng BF-14 2026-12-04, Q-503).
+     */
+    private void notices(
+            Context ctx,
+            HandoverType kind,
+            BelongingStatus target,
+            long record,
+            String typeName,
+            long belongingId,
+            String reason) {
         RecipientGroup family = ctx.deceased()
                 ? new RecipientGroup.Representative(ctx.residentId())
                 : new RecipientGroup.PrimaryContact(ctx.residentId());
@@ -889,12 +899,14 @@ public class BelongingHandoverService {
             event = lost ? "BELONGING_LOST" : "BELONGING_DAMAGED";
             level = NotificationLevel.MEDIUM;
             recipients = List.of(family, new RecipientGroup.FacilityRole(Role.OFFICE_STAFF));
-            text = typeName + (lost ? ": đồ gửi thất lạc" : ": đồ gửi hư hỏng");
+            text = item(ctx, belongingId, typeName)
+                    + (lost ? ": đồ gửi thất lạc" : ": đồ gửi hư hỏng")
+                    + (reason == null || reason.isBlank() ? "" : ". Lý do: " + reason.trim());
         } else if (kind == HandoverType.FOUND) {
             event = "BELONGING_FOUND";
             level = NotificationLevel.LOW;
             recipients = List.of(family);
-            text = typeName + ": đồ gửi thất lạc đã được tìm thấy";
+            text = item(ctx, belongingId, typeName) + ": đồ gửi thất lạc đã được tìm thấy";
         } else {
             return;
         }
@@ -910,6 +922,16 @@ public class BelongingHandoverService {
                 ctx.user().accountId(),
                 ctx.now(),
                 ctx.deceased()));
+    }
+
+    /** "Lê Thị Cúc – Bộ quần áo xanh (Quần áo, 1 bộ)". */
+    private String item(Context ctx, long belongingId, String typeName) {
+        String resident = residents.identity(ctx.residentId()).fullName();
+        return belongings
+                .find(belongingId)
+                .map(b -> resident + " – " + b.description() + " (" + typeName + ", "
+                        + BelongingDocumentPdf.amount(b.quantity(), b.cashAmount(), b.unit()) + ")")
+                .orElse(resident + " – " + typeName);
     }
 
     private static BusinessException violation(long belongingId, List<String> violations) {

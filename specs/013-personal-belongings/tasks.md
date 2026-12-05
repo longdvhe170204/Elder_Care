@@ -215,3 +215,14 @@ US1 → US2 → US3 → US4 → US5 → US6; mỗi bước chạy `./mvnw verify
 
 - [x] T035 Sửa 17 lệch hợp đồng `api-013.yaml` ghi ở `backend/src/test/resources/contract/known-mismatches.txt` (mã sửa cho khớp hợp đồng; nếu hợp đồng sai thì hỏi chủ dự án trước khi đổi), xóa đúng từng dòng khi hết lệch, `ApiContractIT` xanh per plan: R-14 so hợp đồng (contradicts)
   - *(2026-11-10, A)* Hết 17 dòng api-013: tiền `@Schema(types = {"integer"})` (springdoc bỏ qua `type`); tên schema riêng `HandoverCommandItem`, `ReturnCommandItem`, `InventoryItemCondition`, `InventoryCheckResult`, `IncidentOption` kèm trường bắt buộc (hai `ItemRequest` trùng tên làm mất `countedQuantity`, `incident`); `RecipientConfirmation` bắt buộc theo hợp đồng và có `signedForm` (người đại diện, tệp phiếu ký đã lưu). `./mvnw clean verify -Dit.forkCount=3` 2026-11-10: unit 1099, IT 662 xanh (21 phút 37 giây).
+
+## Phase 11: Test luồng BF-14 dễ dùng (2026-12-04, Q-503)
+
+**Mục tiêu**: chủ dự án duyệt làm hết đề xuất audit khi test BF-14 trên web: chọn người theo tên, khung bàn giao tách theo việc, phiếu trả và giấy đồng ý in PDF, thông báo rõ người và đồ.
+
+- [x] T043 [P] Test `Q_503_EasierBelongingFlowIT` (custodians, family-contacts, trường mới của Belonging, hai PDF, nội dung thông báo thất lạc) phải đỏ trước khi cài
+- [x] T044 `FamilyRightsApi.activeMembers` (012 cài, bản giả 012), `GET /residents/{id}/belongings/family-contacts`, `GET /belongings/custodians` (Hành chính, Điều dưỡng có tài khoản Hoạt động, hồ sơ Đang làm việc) per FR-033
+- [x] T045 `Belonging` thêm `unit`, `holderName`, `conditionLevelId`, `residentName` (BelongingView có mức tình trạng; tên tra khi đọc) per FR-033 (c)
+- [x] T046 PDF phiếu trả đồ `GET /residents/{id}/belongings/return-document`, giấy đồng ý `GET /belongings/{id}/self-custody-consent-document` (`PdfDocument`) per FR-034
+- [x] T047 Nội dung thông báo thất lạc, hư hỏng, tìm thấy nêu người cao tuổi, đồ, số lượng, lý do per FR-032
+- [x] T048 Web màn Đồ gửi (kho Elder_Care_Frontend): danh sách (tên người giữ, đơn vị, lọc đang ở viện, dòng phụ đồ tách), chi tiết, Tiếp nhận (tự chọn khi một người thân, gợi ý két cho đồ có giá trị), khung bàn giao tách nút theo việc, Trả (chọn tất cả, trạng thái, tình trạng điền sẵn, tải phiếu trả), đồng ý (tải giấy đồng ý), Kiểm kê (nhãn theo tên, đánh dấu tất cả Đúng), Nhân viên đang giữ (chọn theo tên), cổng người thân (đơn vị) per FR-033, FR-034

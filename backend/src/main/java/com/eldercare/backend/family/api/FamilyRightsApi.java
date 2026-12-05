@@ -23,6 +23,12 @@ public interface FamilyRightsApi {
     /** FR-046b: người đại diện hoặc người thân có quyền "được phép đón" đang bật. */
     boolean canViewBelongings(long familyMemberId, long residentId, Instant at);
 
+    /**
+     * Mọi người thân có quan hệ Hiệu lực với người cao tuổi theo thứ tự quan hệ; 013 cho chọn người giao, người nhận theo
+     * tên (013 FR-033, Q-503).
+     */
+    List<FamilyMemberView> activeMembers(long residentId);
+
     /** Người đại diện Hiệu lực theo thứ tự liên hệ (FR-012). */
     List<FamilyMemberView> representatives(long residentId);
 

@@ -54,6 +54,11 @@ class FamilyRightsLookup implements FamilyRightsApi {
     }
 
     @Override
+    public List<FamilyMemberView> activeMembers(long residentId) {
+        return views(queries.activeOfResident(residentId));
+    }
+
+    @Override
     public List<FamilyMemberView> representatives(long residentId) {
         return views(queries.activeOfResident(residentId).stream()
                 .filter(FamilyRelationship::representative)

@@ -1,6 +1,7 @@
 package com.eldercare.backend.belongings.web;
 
 import com.eldercare.backend.administration.account.api.dto.Target;
+import com.eldercare.backend.belongings.internal.belonging.service.BelongingDocuments;
 import com.eldercare.backend.belongings.internal.belonging.service.BelongingQueries;
 import com.eldercare.backend.belongings.internal.returns.domain.RecipientConfirmation;
 import com.eldercare.backend.belongings.internal.returns.service.RecipientConfirmationService;
@@ -22,6 +23,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,11 +59,39 @@ class ReturnController {
     private final ReturnService returns;
     private final RecipientConfirmationService confirmations;
     private final BelongingQueries queries;
+    private final BelongingDocuments documents;
 
-    ReturnController(ReturnService returns, RecipientConfirmationService confirmations, BelongingQueries queries) {
+    ReturnController(
+            ReturnService returns,
+            RecipientConfirmationService confirmations,
+            BelongingQueries queries,
+            BelongingDocuments documents) {
         this.returns = returns;
         this.confirmations = confirmations;
         this.queries = queries;
+        this.documents = documents;
+    }
+
+    /** Phiếu trả đồ PDF cho các đồ đã chọn, in để người nhận ký trước khi ghi Trả (FR-034 (a), Q-503). */
+    @GetMapping("/residents/{residentId}/belongings/return-document")
+    @ApiResponse(
+            responseCode = "200",
+            description = "OK",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PDF_VALUE,
+                            schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Lỗi",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemBody.class)))
+    ResponseEntity<byte[]> returnDocument(
+            @PathVariable long residentId, @RequestParam("belongingIds") List<Long> belongingIds) {
+        return BelongingController.pdf(
+                documents.returnForm(new Target(ENTITY, null, residentId, null), belongingIds), "phieu-tra-do-gui.pdf");
     }
 
     @PostMapping("/belongings/returns")
