@@ -64,7 +64,7 @@ public class CostSourceLookup {
     private List<CostSourceCandidate> residencyFees(long resident, LocalDate from, LocalDate to) {
         var result = new ArrayList<CostSourceCandidate>();
         var inRange = residencyDays(resident, from, to);
-        var stop = inRange.isEmpty() ? null : window.stopDate(resident).orElse(null);
+        var stop = inRange.isEmpty() ? null : window.prorateStop(resident).orElse(null);
         for (var month :
                 inRange.stream().map(c -> YearMonth.from(c.date())).distinct().toList()) {
             var whole = residencyDays(resident, month.atDay(1), month.atEndOfMonth());

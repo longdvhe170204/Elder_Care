@@ -62,6 +62,16 @@ public class FinalBillingWindow {
         return death.isPresent() ? death : days.billingStopDate(resident);
     }
 
+    /**
+     * Mốc chia theo số ngày của tháng cuối (Q-472); rỗng khi tháng cuối thu đủ giá tháng: chấm dứt hợp đồng trước hạn
+     * mà chưa qua đời (Q-503).
+     */
+    public java.util.Optional<LocalDate> prorateStop(long resident) {
+        var state = states.get(BillingResidentState.KIND, resident).orElseGet(BillingResidentState::empty);
+        if (state.deathAt() == null && Boolean.TRUE.equals(state.fullLastMonth())) return java.util.Optional.empty();
+        return stopDate(resident);
+    }
+
     /** Ngày qua đời 010 đã ghi (Q-472: gói ngắn ngày có ngày qua đời tính theo ngày). */
     public java.util.Optional<LocalDate> deathDate(long resident) {
         var state = states.get(BillingResidentState.KIND, resident).orElseGet(BillingResidentState::empty);

@@ -499,7 +499,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                         com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND,
                         resident,
                         new com.eldercare.backend.billing.internal.period.domain.BillingResidentState(
-                                null, statement, billedMonth.atEndOfMonth(), null, 1)));
+                                null, statement, billedMonth.atEndOfMonth(), null, 1, null)));
         long id = item("EVENT_BASED", 2_083_325L, "");
         items.check(selection(id));
 

@@ -203,6 +203,59 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
                 .calendar(resident, first.atDay(1), second.atEndOfMonth(), "RESIDENCY_DAY", "END_DATE_CHANGED");
     }
 
+    /** Q-503: hồ sơ kết thúc của 004 với trường hợp đã cho, mốc dừng là {@code day}. */
+    void ending(com.eldercare.backend.admission.api.dto.EndCase endCase, LocalDate day) {
+        doReturn(Optional.of(new com.eldercare.backend.admission.api.dto.ResidencyEndingView(
+                        1, resident, endCase, day, null)))
+                .when(endings)
+                .preparing(resident);
+        doReturn(Optional.of(day)).when(days).billingStopDate(resident);
+    }
+
+    @Test
+    void Q_503_earlyTermination_lastMonthChargedInFull_evenAfterEndingCompleted() {
+        ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
+        port.createDraft(resident, end);
+        assertThat(window.prorateStop(resident)).isEmpty();
+
+        // Kết thúc lưu trú xong thì không còn hồ sơ Đang chuẩn bị; tính lại tháng cuối vẫn thu đủ tháng
+        doReturn(Optional.empty()).when(endings).preparing(resident);
+        assertThat(window.prorateStop(resident)).isEmpty();
+    }
+
+    @Test
+    void Q_503_contractExpiry_lastMonthByDaysUntilStop() {
+        ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_EXPIRED, end);
+        port.createDraft(resident, end);
+        assertThat(window.prorateStop(resident)).contains(end);
+    }
+
+    @Test
+    void Q_503_dateMovedToContractExpiry_backToByDays_cancelClearsIt() {
+        ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
+        port.createDraft(resident, end);
+        var later = end.plusMonths(1);
+        ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_EXPIRED, later);
+        port.recalculate(resident, later);
+        assertThat(window.prorateStop(resident)).contains(later);
+
+        ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
+        port.recalculate(resident, end);
+        port.cancelStop(resident);
+        doReturn(Optional.empty()).when(endings).preparing(resident);
+        doReturn(Optional.empty()).when(days).billingStopDate(resident);
+        assertThat(window.prorateStop(resident)).isEmpty();
+        assertThat(window.stopDate(resident)).isEmpty();
+    }
+
+    @Test
+    void Q_503_deathDuringEarlyTermination_lastMonthByDaysUntilDeath() {
+        ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
+        port.createDraft(resident, end);
+        service.death(resident, time.now());
+        assertThat(window.prorateStop(resident)).contains(time.today());
+    }
+
     String status(String table, long id) {
         return jdbc.queryForObject("SELECT status FROM " + table + " WHERE id=?", String.class, id);
     }
