@@ -14,8 +14,6 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
-import com.eldercare.backend.administration.parameter.api.ParameterApi;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.administration.shared.api.dto.RecordEvent;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.Role;
@@ -90,7 +88,7 @@ public class TransferOutService {
     private final EndOfLifeWishApi wishes;
     private final FileApi files;
     private final FileService fileContents;
-    private final ParameterApi parameters;
+    private final EmergencyFacilityInfo facilityInfo;
     private final AccountApi accounts;
     private final AuditLogApi audit;
     private final BusinessTime time;
@@ -109,7 +107,7 @@ public class TransferOutService {
             EndOfLifeWishApi wishes,
             FileApi files,
             FileService fileContents,
-            ParameterApi parameters,
+            EmergencyFacilityInfo facilityInfo,
             AccountApi accounts,
             AuditLogApi audit,
             BusinessTime time,
@@ -126,7 +124,7 @@ public class TransferOutService {
         this.wishes = wishes;
         this.files = files;
         this.fileContents = fileContents;
-        this.parameters = parameters;
+        this.facilityInfo = facilityInfo;
         this.accounts = accounts;
         this.audit = audit;
         this.time = time;
@@ -467,8 +465,7 @@ public class TransferOutService {
     }
 
     private FacilityInfo facility() {
-        var value = parameters.read(ParameterCode.CFG_M11_11);
-        return value.isSet() ? value.asTable(FacilityInfo.class) : null;
+        return facilityInfo.current();
     }
 
     private IncidentView viewable(long incidentId, CurrentUser user) {

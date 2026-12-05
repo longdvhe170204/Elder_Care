@@ -11,8 +11,6 @@ import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.account.api.dto.Visibility;
-import com.eldercare.backend.administration.parameter.api.ParameterApi;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
@@ -76,7 +74,7 @@ public class EmergencyCallService {
     private final RecordEventApi records;
     private final PermissionApi permissions;
     private final FieldVisibilityApi visibility;
-    private final ParameterApi parameters;
+    private final EmergencyFacilityInfo facilityInfo;
     private final EmergencyCardService cards;
     private final BusinessTime time;
     private final Optional<ResidentApi> residents;
@@ -92,7 +90,7 @@ public class EmergencyCallService {
             RecordEventApi records,
             PermissionApi permissions,
             FieldVisibilityApi visibility,
-            ParameterApi parameters,
+            EmergencyFacilityInfo facilityInfo,
             EmergencyCardService cards,
             BusinessTime time,
             @Autowired(required = false) ResidentApi residents,
@@ -106,7 +104,7 @@ public class EmergencyCallService {
         this.records = records;
         this.permissions = permissions;
         this.visibility = visibility;
-        this.parameters = parameters;
+        this.facilityInfo = facilityInfo;
         this.cards = cards;
         this.time = time;
         this.residents = Optional.ofNullable(residents);
@@ -301,8 +299,7 @@ public class EmergencyCallService {
     }
 
     private FacilityInfo facility() {
-        var value = parameters.read(ParameterCode.CFG_M11_11);
-        return value.isSet() ? value.asTable(FacilityInfo.class) : null;
+        return facilityInfo.current();
     }
 
     private String name(long accountId) {
