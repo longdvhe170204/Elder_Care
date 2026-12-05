@@ -51,6 +51,23 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " ORDER BY a.resident_id",
                         Long.class))
                 .containsExactly(9003L, 9003L);
+        // V900_38: hợp đồng nội trú nào cũng ghi đơn giá phí lưu trú theo giá lúc bắt đầu, không theo giá tăng sau
+        // (Q-25)
+        assertThat(jdbc.queryForList("""
+                SELECT c.id FROM contract c
+                JOIN contract_version v ON v.kind='CONTENT' AND v.contract_id=c.id AND v.sequence_no=(
+                    SELECT MAX(x.sequence_no) FROM contract_version x WHERE x.kind='CONTENT' AND x.contract_id=c.id)
+                WHERE c.status='ACTIVE' AND c.residence_type<>'DAY_CARE' AND NOT EXISTS (
+                    SELECT 1 FROM JSON_TABLE(v.content, '$.services[*]'
+                        COLUMNS (id BIGINT PATH '$.serviceId', price DECIMAL(15,0) PATH '$.recordedUnitPrice')) j
+                    JOIN catalog_item s ON s.id=j.id
+                    WHERE s.attributes->>'$.type'='RESIDENCY_FEE' AND j.price IS NOT NULL)
+                """, Long.class)).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "SELECT content->>'$.services[0].recordedUnitPrice' FROM contract_version WHERE kind='CONTENT'"
+                                + " AND contract_id=9034 ORDER BY sequence_no DESC LIMIT 1",
+                        Long.class))
+                .isEqualTo(2_500_000L);
         // V900_33: tầng cơ bản (9003) tên Tầng 1, phòng P101 → P111; tầng đặc biệt (9001) tên Tầng 3, phòng P301 → P304
         assertThat(jdbc.queryForList(
                         "SELECT CONCAT(f.code,':',f.name,':',f.care_level,':',MIN(r.code),'-',MAX(r.code)) FROM floor f"
