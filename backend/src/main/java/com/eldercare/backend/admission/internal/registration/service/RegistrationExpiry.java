@@ -3,6 +3,7 @@ package com.eldercare.backend.admission.internal.registration.service;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.admission.api.events.ResidenceRegistrationReminder;
 import com.eldercare.backend.admission.api.events.ResidenceRegistrationReminder.Kind;
 import com.eldercare.backend.admission.internal.registration.domain.ObligationTrigger;
@@ -96,6 +97,7 @@ public class RegistrationExpiry implements M02DailyTask {
                     .resident(residentId)
                     .before(Map.of("status", RegistrationStatus.CONFIRMED.name()))
                     .after(Map.of("status", RegistrationStatus.EXPIRED.name(), "expiryDate", expiryDate.toString()))
+                    .basis(new Basis("BR-M02-12", null, registration.id(), null)) // FR-045: Bộ lập lịch ghi căn cứ
                     .build());
             // Người đã Kết thúc lưu trú, Qua đời chỉ còn khai báo xóa: không báo Hết hạn, không nhắc lập khai báo
             boolean finalStatus = RegistrationRenewalReminders.FINAL.contains(residents.status(residentId));
