@@ -165,6 +165,10 @@ Ngày 2026-11-22 chủ dự án chốt màn "Lịch chăm sóc hằng ngày" cho
 - Kênh người cao tuổi (FR-083 (a)) hiện cùng màn của chính mình; bỏ phần "không có công việc chăm sóc"; không hiện kết quả đo, liều thuốc.
 - Người thân, người cao tuổi chỉ xem, không tick.
 
+### Cập nhật 2026-12-05 (test luồng BF-12 trên web và app, chủ dự án duyệt làm hết đề xuất audit; Q-504)
+
+- Thêm FR-087: mẫu phiếu đăng ký người thân in PDF. Các sửa còn lại chỉ ở giao diện (chọn theo tên, danh sách lượt thăm trong ngày, lối tắt, app người thân lập yêu cầu thay đổi quyền như cổng web); không đổi quy tắc.
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 10 mục 14.1 → 14.8; BR-M10-01 → 09, BR-M10-10 phần cổng; DBR-02, DBR-03; UC-55 → UC-60; NFR-08 phần lượt xem của người thân; CFG-M10-01 → 03, CFG-M10-04 → 12 (đề xuất); thực thể NGUOI_THAN, QUAN_HE_NGUOI_THAN, LUOT_THAM, PHAN_HOI, BAN_TIN):
@@ -550,6 +554,7 @@ Người cao tuổi có tài khoản mở ứng dụng để biết hôm nay có
 - **FR-084**: Kênh người cao tuổi MUST NOT hiển thị thông tin sức khỏe, chi phí, số dư, hợp đồng (Q-367), và MUST NOT có thao tác đăng ký thăm, đăng ký hoạt động, xác nhận người nhận đồ gửi. Yêu cầu mở dữ liệu của người cao tuổi khác MUST bị từ chối. *(Nguồn: BR-M10-11, Q-367)*
 - **FR-085**: Màn đầu của kênh MUST có nút SOS (feature 007 FR-047d), hiện cả khi chưa có phiên đăng nhập trên thiết bị đã gắn (feature 002 FR-071). **(Sửa 2026-10-19, Q-372)** Chạm nút thì kênh MUST đếm ngược 3 giây kèm nút Hủy lớn; hết giờ hoặc chạm lần nữa thì gửi; Hủy thì không gửi gì. Sau khi gửi, kênh MUST hiện "Đã gửi", rồi "[họ tên] đang tới" khi có người tiếp nhận và "[họ tên] đã tới" khi người đó ghi đã tới nơi (feature 007 FR-047f, FR-047j; sửa 2026-10-22, Q-374); kênh MUST hiện các nút chọn nhanh nơi đang ở (feature 007 FR-047f) và gửi vị trí GPS theo feature 007 FR-047h khi người cao tuổi đã cho quyền vị trí (chỉ xin khi đang dùng ứng dụng, Q-373); khi lệnh bị từ chối, mất kết nối, tài khoản Đã khóa hoặc thiết bị đã gỡ, kênh MUST hiện số liên hệ của viện (BR-M05-24) và số cấp cứu 115. Lần dùng đầu tiên, kênh MUST nêu rõ nút SOS không thay chuông gọi của viện. *(Nguồn: 14.6a, BR-M05-27, Q-369)*
 - **FR-086**: Phản hồi do người cao tuổi gửi, kể cả phản hồi được ghi thay, MUST NOT hiện với người thân ở cổng hay thông báo. Người thân MUST NOT thấy việc người cao tuổi dùng kênh này (feature 002 FR-075). *(Nguồn: BR-M10-11)*
+- **FR-087** *(bổ sung 2026-12-05, Q-504)*: Hệ thống MUST in PDF mẫu phiếu đăng ký người thân của một người cao tuổi: họ tên, mã hồ sơ người cao tuổi; mỗi người thân có quan hệ Hiệu lực một dòng (họ tên, quan hệ, số điện thoại) với ô đánh dấu Xem sức khỏe, Đăng ký thăm, Được phép đón để ghi tay; ghi chú quyền Xem sức khỏe chỉ có tác dụng khi bản đồng ý chia sẻ dữ liệu gồm người thân đó (FR-011); ô ký Người đại diện, Hành chính. Cùng quyền ghi phiếu đăng ký (FR-008). Bản đã ký vẫn tải lên khi ghi phiếu. *(Nguồn: Q-504; 14.1, Q-126)*
 
 #### H. Bản tin tuần *(Bỏ theo Q-396, 2026-10-29)*
 
