@@ -43,6 +43,7 @@ public class CarePlanService {
     private final CareRiskStore risks;
     private final CarePlanActivation activation;
     private final CarePlanReviews reviews;
+    private final com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routineTasks;
 
     public CarePlanService(
             CarePlanStore store,
@@ -56,8 +57,10 @@ public class CarePlanService {
             BusinessTime time,
             CareRiskStore risks,
             CarePlanActivation activation,
-            CarePlanReviews reviews) {
+            CarePlanReviews reviews,
+            com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routineTasks) {
         this.reviews = reviews;
+        this.routineTasks = routineTasks;
         this.store = store;
         this.locks = locks;
         this.catalogs = catalogs;
@@ -150,20 +153,22 @@ public class CarePlanService {
     @RequiresPermission(function = Function.CARE_PLAN, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public List<CarePlanItem> template(Target target, long residentId) {
-        return defaultItems(0);
+        return defaultItems(0, routineTasks.level(residentId, time.today()));
     }
 
     /**
      * Q-475: bản Nháp đầu tiên điền sẵn lịch sinh hoạt chung: mỗi mốc đang dùng có loại công việc thành một mục làm mỗi
      * ngày đúng giờ mốc; vai trò, kết quả, mức quan trọng, tính phí lấy theo loại công việc. Bác sĩ bỏ, sửa trước khi ban
-     * hành.
+     * hành. Q-499: chỉ lấy mốc áp dụng cho mức chăm sóc hiện tại của người cao tuổi.
      */
-    private List<CarePlanItem> defaultItems(long planId) {
+    private List<CarePlanItem> defaultItems(
+            long planId, Optional<com.eldercare.backend.resident.api.dto.CareLevel> level) {
         var items = new ArrayList<CarePlanItem>();
         for (var routine : catalogs.list(
                 com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineKinds.DAILY_ROUTINES)) {
             var version = routine.attributes().latest().orElse(null);
-            if (version == null || !version.active() || version.taskTypeId() == null) continue;
+            if (version == null || !version.active() || version.taskTypeId() == null || !version.appliesTo(level))
+                continue;
             var type = catalogs.require(CareCatalogKinds.TASK_TYPES, version.taskTypeId());
             if (type.status() != CatalogStatus.ACTIVE
                     || "MEDICATION".equals(type.attributes().group())) continue;

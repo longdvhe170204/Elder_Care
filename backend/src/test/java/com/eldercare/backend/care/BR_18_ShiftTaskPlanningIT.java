@@ -529,6 +529,49 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q499_routineTaskOnlyForResidentsWhoseCareLevelItAppliesTo() throws Exception {
+        // Hai người cao tuổi cùng tầng, chưa có kế hoạch: một người mức Đặc biệt, một người mức Thường xuyên
+        long special = residentWithoutPlan("[Họ tên kiểm thử Đặc biệt]", "SPECIAL");
+        long regular = residentWithoutPlan("[Họ tên kiểm thử Thường xuyên]", "REGULAR");
+        long routine = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.DAILY_ROUTINE','M04',?,'ACTIVE',?)",
+                routine,
+                "Xoay trở kiểm thử",
+                "{\"versions\":[{\"from\":\"" + time.today() + "\",\"name\":\"Xoay trở kiểm thử\",\"time\":\""
+                        + planned.atZone(BusinessTime.ZONE).toLocalTime() + "\",\"active\":true,\"taskTypeId\":"
+                        + typeId + ",\"careLevels\":[\"SPECIAL\"]}]}");
+
+        planShift().andExpect(status().isOk());
+        assertThat(jdbc.queryForList(
+                        "SELECT resident_id FROM care_task WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                        Long.class,
+                        routine))
+                .containsExactly(special)
+                .doesNotContain(regular);
+    }
+
+    private long residentWithoutPlan(String name, String careLevel) {
+        long id = TestUsers.nextId();
+        residents.resident(id, name, Gender.FEMALE, ResidentStatus.IN_RESIDENCE);
+        contracts.period(
+                id,
+                new ResidenceTypePeriod(
+                        ResidenceType.LONG_TERM_RESIDENTIAL, time.today().minusDays(1), Optional.empty()));
+        beds.allocate(id, new BedAllocationView(TestUsers.nextId(), TestUsers.nextId(), TestUsers.nextId(), floor));
+        shifts.assignments(id, shiftId, List.of(new CareAssignmentView(caregiver.staffId(), Role.CAREGIVER, true)));
+        ResidentHistoryRows.insertCareLevel(
+                jdbc,
+                id,
+                careLevel,
+                time.startOfDay(time.today().minusDays(1)),
+                "ASSESSMENT",
+                TestUsers.nextId(),
+                caregiver.staffId());
+        return id;
+    }
+
+    @Test
     void Q478_onlyFloorManagerSendsShiftAssignment() throws Exception {
         user.set(caregiver.user());
         planShift().andExpect(status().isForbidden());

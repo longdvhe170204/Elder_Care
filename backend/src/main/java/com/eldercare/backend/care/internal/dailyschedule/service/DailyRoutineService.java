@@ -19,6 +19,7 @@ import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.web.VersionEtag;
+import com.eldercare.backend.resident.api.dto.CareLevel;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -52,7 +53,8 @@ public class DailyRoutineService {
             boolean active,
             LocalDate effectiveFrom,
             int version,
-            Long taskTypeId) {}
+            Long taskTypeId,
+            List<CareLevel> careLevels) {}
 
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.VIEW)
     @Transactional(readOnly = true)
@@ -66,8 +68,15 @@ public class DailyRoutineService {
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.CREATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public CatalogItem<DailyRoutineAttributes> create(String name, String at, Long taskTypeId) {
-        var version = new Version(tomorrow(), validName(name), validTime(at), true, validTaskType(taskTypeId));
+    public CatalogItem<DailyRoutineAttributes> create(
+            String name, String at, Long taskTypeId, List<CareLevel> careLevels) {
+        var version = new Version(
+                tomorrow(),
+                validName(name),
+                validTime(at),
+                true,
+                validTaskType(taskTypeId),
+                levels(taskTypeId, careLevels));
         var row = store.create(DAILY_ROUTINES, version.name(), new DailyRoutineAttributes(List.of(version)));
         log("CREATED", null, row);
         return row;
@@ -76,10 +85,17 @@ public class DailyRoutineService {
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public CatalogItem<DailyRoutineAttributes> update(long id, String etag, String name, String at, Long taskTypeId) {
+    public CatalogItem<DailyRoutineAttributes> update(
+            long id, String etag, String name, String at, Long taskTypeId, List<CareLevel> careLevels) {
         var before = matched(id, etag);
         requireActive(before);
-        var version = new Version(tomorrow(), validName(name), validTime(at), true, validTaskType(taskTypeId));
+        var version = new Version(
+                tomorrow(),
+                validName(name),
+                validTime(at),
+                true,
+                validTaskType(taskTypeId),
+                levels(taskTypeId, careLevels));
         var row = store.update(
                 DAILY_ROUTINES, before, version.name(), before.attributes().with(version));
         log("UPDATED", before, row);
@@ -97,7 +113,9 @@ public class DailyRoutineService {
                 DAILY_ROUTINES,
                 before,
                 before.name(),
-                before.attributes().with(new Version(tomorrow(), last.name(), last.time(), false, last.taskTypeId())));
+                before.attributes()
+                        .with(new Version(
+                                tomorrow(), last.name(), last.time(), false, last.taskTypeId(), last.careLevels())));
         var row = store.deactivate(DAILY_ROUTINES, changed);
         log("DEACTIVATED", before, row);
     }
@@ -105,7 +123,14 @@ public class DailyRoutineService {
     static Routine view(CatalogItem<DailyRoutineAttributes> row) {
         var last = row.attributes().latest().orElseThrow();
         return new Routine(
-                row.id(), last.name(), last.time(), last.active(), last.from(), row.version(), last.taskTypeId());
+                row.id(),
+                last.name(),
+                last.time(),
+                last.active(),
+                last.from(),
+                row.version(),
+                last.taskTypeId(),
+                last.careLevels());
     }
 
     private LocalDate tomorrow() {
@@ -131,6 +156,11 @@ public class DailyRoutineService {
                 || "MEDICATION".equals(type.attributes().group()))
             throw new InvalidValueException("Loại công việc phải hiệu lực và không thuộc nhóm uống thuốc");
         return taskTypeId;
+    }
+
+    /** Q-499: mức áp dụng chỉ có nghĩa với mốc có loại công việc; mốc chỉ hiện trên lịch chung áp dụng cho mọi người. */
+    private static List<CareLevel> levels(Long taskTypeId, List<CareLevel> careLevels) {
+        return taskTypeId == null ? null : careLevels;
     }
 
     static String validName(String name) {
