@@ -78,6 +78,11 @@ Chủ dự án chốt Q-365, Q-366, Q-368 → Q-371 (docs/business/nghiep-vu.md 
 - **Ẩn luồng người nhận khác ở web (FR-017 → FR-017b)**: màn Đồ gửi không còn người nhận "Người khác" khi trả đồ và không hiện mục "Xác nhận người nhận khác"; chỉ trả cho người thân hoặc chính người cao tuổi. Mã web giữ, bật lại bằng tham số `allowOtherRecipient` của `BelongingsPage`; backend, API, cổng người thân không đổi. Test luồng FR-017 vẫn chạy với tham số bật.
 - Dòng mô tả đồ khi chọn trả, xác nhận người nhận khác không hiện mã đồ gửi; màn Đồ gửi chọn người cao tuổi bằng ô tìm có danh sách thả xuống.
 
+### Cập nhật 2026-12-04 (test luồng BF-14 trên web, chủ dự án duyệt làm hết đề xuất audit; Q-503)
+
+- Thêm FR-033 (chọn người theo tên: nhân viên nhận giữ, người thân giao, nhận; danh sách đồ có tên người giữ, đơn vị, tình trạng hiện tại, tên người cao tuổi) và FR-034 (phiếu trả đồ, giấy đồng ý tự giữ in PDF). Không đổi quy tắc trả, giao sử dụng, bàn giao.
+- Thông báo thất lạc, hư hỏng, tìm thấy (FR-032) nêu tên người cao tuổi, mô tả đồ, số lượng hoặc số tiền và lý do, không chỉ tên loại đồ.
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 12, mục 16; UC-65; DBR-22):
@@ -409,6 +414,9 @@ Hoàn thành và Đã hủy là trạng thái cuối. Đề nghị "Xử lý đ�
 - **FR-030a** *(bổ sung 2026-10-18, Q-366)*: Kênh người cao tuổi (feature 012 FR-083) MUST hiển thị cho chính người cao tuổi danh sách đồ gửi của mình ở Đang giữ hoặc Đang được sử dụng: tên đồ, trạng thái, ảnh; MUST NOT hiển thị lịch sử bàn giao, yêu cầu xác nhận người nhận khác hay đồng ý cho tự giữ. *(Nguồn: 14.6a, Q-366)*
 - **FR-031**: Mọi lệnh ở bảng trạng thái và mọi xác nhận người nhận khác MUST thực hiện trực tuyến; hệ thống MUST NOT cho ghi tạm ngoại tuyến các lệnh này. *(Suy ra từ Q-01 "khẩn cấp bắt buộc trực tuyến" và BR-M12-04 cần kiểm tra quyền tức thời)*
 - **FR-031a**: Mọi lệnh, xác nhận và đính chính của spec này MUST được ghi nhật ký (feature 000); nhật ký đồ gửi thuộc nhóm "đặc biệt quan trọng" của 19.4. Bản ghi bàn giao thuộc danh sách bảo vệ của BR-M15-03. Phiếu kiểm kê đã Hoàn thành là nhóm 3 và được đối xử như bản ghi bàn giao (không sửa, xóa; chỉ đính chính theo FR-011a); xác nhận người nhận khác và đồng ý cho tự giữ là nhóm 2, chỉ đổi qua lệnh ở FR-017b. *(Nguồn: 19.4, DBR-23, BR-M15-03)*
+
+- **FR-033** *(bổ sung 2026-12-04, Q-503)*: Màn đồ gửi MUST cho chọn người theo tên, không bắt gõ mã: (a) người giữ mới khi Chuyển giữ và nhân viên khi xem đồ đang giữ chọn trong danh sách Hành chính, Điều dưỡng đang làm việc; (b) người thân giao khi Tiếp nhận, người thân nhận khi Trả chọn trong danh sách người thân có quan hệ Hiệu lực với người cao tuổi (kèm dấu người đại diện, liên hệ chính, quyền "được phép đón"), đọc được bởi người có quyền xem đồ gửi của người cao tuổi đó, kể cả Điều dưỡng trong phạm vi; (c) danh sách đồ MUST có họ tên người giữ, đơn vị, mức tình trạng hiện tại và họ tên người cao tuổi; đồ gửi trên cổng người thân có đơn vị. Danh sách chỉ để chọn; điều kiện người giao, người nhận vẫn kiểm như FR-011 → FR-017. *(Nguồn: Q-503; 16.3)*
+- **FR-034** *(bổ sung 2026-12-04, Q-503)*: Hệ thống MUST in PDF (a) phiếu trả đồ cho các đồ đã chọn của một người cao tuổi: tên đồ, loại, số lượng hoặc số tiền, tình trạng hiện tại; dòng người nhận, giấy tờ, ý kiến về tình trạng, ô ký Người nhận, Người trả để ghi tay; (b) giấy đồng ý cho người cao tuổi tự giữ một đồ: người cao tuổi, đồ, số lượng hoặc số tiền, người đại diện Hiệu lực, ô ký. Bản đã ký vẫn tải lên khi ghi Trả, ghi đồng ý (Q-344). Cùng quyền xem đồ gửi. *(Nguồn: Q-503; 16.4, BR-M12-06)*
 
 #### J. Thông báo
 

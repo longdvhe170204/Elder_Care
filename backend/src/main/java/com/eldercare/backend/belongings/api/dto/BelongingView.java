@@ -5,7 +5,7 @@ import java.time.Instant;
 
 /**
  * Một đồ gửi với cột suy ra từ bản ghi bàn giao hiện hành (SC-008). Đúng một trong {@code quantity}, {@code cashAmount}
- * có giá trị theo loại đồ.
+ * có giá trị theo loại đồ. {@code conditionLevelId}: mức tình trạng hiện tại (013 FR-033 (c), Q-503).
  */
 public record BelongingView(
         long belongingId,
@@ -21,4 +21,5 @@ public record BelongingView(
         Long storageLocationId,
         Long originalBelongingId,
         Instant lastHandoverAt,
-        int version) {}
+        int version,
+        Long conditionLevelId) {}
