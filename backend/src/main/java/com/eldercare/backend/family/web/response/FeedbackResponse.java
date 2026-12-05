@@ -1,6 +1,7 @@
 package com.eldercare.backend.family.web.response;
 
 import com.eldercare.backend.family.internal.feedback.domain.Feedback;
+import com.eldercare.backend.family.internal.feedback.domain.Feedback.AssigneeRole;
 import com.eldercare.backend.family.internal.feedback.domain.Feedback.ContentGroup;
 import com.eldercare.backend.family.internal.feedback.domain.Feedback.Priority;
 import com.eldercare.backend.family.internal.feedback.domain.Feedback.Status;
@@ -32,6 +33,8 @@ public record FeedbackResponse(
         Instant dueAt,
         boolean overdue,
         String assignee,
+        AssigneeRole assigneeRole,
+        Long assigneeId,
         String familyMemberName,
         Instant submittedAt) {
 
@@ -44,6 +47,12 @@ public record FeedbackResponse(
             Instant dueAt,
             boolean overdue,
             String assignee,
+
+            @Schema(description = "Vai trò nhóm phụ trách (bổ sung 2026-12-05, test luồng BF-12)")
+            AssigneeRole assigneeRole,
+
+            @Schema(description = "Tài khoản phụ trách; trống khi chưa ai nhận (bổ sung 2026-12-05)")
+            Long assigneeId,
 
             @Schema(accessMode = Schema.AccessMode.READ_ONLY)
             String familyMemberName,
@@ -68,6 +77,8 @@ public record FeedbackResponse(
                 f.dueAt(),
                 view.overdue(),
                 view.assignee(),
+                f.assigneeRole(),
+                f.assigneeAccountId(),
                 view.familyMemberName(),
                 f.submittedAt());
     }

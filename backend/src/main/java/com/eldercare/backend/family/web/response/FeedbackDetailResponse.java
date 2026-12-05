@@ -1,6 +1,7 @@
 package com.eldercare.backend.family.web.response;
 
 import com.eldercare.backend.family.internal.feedback.domain.Feedback;
+import com.eldercare.backend.family.internal.feedback.domain.Feedback.AssigneeRole;
 import com.eldercare.backend.family.internal.feedback.domain.Feedback.CloseMethod;
 import com.eldercare.backend.family.internal.feedback.domain.Feedback.ContentGroup;
 import com.eldercare.backend.family.internal.feedback.domain.Feedback.Priority;
@@ -41,10 +42,11 @@ public record FeedbackDetailResponse(
         Instant dueAt,
         boolean overdue,
         String assignee,
+        AssigneeRole assigneeRole,
+        Long assigneeId,
         String familyMemberName,
         Instant submittedAt,
         Source source,
-        Long assigneeId,
         Instant repliedAt,
         Instant closedAt,
         CloseMethod closeMethod,
@@ -57,7 +59,6 @@ public record FeedbackDetailResponse(
     @Schema(name = "FeedbackDetailPart")
     public record Detail(
             Source source,
-            Long assigneeId,
             Instant repliedAt,
             Instant closedAt,
             CloseMethod closeMethod,
@@ -94,10 +95,11 @@ public record FeedbackDetailResponse(
                 base.dueAt(),
                 base.overdue(),
                 base.assignee(),
+                base.assigneeRole(),
+                base.assigneeId(),
                 base.familyMemberName(),
                 base.submittedAt(),
                 f.source(),
-                f.assigneeAccountId(),
                 f.repliedAt(),
                 f.closedAt(),
                 f.closeMethod(),
