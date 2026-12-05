@@ -6,7 +6,7 @@
 
 **Status**: Draft (viết lại theo ranh giới Q-385, 2026-10-22)
 
-**Input**: User description: "Quản lý số dư và thu chi của người cao tuổi theo docs/business/nghiep-vu.md mục 15.9, 15.9a (Module 11, BR-M11-10 → BR-M11-16, BR-M11-21 → 23), 6.5 (đặt cọc do Kế toán thu), 6.8 (quyết toán số dư và tiền cọc khi kết thúc lưu trú, Q-222), luồng BF-16 ở docs/business/luong-nghiep-vu.md; quyết định Q-211, Q-212, Q-219, Q-222, Q-377 → Q-379, Q-381, Q-385; UC-12, UC-85 → UC-88, UC-100, UC-101; actor Kế toán (AC-14); DBR-28 → DBR-30, DBR-37, DBR-38; CFG-M11-04, CFG-M11-05, CFG-M11-10, CFG-M11-11. Gồm: sổ số dư và sổ tiền cọc; mã nộp tiền, mã QR VietQR; Kế toán ghi nhận tiền nộp (tiền mặt, chuyển khoản); tự trừ số dư khi bảng chi phí Đã chốt (sự kiện từ feature 010); hoàn tiền, điều chỉnh có Quản lý viện duyệt; báo sắp hết tiền/còn nợ cho người đại diện và Kế toán; quyết toán khi kết thúc lưu trú và qua đời (Xác nhận quyết toán, bảng quyết toán PDF); phiếu báo phí; xuất sao kê, báo cáo thu chi ra Excel và PDF; người thân xem số dư, tải chứng từ trên cổng."
+**Input**: User description: "Quản lý số dư và thu chi của người cao tuổi theo docs/business/nghiep-vu.md mục 15.9, 15.9a (Module 11, BR-M11-10 → BR-M11-16, BR-M11-21 → 23), 6.5 (đặt cọc do Kế toán thu), 6.8 (quyết toán số dư và tiền cọc khi kết thúc lưu trú, Q-222), luồng BF-16 ở docs/business/luong-nghiep-vu.md; quyết định Q-211, Q-212, Q-219, Q-222, Q-377 → Q-379, Q-381, Q-385; UC-12, UC-85 → UC-88, UC-100, UC-101; actor Kế toán (AC-14); DBR-28 → DBR-30, DBR-37, DBR-38; CFG-M11-04, CFG-M11-05, CFG-M11-10, CFG-M11-11. Gồm: sổ số dư và sổ tiền cọc; mã nộp tiền, mã QR VietQR; Kế toán ghi nhận tiền nộp (tiền mặt, chuyển khoản); tự trừ số dư khi bảng chi phí Đã chốt (sự kiện từ feature 010); hoàn tiền, điều chỉnh có Quản lý viện duyệt; báo sắp hết tiền/còn nợ cho người đại diện và Kế toán; quyết toán khi kết thúc lưu trú và qua đời (Xác nhận quyết toán, bảng quyết toán PDF); phiếu báo phí; xuất sao kê, tổng hợp số dư ra Excel và PDF; người thân xem số dư, tải chứng từ trên cổng."
 
 ## Clarifications
 
@@ -43,9 +43,9 @@ Chủ dự án chốt Q-377 → Q-379, Q-381 rồi thu gọn phần tài chính 
 
 - **Bỏ**: chốt quỹ ngày (FR-005a cũ, UC-93, Q-226); nhập sao kê, tự khớp, trạng thái dòng sao kê (FR-008, FR-009 cũ, User Story 3 cũ); cặp điều chỉnh chuyển tiền (FR-009a, Q-227); giao dịch đảo (sai sót bằng điều chỉnh có duyệt, FR-011); dãy số và in phiếu thu, phiếu chi (FR-005, FR-033); vòng đời biên bản quyết toán và biên bản bổ sung (FR-035, FR-036); xuất sổ tiền cọc riêng.
 - **Viết lại**: Kế toán ghi nhận chuyển khoản bằng tay, cảnh báo trùng mã giao dịch ngân hàng (FR-007, User Story 3); lệnh **Xác nhận quyết toán** dựng **bảng quyết toán** PDF có phiên bản (FR-022, FR-034, User Story 7, 10).
-- **Q-386** (cùng ngày): báo cáo thu chi thu gọn còn tổng nộp, tổng đã trừ theo bảng chi phí, tổng hoàn, danh sách người còn nợ (FR-025 (b), User Story 8); sao kê giữ nguyên.
+- **Q-386** (cùng ngày): tổng hợp số dư thu gọn còn tổng nộp, tổng đã trừ theo bảng chi phí, tổng hoàn, danh sách người còn nợ (FR-025 (b), User Story 8); sao kê giữ nguyên.
 - **Q-387** (sau plan): người qua đời mà gia đình còn nợ thì mục quyết toán được ngoại lệ như hồ sơ kết thúc lưu trú (feature 004 FR-071a); Kế toán vẫn xác nhận quyết toán (FR-023, FR-034).
-- **Giữ**: sổ số dư, sổ tiền cọc, mã nộp tiền, VietQR, trừ số dư khi chốt bảng, báo sắp hết tiền, hoàn tiền và điều chỉnh có duyệt, phiếu báo phí (PDF, Excel; Q-378), sao kê và báo cáo thu chi (Excel, PDF; Q-381), chứng từ ghi "không thay thế hóa đơn" (Q-377).
+- **Giữ**: sổ số dư, sổ tiền cọc, mã nộp tiền, VietQR, trừ số dư khi chốt bảng, báo sắp hết tiền, hoàn tiền và điều chỉnh có duyệt, phiếu báo phí (PDF, Excel; Q-378), sao kê và tổng hợp số dư (Excel, PDF; Q-381), chứng từ ghi "không thay thế hóa đơn" (Q-377).
 
 ### Cập nhật 2026-11-26 (góp ý demo BF-10 của nhóm; E làm, **chờ chủ dự án duyệt khi review PR**)
 
@@ -68,7 +68,7 @@ Chủ dự án chốt Q-377 → Q-379, Q-381 rồi thu gọn phần tài chính 
 5. Tính số ngày còn đủ tiền hằng ngày; báo "sắp hết tiền" và "còn nợ" (BR-M11-13, UC-87, CFG-M11-04, CFG-M11-05).
 6. Điều kiện "số dư và tiền cọc đã quyết toán" khi kết thúc lưu trú và mục tương ứng trong danh sách việc sau qua đời; lệnh Xác nhận quyết toán và bảng quyết toán PDF (6.8, Q-222, BR-M11-22, UC-101).
 7. Phiếu báo phí cho mỗi bảng chi phí Đã chốt (PDF, Excel; 15.9a, BR-M11-21, UC-100).
-8. Xuất sao kê số dư (gồm giao dịch tiền cọc), báo cáo thu chi ra Excel hoặc PDF (UC-88, 18.4, Q-381).
+8. Xuất sao kê số dư (gồm giao dịch tiền cọc), tổng hợp số dư ra Excel hoặc PDF (UC-88, 18.4, Q-381).
 9. Dấu "số dư không đủ" cho đề nghị mua hộ (BR-M11-15).
 
 **Ngoài phạm vi** (spec này **nhận** sự kiện hoặc **cung cấp** dữ liệu cho feature sở hữu):
@@ -217,20 +217,20 @@ Khi hồ sơ kết thúc lưu trú được lập, điều kiện "số dư và 
 
 ---
 
-### User Story 8 - Xuất sao kê và báo cáo thu chi (Priority: P2)
+### User Story 8 - Xuất sao kê và tổng hợp số dư (Priority: P2)
 
-Kế toán xuất ra Excel hoặc PDF (cùng số liệu, Q-381): sao kê số dư của một hoặc nhiều người trong một khoảng (số dư đầu kỳ, từng giao dịch gồm giao dịch tiền cọc, số dư cuối kỳ); báo cáo thu chi theo khoảng (thu gọn, Q-386: tổng tiền gia đình nộp, tổng đã trừ theo bảng chi phí, tổng tiền hoàn, danh sách người còn nợ). Người thân có quyền xem chi phí tải được sao kê của người cao tuổi trên cổng.
+Kế toán xuất ra Excel hoặc PDF (cùng số liệu, Q-381): sao kê số dư của một hoặc nhiều người trong một khoảng (số dư đầu kỳ, từng giao dịch gồm giao dịch tiền cọc, số dư cuối kỳ); tổng hợp số dư theo khoảng (thu gọn, Q-386: tổng tiền gia đình nộp, tổng đã trừ theo bảng chi phí, tổng tiền hoàn, danh sách người còn nợ). Người thân có quyền xem chi phí tải được sao kê của người cao tuổi trên cổng.
 
 **Why this priority**: Yêu cầu trực tiếp của góp ý "xuất bản ghi excel sao kê, thu chi" (Q-212), nhưng không chặn nghiệp vụ thu hằng ngày.
 
-**Independent Test**: Với dữ liệu tháng 10 của 3 người, xuất sao kê, báo cáo thu chi; so số liệu với tính tay.
+**Independent Test**: Với dữ liệu tháng 10 của 3 người, xuất sao kê, tổng hợp số dư; so số liệu với tính tay.
 
 **Acceptance Scenarios**:
 
 1. **Given** A có số dư 01/10 là 1.000.000 đồng, trong tháng nộp 10.000.000 đồng, thanh toán bảng −9.300.000 đồng, **When** Kế toán xuất sao kê A từ 01/10 tới 31/10, **Then** file có số dư đầu kỳ 1.000.000 đồng, hai giao dịch, số dư cuối kỳ 1.700.000 đồng (UC-88).
-2. **Given** tháng 10 gia đình nộp tổng 55.000.000 đồng, các bảng chi phí chốt trừ 48.000.000 đồng, hoàn 2.000.000 đồng, cuối tháng B còn nợ 1.500.000 đồng, **When** xuất báo cáo thu chi tháng 10, **Then** báo cáo có ba tổng 55.000.000, 48.000.000, 2.000.000 đồng và danh sách người còn nợ gồm B 1.500.000 đồng (Q-386).
+2. **Given** tháng 10 gia đình nộp tổng 55.000.000 đồng, các bảng chi phí chốt trừ 48.000.000 đồng, hoàn 2.000.000 đồng, cuối tháng B còn nợ 1.500.000 đồng, **When** xuất tổng hợp số dư tháng 10, **Then** báo cáo có ba tổng 55.000.000, 48.000.000, 2.000.000 đồng và danh sách người còn nợ gồm B 1.500.000 đồng (Q-386).
 3. **Given** giao dịch Chờ duyệt hoặc Từ chối, **When** xuất, **Then** không có trong sao kê và báo cáo; chỉ giao dịch Đã xác nhận được tính.
-4. **Given** Hành chính H, **When** H tìm cách xuất báo cáo thu chi, **Then** hệ thống chặn (Phụ lục 27, dòng "Sao kê, báo cáo thu chi").
+4. **Given** Hành chính H, **When** H tìm cách xuất tổng hợp số dư, **Then** hệ thống chặn (Phụ lục 27, dòng "Sao kê, tổng hợp số dư").
 5. **Given** mỗi lần xuất, **When** xong, **Then** lần xuất được ghi (người xuất, thời điểm, loại, định dạng, khoảng, phạm vi, số dòng); file đã xuất không đổi khi dữ liệu sau đó thay đổi.
 6. **Given** khoảng xuất dài hơn CFG-M14-01 mặc định \[12 tháng\], **When** xuất, **Then** hệ thống từ chối (18.7).
 7. **Given** sao kê A tháng 10 đã xuất ra Excel, **When** Kế toán xuất cùng khoảng ra PDF, **Then** PDF có thông tin viện (CFG-M11-11), cùng số dư đầu kỳ, từng giao dịch, số dư cuối kỳ như bản Excel (FR-025).
@@ -304,12 +304,12 @@ Mọi yêu cầu dưới đây kế thừa feature 000. Phân nhóm dữ liệu 
 
 - **FR-001** *(sửa 2026-11-30, Q-482: 004 bỏ Chờ ký)*: Khi hợp đồng đầu tiên của một hồ sơ người cao tuổi chuyển Hiệu lực (trước Q-482: Chờ ký; sổ đã mở khi đó được giữ), hệ thống MUST mở đúng một sổ số dư và một sổ tiền cọc với số dư 0, và cấp một mã nộp tiền duy nhất, không đổi, không dùng lại cho hồ sơ khác. Hồ sơ mới của người quay lại (Q-12) MUST có sổ và mã mới. *(Nguồn: 15.9, DBR-28, DBR-29, UC-85)*
 - **FR-002**: Số dư MUST luôn bằng tổng các giao dịch số dư Đã xác nhận; số dư cọc MUST luôn bằng tổng các giao dịch tiền cọc Đã xác nhận. Số dư được phép âm; số dư âm MUST hiển thị là "còn nợ" kèm số tiền. *(Nguồn: BR-M11-10, BR-M11-11, DBR-28)*
-- **FR-003**: Hệ thống MUST cung cấp cho feature 012: số dư, số dư cọc, lịch sử giao dịch Đã xác nhận, số tài khoản thu của viện (CFG-M11-10, Q-335), mã nộp tiền, mã QR theo chuẩn VietQR có nội dung chuyển khoản chứa mã nộp tiền (không kèm số tiền), sao kê tải được. Mọi thông tin này thuộc loại thông tin **"chi phí"** của cổng (feature 012 FR-046); chỉ người thân có quyền xem chi phí được thấy. *(Nguồn: 15.9, 23, 19.3, Phụ lục 27 dòng "Số dư, thu chi")*
+- **FR-003**: Hệ thống MUST cung cấp cho feature 012: số dư, số dư cọc, lịch sử giao dịch Đã xác nhận, số tài khoản thu của viện (CFG-M11-10, Q-335), mã nộp tiền, mã QR theo chuẩn VietQR có nội dung chuyển khoản chứa mã nộp tiền (không kèm số tiền), sao kê tải được. Mọi thông tin này thuộc loại thông tin **"chi phí"** của cổng (feature 012 FR-046); chỉ người thân có quyền xem chi phí được thấy. *(Nguồn: 15.9, 23, 19.3, Phụ lục 27 dòng "Số dư")*
 - **FR-004**: Số dư MUST hiển thị trên hồ sơ người cao tuổi cho Kế toán, Hành chính, Quản lý viện; MUST NOT hiển thị cho vai trò khác. Giao dịch loại thanh toán bảng chi phí chỉ hiện tổng bảng, không hiện tên thuốc (Q-133). *(Nguồn: 15.9, 19.3)* *(Bổ sung 2026-12-01, Q-485: sổ MUST kèm số cần thu ban đầu của hợp đồng Hiệu lực (khoản cọc, ứng trước tháng đầu, đọc từ 004) vì Kế toán không còn quyền xem hợp đồng.)*
 
 #### B. Ghi nhận tiền nộp
 
-- **FR-005** *(sửa 2026-10-22, Q-385; bổ sung 2026-12-01, Q-484: một lệnh tiền mặt MAY gồm một dòng số dư và một dòng cọc, như chuyển khoản; web dùng một form chung cho tiền ban đầu và tiền hằng tháng, nhập một số tiền, lấp đủ cọc còn thiếu trước, còn lại vào số dư)*: Kế toán MUST ghi được khoản nộp tiền mặt vào số dư hoặc vào sổ tiền cọc: số tiền (lớn hơn 0), người nộp, thời điểm thu, ghi chú (ghi được số chứng từ của phần mềm kế toán). Giao dịch Đã xác nhận ngay. Hệ thống MUST NOT cấp số phiếu thu, phiếu chi và MUST NOT in phiếu. *(Nguồn: 15.9, BR-M11-16, UC-85, 6.5)*
+- **FR-005** *(sửa 2026-10-22, Q-385; bổ sung 2026-12-01, Q-484: một lệnh tiền mặt MAY gồm một dòng số dư và một dòng cọc, như chuyển khoản; web dùng một form chung cho tiền ban đầu và tiền hằng tháng, nhập một số tiền, lấp đủ cọc còn thiếu trước, còn lại vào số dư; sửa 2026-12-04, Q-499: mở từ màn Số dư thì số điền sẵn là cọc còn thiếu + phần thiếu so với chi phí chưa chốt (chi phí chưa chốt − số dư, nhỏ nhất 0), cùng cách tính với Còn nợ của BR-M11-13)*: Kế toán MUST ghi được khoản nộp tiền mặt vào số dư hoặc vào sổ tiền cọc: số tiền (lớn hơn 0), người nộp, thời điểm thu, ghi chú (ghi được số chứng từ của phần mềm kế toán). Giao dịch Đã xác nhận ngay. Hệ thống MUST NOT cấp số phiếu thu, phiếu chi và MUST NOT in phiếu. *(Nguồn: 15.9, BR-M11-16, UC-85, 6.5)*
 - **FR-005b** *(thêm 2026-11-27, Q-460)*: Với giao dịch nộp tiền mặt, nộp chuyển khoản hoặc thu tiền cọc Đã xác nhận, Kế toán, Quản lý viện và người thân có quyền xem chi phí MUST tải được biên nhận PDF: thông tin viện (CFG-M11-11), số "BN-" theo mã giao dịch, thời điểm nộp, người cao tuổi và mã hồ sơ, người nộp, hình thức, mã giao dịch ngân hàng nếu có, nội dung, số tiền bằng số và bằng chữ, ghi chú, chỗ ký, dòng "Chứng từ này không thay thế hóa đơn". File dựng khi tải từ giao dịch (giao dịch không sửa được); giao dịch đã có điều chỉnh MUST ghi rõ. Giao dịch loại khác hoặc chưa xác nhận không có biên nhận. *(Sửa cùng ngày)* Khoản hoàn tiền, hoàn cọc Đã xác nhận có biên nhận hoàn tiền (số "HT-", người nhận và giấy tờ nếu có, người chi, người duyệt, lý do). Kế toán, Quản lý viện MUST in được bảng kê các giao dịch Đã xác nhận đã chọn của một người cao tuổi, chia nhóm gia đình nộp, hoàn lại, trừ chi phí, điều chỉnh, kèm tổng từng nhóm và số dư hiện tại.
 - **FR-005a**: *(Bỏ 2026-10-22, Q-385: không còn chốt quỹ ngày; quỹ tiền mặt thuộc phần mềm kế toán.)*
 - **FR-006**: Trạng thái đặt cọc là **dẫn xuất**, không có lệnh "xác nhận" riêng. Với hợp đồng đang Chờ ký hoặc Hiệu lực: "Không yêu cầu" khi hợp đồng ghi không yêu cầu đặt cọc (chỉ hợp đồng trước Q-479; được coi là đạt); "Đã đáp ứng" khi số dư cọc của hồ sơ không nhỏ hơn khoản cần đặt cọc; ngược lại "Chưa đáp ứng". Trạng thái được tính lại mỗi khi sổ cọc hoặc khoản cần đặt cọc đổi (kể cả phụ lục đổi khoản cọc, điều chỉnh một lần thu cọc). Mỗi lần trạng thái đổi, hệ thống MUST báo feature 004 kèm thời điểm, giao dịch làm thay đổi và Kế toán lập giao dịch đó (nguồn xác nhận). Feature 004 dùng trạng thái này cho điều kiện (c) của danh sách điều kiện tiếp nhận (feature 004 FR-004, FR-033). *(Nguồn: 6.5, 5.6, UC-12, Q-212)*
@@ -374,7 +374,7 @@ Hồ sơ không có hợp đồng Hiệu lực và chưa ở trạng thái cuố
 
 #### F. Xuất dữ liệu
 
-- **FR-025** *(sửa 2026-10-22, Q-381, Q-385)*: Kế toán MUST xuất được ra Excel và PDF (hai định dạng cùng số liệu; PDF có thông tin viện CFG-M11-11): (a) sao kê số dư của một hoặc nhiều hồ sơ trong một khoảng, gồm số dư đầu kỳ, từng giao dịch Đã xác nhận (thời điểm, sổ, loại, số tiền, phương thức, tham chiếu), số dư cuối kỳ, kèm số dư cọc đầu và cuối kỳ; (b) báo cáo thu chi theo khoảng (thu gọn, Q-386): tổng tiền gia đình nộp (số dư và cọc), tổng đã trừ theo bảng chi phí, tổng tiền hoàn (số dư và cọc), danh sách hồ sơ còn nợ tại cuối khoảng kèm số còn nợ. Quản lý viện xem được các nội dung này. Khoảng xuất MUST NOT dài hơn CFG-M14-01 mặc định \[12 tháng\]. *(Nguồn: 15.9, 18.4, 18.7, UC-88)*
+- **FR-025** *(sửa 2026-10-22, Q-381, Q-385; đổi tên 2026-12-04, Q-500: "báo cáo thu chi" thành "tổng hợp số dư"; mở rộng (b) 2026-12-04, Q-501; khuôn (a) 2026-12-04, Q-502)*: Kế toán MUST xuất được ra Excel và PDF (hai định dạng cùng số liệu; PDF có thông tin viện CFG-M11-11): (a) sao kê số dư của một hoặc nhiều hồ sơ trong một khoảng (Q-502): mỗi hồ sơ một trang PDF, một trang tính Excel, ghi họ tên, mã hồ sơ, đơn vị tính, lúc lập; mục sổ số dư và mục sổ tiền cọc, mỗi mục gồm số dư đầu kỳ, từng giao dịch Đã xác nhận (thời điểm, loại, diễn giải, phương thức với giao dịch có tiền vào ra, tham chiếu, tăng, giảm, số dư sau giao dịch), cộng phát sinh, số dư cuối kỳ; số dư cuối kỳ âm thì ghi số còn nợ; dòng ngày và ô ký Người lập biểu, Kế toán; (b) tổng hợp số dư theo khoảng (Q-386, Q-501): (I) bảng đối chiếu theo sổ số dư, sổ tiền cọc và cộng (số dư đầu kỳ; tiền gia đình nộp; đã trừ theo bảng chi phí; tiền hoàn; cấn trừ tiền cọc; điều chỉnh đã duyệt; số dư cuối kỳ), đầu kỳ cộng phát sinh MUST bằng cuối kỳ từng sổ; (II) danh sách hồ sơ còn nợ tại cuối khoảng (số dư âm) kèm mã hồ sơ, số còn nợ, dòng tổng, không có thì ghi rõ; (III) sổ số dư từng hồ sơ có số dư hoặc giao dịch trong khoảng (đầu kỳ, nộp, trừ, hoàn, điều chỉnh và cấn trừ, cuối kỳ); tệp ghi đơn vị tính, lúc lập, khối ký Người lập biểu, Kế toán, Quản lý viện. Quản lý viện xem được các nội dung này. Khoảng xuất MUST NOT dài hơn CFG-M14-01 mặc định \[12 tháng\]. *(Nguồn: 15.9, 18.4, 18.7, UC-88)*
 - **FR-026**: Người thân có quyền xem chi phí MUST tải được sao kê (a) dạng Excel hoặc PDF của người cao tuổi đó qua cổng (feature 012), trong khoảng không dài hơn CFG-M14-01. *(Nguồn: 15.9, Q-381)*
 - **FR-027**: Mỗi lần xuất MUST được ghi (người xuất, vai trò, thời điểm, loại, định dạng, khoảng, phạm vi, số dòng). File đã xuất không đổi khi dữ liệu nguồn đổi. *(Nguồn: 19.4, 18.7)*
 
@@ -447,7 +447,7 @@ Hồ sơ không có hợp đồng Hiệu lực và chưa ở trạng thái cuố
 - **SC-006**: 0 lệnh chăm sóc, thuốc, suất ăn bị chặn vì số dư.
 - **SC-007**: 0 hoàn tiền, điều chỉnh tác động số dư khi chưa được Quản lý viện duyệt; 0 hoàn tiền vượt số dư tại lúc duyệt.
 - **SC-008**: 100% lệnh Kết thúc lưu trú thành công có điều kiện quyết toán Đạt hoặc Đạt (ngoại lệ).
-- **SC-009**: File sao kê và báo cáo thu chi (Excel và PDF) khớp 100% với giao dịch Đã xác nhận trong khoảng (số dư đầu kỳ + tổng giao dịch = số dư cuối kỳ).
+- **SC-009**: File sao kê và tổng hợp số dư (Excel và PDF) khớp 100% với giao dịch Đã xác nhận trong khoảng (số dư đầu kỳ + tổng giao dịch = số dư cuối kỳ).
 - **SC-010**: 0 lần số dư, thông tin nộp tiền hoặc chứng từ hiển thị cho người thân không có quyền xem chi phí, hoặc cho Nhân viên chăm sóc, Điều dưỡng, Bác sĩ.
 - **SC-011**: *(Bỏ 2026-10-22, Q-385: không còn chốt quỹ ngày và dãy số phiếu thu.)*
 - **SC-012**: Bộ lập lịch tính số ngày còn đủ tiền và tình trạng số dư cho 300 hồ sơ xong trong không quá 5 phút; chạy lại cùng ngày không gửi thông báo trùng (NFR-04).

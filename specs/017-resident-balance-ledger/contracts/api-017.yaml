@@ -333,7 +333,7 @@ paths:
   /balance-exports/income-expense-report:
     post:
       tags: [balance-exports]
-      summary: Xuất báo cáo thu chi thu gọn theo khoảng, Excel hoặc PDF (Q-386)
+      summary: Xuất tổng hợp số dư thu gọn theo khoảng, Excel hoặc PDF (Q-386)
       x-fr: [FR-025, FR-027]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
