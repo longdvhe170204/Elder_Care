@@ -22,7 +22,12 @@ public class CostCreationStore {
     }
 
     public long statement(long period, long resident, String type, long actor, Instant at) {
-        String key = "STATEMENT:" + period + ":" + resident + ":" + type;
+        return statement(period, resident, type, 1, actor, at);
+    }
+
+    /** {@code number} từ 2 chỉ dùng cho bảng bổ sung lập sau khi bảng bổ sung trước đã chốt (FR-002a). */
+    public long statement(long period, long resident, String type, int number, long actor, Instant at) {
+        String key = "STATEMENT:" + period + ":" + resident + ":" + type + (number > 1 ? ":" + number : "");
         var ids = jdbc.queryForList("SELECT id FROM cost_statement WHERE unique_key=? FOR UPDATE", Long.class, key);
         if (!ids.isEmpty()) return ids.getFirst();
         var values = new LinkedHashMap<String, Object>();
