@@ -320,5 +320,5 @@ Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nh�
 Spec, plan mục "Cập nhật 2026-12-06".
 
 - [x] T129 Web: màn Nhân sự giữ khung import (bảng mật khẩu tạm) khi đọc lại danh sách; test `StaffPage.test.jsx`
-- [ ] T130 Backend: `StaffImportResult.accountsFile`, `StaffImportAccountsFile`; test `StaffImportAccountsFileTest` (xanh), `StaffImportIT`, `ApiContractIT` (chưa chạy: máy thiếu `TEST_DB_*`)
+- [x] T130 Backend: `StaffImportResult.accountsFile`, `StaffImportAccountsFile`; test `StaffImportAccountsFileTest`, `StaffImportIT`, `ApiContractIT`
 - [x] T131 Web: tự tải file .xlsx khi xác nhận xong, nút tải lại; test `StaffImportPanel.test.jsx`
