@@ -155,6 +155,93 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q_472_monthItemChargedByDays_coversOnlyChargedDays() {
+        // Demo BF-10 (2026-12-06): kỳ cuối chốt tới ngày 5 (khoản cả tháng thu 5/31 ngày), đổi ngày kết thúc sang ngày
+        // 6
+        // thì ngày 6 chưa có phí, điều kiện (a) phải Chưa đạt
+        end = time.today().withDayOfMonth(1).plusMonths(1).plusDays(5);
+        long statement = port.createDraft(resident, end);
+        var required = List.of(
+                new com.eldercare.backend.admission.api.dto.ResidencyDayView(
+                        end.minusDays(1), 1L, 1L, "PRESENT", null, false, false, false, false),
+                new com.eldercare.backend.admission.api.dto.ResidencyDayView(
+                        end, 1L, 1L, "PRESENT", null, false, false, false, false));
+        doReturn(required).when(days).daysBetween(eq(resident), any(), any());
+        var month = java.time.YearMonth.from(end);
+        fee(
+                statement,
+                month.atDay(1),
+                "FINALIZED",
+                "",
+                resident + ":" + month,
+                "MONTH",
+                "{\"chargedDays\":5,\"daysInMonth\":" + month.lengthOfMonth() + "}");
+        finalizeTable(statement);
+
+        var condition = conditions.finalPeriodCondition(resident);
+        assertThat(condition.satisfied()).isFalse();
+        assertThat(condition.reasons()).contains("Còn ngày lưu trú chưa có khoản phí thuộc bảng đã chốt");
+    }
+
+    @Autowired
+    com.eldercare.backend.billing.internal.adjustment.service.CostAdjustmentService adjustments;
+
+    @Test
+    void Q_472_adjustmentFromEndDateChange_coversNewChargedDaysOnceFinalized() {
+        // Demo BF-10 (2026-12-06): khoản cả tháng đã chốt không gom lại được; Hành chính lập điều chỉnh từ biến động
+        // "đổi ngày kết thúc" (chargedDays 5 → 6), chốt bảng bổ sung thì ngày 6 có phí, điều kiện (a) Đạt
+        end = time.today().withDayOfMonth(1).plusMonths(1).plusDays(5);
+        long statement = port.createDraft(resident, end);
+        var required = List.of(
+                new com.eldercare.backend.admission.api.dto.ResidencyDayView(
+                        end.minusDays(1), 1L, 1L, "PRESENT", null, false, false, false, false),
+                new com.eldercare.backend.admission.api.dto.ResidencyDayView(
+                        end, 1L, 1L, "PRESENT", null, false, false, false, false));
+        doReturn(required).when(days).daysBetween(eq(resident), any(), any());
+        var month = java.time.YearMonth.from(end);
+        long item = fee(
+                statement,
+                month.atDay(1),
+                "FINALIZED",
+                "",
+                resident + ":" + month,
+                "MONTH",
+                "{\"chargedDays\":5,\"daysInMonth\":" + month.lengthOfMonth() + "}");
+        finalizeTable(statement);
+        long change = changes.add(
+                        com.eldercare.backend.billing.internal.adjustment.domain.PostFinalizationChange.KIND,
+                        new com.eldercare.backend.administration.shared.api.dto.EntityRef("M11.COST_ITEM", item),
+                        new com.eldercare.backend.administration.shared.api.dto.NewRecordEvent<>(
+                                new com.eldercare.backend.billing.internal.adjustment.domain.PostFinalizationChange(
+                                        "END_DATE_CHANGED",
+                                        Map.of("chargedDays", 5, "daysInMonth", month.lengthOfMonth()),
+                                        Map.of("chargedDays", 6, "daysInMonth", month.lengthOfMonth()),
+                                        "END_DATE_CHANGED",
+                                        time.now()),
+                                null,
+                                null,
+                                true,
+                                time.now(),
+                                null,
+                                time.now(),
+                                null,
+                                null))
+                .id();
+
+        long adjustment = adjustments.adjust(
+                item, 20, "SOURCE_CHANGE", com.eldercare.backend.common.Reason.of("Đổi ngày kết thúc"), change);
+        assertThat(conditions.finalPeriodCondition(resident).satisfied()).isFalse();
+
+        long supplement = jdbc.queryForObject("SELECT statement_id FROM cost_item WHERE id=?", Long.class, adjustment);
+        jdbc.update(
+                "UPDATE cost_item SET status='FINALIZED',locked_at=? WHERE id=?",
+                Timestamp.from(time.now()),
+                adjustment);
+        finalizeTable(supplement);
+        assertThat(conditions.finalPeriodCondition(resident).satisfied()).isTrue();
+    }
+
+    @Test
     void Q_472_packageItemCoversEveryDayOfItsPackage() {
         end = time.today().withDayOfMonth(time.today().lengthOfMonth());
         long statement = port.createDraft(resident, end);

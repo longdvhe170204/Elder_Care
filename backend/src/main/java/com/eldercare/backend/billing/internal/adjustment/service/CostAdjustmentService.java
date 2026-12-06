@@ -85,10 +85,8 @@ public class CostAdjustmentService {
         original = items.lockedItem(id);
         if (original.status().equals("CANCELLED"))
             throw new BusinessException(HttpStatus.CONFLICT, "CONDITION_NOT_MET", "Cần chọn khoản gốc còn hiệu lực");
-        if (changeId != null
-                && !changes.require(PostFinalizationChange.KIND, changeId)
-                        .parent()
-                        .equals(new EntityRef("M11.COST_ITEM", id)))
+        var change = changeId == null ? null : changes.require(PostFinalizationChange.KIND, changeId);
+        if (change != null && !change.parent().equals(new EntityRef("M11.COST_ITEM", id)))
             throw new InvalidValueException("Biến động không thuộc khoản gốc");
         try {
             CostAdjustmentRules.requireNonnegative(
@@ -102,7 +100,16 @@ public class CostAdjustmentService {
                 ? destination.adjustment(original.residentId(), actor)
                 : statements.lockedStatement(original.statementId());
         long created = creation.adjustment(
-                id, target.id(), target.periodId(), amount, type, reason.value(), changeId, actor, time.now());
+                id,
+                target.id(),
+                target.periodId(),
+                amount,
+                type,
+                reason.value(),
+                changeId,
+                change == null ? null : change.content().after(),
+                actor,
+                time.now());
         statements.touch(target.id(), true);
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction("COST_ADJUSTMENT_CREATE", true))

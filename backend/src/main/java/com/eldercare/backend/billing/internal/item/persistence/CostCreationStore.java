@@ -103,14 +103,17 @@ public class CostCreationStore {
             String type,
             String reason,
             Long change,
+            java.util.Map<String, Object> changedSource,
             long actor,
             Instant at) {
+        // Demo BF-10 (2026-12-06): giữ giá trị nguồn sau biến động (FR-027) để điều kiện chi phí kỳ cuối biết khoản
+        // điều chỉnh của khoản cả tháng đã phủ tới ngày nào (chargedDays)
         jdbc.update(
                 """
                 INSERT INTO cost_item (resident_id,statement_id,period_id,cost_type,origin,description,
                   incurred_on,quantity,unit,amount,reason,original_item_id,original_period_id,adjustment_type,
-                  source_change_id,created_by,created_at)
-                SELECT resident_id,?,?,cost_type,'ADJUSTMENT','Khoản điều chỉnh',?,1,'khoản',?,?,id,period_id,?,?,?,?
+                  source_change_id,source_values,created_by,created_at)
+                SELECT resident_id,?,?,cost_type,'ADJUSTMENT','Khoản điều chỉnh',?,1,'khoản',?,?,id,period_id,?,?,?,?,?
                 FROM cost_item WHERE id=?
                 """,
                 statement,
@@ -120,6 +123,7 @@ public class CostCreationStore {
                 reason,
                 type,
                 change,
+                changedSource == null ? null : json.writeValueAsString(changedSource),
                 actor,
                 Timestamp.from(at),
                 original);
