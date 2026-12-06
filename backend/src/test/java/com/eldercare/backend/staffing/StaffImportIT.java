@@ -195,7 +195,7 @@ class StaffImportIT extends MySqlIntegrationTestBase {
     private static List<com.eldercare.backend.common.document.ExcelRow> accountsFile(
             Map<?, ?> result, List<String> headers) {
         assertThat(result.get("accountsFile")).isNotNull();
-        return ExcelDocument.read(Base64.getDecoder().decode((String) result.get("accountsFile")), headers, 500);
+        return ExcelDocument.read((byte[]) result.get("accountsFile"), headers, 500);
     }
 
     @Test
