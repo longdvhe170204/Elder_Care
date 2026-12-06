@@ -939,6 +939,7 @@ components:
         createdProfileCount: { type: integer }
         staffIds: { type: array, items: { type: integer, format: int64 } }
         accounts: { type: array, description: 'Bổ sung 2026-11-29 (Q-473): mật khẩu tạm chỉ ở phản hồi này, không lưu', items: { $ref: '#/components/schemas/StaffImportAccount' } }
+        accountsFile: { type: string, format: byte, description: 'Bổ sung 2026-12-06 (Q-473, Q-474): file .xlsx (base64) của accounts để tải về ngay; null khi không tạo tài khoản nào; không lưu' }
     StaffImportAccount:
       type: object
       properties:
