@@ -323,3 +323,4 @@ Spec, plan mục "Cập nhật 2026-12-06".
 - [x] T130 Backend: `StaffImportResult.accountsFile`, `StaffImportAccountsFile`; test `StaffImportAccountsFileTest`, `StaffImportIT`, `ApiContractIT`
 - [x] T131 Web: tự tải file .xlsx khi xác nhận xong, nút tải lại; test `StaffImportPanel.test.jsx`
 - [x] T132 Backend, web: nhân viên trùng số với tài khoản người thân có sẵn (Q-462) không gửi tin "null", báo dùng mật khẩu đang có; test `StaffCreateWithAccountIT`, `StaffImportIT`, `StaffImportAccountsFileTest`, `StaffForms.test.jsx`, `StaffImportPanel.test.jsx`
+- [x] T133 Web: thêm nhân viên kèm tài khoản xong thì đọc lại danh sách ngay, đóng khung bằng nút X vẫn thấy người mới; test `StaffPage.test.jsx`
