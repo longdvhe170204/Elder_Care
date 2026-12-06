@@ -152,6 +152,8 @@ Chủ dự án chốt Q-493 ngày 2026-12-01 (docs/business/nghiep-vu.md 24.2, s
 
 Không đổi nghiệp vụ (Q-473, Q-474, BR-M09-18). Danh sách mật khẩu tạm của lần import (FR-001b) là file Excel (.xlsx) gồm dòng, họ tên, chức danh, tên đăng nhập, mật khẩu tạm và kết quả gửi tin khi có chọn gửi; màn tự tải file ngay khi xác nhận xong, tải lại được khi chưa rời màn. File chỉ có trong phản hồi xác nhận, hệ thống không lưu.
 
+Nhân viên trùng số với tài khoản người thân có sẵn (Q-462 của 002): hồ sơ gắn vào tài khoản đó nên không có mật khẩu tạm. Thêm từng người và import đều báo dùng mật khẩu đang có, không gửi tin nhắn (FR-001d, FR-001e).
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 09 mục 13.1 → 13.6; BR-M09-01 → 08, BR-M09-12 → 17; UC-49, UC-50 phần lập và công bố lịch ca, UC-51, UC-52, UC-53; DBR-20, DBR-21):

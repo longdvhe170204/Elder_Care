@@ -54,6 +54,7 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 
 - `StaffImportResult.accountsFile` (base64, .xlsx) do `StaffImportAccountsFile` dựng bằng `ExcelDocument` sau bước gửi tin; không tạo tài khoản nào thì không có. Thay file CSV dựng ở trình duyệt: Excel mở CSV làm tên đăng nhập là số điện thoại mất số 0 đầu. Đi cùng phản hồi xác nhận (`SecretResponse`) vì mật khẩu không lưu nên không có endpoint tải lại.
 - **Web**: tự tải `tai-khoan-nhan-vien.xlsx` khi xác nhận xong, nút "Tải lại file tài khoản"; màn Nhân sự đọc lại danh sách không gỡ khung import (trước đó mất bảng mật khẩu).
+- **Gắn tài khoản có sẵn** (Q-462): `AccountApi.createStaffAccount` trả `temporaryPassword` null; `StaffService`, `StaffImportService` không gọi `sendStaffCredentials`; file và màn ghi "Tài khoản có sẵn, dùng mật khẩu đang có".
 
 ## Technical Context
 
