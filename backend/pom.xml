@@ -344,7 +344,94 @@
                                     <goal>report</goal>
                                 </goals>
                             </execution>
+                            <!-- Gộp unit test (surefire) và IT (failsafe) cùng một jacoco.exec: ./mvnw verify -Pcoverage
+                                 cho báo cáo ở target/site/jacoco-merged và kiểm ngưỡng 85% dòng, 80% nhánh. Chỉ cảnh
+                                 báo (haltOnFailure=false) cho tới khi CI đo được số thật. -->
+                            <execution>
+                                <id>jacoco-report-merged</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.reporting.outputDirectory}/jacoco-merged</outputDirectory>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>jacoco-check-merged</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                                <configuration>
+                                    <haltOnFailure>false</haltOnFailure>
+                                    <rules>
+                                        <rule>
+                                            <element>BUNDLE</element>
+                                            <limits>
+                                                <limit>
+                                                    <counter>LINE</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.85</minimum>
+                                                </limit>
+                                                <limit>
+                                                    <counter>BRANCH</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.80</minimum>
+                                                </limit>
+                                            </limits>
+                                        </rule>
+                                    </rules>
+                                </configuration>
+                            </execution>
                         </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- Kiểm thử đột biến cho vài module quan trọng: ./mvnw test-compile org.pitest:pitest-maven:mutationCoverage -Ppit
+                 (báo cáo ở target/pit-reports). Chỉ chạy unit test, không bật mặc định. -->
+            <id>pit</id>
+            <properties>
+                <pit.threshold>0</pit.threshold>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>1.22.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>1.2.2</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.eldercare.backend.billing.internal.*</param>
+                                <param>com.eldercare.backend.admission.internal.change.*</param>
+                                <param>com.eldercare.backend.staffing.internal.swap.*</param>
+                                <param>com.eldercare.backend.incident.internal.alert.domain.*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.eldercare.backend.*BranchTest</param>
+                                <param>com.eldercare.backend.*DomainTest</param>
+                            </targetTests>
+                            <excludedTestClasses>
+                                <param>*IT</param>
+                                <param>*ArchTest</param>
+                            </excludedTestClasses>
+                            <threads>4</threads>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                            <timestampedReports>false</timestampedReports>
+                            <mutationThreshold>${pit.threshold}</mutationThreshold>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>
