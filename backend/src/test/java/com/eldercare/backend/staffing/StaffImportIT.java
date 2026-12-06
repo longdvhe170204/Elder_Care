@@ -185,6 +185,30 @@ class StaffImportIT extends MySqlIntegrationTestBase {
         assertThat(row.text("Tin nhắn")).isEqualTo("Đã gửi");
     }
 
+    /** Người thân đã có tài khoản, cùng số với nhân viên sắp thêm (Q-462). */
+    private long familyAccount(String phone) {
+        long member = AssignmentFixtures.insert(
+                jdbc,
+                "INSERT INTO family_member(full_name,phone_number,created_by,created_at)"
+                        + " VALUES ('[Người thân trùng số]',?,1,UTC_TIMESTAMP(6))",
+                phone);
+        return new TestUsers(jdbc, time).family(member).accountId();
+    }
+
+    @Test
+    void Q_462_linkedFamilyAccountSendsNothingOthersStillSent() throws Exception {
+        sms.reset();
+        String linked = nextPhone(), fresh = nextPhone();
+        long familyAccount = familyAccount(linked);
+        var result = confirm(file(List.of(line("Bác sĩ", linked, "Y tế"), line("Bác sĩ", fresh, "Y tế"))), true);
+        var accounts = (List<Map<String, Object>>) result.get("accounts");
+        assertThat(((Number) accounts.getFirst().get("accountId")).longValue()).isEqualTo(familyAccount);
+        assertThat(accounts.getFirst().get("temporaryPassword")).isNull();
+        assertThat(accounts.getFirst().get("smsSent")).isEqualTo(false);
+        assertThat(accounts.getLast().get("smsSent")).isEqualTo(true);
+        assertThat(sms.sent()).extracting(FakeSmsProvider.SentSms::phoneNumber).containsExactly(fresh);
+    }
+
     @Test
     void Q_473_noAccountCreatedHasNoAccountsFile() throws Exception {
         assertThat(confirm(file(List.of(line("Lái xe", nextPhone(), null))), false)

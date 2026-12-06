@@ -40,6 +40,15 @@ class StaffImportAccountsFileTest {
     }
 
     @Test
+    void Q_462_linkedAccountSaysUseCurrentPassword() {
+        var file = StaffImportAccountsFile.of(List.of(account(2, "0901234567", null, false)), true);
+        var row = ExcelDocument.read(file, List.of("Mật khẩu tạm", "Tin nhắn"), 10)
+                .getFirst();
+        assertThat(row.text("Mật khẩu tạm")).isEqualTo("Tài khoản có sẵn, dùng mật khẩu đang có");
+        assertThat(row.text("Tin nhắn")).isEqualTo("Không gửi");
+    }
+
+    @Test
     void Q_473_noAccountNoFile() {
         assertThat(StaffImportAccountsFile.of(List.of(), true)).isNull();
     }

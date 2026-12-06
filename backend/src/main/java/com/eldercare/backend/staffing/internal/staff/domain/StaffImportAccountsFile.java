@@ -32,8 +32,10 @@ public final class StaffImportAccountsFile {
         cells.add(a.fullName());
         cells.add(a.position());
         cells.add(a.username());
-        cells.add(a.temporaryPassword());
-        if (withSms) cells.add(a.smsSent() ? "Đã gửi" : "Chưa gửi được");
+        // Q-462: trùng số với tài khoản người thân thì hồ sơ gắn vào tài khoản đó, không có mật khẩu tạm
+        boolean linked = a.temporaryPassword() == null;
+        cells.add(linked ? "Tài khoản có sẵn, dùng mật khẩu đang có" : a.temporaryPassword());
+        if (withSms) cells.add(linked ? "Không gửi" : a.smsSent() ? "Đã gửi" : "Chưa gửi được");
         return cells;
     }
 }

@@ -95,7 +95,9 @@ public class StaffImportService {
         var created = !sendSms
                 ? saved.accounts()
                 : saved.accounts().stream()
-                        .map(a -> a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
+                        .map(a -> a.temporaryPassword() == null // Q-462: tài khoản có sẵn, không có gì để gửi
+                                ? a
+                                : a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
                         .toList();
         return saved.withAccounts(created, StaffImportAccountsFile.of(created, sendSms));
     }
