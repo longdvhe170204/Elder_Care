@@ -115,6 +115,54 @@ class CostRecalculationServiceTest {
     }
 
     @Test
+    void FR_027_sourceReadAgainWithSameValues_recordsNoChange() {
+        // Demo BF-10 (2026-12-06): đổi ngày kết thúc sang tháng 12 vẫn báo "nguồn thay đổi" cho khoản tháng 11 dù số
+        // liệu
+        // như cũ, vì số đọc từ CSDL là Integer, số đọc lại từ nguồn là Long
+        var date = LocalDate.of(2026, 11, 1);
+        var row = new StoredCostCalculation(
+                1,
+                42,
+                2,
+                3,
+                "FINALIZED",
+                "RESIDENCY_DAY",
+                "42:2026-11",
+                "MONTH",
+                null,
+                date,
+                now,
+                new CostRecalculation.Calculation(BigDecimal.ONE, new BigDecimal("100"), null, new BigDecimal("100")),
+                Map.of("contractId", 9005, "date", "2026-11-01"));
+        when(store.affected(42L, null, date, date.plusMonths(1), false)).thenReturn(List.of(row));
+        when(store.lock(1)).thenReturn(row);
+        when(lookup.find(42L, "RESIDENCY_DAY", date, date))
+                .thenReturn(List.of(new com.eldercare.backend.billing.internal.source.domain.CostSourceCandidate(
+                        42,
+                        "RESIDENCY_DAY",
+                        "42:2026-11",
+                        "MONTH",
+                        date,
+                        now,
+                        null,
+                        CostType.RESIDENCY_FEE,
+                        "tháng",
+                        "Phí lưu trú",
+                        BigDecimal.ONE,
+                        BigDecimal.ONE,
+                        Set.of(),
+                        1L,
+                        null,
+                        null,
+                        Map.of("contractId", 9005L, "date", date))));
+        when(changes.list(eq(PostFinalizationChange.KIND), any())).thenReturn(List.of());
+
+        service().calendar(42L, date, date.plusMonths(1), "RESIDENCY_DAY", "END_DATE_CHANGED");
+
+        verify(changes, never()).add(any(), any(), any());
+    }
+
+    @Test
     void FR_012_priceEventDoesNotRepriceAnItemAlreadyResolvedWhileWaitingForTheLock() {
         var earlier = row("DRAFT");
         when(store.affected(42L, 9L, earlier.date(), earlier.date(), true)).thenReturn(List.of(earlier));
