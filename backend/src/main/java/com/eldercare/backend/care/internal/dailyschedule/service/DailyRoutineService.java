@@ -88,12 +88,13 @@ public class DailyRoutineService {
     public CatalogItem<DailyRoutineAttributes> update(
             long id, String etag, String name, String at, Long taskTypeId, List<CareLevel> careLevels) {
         var before = matched(id, etag);
-        requireActive(before);
+        // Mốc đã ngừng vẫn sửa được (đổi tên trước khi bật lại khi trùng tên mốc đang hiệu lực, BR-M15-06) và vẫn ngừng
+        boolean active = before.status() == CatalogStatus.ACTIVE;
         var version = new Version(
                 tomorrow(),
                 validName(name),
                 validTime(at),
-                true,
+                active,
                 validTaskType(taskTypeId),
                 levels(taskTypeId, careLevels));
         var row = store.update(
@@ -132,6 +133,17 @@ public class DailyRoutineService {
         if (before.status() != CatalogStatus.INACTIVE)
             throw new BusinessException(HttpStatus.CONFLICT, "CATALOG_ITEM_ACTIVE", "Mốc sinh hoạt đang hiệu lực");
         var last = before.attributes().latest().orElseThrow();
+        // BR-M15-06: nêu rõ mốc đang hiệu lực trùng tên để người cấu hình biết đổi tên mốc nào
+        list().stream()
+                .filter(r -> r.active() && r.id() != id && r.name().equalsIgnoreCase(before.name()))
+                .findFirst()
+                .ifPresent(other -> {
+                    throw new BusinessException(
+                            HttpStatus.CONFLICT,
+                            "DUPLICATE_NAME",
+                            "Đã có mốc \"" + other.name() + "\" lúc " + other.time()
+                                    + " đang hiệu lực. Đổi tên một trong hai mốc trước khi bật lại.");
+                });
         var active = store.reactivate(DAILY_ROUTINES, before);
         var row = store.update(
                 DAILY_ROUTINES,

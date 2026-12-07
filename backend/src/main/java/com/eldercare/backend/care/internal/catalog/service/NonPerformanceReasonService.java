@@ -134,7 +134,11 @@ public class NonPerformanceReasonService {
         try {
             row = store.reactivate(row);
         } catch (com.eldercare.backend.common.error.ConditionNotMetException duplicate) {
-            throw duplicateName();
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "DUPLICATE_NAME",
+                    "Đã có loại lý do \"" + row.getName()
+                            + "\" đang hiệu lực. Đổi tên một trong hai loại trước khi bật lại.");
         }
         log(
                 row,

@@ -149,4 +149,46 @@ class BR_M15_06_CareCatalogReactivateIT extends MySqlIntegrationTestBase {
                 "ACTIVE",
                 find("/api/v1/non-performance-reason-types", name).get("status").asString());
     }
+
+    @Test
+    void BR_M15_06_inactiveRoutineRenamedStaysInactiveThenReactivated() throws Exception {
+        String name = "Mốc trùng " + TestUsers.nextId();
+        mvc.perform(write(post("/api/v1/daily-routines"), "{\"name\":\"" + name + "\",\"time\":\"05:30\"}"))
+                .andExpect(status().isCreated());
+        var old = find("/api/v1/daily-routines", name);
+        mvc.perform(write(post("/api/v1/daily-routines/" + old.get("id").asLong() + "/deactivate"), null)
+                        .header("If-Match", "\"" + old.get("version").asInt() + "\""))
+                .andExpect(status().isOk());
+        mvc.perform(write(post("/api/v1/daily-routines"), "{\"name\":\"" + name + "\",\"time\":\"14:00\"}"))
+                .andExpect(status().isCreated());
+        old = find("/api/v1/daily-routines", name);
+        for (var r : json.readTree(mvc.perform(get("/api/v1/daily-routines"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString()))
+            if (name.equals(r.get("name").asString()) && !r.get("active").asBoolean()) old = r;
+        Assertions.assertFalse(old.get("active").asBoolean());
+
+        // Bật lại khi trùng tên: thông báo nêu rõ mốc đang hiệu lực và giờ của mốc đó
+        mvc.perform(write(post("/api/v1/daily-routines/" + old.get("id").asLong() + "/reactivate"), null)
+                        .header("If-Match", "\"" + old.get("version").asInt() + "\""))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("DUPLICATE_NAME"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("14:00")));
+
+        // Mốc đã ngừng vẫn sửa được tên, vẫn ngừng; đổi tên xong bật lại được
+        String renamed = name + " (Buổi sáng)";
+        mvc.perform(write(
+                                put("/api/v1/daily-routines/" + old.get("id").asLong()),
+                                "{\"name\":\"" + renamed + "\",\"time\":\"05:30\"}")
+                        .header("If-Match", "\"" + old.get("version").asInt() + "\""))
+                .andExpect(status().isOk());
+        var row = find("/api/v1/daily-routines", renamed);
+        Assertions.assertFalse(row.get("active").asBoolean());
+        mvc.perform(write(post("/api/v1/daily-routines/" + row.get("id").asLong() + "/reactivate"), null)
+                        .header("If-Match", "\"" + row.get("version").asInt() + "\""))
+                .andExpect(status().isOk());
+        Assertions.assertTrue(
+                find("/api/v1/daily-routines", renamed).get("active").asBoolean());
+    }
 }

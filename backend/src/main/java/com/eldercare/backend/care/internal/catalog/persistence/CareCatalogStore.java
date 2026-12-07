@@ -56,7 +56,10 @@ public class CareCatalogStore {
         try {
             return catalogs.reactivate(kind, before.id(), before.version()).after();
         } catch (ConditionNotMetException duplicate) {
-            throw duplicate();
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "DUPLICATE_NAME",
+                    "Đã có mục \"" + before.name() + "\" đang hiệu lực. Đổi tên một trong hai mục trước khi bật lại.");
         }
     }
 
