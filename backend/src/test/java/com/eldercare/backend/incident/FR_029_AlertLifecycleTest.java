@@ -97,7 +97,7 @@ class FR_029_AlertLifecycleTest {
     @Test
     void BR_19_overdueMandatoryTaskAlertNeedsReason() {
         when(user.roles()).thenReturn(Set.of(Role.FLOOR_MANAGER));
-        lock(AlertStatus.IN_PROGRESS, IncidentLevel.MEDIUM, 900L, "QUA_HAN:44");
+        lock(AlertStatus.IN_PROGRESS, IncidentLevel.MEDIUM, 900L, "OVERDUE_CARE_TASK:44");
 
         assertThatThrownBy(() -> service.close(ID, "Đã làm", null, user)).isInstanceOf(BusinessException.class);
 

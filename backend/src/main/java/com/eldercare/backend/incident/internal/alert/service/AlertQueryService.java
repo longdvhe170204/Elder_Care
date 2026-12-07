@@ -79,6 +79,10 @@ public class AlertQueryService {
             Long residentId,
             Boolean maxEscalationReached,
             CurrentUser user) {
+        // Tài khoản người cao tuổi chỉ có phạm vi riêng, khóa này không cấp cho AC-16: không được đọc danh sách
+        // (STC-19-012)
+        if (user.residentId().isPresent() && !permissions.permissions(user).contains(VIEW))
+            throw new PermissionDeniedException("Không có quyền xem");
         var scope = scopes.filter(user, VIEW);
         var floors = new HashMap<Long, String>();
         return alerts
