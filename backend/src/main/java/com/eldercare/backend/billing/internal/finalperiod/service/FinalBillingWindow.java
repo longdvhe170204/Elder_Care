@@ -64,7 +64,7 @@ public class FinalBillingWindow {
 
     /**
      * Mốc chia theo số ngày của tháng cuối (Q-472); rỗng khi tháng cuối thu đủ giá tháng: chấm dứt hợp đồng trước hạn
-     * mà chưa qua đời (Q-503).
+     * mà chưa qua đời (Q-505).
      */
     public java.util.Optional<LocalDate> prorateStop(long resident) {
         var state = states.get(BillingResidentState.KIND, resident).orElseGet(BillingResidentState::empty);

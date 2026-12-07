@@ -89,7 +89,7 @@ public final class ResidencyMonthFee {
     /**
      * Q-472 (thay phần sửa Q-459 ngày 2026-11-27): tháng chứa mốc dừng (hoặc tháng sau mốc còn ngày quá ngày dự kiến được
      * tính, FR-035) thu theo số ngày từ ngày tính phí đầu tiên tới ngày cuối còn trong thời gian tính phí; tháng khác
-     * {@code null} (trọn tháng). Q-503: chấm dứt hợp đồng trước hạn thì nơi gọi không truyền mốc, tháng cuối thu trọn tháng.
+     * {@code null} (trọn tháng). Q-505: chấm dứt hợp đồng trước hạn thì nơi gọi không truyền mốc, tháng cuối thu trọn tháng.
      */
     private static Integer chargedDays(
             YearMonth month, List<CostSourceCandidate> whole, CostSourceCandidate first, LocalDate stop) {

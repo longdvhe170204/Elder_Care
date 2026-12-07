@@ -290,7 +290,7 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
                 .calendar(resident, first.atDay(1), second.atEndOfMonth(), "RESIDENCY_DAY", "END_DATE_CHANGED");
     }
 
-    /** Q-503: hồ sơ kết thúc của 004 với trường hợp đã cho, mốc dừng là {@code day}. */
+    /** Q-505: hồ sơ kết thúc của 004 với trường hợp đã cho, mốc dừng là {@code day}. */
     void ending(com.eldercare.backend.admission.api.dto.EndCase endCase, LocalDate day) {
         doReturn(Optional.of(new com.eldercare.backend.admission.api.dto.ResidencyEndingView(
                         1, resident, endCase, day, null)))
@@ -300,7 +300,7 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_503_earlyTermination_lastMonthChargedInFull_evenAfterEndingCompleted() {
+    void Q_505_earlyTermination_lastMonthChargedInFull_evenAfterEndingCompleted() {
         ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
         port.createDraft(resident, end);
         assertThat(window.prorateStop(resident)).isEmpty();
@@ -311,14 +311,14 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_503_contractExpiry_lastMonthByDaysUntilStop() {
+    void Q_505_contractExpiry_lastMonthByDaysUntilStop() {
         ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_EXPIRED, end);
         port.createDraft(resident, end);
         assertThat(window.prorateStop(resident)).contains(end);
     }
 
     @Test
-    void Q_503_dateMovedToContractExpiry_backToByDays_cancelClearsIt() {
+    void Q_505_dateMovedToContractExpiry_backToByDays_cancelClearsIt() {
         ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
         port.createDraft(resident, end);
         var later = end.plusMonths(1);
@@ -336,7 +336,7 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_503_deathDuringEarlyTermination_lastMonthByDaysUntilDeath() {
+    void Q_505_deathDuringEarlyTermination_lastMonthByDaysUntilDeath() {
         ending(com.eldercare.backend.admission.api.dto.EndCase.CONTRACT_TERMINATION, end);
         port.createDraft(resident, end);
         service.death(resident, time.now());

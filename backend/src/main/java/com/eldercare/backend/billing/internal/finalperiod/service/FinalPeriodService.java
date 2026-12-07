@@ -42,7 +42,7 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
     private final CostNotifications notifications;
     private final AuditLogApi audit;
     private final com.eldercare.backend.common.data.ReminderMarkers markers;
-    // Q-503: đọc trường hợp kết thúc khi 004 gọi lập, tính lại kỳ cuối; lười để không vòng phụ thuộc với 004
+    // Q-505: đọc trường hợp kết thúc khi 004 gọi lập, tính lại kỳ cuối; lười để không vòng phụ thuộc với 004
     private final org.springframework.beans.factory.ObjectProvider<ResidencyEndingReadApi> endings;
 
     public FinalPeriodService(
@@ -148,7 +148,7 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
     }
 
     /**
-     * Q-503: chấm dứt hợp đồng trước hạn thì tháng cuối thu đủ (phạt vi phạm); hết hạn hợp đồng và qua đời tính theo số
+     * Q-505: chấm dứt hợp đồng trước hạn thì tháng cuối thu đủ (phạt vi phạm); hết hạn hợp đồng và qua đời tính theo số
      * ngày tới mốc dừng (Q-472). Không còn hồ sơ Đang chuẩn bị thì giữ giá trị cũ.
      */
     private Boolean fullLastMonth(long resident, BillingResidentState old, Instant death) {
