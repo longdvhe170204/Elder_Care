@@ -44,6 +44,14 @@ class Q475_NurseOnBehalfIT extends CareResultTestBase {
         return nurse;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    com.eldercare.backend.administration.account.api.AccountApi accountApi;
+
+    private String performerName() {
+        var account = accountApi.byStaff(performer).orElseThrow();
+        return accountApi.fullName(account.accountId()).orElse(Long.toString(performer));
+    }
+
     @Test
     void Q475_assignedNurseSeesCaregiverTaskAndRecordsOnBehalf() throws Exception {
         var nurse = nurse(true);
@@ -53,8 +61,11 @@ class Q475_NurseOnBehalfIT extends CareResultTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tasks[?(@.id==" + task + ")].allowedCommands[*]")
                         .value(org.hamcrest.Matchers.hasItem("record")))
-                .andExpect(jsonPath("$.tasks[?(@.id==" + task + ")].onBehalf")
-                        .value(org.hamcrest.Matchers.contains(true)));
+                .andExpect(
+                        jsonPath("$.tasks[?(@.id==" + task + ")].onBehalf").value(org.hamcrest.Matchers.contains(true)))
+                // Người phụ trách là Nhân viên chăm sóc của việc, không phải Điều dưỡng đang xem
+                .andExpect(jsonPath("$.tasks[?(@.id==" + task + ")].performer")
+                        .value(org.hamcrest.Matchers.contains(performerName())));
 
         record("{\"numericValue\":100,\"performedAt\":\"" + time.now() + "\"}").andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT result_permission_basis FROM care_task WHERE id=?", String.class, task))

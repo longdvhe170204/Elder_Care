@@ -485,6 +485,19 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void BF02_residentAdmittedMidShiftGetsTasksForTheRestOfTheShift() throws Exception {
+        // Ca bắt đầu lúc 07:00; người cao tuổi nhận giường lúc 07:50, Trưởng tầng bấm Gửi lúc 08:00
+        beds.allocateFrom(
+                residentId,
+                new BedAllocationView(TestUsers.nextId(), TestUsers.nextId(), TestUsers.nextId(), floor),
+                time.now().minusSeconds(600));
+        // Chưa có phân công cho người mới: chỉ giường quyết định người đó thuộc ca
+        shifts.assignments(residentId, shiftId, List.of());
+        planShift().andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
+    }
+
+    @Test
     void Q475_routineWithTaskTypeBecomesTaskForResidentWithoutPlan() throws Exception {
         // Người cao tuổi thứ hai cùng tầng, chưa có kế hoạch chăm sóc
         long other = TestUsers.nextId();

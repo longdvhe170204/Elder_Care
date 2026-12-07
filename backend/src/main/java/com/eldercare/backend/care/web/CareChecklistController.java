@@ -78,7 +78,12 @@ public class CareChecklistController {
                         task.residentId(),
                         id -> visibility.canView(user, InfoGroup.HEALTH, CareTaskService.target(task))
                                 == Visibility.FULL);
-        String performer = accounts.fullName(user.accountId()).orElse(Long.toString(user.accountId()));
+        // Tên người phụ trách theo từng việc: checklist của Điều dưỡng có cả việc của Nhân viên chăm sóc (Q-475)
+        var performerAccounts = accounts.byStaff(data.tasks().stream()
+                .map(t -> t.performerId())
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet()));
+        var performerNames = new HashMap<Long, String>();
         var taskRows = data.tasks().stream()
                 .map(task -> {
                     boolean canSee = task.residentId() == null
@@ -120,7 +125,15 @@ public class CareChecklistController {
                     return CareTaskResponse.of(
                             task,
                             card,
-                            task.performerId() == null ? null : performer,
+                            task.performerId() == null
+                                    ? null
+                                    : performerNames.computeIfAbsent(task.performerId(), staffId -> {
+                                        var account = performerAccounts.get(staffId);
+                                        return account == null
+                                                ? Long.toString(staffId)
+                                                : accounts.fullName(account.accountId())
+                                                        .orElse(Long.toString(staffId));
+                                    }),
                             canSee,
                             permissions.allowedCommands(user, CareTaskService.target(task), available),
                             0,
