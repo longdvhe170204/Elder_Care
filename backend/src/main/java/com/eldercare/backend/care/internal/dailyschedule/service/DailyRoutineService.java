@@ -120,6 +120,34 @@ public class DailyRoutineService {
         log("DEACTIVATED", before, row);
     }
 
+    /**
+     * BR-M15-06, Q-271: bật lại mốc đã ngừng, áp dụng từ ngày hôm sau như mọi thay đổi của mốc (FR-056); trùng tên mốc
+     * đang hiệu lực thì 409 DUPLICATE_NAME; loại công việc của mốc đã ngừng thì phải sửa mốc sau khi bật lại.
+     */
+    @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.UPDATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional
+    public void reactivate(long id, String etag) {
+        var before = matched(id, etag);
+        if (before.status() != CatalogStatus.INACTIVE)
+            throw new BusinessException(HttpStatus.CONFLICT, "CATALOG_ITEM_ACTIVE", "Mốc sinh hoạt đang hiệu lực");
+        var last = before.attributes().latest().orElseThrow();
+        var active = store.reactivate(DAILY_ROUTINES, before);
+        var row = store.update(
+                DAILY_ROUTINES,
+                active,
+                active.name(),
+                active.attributes()
+                        .with(new Version(
+                                tomorrow(),
+                                last.name(),
+                                last.time(),
+                                true,
+                                validTaskType(last.taskTypeId()),
+                                last.careLevels())));
+        log("REACTIVATED", before, row);
+    }
+
     static Routine view(CatalogItem<DailyRoutineAttributes> row) {
         var last = row.attributes().latest().orElseThrow();
         return new Routine(

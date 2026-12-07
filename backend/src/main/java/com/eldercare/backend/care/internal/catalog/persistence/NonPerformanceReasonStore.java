@@ -51,6 +51,12 @@ public class NonPerformanceReasonStore {
         }
     }
 
+    /** BR-M15-06: {@code ConditionNotMetException} khi trùng tên mục đang hiệu lực, nơi gọi đổi thành 409. */
+    public NonPerformanceReasonType reactivate(NonPerformanceReasonType row) {
+        return NonPerformanceReasonType.of(
+                catalogs.reactivate(REASONS, row.catalogId(), row.version()).after());
+    }
+
     public NonPerformanceReasonType deactivate(NonPerformanceReasonType row) {
         return NonPerformanceReasonType.of(
                 catalogs.deactivate(REASONS, row.catalogId(), row.version()).after());

@@ -121,6 +121,29 @@ public class NonPerformanceReasonService {
             throw new InvalidValueException("Tên loại lý do phải có từ 1 đến 200 ký tự");
     }
 
+    /** BR-M15-06, Q-271: bật lại loại lý do đã ngừng; trùng tên loại đang hiệu lực thì 409 DUPLICATE_NAME. */
+    @RequiresPermission(function = Function.CARE_TASK_CATALOG, operation = Operation.UPDATE)
+    @BusinessCommand
+    @Transactional
+    public void reactivate(long id, Reason reason) {
+        var row = store.lock(id);
+        mutable(row);
+        if (row.getStatus() != com.eldercare.backend.common.data.CatalogStatus.INACTIVE)
+            throw new BusinessException(HttpStatus.CONFLICT, "CATALOG_ITEM_ACTIVE", "Loại lý do đang hiệu lực");
+        String before = row.getStatus().name();
+        try {
+            row = store.reactivate(row);
+        } catch (com.eldercare.backend.common.error.ConditionNotMetException duplicate) {
+            throw duplicateName();
+        }
+        log(
+                row,
+                "REACTIVATED",
+                Map.of("status", before),
+                Map.of("status", row.getStatus().name()),
+                reason);
+    }
+
     private void mutable(NonPerformanceReasonType row) {
         if (row.fixed())
             throw new BusinessException(

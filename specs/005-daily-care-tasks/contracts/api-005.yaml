@@ -489,6 +489,16 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
       responses: { '200': { description: OK } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /task-types/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại loại công việc đã ngừng; 409 DUPLICATE_NAME khi trùng tên mục đang hiệu lực
+      x-fr: [FR-038]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' } }
   # Bổ sung 2026-11-22 (Q-440, FR-056): mốc sinh hoạt cố định của toàn viện; quyền như danh mục công việc chăm sóc.
   /daily-routines:
     get:
@@ -522,6 +532,15 @@ paths:
       x-fr: [FR-056]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: OK }, '412': { $ref: '#/components/responses/CareCatalogProblem' } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /daily-routines/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại mốc sinh hoạt đã ngừng; áp dụng từ ngày hôm sau
+      x-fr: [FR-056]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' }, '412': { $ref: '#/components/responses/CareCatalogProblem' } }
   /non-performance-reason-types:
     get:
       x-implementation-phase: 2
@@ -551,6 +570,16 @@ paths:
       x-implementation-phase: 2
       tags: [danh-muc]
       summary: Ngừng hiệu lực loại lý do; loại cố định 409 REASON_TYPE_FIXED
+      x-fr: [FR-028a]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /non-performance-reason-types/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại loại lý do đã ngừng; 409 DUPLICATE_NAME khi trùng tên mục đang hiệu lực
       x-fr: [FR-028a]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
@@ -590,6 +619,16 @@ paths:
       parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
       responses: { '200': { description: OK } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /result-values/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại giá trị kết quả đã ngừng; 409 DUPLICATE_NAME khi trùng tên mục đang hiệu lực
+      x-fr: [FR-034, FR-038]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' } }
 
   # ---------------- Thời khóa biểu ----------------
   # Dịch 2026-11-05 (chủ dự án duyệt): /nguoi-cao-tuoi/{nctId}/thoi-khoa-bieu?ngay=, schema MucThoiKhoaBieu → TimetableItem.

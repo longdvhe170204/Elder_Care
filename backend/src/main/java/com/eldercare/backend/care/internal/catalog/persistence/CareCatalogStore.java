@@ -51,6 +51,15 @@ public class CareCatalogStore {
         return catalogs.deactivate(kind, before.id(), before.version()).after();
     }
 
+    /** BR-M15-06: bật lại mục đã ngừng; 409 DUPLICATE_NAME khi cùng loại có mục đang hiệu lực trùng tên. */
+    public <T> CatalogItem<T> reactivate(SharedKind<T> kind, CatalogItem<T> before) {
+        try {
+            return catalogs.reactivate(kind, before.id(), before.version()).after();
+        } catch (ConditionNotMetException duplicate) {
+            throw duplicate();
+        }
+    }
+
     private BusinessException duplicate() {
         return new BusinessException(HttpStatus.CONFLICT, "DUPLICATE_NAME", "Tên danh mục đang hiệu lực đã tồn tại");
     }
