@@ -238,7 +238,8 @@ class CostStatementServiceBranchTest {
     void submit_stopDateReachedAllowsTheCurrentMonth() {
         locked(statement("OPEN", "REGULAR", false, YearMonth.of(2026, 12)));
         when(states.get(any(), eq(20L)))
-                .thenReturn(Optional.of(new BillingResidentState(null, null, LocalDate.of(2026, 12, 1), null, 0)));
+                .thenReturn(
+                        Optional.of(new BillingResidentState(null, null, LocalDate.of(2026, 12, 1), null, 0, null)));
         when(items.lockItems(7L)).thenReturn(List.of());
         service.submit(7L);
         verify(store).submit(eq(7L), eq(50L), eq(NOW), any());
@@ -706,7 +707,7 @@ class CostStatementServiceBranchTest {
         when(items.lockItems(7L)).thenReturn(List.of(item(1, "APPROVED", 700L, Set.of(), null)));
         when(coverage.expected(any())).thenReturn(Set.of());
         when(states.get(any(), eq(20L)))
-                .thenReturn(Optional.of(new BillingResidentState(null, 7L, LocalDate.of(2026, 12, 6), null, 1)));
+                .thenReturn(Optional.of(new BillingResidentState(null, 7L, LocalDate.of(2026, 12, 6), null, 1, null)));
         when(store.list(any(), eq(20L), any()))
                 .thenReturn(List.of(
                         regular("FINALIZED", YearMonth.of(2026, 10), false, 900L),
@@ -721,7 +722,7 @@ class CostStatementServiceBranchTest {
         when(items.lockItems(7L)).thenReturn(List.of(item(1, "APPROVED", 700L, Set.of(), null)));
         when(coverage.expected(any())).thenReturn(Set.of());
         when(states.get(any(), eq(20L)))
-                .thenReturn(Optional.of(new BillingResidentState(null, 7L, LocalDate.of(2026, 10, 20), null, 1)));
+                .thenReturn(Optional.of(new BillingResidentState(null, 7L, LocalDate.of(2026, 10, 20), null, 1, null)));
         CostStatementRecord supplementary = new CostStatementRecord(
                 9, 100, 20, YearMonth.of(2026, 10), "SUPPLEMENTARY", false, null, "OPEN", null, 1);
         when(store.list(any(), eq(20L), any()))
@@ -783,7 +784,7 @@ class CostStatementServiceBranchTest {
         when(items.lockItems(7L)).thenReturn(List.of(item(1, "APPROVED", 700L, Set.of(), null)));
         when(coverage.expected(any())).thenReturn(Set.of());
         when(states.get(any(), eq(20L)))
-                .thenReturn(Optional.of(new BillingResidentState(null, 7L, LocalDate.of(2026, 10, 20), null, 1)));
+                .thenReturn(Optional.of(new BillingResidentState(null, 7L, LocalDate.of(2026, 10, 20), null, 1, null)));
         when(store.list(any(), eq(20L), any()))
                 .thenReturn(List.of(regular("FINALIZED", YearMonth.of(2026, 10), false, 900L)));
         when(store.regularFinalizedSince(eq(20L), any()))

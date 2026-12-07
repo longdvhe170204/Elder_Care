@@ -147,6 +147,30 @@ class StaffCreateWithAccountIT extends MySqlIntegrationTestBase {
         assertThat(profiles()).isEqualTo(2);
     }
 
+    /** Người thân đã có tài khoản, cùng số với nhân viên sắp thêm (Q-462). */
+    private long familyAccount(String phone) {
+        long member = AssignmentFixtures.insert(
+                jdbc,
+                "INSERT INTO family_member(full_name,phone_number,created_by,created_at)"
+                        + " VALUES ('[Người thân trùng số]',?,1,UTC_TIMESTAMP(6))",
+                phone);
+        return new TestUsers(jdbc, time).family(member).accountId();
+    }
+
+    @Test
+    void Q_462_linkedFamilyAccountHasNoTemporaryPasswordAndSendsNothing() throws Exception {
+        String phone = phone();
+        long familyAccount = familyAccount(phone);
+        create(
+                        withSms(profile("Điều dưỡng", medical, true), phone, true),
+                        UUID.randomUUID().toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.accountId").value(familyAccount))
+                .andExpect(jsonPath("$.account.temporaryPassword").isEmpty())
+                .andExpect(jsonPath("$.account.smsSent").value(false));
+        assertThat(sentTo(phone)).isEmpty();
+    }
+
     @Test
     void Q_474_rejectedCommandSendsNothing() throws Exception {
         String phone = phone();

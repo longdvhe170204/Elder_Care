@@ -222,7 +222,7 @@ Một bảng `luu_tru_nct` (một dòng mỗi hồ sơ người cao tuổi) là 
   - miễn điều kiện: `mienDieuKien` trả ngoại lệ đã duyệt (loại `M02.NGOAI_LE_KET_THUC`), chỉ cho (a) → (d), (h). (e) không có ngoại lệ (FR-064). Với (h), ngoại lệ chỉ miễn `KT_H_QUYET_TOAN`; `KT_H_XAC_NHAN_QUYET_TOAN` không có trong danh sách miễn được (bổ sung 2026-10-22).
 - **Tác động của `KET_THUC_LUU_TRU`** (FR-065): hồ sơ kết thúc sang Hoàn tất; hợp đồng Kết thúc hoặc Chấm dứt (so ngày hiệu lực với ngày kết thúc hiện hành, FR-027); đóng lượt vắng đang mở; hồ sơ chờ sang Hủy chờ; đóng yêu cầu mở (T-06); đặt `luu_tru_nct.da_dong_luc` (FR-072); phát sự kiện cho 010, 017, 018.
 - **Lập hồ sơ kết thúc** (FR-062, FR-066 (1)):
-  - Hành chính, hoặc Bác sĩ với Xuất viện, Chuyển cơ sở vì lý do y tế; Chuyển cơ sở bắt buộc nơi chuyển đến;
+  - Hành chính (bỏ đường Bác sĩ 2026-12-02); Chuyển cơ sở bắt buộc nơi chuyển đến;
   - trong cùng transaction gọi `KyCuoiPort.taoKyCuoiNhap(nctId, ngayKetThucDuKien)` (010). Đây là tác động kèm lệnh, được phép theo Q-306;
   - đổi ngày gọi `KyCuoiPort.tinhLai`; hủy gọi `KyCuoiPort.huyMocDung`.
 - **Bàn giao** `POST /ho-so-ket-thuc/{id}/ban-giao` (nhóm 3): người nhận (người thân hoặc cơ sở tiếp nhận), thời điểm, nhân viên bàn giao.
@@ -316,7 +316,7 @@ Sự kiện không gửi thông báo, dành cho module khác: `HopDongDaDoiTrang
 | Gia hạn dự kiến trở lại | `TAM_VANG_TRO_VE, TAO` | Hành chính, Trưởng tầng (phạm vi) |
 | Quyết định giữ giường | `TAM_VANG_TRO_VE, TAO` | Chỉ AC-01 (⁸), kiểm thêm `TaiKhoanApi.coVaiTro(QUAN_LY_VIEN)` trong service (chú thích ⁸ chỉ mô tả, U2); Trưởng tầng, Hành chính có T ở dòng này nhưng không được lệnh này (sửa 2026-10-11, Q-345: Phụ lục 27 đổi D⁸ thành T⁸) |
 | Báo vắng bán trú, ngày nghỉ khu bán trú | `TAM_VANG_TRO_VE, TAO` | Hành chính |
-| Hồ sơ kết thúc, bàn giao | `KET_THUC_LUU_TRU_QUA_DOI, TAO` | Hành chính; Bác sĩ chỉ trường hợp Xuất viện, Chuyển cơ sở |
+| Hồ sơ kết thúc, bàn giao | `KET_THUC_LUU_TRU_QUA_DOI, TAO` | Hành chính (bỏ đường Bác sĩ 2026-12-02; Bác sĩ chỉ ghi nhận qua đời) |
 | Ngoại lệ kết thúc | `KET_THUC_LUU_TRU_QUA_DOI, TAO` / `DUYET` | Thêm Kế toán với (h) (Q-222, 19.3) |
 | Dịch vụ, đơn giá | `DICH_VU_DON_GIA, TAO/SUA` | AC-01 |
 

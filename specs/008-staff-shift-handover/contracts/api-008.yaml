@@ -899,7 +899,7 @@ components:
       properties:
         accountId: { type: integer, format: int64 }
         username: { type: string }
-        temporaryPassword: { type: string }
+        temporaryPassword: { type: [string, 'null'], description: 'null khi hồ sơ được gắn vào tài khoản người thân có sẵn cùng số (Q-462): dùng mật khẩu đang có, không gửi tin' }
         smsSent: { type: boolean, description: "Q-474: nhà cung cấp đã nhận tin; false khi không chọn gửi hoặc gửi không được" }
     StaffImportRow:
       type: object
@@ -939,6 +939,7 @@ components:
         createdProfileCount: { type: integer }
         staffIds: { type: array, items: { type: integer, format: int64 } }
         accounts: { type: array, description: 'Bổ sung 2026-11-29 (Q-473): mật khẩu tạm chỉ ở phản hồi này, không lưu', items: { $ref: '#/components/schemas/StaffImportAccount' } }
+        accountsFile: { type: string, format: byte, description: 'Bổ sung 2026-12-06 (Q-473, Q-474): file .xlsx (base64) của accounts để tải về ngay; null khi không tạo tài khoản nào; không lưu' }
     StaffImportAccount:
       type: object
       properties:
@@ -946,7 +947,7 @@ components:
         staffId: { type: integer, format: int64 }
         fullName: { type: string }
         username: { type: string }
-        temporaryPassword: { type: string }
+        temporaryPassword: { type: [string, 'null'], description: 'null khi hồ sơ được gắn vào tài khoản người thân có sẵn cùng số (Q-462): dùng mật khẩu đang có, không gửi tin' }
         smsSent: { type: boolean, description: "Q-474" }
     Department:
       type: object

@@ -69,7 +69,12 @@ public final class StaffImportResponses {
 
     /** Q-473: có mật khẩu tạm nên khóa lặp lại không giữ nội dung ({@link SecretResponse}). */
     @Schema(name = "StaffImportResult")
-    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts)
+    public record Result(
+            long importBatchId,
+            int createdProfileCount,
+            List<Long> staffIds,
+            List<Account> accounts,
+            @Schema(type = "string", format = "byte") byte[] accountsFile)
             implements SecretResponse {
         public static Result of(StaffImportData.Result r) {
             return new Result(
@@ -84,7 +89,8 @@ public final class StaffImportResponses {
                                     a.username(),
                                     a.temporaryPassword(),
                                     a.smsSent()))
-                            .toList());
+                            .toList(),
+                    r.accountsFile());
         }
     }
 }

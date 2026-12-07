@@ -50,6 +50,12 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **002** thêm `AccountApi.sendStaffCredentials(accountId, temporaryPassword)`: tra hồ sơ nhân viên của tài khoản, số điện thoại qua `StaffProfileApi.phoneNumber`, gửi qua `PasswordResetSmsPort` (009 cài, không ghi nội dung); ghi nhật ký `ACCOUNT_CREDENTIALS_SENT` kèm `accepted`, không có mật khẩu; trả `true` khi nhà cung cấp nhận tin. Kênh chưa cấu hình, không có số thì trả `false`, không ném lỗi.
 - **Web**: ô "Gửi tài khoản qua tin nhắn" (bật sẵn) chỉ hiện khi `GET /auth/password-reset/availability` báo kênh đã cấu hình; form thêm nhân viên mở trong `Dialog` giữa màn (lệch mẫu, ghi ở DESIGN.md mục 0, chờ chủ dự án duyệt); chức danh là ô chọn (8 chức danh dùng hệ thống, Bảo vệ, Lái xe, Nhân viên vệ sinh, "Khác" để gõ tay).
 
+### Cập nhật 2026-12-06 (spec mục "Cập nhật 2026-12-06": file tài khoản sau import)
+
+- `StaffImportResult.accountsFile` (base64, .xlsx) do `StaffImportAccountsFile` dựng bằng `ExcelDocument` sau bước gửi tin; không tạo tài khoản nào thì không có. Thay file CSV dựng ở trình duyệt: Excel mở CSV làm tên đăng nhập là số điện thoại mất số 0 đầu. Đi cùng phản hồi xác nhận (`SecretResponse`) vì mật khẩu không lưu nên không có endpoint tải lại.
+- **Web**: tự tải `tai-khoan-nhan-vien.xlsx` khi xác nhận xong, nút "Tải lại file tài khoản"; màn Nhân sự đọc lại danh sách không gỡ khung import (trước đó mất bảng mật khẩu).
+- **Gắn tài khoản có sẵn** (Q-462): `AccountApi.createStaffAccount` trả `temporaryPassword` null; `StaffService`, `StaffImportService` không gọi `sendStaffCredentials`; file và màn ghi "Tài khoản có sẵn, dùng mật khẩu đang có".
+
 ## Technical Context
 
 **Language/Version**: Java 25; JavaScript (JSX); Dart 3.x với Flutter stable 3.x (000 R-01).

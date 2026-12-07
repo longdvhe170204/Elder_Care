@@ -113,6 +113,16 @@ class ResidencyPackageFeeTest {
         assertThat(group(days, new Package(null, true), null)).isEqualTo(days);
     }
 
+    /** Chạy thử BF-10 (2026-12-07): khoản ngày quá hạn hợp đồng không làm gói bị coi là đã tính theo ngày. */
+    @Test
+    void lastDayInTerm_stopsAtContractEnd() {
+        assertThat(ResidencyPackageFee.lastDayInTerm(TERM, START)).isEqualTo(LocalDate.of(2026, 12, 14));
+        assertThat(ResidencyPackageFee.lastDayInTerm(new Term(START, LocalDate.of(2026, 12, 20)), START.plusMonths(1)))
+                .isEqualTo(LocalDate.of(2026, 12, 20));
+        assertThat(ResidencyPackageFee.lastDayInTerm(new Term(START, null), START))
+                .isEqualTo(LocalDate.of(2026, 12, 14));
+    }
+
     @Test
     void overdueDays_dayPrice_andLongTerm_untouched() {
         var overdue = shortTerm(LocalDate.of(2026, 12, 15));

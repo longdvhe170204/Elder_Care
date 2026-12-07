@@ -137,6 +137,11 @@ public class CostRecalculationService {
         }
     }
 
+    /** So theo JSON đã ghi: giá trị đọc từ CSDL và đọc lại từ nguồn khác kiểu số (Integer, Long), kiểu ngày. */
+    private boolean sameContent(Map<String, Object> before, Map<String, Object> after) {
+        return json.readTree(json.writeValueAsString(before)).equals(json.readTree(json.writeValueAsString(after)));
+    }
+
     private void apply(
             StoredCostCalculation selected,
             BigDecimal quantity,
@@ -156,7 +161,7 @@ public class CostRecalculationService {
             var before = previous.isEmpty()
                     ? item.sourceValues()
                     : previous.getLast().content().after();
-            if (key == null && json.valueToTree(before).equals(json.valueToTree(facts))) return;
+            if (key == null && sameContent(before, facts)) return;
             var content = new PostFinalizationChange(cause, before, facts, key == null ? cause : key, time.now());
             var change = changes.add(
                     PostFinalizationChange.KIND,

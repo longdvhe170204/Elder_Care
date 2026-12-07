@@ -309,7 +309,7 @@ Tên vật lý và phần đã gộp theo mục 0.1/glossary 16.7. Trigger của
 | Mỗi bản ghi nguồn tối đa một khoản đang hiệu lực mỗi đơn vị (không kể điều chỉnh); khoản có đúng một nguồn hoặc nhập tay/mua hộ | `UNIQUE khoa_don_vi_hieu_luc`; `CHECK` cột nguồn theo `nguon_sinh` | DBR-15 |
 | Đơn giá theo hợp đồng / phiên bản tại ngày phát sinh; khoản thuộc gói 0 đồng | Backend (P-05); `can_cu_don_gia` lưu căn cứ; 004 đánh dấu phiên bản đã tham chiếu | DBR-16 |
 | Bảng đã chốt và khoản của nó không đổi; sai sót bằng điều chỉnh; tổng gốc + điều chỉnh ≥ 0 | Trigger `bang_chi_phi`, `khoan_chi_phi`; backend dưới khóa | DBR-17 |
-| Mỗi người mỗi kỳ tối đa một bảng thường, một bảng bổ sung | `UNIQUE (ky_id, nct_id, loai_bang)` | FR-002, FR-002a |
+| Mỗi người mỗi kỳ tối đa một bảng thường, một bảng bổ sung chưa chốt | `unique_key` (bảng bổ sung từ thứ hai thêm `:2`, `:3`…); "chỉ một bảng chưa chốt" giữ ở `CostDestination` dưới khóa kỳ | FR-002, FR-002a |
 | Kỳ là tháng dương lịch | `UNIQUE thang`; backend | FR-001 |
 | Mọi thay đổi có nhật ký | `NhatKyApi` trong transaction | DBR-23 |
 

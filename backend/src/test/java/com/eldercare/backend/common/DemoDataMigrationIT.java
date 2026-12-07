@@ -51,6 +51,23 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " ORDER BY a.resident_id",
                         Long.class))
                 .containsExactly(9003L, 9003L);
+        // V900_38: hợp đồng nội trú nào cũng ghi đơn giá phí lưu trú theo giá lúc bắt đầu, không theo giá tăng sau
+        // (Q-25)
+        assertThat(jdbc.queryForList("""
+                SELECT c.id FROM contract c
+                JOIN contract_version v ON v.kind='CONTENT' AND v.contract_id=c.id AND v.sequence_no=(
+                    SELECT MAX(x.sequence_no) FROM contract_version x WHERE x.kind='CONTENT' AND x.contract_id=c.id)
+                WHERE c.status='ACTIVE' AND c.residence_type<>'DAY_CARE' AND NOT EXISTS (
+                    SELECT 1 FROM JSON_TABLE(v.content, '$.services[*]'
+                        COLUMNS (id BIGINT PATH '$.serviceId', price DECIMAL(15,0) PATH '$.recordedUnitPrice')) j
+                    JOIN catalog_item s ON s.id=j.id
+                    WHERE s.attributes->>'$.type'='RESIDENCY_FEE' AND j.price IS NOT NULL)
+                """, Long.class)).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "SELECT content->>'$.services[0].recordedUnitPrice' FROM contract_version WHERE kind='CONTENT'"
+                                + " AND contract_id=9034 ORDER BY sequence_no DESC LIMIT 1",
+                        Long.class))
+                .isEqualTo(2_500_000L);
         // V900_33: tầng cơ bản (9003) tên Tầng 1, phòng P101 → P111; tầng đặc biệt (9001) tên Tầng 3, phòng P301 → P304
         assertThat(jdbc.queryForList(
                         "SELECT CONCAT(f.code,':',f.name,':',f.care_level,':',MIN(r.code),'-',MAX(r.code)) FROM floor f"
@@ -269,7 +286,8 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " WHERE a.license_plate IS NOT NULL",
                         Integer.class))
                 .isEqualTo(2);
-        // V900_17 và V900_19–21: hai mươi người Đang lưu trú có giường, hợp đồng Hiệu lực, sổ số dư, người đại diện.
+        // V900_17, V900_19–21, V900_36_1 (9033, 9034 nội trú ngắn ngày), V900_37 (9041, demo qua đời tại viện): hai
+        // mươi ba người Đang lưu trú có giường, hợp đồng Hiệu lực, sổ số dư, người đại diện.
         assertThat(jdbc.queryForList(
                         "SELECT r.id FROM resident r WHERE r.status='IN_RESIDENCE'"
                                 + " AND EXISTS (SELECT 1 FROM bed_allocation a WHERE a.resident_id=r.id AND a.status='ACTIVE')"
@@ -279,8 +297,18 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " AND f.representative)",
                         Long.class))
                 .containsExactlyInAnyOrder(
-                        9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9101L,
-                        9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
+                        9001L, 9002L, 9003L, 9004L, 9005L, 9006L, 9007L, 9008L, 9009L, 9010L, 9021L, 9022L, 9033L,
+                        9034L, 9041L, 9101L, 9102L, 9103L, 9104L, 9105L, 9106L, 9107L, 9108L);
+        // V900_37: 9042 Điều trị tại bệnh viện (demo Hành chính ghi nhận qua đời ngoài viện): lượt vắng Bệnh viện Đang
+        // mở, giường Giữ, phân bổ giường còn hiệu lực
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM resident r JOIN absence a ON a.open_resident_id=r.id"
+                                + " AND a.absence_type='HOSPITAL'"
+                                + " JOIN bed_allocation ba ON ba.resident_id=r.id AND ba.status='ACTIVE'"
+                                + " JOIN bed b ON b.id=ba.bed_id AND b.state='HELD'"
+                                + " WHERE r.id=9042 AND r.status='HOSPITALIZED'",
+                        Integer.class))
+                .isEqualTo(1);
         // V900_32: hai mươi người Đang lưu trú có Điều dưỡng phụ trách trong mọi ca chưa kết thúc ở tầng mình;
         // ca đã kết thúc giữ nguyên phân công cũ, không thuộc phạm vi cập nhật.
         int remainingShifts = jdbc.queryForObject(

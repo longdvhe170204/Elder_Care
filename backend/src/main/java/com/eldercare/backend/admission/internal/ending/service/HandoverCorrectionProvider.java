@@ -53,7 +53,7 @@ class HandoverCorrectionProvider implements CorrectableRecordProvider {
 
     @Override
     public boolean canRecord(CurrentUser user) {
-        return user.roles().contains(Role.OFFICE_STAFF) || user.roles().contains(Role.DOCTOR);
+        return user.roles().contains(Role.OFFICE_STAFF);
     }
 
     @Override
