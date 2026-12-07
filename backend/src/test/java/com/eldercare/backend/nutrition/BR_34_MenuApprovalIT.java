@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.eldercare.backend.common.scheduling.ScheduledJob;
 import com.eldercare.backend.nutrition.api.events.MenuPublished;
 import com.eldercare.backend.nutrition.api.events.MenuReturned;
 import com.eldercare.backend.nutrition.api.events.MenuSubmitted;
@@ -14,12 +15,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * 011 T050 (US3, FR-023 → FR-030, Q-445; quickstart Q3, Q4): thực đơn chung; gửi duyệt không kiểm tra độ phủ; Quản lý viện
  * trả lại (lý do) hoặc công bố; bếp, Bác sĩ không công bố; món không Hiệu lực bị chặn.
  */
 class BR_34_MenuApprovalIT extends MenuTestBase {
+
+    @Autowired
+    List<ScheduledJob> jobs;
 
     @Test
     void FR_025_missingDinner_isNotBlocked_andManagerIsNotified() throws Exception {
@@ -96,5 +101,37 @@ class BR_34_MenuApprovalIT extends MenuTestBase {
         assertThat(menuStatus(menu)).isEqualTo(week.isAfter(time.today()) ? "PUBLISHED" : "APPLIED");
         f.asKitchen();
         send(post(MENUS), "{\"weekStart\":\"" + week + "\"}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void FR_030_dailyJobAppliesPublishedMenuOfStartedWeek() throws Exception {
+        LocalDate week = futureWeek();
+        long menu = createMenu(week);
+        putContent(menu, fullWeek(week, defaultDiet, plain)).andExpect(status().isOk());
+        submit(menu, List.of()).andExpect(status().isOk());
+        publish(menu, List.of()).andExpect(status().isOk());
+        assertThat(menuStatus(menu)).isEqualTo("PUBLISHED");
+        // Tuần đã bắt đầu: chuyển tuần của thực đơn về tuần hiện tại (tuần hiện tại không còn thực đơn chưa hủy khác)
+        jdbc.update(
+                "UPDATE menu SET status = 'CANCELLED', cancel_reason = 'test' WHERE week_start = ? AND id <> ?",
+                currentWeek(),
+                menu);
+        jdbc.update("UPDATE menu SET week_start = ? WHERE id = ?", currentWeek(), menu);
+
+        jobs.stream()
+                .filter(j -> j.name().equals("M08_DAILY"))
+                .findFirst()
+                .orElseThrow()
+                .runNow();
+
+        assertThat(menuStatus(menu)).isEqualTo("APPLIED");
+        // Bộ lập lịch phải ghi căn cứ (FR-045); thiếu căn cứ thì AuditLogService từ chối khi chạy bằng tài khoản Bộ lập
+        // lịch
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'MENU_APPLIED' AND entity_id = ?"
+                                + " AND basis IS NOT NULL",
+                        Integer.class,
+                        Long.toString(menu)))
+                .isEqualTo(1);
     }
 }

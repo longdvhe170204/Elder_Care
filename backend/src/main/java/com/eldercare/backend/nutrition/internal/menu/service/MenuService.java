@@ -8,6 +8,7 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
@@ -383,7 +384,9 @@ public class MenuService {
     public void markApplied(long id, Instant now) {
         store.lock(id).ifPresent(menu -> {
             if (menu.status() == MenuStatus.PUBLISHED && store.markApplied(id, now)) {
-                audit.write(transition(APPLIED, menu, MenuStatus.APPLIED).build());
+                audit.write(transition(APPLIED, menu, MenuStatus.APPLIED)
+                        .basis(new Basis("FR-030", null, id, null))
+                        .build());
             }
         });
     }
