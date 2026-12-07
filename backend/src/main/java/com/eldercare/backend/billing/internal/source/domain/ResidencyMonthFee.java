@@ -52,8 +52,14 @@ public final class ResidencyMonthFee {
             String monthUnit,
             String label,
             boolean coversMonth) {
+        // Ngày ngoài thời gian tính phí và ngoài hợp đồng không có nội dung hợp đồng, không xét loại lưu trú
+        var typed = whole.stream()
+                .filter(c -> !"OUTSIDE_BILLING_PERIOD".equals(c.blockedCode())
+                        || c.facts().containsKey("residenceType"))
+                .toList();
         boolean longTerm = coversMonth
-                && whole.stream()
+                && !typed.isEmpty()
+                && typed.stream()
                         .allMatch(c -> "LONG_TERM_RESIDENTIAL".equals(c.facts().get("residenceType"))
                                 && "MONTH".equals(c.facts().get("billingPeriod")));
         boolean hasDailyItems = whole.stream().anyMatch(c -> c.existingItemId() != null);
