@@ -34,7 +34,7 @@ jobs:
             sleep 2
           done
       - name: Verify with merged coverage
-        run: sh ./mvnw -B clean verify -Pcoverage -Dit.forkCount=1
+        run: sh ./mvnw -B clean verify -Pcoverage -Dit.forkCount=2
       - uses: actions/upload-artifact@v5
         if: always()
         with:
