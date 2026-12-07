@@ -104,7 +104,11 @@ public class TestClockController {
         M10_HOURLY,
         M10_MIDNIGHT,
         // Job hằng ngày của M02 (gồm dấu "quá ngày dự kiến" của hồ sơ kết thúc lưu trú, FR-066a; E thêm 2026-12-05)
-        M02_DAILY
+        M02_DAILY,
+        // Việc hằng ngày của M08 (thực đơn Công bố → Đã áp dụng, nhắc chưa có thực đơn; chủ dự án duyệt 2026-12-07,
+        // test
+        // Weekly Menu)
+        M08_DAILY
     }
 
     public record ClockResponse(OffsetDateTime now, boolean simulated) {}

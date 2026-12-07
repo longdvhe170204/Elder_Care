@@ -35,5 +35,7 @@ class SchedulingSwitchIT extends MySqlIntegrationTestBase {
         // BF-12 (chủ dự án duyệt 2026-11-24): ba job của 012 (đêm ở lại, nhắc yêu cầu đổi quyền, việc theo phút)
         assertThat(Arrays.stream(TestJob.values()).map(Enum::name))
                 .contains("M10_MINUTE", "M10_HOURLY", "M10_MIDNIGHT");
+        // Weekly Menu (chủ dự án duyệt 2026-12-07): việc hằng ngày của 011 (áp dụng thực đơn, nhắc chưa có thực đơn)
+        assertThat(Arrays.stream(TestJob.values()).map(Enum::name)).contains("M08_DAILY");
     }
 }
