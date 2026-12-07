@@ -117,8 +117,7 @@ public class CostSourceLookup {
                     String packageId = resident + ":P:" + start;
                     Long item = index.effectiveItems(resident, "RESIDENCY_DAY", List.of(packageId))
                             .get(new BillingSourceKey(packageId, ResidencyPackageFee.UNIT));
-                    var end =
-                            ResidencyPackageFee.packageEnd(term.apply(contract).start(), start);
+                    var end = ResidencyPackageFee.lastDayInTerm(term.apply(contract), start);
                     boolean daily = residential.between(resident, start, end).stream()
                             .anyMatch(s -> s.existingItemId() != null);
                     return new ResidencyPackageFee.Package(item, daily);
