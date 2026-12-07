@@ -34,6 +34,16 @@ class BR_67_FeedbackIT extends FeedbackTestBase {
         assertThat(detail.get("familyMemberId").asLong()).isEqualTo(mMember);
         assertThat(detail.get("source").asText()).isEqualTo("PORTAL");
         assertThat(row(id).get("assignee_account_id")).isEqualTo(floorManager.accountId());
+        // Test luồng BF-12 (2026-12-05): danh sách trả vai trò và tài khoản phụ trách để web lọc "Cần tôi xử lý"
+        JsonNode listed = null;
+        for (JsonNode item : getJsonAs(staff(floorManager), "/api/v1/feedback")) {
+            if (item.get("id").asLong() == id) {
+                listed = item;
+            }
+        }
+        assertThat(listed).isNotNull();
+        assertThat(listed.get("assigneeRole").asText()).isEqualTo("FLOOR_MANAGER");
+        assertThat(listed.get("assigneeId").asLong()).isEqualTo(floorManager.accountId());
 
         List<FeedbackNotice> assigned = notices(id, FeedbackNotice.Kind.ASSIGNED);
         assertThat(assigned).hasSize(1);

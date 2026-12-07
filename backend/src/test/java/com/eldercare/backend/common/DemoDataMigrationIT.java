@@ -286,7 +286,7 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                                 + " WHERE a.license_plate IS NOT NULL",
                         Integer.class))
                 .isEqualTo(2);
-        // V900_17, V900_19–21, V900_36 (9033, 9034 nội trú ngắn ngày), V900_37 (9041, demo qua đời tại viện): hai
+        // V900_17, V900_19–21, V900_36_1 (9033, 9034 nội trú ngắn ngày), V900_37 (9041, demo qua đời tại viện): hai
         // mươi ba người Đang lưu trú có giường, hợp đồng Hiệu lực, sổ số dư, người đại diện.
         assertThat(jdbc.queryForList(
                         "SELECT r.id FROM resident r WHERE r.status='IN_RESIDENCE'"

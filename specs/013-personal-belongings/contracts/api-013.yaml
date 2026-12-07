@@ -88,6 +88,39 @@ paths:
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BelongingIntake' } } } }
       responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Belonging' } } } }, '409': { $ref: '#/components/responses/Blocked' }, '422': { $ref: '#/components/responses/Problem' } }
+  /residents/{residentId}/belongings/family-contacts:
+    get:
+      tags: [belongings]
+      summary: Người thân có quan hệ Hiệu lực để chọn theo tên người giao khi Tiếp nhận, người nhận khi Trả (bổ sung 2026-12-04, test luồng BF-14, Q-503)
+      description: Cùng quyền xem đồ gửi của người cao tuổi (khóa "Đồ gửi" Xem, phạm vi); Điều dưỡng trong phạm vi đọc được dù không có dòng "Người thân". Thứ tự như quan hệ của 012.
+      x-fr: [FR-033]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/BelongingFamilyContact' } } } } } }
+  /residents/{residentId}/belongings/return-document:
+    get:
+      tags: [belonging-returns]
+      summary: Phiếu trả đồ PDF để in cho người nhận ký trước khi ghi Trả (Q-503)
+      description: Liệt kê các đồ đã chọn (tên, loại, số lượng, tình trạng hiện tại); dòng người nhận, giấy tờ, ý kiến về tình trạng để trống ghi tay. Đồ không thuộc người cao tuổi thì 404.
+      x-fr: [FR-034]
+      parameters:
+        - { $ref: '#/components/parameters/ResidentId' }
+        - { name: belongingIds, in: query, required: true, schema: { type: array, items: { type: integer, format: int64 } } }
+      responses: { '200': { description: OK, content: { application/pdf: { schema: { type: string, format: binary } } } }, '404': { $ref: '#/components/responses/Problem' } }
+  /belongings/custodians:
+    get:
+      tags: [belongings]
+      summary: Nhân viên nhận giữ đồ được (Hành chính, Điều dưỡng đang làm việc) để chọn theo tên khi Chuyển giữ, xem đồ đang giữ (bổ sung 2026-12-04, test luồng BF-14, Q-503)
+      description: Cho vai trò có dòng "Đồ gửi"; xếp theo họ tên.
+      x-fr: [FR-033, FR-014a]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/BelongingCustodian' } } } } } }
+  /belongings/{id}/self-custody-consent-document:
+    get:
+      tags: [belongings]
+      summary: Mẫu giấy đồng ý cho người cao tuổi tự giữ đồ PDF để người đại diện ký (Q-503)
+      description: Cùng quyền xem chi tiết đồ; in tên người cao tuổi, đồ, số lượng hoặc số tiền, người đại diện Hiệu lực; chỗ ký để trống.
+      x-fr: [FR-015a, FR-034]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK, content: { application/pdf: { schema: { type: string, format: binary } } } }, '404': { $ref: '#/components/responses/Problem' } }
   /belongings/{id}:
     get:
       tags: [belongings]
@@ -131,7 +164,7 @@ paths:
       summary: Đồ có giá trị nhân viên đang giữ (cho người lập bàn giao ca)
       x-fr: [FR-014a]
       parameters: [ { name: staffId, in: path, required: true, schema: { type: integer, format: int64 } } ]
-      responses: { '200': { description: OK } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Belonging' } } } } } }
   /self-custody-consents:
     post:
       tags: [belongings]
@@ -333,6 +366,7 @@ components:
         description: { type: string }
         quantity: { type: number }
         cashAmount: { type: integer, format: int64 }
+        unit: { type: string, description: 'Đơn vị của số lượng (bổ sung 2026-12-04, FR-033, Q-503)' }
         status: { type: string, enum: [HELD, IN_USE, RETURNED, LOST, DAMAGED, DISPOSED] }
         holder: { type: string }
         history: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, kind: { type: string }, targetStatus: { type: string }, occurredAt: { type: string, format: date-time }, quantity: { type: number }, cashAmount: { type: integer, format: int64 }, conditionDescription: { type: string }, photoFileIds: { type: array, items: { type: integer, format: int64 } } } } }
@@ -385,7 +419,16 @@ components:
         consentSignedFormFileId: { type: integer, format: int64, description: 'Bắt buộc khi giao ngay đồ thuộc loại cần đồng ý' }
     Belonging:
       type: object
-      properties: { id: { type: integer, format: int64 }, residentId: { type: integer, format: int64 }, typeId: { type: integer, format: int64 }, description: { type: string }, quantity: { type: number }, cashAmount: { type: integer, format: int64 }, status: { type: string, enum: [HELD, IN_USE, RETURNED, LOST, DAMAGED, DISPOSED] }, holder: { type: string }, storageLocationId: { type: integer, format: int64 }, originalBelongingId: { type: integer, format: int64 }, lastHandoverAt: { type: string, format: date-time }, version: { type: integer } }
+      description: 'unit, holderName, conditionLevelId, residentName bổ sung 2026-12-04 (test luồng BF-14, Q-503): holderName là họ tên nhân viên giữ khi holder STAFF, tên người cao tuổi khi RESIDENT.'
+      properties: { id: { type: integer, format: int64 }, residentId: { type: integer, format: int64 }, residentName: { type: string }, typeId: { type: integer, format: int64 }, description: { type: string }, quantity: { type: number }, cashAmount: { type: integer, format: int64 }, unit: { type: string }, status: { type: string, enum: [HELD, IN_USE, RETURNED, LOST, DAMAGED, DISPOSED] }, holder: { type: string }, holderName: { type: string }, storageLocationId: { type: integer, format: int64 }, conditionLevelId: { type: integer, format: int64 }, originalBelongingId: { type: integer, format: int64 }, lastHandoverAt: { type: string, format: date-time }, version: { type: integer } }
+    BelongingCustodian:
+      type: object
+      required: [staffId, fullName]
+      properties: { staffId: { type: integer, format: int64 }, fullName: { type: string }, position: { type: string } }
+    BelongingFamilyContact:
+      type: object
+      required: [familyMemberId, fullName, representative, primaryContact, pickupAllowed]
+      properties: { familyMemberId: { type: integer, format: int64 }, fullName: { type: string }, relationship: { type: string }, representative: { type: boolean }, primaryContact: { type: boolean }, pickupAllowed: { type: boolean, description: 'Quyền "được phép đón" đang bật' } }
     HandoverCommand:
       type: object
       required: [type, items]

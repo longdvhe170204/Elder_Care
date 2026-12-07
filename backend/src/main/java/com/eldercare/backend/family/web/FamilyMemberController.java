@@ -6,6 +6,7 @@ import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyMember;
 import com.eldercare.backend.family.internal.relationship.service.FamilyMemberService;
+import com.eldercare.backend.family.internal.relationship.service.RegistrationFormDocument;
 import com.eldercare.backend.family.web.request.CreateRelationshipRequest;
 import com.eldercare.backend.family.web.request.FamilyMemberRequest;
 import com.eldercare.backend.family.web.request.FamilyRegistrationFormRequest;
@@ -26,7 +27,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,9 +55,11 @@ class FamilyMemberController {
     private static final String PROBLEM = "application/problem+json";
 
     private final FamilyMemberService service;
+    private final RegistrationFormDocument registrationForm;
 
-    FamilyMemberController(FamilyMemberService service) {
+    FamilyMemberController(FamilyMemberService service, RegistrationFormDocument registrationForm) {
         this.service = service;
+        this.registrationForm = registrationForm;
     }
 
     @GetMapping("/family-members")
@@ -205,5 +211,32 @@ class FamilyMemberController {
                 body.scanFileId(),
                 body.commandLines());
         return ResponseEntity.status(HttpStatus.CREATED).body(new CreatedResponse(id));
+    }
+
+    /** Mẫu phiếu đăng ký người thân PDF để người đại diện đánh dấu quyền, ký (FR-087, Q-504). */
+    @GetMapping("/residents/{residentId}/family-registration-forms/document")
+    @ApiResponses({
+        @ApiResponse(
+                responseCode = "200",
+                description = "OK",
+                content =
+                        @Content(
+                                mediaType = MediaType.APPLICATION_PDF_VALUE,
+                                schema = @Schema(type = "string", format = "binary"))),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    ResponseEntity<byte[]> registrationFormDocument(@PathVariable long residentId) {
+        byte[] body = registrationForm.form(FamilyMemberService.residentTarget(residentId));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename("phieu-dang-ky-nguoi-than.pdf")
+                                .build()
+                                .toString())
+                .body(body);
     }
 }
