@@ -114,6 +114,18 @@ public class CostDailyTask implements CostTimedTask {
                     changed++;
                 }
             }
+            // Mọi bảng đã chốt trước khi kỳ sang Chờ chốt thì không còn lệnh chốt bảng nào để đóng kỳ (STC-09-005).
+            if (statements.finalizePeriodIfComplete(period.id(), coverage.expected(period.month()), slot)) {
+                audit.write(AuditLogEntry.builder()
+                        .action(new AuditAction("COST_PERIOD_FINALIZED", false))
+                        .entity("M11.COST_PERIOD", period.id())
+                        .basis(new Basis("010.FR-001", null, null, MDC.get(SchedulerRuns.MDC_KEY)))
+                        .before(Map.of("status", "AWAITING_FINALIZATION"))
+                        .after(Map.of("status", "FINALIZED"))
+                        .build());
+                changed++;
+                continue;
+            }
             for (long resident : coverage.expected(period.month())) {
                 if (!store.hasRegularStatement(period.id(), resident)
                         && markers.mark(

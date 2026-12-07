@@ -17,6 +17,12 @@ class Q_442_SystemCloseScopeTest {
     }
 
     @Test
+    void overdueTaskLockCreatedForAnAlertRequestClosesBySystem() {
+        // Khóa thật do AlertRequestListener tạo: OVERDUE_CARE_TASK:<loại công việc>
+        assertThat(AlertSourceResolver.closesBySystem("OVERDUE_CARE_TASK:9402")).isTrue();
+    }
+
+    @Test
     void healthConditionAlertsStayOpenForPeople() {
         assertThat(AlertSourceResolver.closesBySystem(TypeLock.forVitalSign(5))).isFalse();
         assertThat(AlertSourceResolver.closesBySystem(TypeLock.forTrend("UONG_NUOC_THIEU")))
