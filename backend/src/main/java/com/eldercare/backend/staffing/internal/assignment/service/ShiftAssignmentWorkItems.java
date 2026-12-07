@@ -11,31 +11,45 @@ import com.eldercare.backend.common.work.WorkItemSource;
 import com.eldercare.backend.common.work.WorkStep;
 import com.eldercare.backend.common.work.WorkSubject;
 import com.eldercare.backend.common.work.WorkSubjectType;
+import com.eldercare.backend.staffing.internal.assignment.domain.PrimaryAssigneeResolver.TargetRef;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 000 FR-075b, BF-02 bước 1 (kiểm thử 2026-12-07): ca đã công bố của tầng chưa kết thúc, bắt đầu từ giờ tới hết ngày mai còn
- * người cao tuổi chưa có Nhân viên chăm sóc phụ trách vào "Việc của tôi" của Trưởng tầng được giao của tầng, mỗi ca một
- * việc. Cùng cách tính của {@link AssignmentReadService#unassigned} (màn Phân công ca đọc cùng nguồn). Chỉ đọc.
+ * 000 FR-075b, BF-02 bước 1 (kiểm thử 2026-12-07): ca đã công bố chưa kết thúc của tầng trong tháng này và tháng sau còn
+ * người cao tuổi chưa có Nhân viên chăm sóc phụ trách vào "Việc của tôi" của Trưởng tầng được giao của tầng, mỗi tháng một
+ * việc đếm số người còn thiếu, mở ở ca thiếu sớm nhất (sửa 2026-12-08: mỗi ca một việc thì quá nhiều). Ca đang diễn ra
+ * tính như {@link AssignmentReadService#unassigned}; ca sắp tới dùng danh sách người cao tuổi của tầng lúc ca sắp tới đầu tiên
+ * bắt đầu (người ra viện, vắng mặt có hẹn giữa tháng vẫn được đếm; màn Phân công ca của từng ca tính đúng). Chỉ đọc.
  */
 @Component
 class ShiftAssignmentWorkItems implements WorkItemSource {
 
-    private static final DateTimeFormatter HOUR =
-            DateTimeFormatter.ofPattern("HH:mm").withZone(BusinessTime.ZONE);
-    private static final DateTimeFormatter DAY =
-            DateTimeFormatter.ofPattern("dd/MM").withZone(BusinessTime.ZONE);
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
+
+    /** Việc của một tháng: ca thiếu sớm nhất và người cao tuổi còn thiếu. */
+    private static final class Month {
+        long firstShift;
+        Instant firstStart;
+        final Set<Long> residents = new LinkedHashSet<>();
+    }
 
     private final ShiftStore shifts;
     private final AssignmentReadService reads;
+    private final AssignmentReadSources sources;
     private final ObjectProvider<DutyApi> duties;
     private final ObjectProvider<CurrentUser> currentUser;
     private final BusinessTime time;
@@ -43,11 +57,13 @@ class ShiftAssignmentWorkItems implements WorkItemSource {
     ShiftAssignmentWorkItems(
             ShiftStore shifts,
             AssignmentReadService reads,
+            AssignmentReadSources sources,
             ObjectProvider<DutyApi> duties,
             ObjectProvider<CurrentUser> currentUser,
             BusinessTime time) {
         this.shifts = shifts;
         this.reads = reads;
+        this.sources = sources;
         this.duties = duties;
         this.currentUser = currentUser;
         this.time = time;
@@ -61,31 +77,54 @@ class ShiftAssignmentWorkItems implements WorkItemSource {
         Long me = user.staffId().orElse(null);
         if (me == null || duty == null || !user.roles().contains(Role.FLOOR_MANAGER)) return List.of();
         Instant now = time.now();
-        var result = new ArrayList<WorkItem>();
-        for (var shift :
-                shifts.floorShiftsBetween(now, time.startOfDay(time.today().plusDays(2)))) {
+        var mine = new HashMap<Long, Boolean>();
+        var months = new LinkedHashMap<YearMonth, Month>();
+        var expected = new HashMap<String, Map<Long, Set<TargetRef>>>();
+        for (var shift : shifts.floorShiftsBetween(
+                now, time.startOfDay(time.today().withDayOfMonth(1).plusMonths(2)))) {
             if (shift.scopeId() == null
-                    || !Objects.equals(
-                            duty.assignedFloorManager(shift.scopeId(), now).orElse(null), me)) continue;
+                    || !mine.computeIfAbsent(
+                            shift.scopeId(),
+                            floor -> Objects.equals(
+                                    duty.assignedFloorManager(floor, now).orElse(null), me))) continue;
             List<Long> missing;
             try {
-                missing = reads.unassigned(shift.id()).items().stream()
-                        .filter(AssignmentReadService.Missing::missingPrimaryCaregiver)
-                        .map(AssignmentReadService.Missing::residentId)
-                        .toList();
+                if (shift.startsAt().isBefore(now))
+                    missing = reads.unassigned(shift.id()).items().stream()
+                            .filter(AssignmentReadService.Missing::missingPrimaryCaregiver)
+                            .map(AssignmentReadService.Missing::residentId)
+                            .toList();
+                else {
+                    var people = expected.get(shift.scopeType() + shift.scopeId());
+                    if (people == null) {
+                        people = sources.expected(shift);
+                        expected.put(shift.scopeType() + shift.scopeId(), people);
+                    }
+                    missing = reads.missingCaregivers(shift, people);
+                }
             } catch (BusinessException unreadable) {
                 continue;
             }
             if (missing.isEmpty()) continue;
+            var month = months.computeIfAbsent(YearMonth.from(shift.startsAt().atZone(BusinessTime.ZONE)), m -> {
+                var first = new Month();
+                first.firstShift = shift.id();
+                first.firstStart = shift.startsAt();
+                return first;
+            });
+            month.residents.addAll(missing);
+        }
+        var result = new ArrayList<WorkItem>();
+        for (Map.Entry<YearMonth, Month> e : months.entrySet()) {
+            var month = e.getValue();
             result.add(new WorkItem(
                     WorkFlow.SHIFT_ASSIGNMENT,
-                    new WorkSubject(WorkSubjectType.SHIFT, shift.id()),
-                    missing.size() == 1 ? missing.getFirst() : null,
-                    "Ca " + HOUR.format(shift.startsAt()) + "–" + HOUR.format(shift.endsAt()) + " ngày "
-                            + DAY.format(shift.startsAt()) + ": " + missing.size()
-                            + " người cao tuổi chưa có người chăm sóc",
+                    new WorkSubject(WorkSubjectType.SHIFT, month.firstShift),
+                    month.residents.size() == 1 ? month.residents.iterator().next() : null,
+                    "Tháng " + MONTH.format(e.getKey()) + ": " + month.residents.size()
+                            + " người cao tuổi chưa được phân công người chăm sóc",
                     List.of(WorkStep.ASSIGN_CARE),
-                    shift.startsAt().isBefore(now) ? shift.startsAt() : now));
+                    month.firstStart.isBefore(now) ? month.firstStart : now));
         }
         return result;
     }
