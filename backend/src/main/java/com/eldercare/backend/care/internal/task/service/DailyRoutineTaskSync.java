@@ -93,9 +93,12 @@ public class DailyRoutineTaskSync {
         var now = time.now();
         var start = time.startOfDay(event.from());
         var from = start.isAfter(now) ? start : now;
-        var to = now.plus(CarePlanTaskSync.HORIZON);
+        var to = CarePlanTaskSync.horizon(time);
         // Ca đêm bắt đầu hôm trước vẫn có thể có giờ từ ngày áp dụng
-        for (long shiftId : tasks.sentShifts(from.minus(CarePlanTaskSync.HORIZON), to)) {
+        var dayBefore =
+                time.startOfDay(java.time.LocalDate.ofInstant(from, com.eldercare.backend.common.time.BusinessTime.ZONE)
+                        .minusDays(1));
+        for (long shiftId : tasks.sentShifts(dayBefore, to)) {
             var shift = commands.shift(shiftId);
             if (!shift.published()
                     || !shift.endsAt().isAfter(from)

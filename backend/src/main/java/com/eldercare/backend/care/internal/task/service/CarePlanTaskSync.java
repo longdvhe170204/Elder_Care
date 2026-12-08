@@ -15,7 +15,6 @@ import com.eldercare.backend.care.internal.task.domain.CareTaskDraft;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.time.BusinessTime;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -35,8 +34,13 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class CarePlanTaskSync {
-    /** Ca đã gửi trong khoảng này tính từ bây giờ (Trưởng tầng gửi theo tuần, Q-497 điểm 8). */
-    static final Duration HORIZON = Duration.ofDays(14);
+    /**
+     * Ca đã gửi đến hết tháng sau (lịch ca công bố theo tháng; Trưởng tầng gửi theo tuần, Q-497 điểm 8). Mốc theo lịch,
+     * không phải hằng thời lượng (constitution XIII).
+     */
+    static Instant horizon(BusinessTime time) {
+        return time.startOfDay(time.today().withDayOfMonth(1).plusMonths(2));
+    }
 
     private static final Reason PLAN_CHANGED = new Reason("Kế hoạch chăm sóc thay đổi");
     private static final String RULE = "PLAN_CHANGED";
@@ -73,7 +77,7 @@ public class CarePlanTaskSync {
         if (floor.isEmpty()) return;
         // Job (không có người dùng) ghi người lập là Bác sĩ đã lưu kế hoạch
         long actor = user.isScheduler() ? plans.author(event.newVersionId()) : user.accountId();
-        var shifts = commands.staff().publishedShifts(floor.get(), now, now.plus(HORIZON)).stream()
+        var shifts = commands.staff().publishedShifts(floor.get(), now, horizon(time)).stream()
                 .filter(s -> s.endsAt().isAfter(now))
                 .sorted(Comparator.comparing(ShiftStaffPort.ShiftView::startsAt))
                 .toList();
