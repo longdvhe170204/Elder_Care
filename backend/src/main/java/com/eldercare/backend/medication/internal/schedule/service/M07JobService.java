@@ -141,6 +141,8 @@ public class M07JobService {
         // BR-M07-04: nhắc ghi hiệu quả thuốc khi cần
         if (prnEffectiveness != null) {
             prnEffectiveness.remind(now);
+            // Q-504: dùng thuốc khi cần nhiều ngày liền thì đề nghị đi khám
+            prnEffectiveness.warnProlongedUse(now);
         }
     }
 
@@ -238,10 +240,10 @@ public class M07JobService {
             }
             Medication med = medicationRepository.findById(p.getMedicationId()).orElse(null);
             List<CalculatedDoseSlot> slots = scheduleCalculator.calculate(
-                    p, med, now.minus(5, ChronoUnit.MINUTES), horizon, now, absenceContexts.of(p.getResidentId()));
+                    p, med, now.minus(12, ChronoUnit.HOURS), horizon, now, absenceContexts.of(p.getResidentId()));
 
             for (CalculatedDoseSlot slot : slots) {
-                if (!now.isBefore(slot.windowFrom())) {
+                if (!now.isBefore(slot.windowFrom()) && MedicationScheduleCalculator.openAfterCreation(p, slot)) {
                     doseAdministrationService.getOrMaterializeDose(
                             new DoseAdministrationService.ParsedDoseKey(slot.prescriptionId(), slot.scheduledTime()),
                             now,

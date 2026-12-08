@@ -367,6 +367,7 @@ class MedicationReconciliationTest {
                 10L,
                 Instant.now(),
                 Instant.now());
+        addNew.recordIntakeChecks(true, true, true, true);
         when(itemRepo.findByReconciliationIdOrderByItemOrderAsc(3L)).thenReturn(List.of(addNew));
 
         assertThatThrownBy(() -> reconciliationService.confirm(3L, 30L, false))

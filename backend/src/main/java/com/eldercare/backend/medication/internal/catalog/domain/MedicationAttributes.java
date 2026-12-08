@@ -15,7 +15,35 @@ public record MedicationAttributes(
         boolean specialControl,
         List<Long> activeIngredientIds,
         LegacyMedication legacy,
-        Boolean allowInternalPrescribe) {
+        Boolean allowInternalPrescribe,
+        String activeIngredientText) {
+
+    public MedicationAttributes(
+            String name,
+            String concentration,
+            String dosageForm,
+            String defaultRoute,
+            String usageUnit,
+            Integer beforeWindowMinutes,
+            Integer afterWindowMinutes,
+            boolean specialControl,
+            List<Long> activeIngredientIds,
+            LegacyMedication legacy,
+            Boolean allowInternalPrescribe) {
+        this(
+                name,
+                concentration,
+                dosageForm,
+                defaultRoute,
+                usageUnit,
+                beforeWindowMinutes,
+                afterWindowMinutes,
+                specialControl,
+                activeIngredientIds,
+                legacy,
+                allowInternalPrescribe,
+                null);
+    }
 
     public MedicationAttributes(
             String name,
@@ -39,7 +67,8 @@ public record MedicationAttributes(
                 specialControl,
                 activeIngredientIds,
                 legacy,
-                true);
+                true,
+                null);
     }
 
     public static final SharedKind<MedicationAttributes> KIND =

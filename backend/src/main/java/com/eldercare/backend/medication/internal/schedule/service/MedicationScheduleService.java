@@ -10,15 +10,21 @@ import com.eldercare.backend.medication.internal.dose.persistence.DoseResultRepo
 import com.eldercare.backend.medication.internal.dose.persistence.MedicationDoseRepository;
 import com.eldercare.backend.medication.internal.dose.service.DoseAssigneeResolver;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
+import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
+import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +43,7 @@ public class MedicationScheduleService {
     private final DoseAssigneeResolver assigneeResolver;
 
     private final AbsenceScheduleContexts absenceContexts;
+    private final ObjectProvider<ResidentLocationApi> locationProvider;
 
     public MedicationScheduleService(
             PrescriptionRepository prescriptionRepository,
@@ -46,7 +53,29 @@ public class MedicationScheduleService {
             MedicationScheduleCalculator scheduleCalculator,
             DoseAssigneeResolver assigneeResolver,
             AbsenceScheduleContexts absenceContexts) {
+        this(
+                prescriptionRepository,
+                medicationRepository,
+                doseRepository,
+                doseResultRepository,
+                scheduleCalculator,
+                assigneeResolver,
+                absenceContexts,
+                null);
+    }
+
+    @Autowired
+    public MedicationScheduleService(
+            PrescriptionRepository prescriptionRepository,
+            MedicationRepository medicationRepository,
+            MedicationDoseRepository doseRepository,
+            DoseResultRepository doseResultRepository,
+            MedicationScheduleCalculator scheduleCalculator,
+            DoseAssigneeResolver assigneeResolver,
+            AbsenceScheduleContexts absenceContexts,
+            ObjectProvider<ResidentLocationApi> locationProvider) {
         this.absenceContexts = absenceContexts;
+        this.locationProvider = locationProvider;
         this.prescriptionRepository = prescriptionRepository;
         this.medicationRepository = medicationRepository;
         this.doseRepository = doseRepository;
@@ -129,10 +158,21 @@ public class MedicationScheduleService {
     @Transactional(readOnly = true)
     public List<DoseDetailView> getMedicationRound(Long floorAreaId, Instant fromTime, Instant toTime, Instant now) {
 
-        List<MedicationDose> doses =
-                doseRepository.findByFloorAreaIdAndScheduledTimeBetween(floorAreaId, fromTime, toTime).stream()
-                        .filter(d -> d.getStatus() != DoseStatus.CANCELLED)
-                        .toList();
+        List<MedicationDose> allMaterialized = floorAreaId != null
+                ? doseRepository.findByFloorAreaIdAndScheduledTimeBetween(floorAreaId, fromTime, toTime)
+                : doseRepository.findByScheduledTimeBetween(fromTime, toTime);
+        Set<String> materializedKeys = new HashSet<>();
+        for (MedicationDose d : allMaterialized) {
+            materializedKeys.add(String.format(
+                    "%d-%s",
+                    d.getPrescriptionId(),
+                    MedicationScheduleCalculator.DOSE_KEY_FORMATTER.format(
+                            d.getScheduledTime().atZone(MedicationScheduleCalculator.ZONE_VN))));
+        }
+
+        List<MedicationDose> doses = allMaterialized.stream()
+                .filter(d -> d.getStatus() != DoseStatus.CANCELLED)
+                .toList();
         List<DoseDetailView> views = new ArrayList<>();
 
         for (MedicationDose d : doses) {
@@ -177,6 +217,63 @@ public class MedicationScheduleService {
                     res != null && res.isOfflineFlag(),
                     assignee.assignedNurseId(),
                     assignee.floorShared()));
+        }
+
+        // Bổ sung các liều dự kiến trong ca từ đơn Đang hiệu lực nhưng chưa kịp vật hóa trong DB
+        // (ví dụ mới xác nhận đối chiếu giữa ca hoặc mốc giờ chưa tới cửa sổ vật hóa 30 phút).
+        ResidentLocationApi locations = locationProvider != null ? locationProvider.getIfAvailable() : null;
+        for (Prescription p : prescriptionRepository.findByStatus(PrescriptionStatus.ACTIVE)) {
+            if (p.getPrescriptionType()
+                    == com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType.PRN) {
+                continue;
+            }
+            Long residentFloor = locations != null
+                    ? locations.at(p.getResidentId(), now).map(l -> l.floorId()).orElse(null)
+                    : null;
+            if (floorAreaId != null && !floorAreaId.equals(residentFloor)) {
+                continue;
+            }
+            Medication med = medicationRepository.findById(p.getMedicationId()).orElse(null);
+            ScheduleContext context = residentFloor != null
+                    ? absenceContexts.of(p.getResidentId(), residentFloor)
+                    : absenceContexts.of(p.getResidentId());
+            for (CalculatedDoseSlot slot : scheduleCalculator.calculate(p, med, fromTime, toTime, now, context)) {
+                if (materializedKeys.contains(slot.doseKey())
+                        || slot.status() == DoseStatus.CANCELLED
+                        || !MedicationScheduleCalculator.openAfterCreation(p, slot)) {
+                    continue;
+                }
+                DoseAssigneeResolver.DoseAssignee assignee =
+                        assigneeResolver.resolve(slot.residentId(), residentFloor, slot.scheduledTime(), now);
+                views.add(new DoseDetailView(
+                        slot.doseKey(),
+                        null,
+                        slot.prescriptionId(),
+                        slot.residentId(),
+                        slot.medicationId(),
+                        slot.medicationName(),
+                        slot.dosage(),
+                        slot.dosageUnit(),
+                        slot.route(),
+                        slot.medicationSource(),
+                        slot.specialControl(),
+                        slot.scheduledTime(),
+                        slot.windowFrom(),
+                        slot.windowTo(),
+                        slot.status(),
+                        slot.cancellationReason(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        false,
+                        false,
+                        assignee.assignedNurseId(),
+                        assignee.floorShared()));
+            }
         }
 
         views.sort(Comparator.comparing(DoseDetailView::scheduledTime));

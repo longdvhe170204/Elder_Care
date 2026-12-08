@@ -19,6 +19,7 @@ public class Medication {
     private Integer afterWindowMinutes;
     private boolean specialControl;
     private boolean allowInternalPrescribe = true;
+    private String activeIngredientText;
     private MedicationStatus status = MedicationStatus.ACTIVE;
     private int version;
     private Set<Long> allergenIds = new HashSet<>();
@@ -60,6 +61,7 @@ public class Medication {
                 Set.copyOf(attributes.activeIngredientIds()));
         medication.allowInternalPrescribe =
                 attributes.allowInternalPrescribe() == null || attributes.allowInternalPrescribe();
+        medication.activeIngredientText = attributes.activeIngredientText();
         medication.synchronizeFromCatalog(item);
         return medication;
     }
@@ -83,11 +85,14 @@ public class Medication {
                 specialControl,
                 allergenIds.stream().sorted().toList(),
                 null,
-                allowInternalPrescribe);
+                allowInternalPrescribe,
+                activeIngredientText);
     }
 
     public String catalogName() {
-        return name + " | " + concentration + " | " + dosageForm;
+        return java.util.stream.Stream.of(name, concentration, dosageForm)
+                .filter(s -> s != null && !s.isBlank())
+                .collect(java.util.stream.Collectors.joining(" | "));
     }
 
     public void update(
@@ -164,6 +169,14 @@ public class Medication {
 
     public void setAllowInternalPrescribe(boolean allowInternalPrescribe) {
         this.allowInternalPrescribe = allowInternalPrescribe;
+    }
+
+    public String getActiveIngredientText() {
+        return activeIngredientText;
+    }
+
+    public void setActiveIngredientText(String activeIngredientText) {
+        this.activeIngredientText = activeIngredientText;
     }
 
     public MedicationStatus getStatus() {

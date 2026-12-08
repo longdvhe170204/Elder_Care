@@ -85,7 +85,45 @@ public final class ReconciliationRequests {
             String comparisonSummary,
             java.time.Instant lastHospitalDoseAt,
             String reason,
-            @Valid NewPrescriptionRequest newPrescription) {
+            @Valid NewPrescriptionRequest newPrescription,
+            Long batchId,
+            java.math.BigDecimal receivedQuantity,
+            String receivedUnit,
+            java.time.LocalDate expiryDate,
+
+            @Schema(description = "Kiểm tra tiếp nhận lô thuốc ghi trên dòng tạo đơn (BR-M07-30, Q-503)") @Valid
+            FamilyMedicationRequests.IntakeChecks intakeChecks) {
+        public ReconciliationItemRequest(
+                Long id,
+                ItemSource source,
+                Long prescriptionId,
+                Long admissionMedicationItemId,
+                String medicationDescription,
+                Decision decision,
+                NurseFinding nurseFinding,
+                String comparisonSummary,
+                java.time.Instant lastHospitalDoseAt,
+                String reason,
+                NewPrescriptionRequest newPrescription) {
+            this(
+                    id,
+                    source,
+                    prescriptionId,
+                    admissionMedicationItemId,
+                    medicationDescription,
+                    decision,
+                    nurseFinding,
+                    comparisonSummary,
+                    lastHospitalDoseAt,
+                    reason,
+                    newPrescription,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
+        }
+
         public ReconciliationItemRequest(
                 Long id,
                 ItemSource source,
@@ -106,7 +144,12 @@ public final class ReconciliationRequests {
                     null,
                     null,
                     reason,
-                    newPrescription);
+                    newPrescription,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
         }
     }
 

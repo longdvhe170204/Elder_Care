@@ -60,7 +60,16 @@ public final class ReconciliationBodies {
             @Schema(description = "Tính lúc đọc (BR-M07-22)")
             Boolean medicationRemovedFromProfile,
 
-            Long createdPrescriptionId) {
+            Long createdPrescriptionId,
+            Long batchId,
+            java.math.BigDecimal receivedQuantity,
+            String receivedUnit,
+            java.time.LocalDate expiryDate,
+
+            @Schema(accessMode = Schema.AccessMode.READ_ONLY)
+            Long createdBatchId,
+
+            FamilyMedicationBatchBody.IntakeChecksBody intakeChecks) {
 
         static ReconciliationItemBody of(ReconciliationItemResponse i) {
             return new ReconciliationItemBody(
@@ -77,7 +86,16 @@ public final class ReconciliationBodies {
                     ReconciliationBodies.newPrescription(i.getNewPrescription()),
                     i.getDiscontinuedOutsideTicket(),
                     i.getMedicationRemovedFromProfile(),
-                    i.getCreatedPrescriptionId());
+                    i.getCreatedPrescriptionId(),
+                    i.getBatchId(),
+                    i.getReceivedQuantity(),
+                    i.getReceivedUnit(),
+                    i.getExpiryDate(),
+                    i.getCreatedBatchId(),
+                    i.getLabelOk() == null
+                            ? null
+                            : new FamilyMedicationBatchBody.IntakeChecksBody(
+                                    i.getLabelOk(), i.getExpiryOk(), i.getPackagingOk(), i.getNameOk()));
         }
     }
 
@@ -241,6 +259,11 @@ public final class ReconciliationBodies {
         var p = b.getPrescriber();
         return new NewPrescriptionRequest(
                 b.getMedicationId(),
+                b.getCustomMedicationName(),
+                b.getCustomConcentration(),
+                b.getCustomDosageForm(),
+                b.getCustomUsageUnit(),
+                b.getCustomActiveIngredient(),
                 b.getDosage(),
                 b.getRoute(),
                 b.getPrescriptionType() == null
@@ -282,7 +305,8 @@ public final class ReconciliationBodies {
                 b.getRequiredMeasurements(),
                 parseMeasurementConditions(b.getMeasurementConditions()),
                 b.isChronicDisease(),
-                b.getIndication());
+                b.getIndication(),
+                b.getRequiresDoctorAgreement());
     }
 
     private static List<NewPrescriptionRequest.MeasurementConditionInput> parseMeasurementConditions(String raw) {

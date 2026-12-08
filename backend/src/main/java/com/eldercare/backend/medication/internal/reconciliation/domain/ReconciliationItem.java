@@ -43,6 +43,25 @@ public class ReconciliationItem {
 
     private Long createdPrescriptionId;
 
+    private Long batchId;
+
+    private java.math.BigDecimal receivedQuantity;
+
+    private String receivedUnit;
+
+    private java.time.LocalDate expiryDate;
+
+    private Long createdBatchId;
+
+    /** Kiểm tra tiếp nhận lô thuốc ghi trên dòng (4 nhóm của 8 tiêu chí, BR-M07-30, Q-503). */
+    private Boolean labelOk;
+
+    private Boolean expiryOk;
+
+    private Boolean packagingOk;
+
+    private Boolean nameOk;
+
     protected ReconciliationItem() {}
 
     public ReconciliationItem(
@@ -79,6 +98,10 @@ public class ReconciliationItem {
 
     public void recordCreatedPrescription(Long createdPrescriptionId) {
         this.createdPrescriptionId = createdPrescriptionId;
+    }
+
+    public void recordCreatedBatch(Long createdBatchId) {
+        this.createdBatchId = createdBatchId;
     }
 
     public void assignId(Long id) {
@@ -169,7 +192,16 @@ public class ReconciliationItem {
                 && Objects.equals(createdById, that.createdById)
                 && Objects.equals(createdAt, that.createdAt)
                 && discontinuedOutsideTicket == that.discontinuedOutsideTicket
-                && Objects.equals(createdPrescriptionId, that.createdPrescriptionId);
+                && Objects.equals(createdPrescriptionId, that.createdPrescriptionId)
+                && Objects.equals(batchId, that.batchId)
+                && Objects.equals(receivedQuantity, that.receivedQuantity)
+                && Objects.equals(receivedUnit, that.receivedUnit)
+                && Objects.equals(expiryDate, that.expiryDate)
+                && Objects.equals(createdBatchId, that.createdBatchId)
+                && Objects.equals(labelOk, that.labelOk)
+                && Objects.equals(expiryOk, that.expiryOk)
+                && Objects.equals(packagingOk, that.packagingOk)
+                && Objects.equals(nameOk, that.nameOk);
     }
 
     @Override
@@ -191,7 +223,85 @@ public class ReconciliationItem {
                 createdById,
                 createdAt,
                 discontinuedOutsideTicket,
-                createdPrescriptionId);
+                createdPrescriptionId,
+                batchId,
+                receivedQuantity,
+                receivedUnit,
+                expiryDate,
+                createdBatchId,
+                labelOk,
+                expiryOk,
+                packagingOk,
+                nameOk);
+    }
+
+    public Boolean getLabelOk() {
+        return labelOk;
+    }
+
+    public Boolean getExpiryOk() {
+        return expiryOk;
+    }
+
+    public Boolean getPackagingOk() {
+        return packagingOk;
+    }
+
+    public Boolean getNameOk() {
+        return nameOk;
+    }
+
+    /** Ghi kết quả kiểm tra tiếp nhận; null cả bốn là chưa kiểm. */
+    public void recordIntakeChecks(Boolean labelOk, Boolean expiryOk, Boolean packagingOk, Boolean nameOk) {
+        this.labelOk = labelOk;
+        this.expiryOk = expiryOk;
+        this.packagingOk = packagingOk;
+        this.nameOk = nameOk;
+    }
+
+    /** Đã ghi đủ bốn nhóm kiểm tra tiếp nhận. */
+    public boolean hasIntakeChecks() {
+        return labelOk != null && expiryOk != null && packagingOk != null && nameOk != null;
+    }
+
+    public boolean intakeChecksPassed() {
+        return hasIntakeChecks() && labelOk && expiryOk && packagingOk && nameOk;
+    }
+
+    public Long getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(Long batchId) {
+        this.batchId = batchId;
+    }
+
+    public java.math.BigDecimal getReceivedQuantity() {
+        return receivedQuantity;
+    }
+
+    public void setReceivedQuantity(java.math.BigDecimal receivedQuantity) {
+        this.receivedQuantity = receivedQuantity;
+    }
+
+    public String getReceivedUnit() {
+        return receivedUnit;
+    }
+
+    public void setReceivedUnit(String receivedUnit) {
+        this.receivedUnit = receivedUnit;
+    }
+
+    public java.time.LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public void setExpiryDate(java.time.LocalDate expiryDate) {
+        this.expiryDate = expiryDate;
+    }
+
+    public Long getCreatedBatchId() {
+        return createdBatchId;
     }
 
     public String getNurseFinding() {
