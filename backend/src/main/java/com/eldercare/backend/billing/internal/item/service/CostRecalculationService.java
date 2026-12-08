@@ -177,7 +177,7 @@ public class CostRecalculationService {
                     Role.OFFICE_STAFF,
                     time.now(),
                     null);
-            audit(item, "COST_SOURCE_CHANGE", before, facts);
+            audit(item, "COST_SOURCE_CHANGE", "010.FR-027", before, facts);
             return;
         }
         CalculatedCost cost = null;
@@ -264,6 +264,7 @@ public class CostRecalculationService {
         audit(
                 item,
                 "COST_ITEM_RECALCULATE",
+                "010.FR-020",
                 Map.of("calculation", item.calculation()),
                 Map.of("calculation", after, "cancelled", cancelled, "cause", cause));
         if (reset)
@@ -280,11 +281,17 @@ public class CostRecalculationService {
     }
 
     private void audit(
-            StoredCostCalculation item, String action, Map<String, Object> before, Map<String, Object> after) {
+            StoredCostCalculation item,
+            String action,
+            String rule,
+            Map<String, Object> before,
+            Map<String, Object> after) {
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction(action, false))
                 .entity("M11.COST_ITEM", item.id())
                 .resident(item.residentId())
+                // 000 FR-045: listener chạy nền với Bộ lập lịch nên nhật ký phải có căn cứ
+                .basis(new Basis(rule, null, null, null))
                 .before(before)
                 .after(after)
                 .build());
