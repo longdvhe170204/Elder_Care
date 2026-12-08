@@ -6,6 +6,7 @@ import static com.eldercare.backend.incident.internal.alert.domain.AlertActions.
 import static com.eldercare.backend.incident.internal.alert.domain.AlertActions.HANDLING_STARTED;
 import static com.eldercare.backend.incident.internal.alert.domain.AlertActions.LEVEL_CHANGED;
 import static com.eldercare.backend.incident.internal.alert.domain.AlertActions.RECEIVED;
+import static com.eldercare.backend.incident.internal.alert.domain.AlertActions.RESIDENT_ATTACHED;
 
 import com.eldercare.backend.administration.account.api.AccountApi;
 import com.eldercare.backend.administration.account.api.ApproverApi;
@@ -41,6 +42,7 @@ import com.eldercare.backend.incident.api.events.AssigneeChanged;
 import com.eldercare.backend.incident.api.spi.AlertStaffPort;
 import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
+import com.eldercare.backend.incident.internal.alert.domain.AlertResidentAttaching;
 import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
 import com.eldercare.backend.incident.internal.alert.domain.TypeLock;
@@ -101,6 +103,7 @@ public class AlertHandlingService {
     private final AlertFollowUps followUps;
     private final Optional<RecordEventApi> records;
 
+    // Gắn người cao tuổi lúc đóng cảnh báo chưa gắn ai (nút bấm tại chỗ, nút hỗ trợ)
     public AlertHandlingService(
             AlertStore alerts,
             PermissionApi permissions,
@@ -208,6 +211,13 @@ public class AlertHandlingService {
      */
     @Transactional
     public void close(long alertId, String resolution, Reason reason, boolean falseAlarm, CurrentUser user) {
+        close(alertId, resolution, reason, falseAlarm, null, user);
+    }
+
+    /** Như trên; {@code residentId} gắn người liên quan vào cảnh báo chưa gắn ai, trong cùng lệnh đóng. */
+    @Transactional
+    public void close(
+            long alertId, String resolution, Reason reason, boolean falseAlarm, Long residentId, CurrentUser user) {
         boolean careOnly = isCareOnly(user);
         var alert = careOnly ? lockForCareReminder(alertId, user) : lockForReceiver(alertId, user);
         if (falseAlarm) {
@@ -229,19 +239,31 @@ public class AlertHandlingService {
         }
         if (resolution == null || resolution.isBlank()) throw new InvalidValueException("Thiếu kết quả xử lý");
         if (resolution.length() > 200) throw new InvalidValueException("Kết quả xử lý tối đa 200 ký tự");
-        if (reason == null && (careOnly || alert.typeLock().startsWith(OVERDUE_TASK_PREFIX))) {
+        boolean overdueTask =
+                alert.typeLock().startsWith(OVERDUE_TASK_PREFIX) || "OVERDUE_CARE_TASK".equals(alert.type());
+        if (reason == null && (careOnly || overdueTask)) {
             throw new ReasonRequiredException();
         }
         if (alert.criticalFlagId() != null) requireCriticalOutcome(alertId);
         var now = time.now();
-        int version = startAsSender(alert, user, now, alert.version());
+        // Kho chỉ đóng cảnh báo Đang xử lý: Nhân viên chăm sóc đóng cảnh báo chưa ai nhận thì ghi hai bước đó trước
+        int version = careOnly && alert.status() != AlertStatus.IN_PROGRESS
+                ? receiveAndStart(alert, user, now, alert.version(), "byCaregiver")
+                : startAsSender(alert, user, now, alert.version());
+        Long resident = alert.residentId();
+        if (residentId != null && resident == null) {
+            events.publishEvent(new AlertResidentAttaching(alertId, residentId));
+            alerts.attachResident(alertId, residentId);
+            resident = residentId;
+            version++;
+        }
         alerts.close(alertId, resolution, reason == null ? null : reason.value(), user.accountId(), now, version);
         history.add(alertId, "CLOSED", Map.of("by", user.accountId()), now);
         write(CLOSED, alert, Map.of("status", AlertStatus.CLOSED.name(), "falseAlarm", falseAlarm), reason);
         if (falseAlarm) {
             events.publishEvent(new AlertNoticeRequested(alertId, SosNotices.falseAlarm(alert, resolution, now)));
         }
-        if (alert.residentId() != null) events.publishEvent(new ResidentItemClosed(alert.residentId()));
+        if (resident != null) events.publishEvent(new ResidentItemClosed(resident));
     }
 
     /** Tài khoản chỉ có vai trò Nhân viên chăm sóc (không có vai trò xử lý nào khác). */
@@ -289,6 +311,7 @@ public class AlertHandlingService {
     @Transactional
     public void recordFollowUp(long alertId, String content, CurrentUser user) {
         if (content == null || content.isBlank()) throw new InvalidValueException("Thiếu nội dung theo dõi");
+        if (content.length() > 2000) throw new InvalidValueException("Nội dung theo dõi tối đa 2000 ký tự");
         var alert = alerts.lock(alertId).orElseThrow(NotFoundException::new);
         if (user.roles().stream().noneMatch(FOLLOWERS::contains)) {
             throw new PermissionDeniedException("Chỉ nhân viên chăm sóc người cao tuổi ghi theo dõi cảnh báo");
@@ -303,6 +326,33 @@ public class AlertHandlingService {
         followUps.add(alertId, content.strip(), user.accountId(), now);
         history.add(alertId, "FOLLOW_UP", Map.of("by", user.accountId()), now);
         write(FOLLOW_UP_RECORDED, alert, Map.of("followUp", content.strip()), null);
+    }
+
+    /**
+     * Gắn người cao tuổi vào cảnh báo nút bấm chưa gắn ai khi còn đang mở (một lần): người tới nơi nhận ra cụ thì ghi ngay
+     * để gọi 115 có tên, dị ứng. Tầng của nút thành tầng báo thêm, người đã tiếp nhận ở tầng đó vẫn xử lý được.
+     */
+    @Transactional
+    public void attachResident(long alertId, Long residentId, CurrentUser user) {
+        if (residentId == null) throw new InvalidValueException("Chưa chọn người cao tuổi");
+        var alert = alerts.lock(alertId).orElseThrow(NotFoundException::new);
+        if (user.roles().stream().noneMatch(FOLLOWERS::contains)) {
+            throw new PermissionDeniedException("Chỉ nhân viên chăm sóc người cao tuổi gắn người vào cảnh báo");
+        }
+        var permission = permissions.hasPermission(user, VIEW, target(alert));
+        if (!permission.allowed()) {
+            if (permission.failedLayer().orElse(null) == FailedLayer.SCOPE) throw new NotFoundException();
+            throw new PermissionDeniedException("Không có quyền xem cảnh báo");
+        }
+        if (!OPEN.contains(alert.status())
+                || alert.residentId() != null
+                || !EmergencyAssistService.ALERT_TYPE.equals(alert.type())) {
+            throw blocked("FR-029", "Chỉ gắn người cao tuổi vào cảnh báo nút bấm đang mở và chưa gắn ai");
+        }
+        events.publishEvent(new AlertResidentAttaching(alertId, residentId));
+        alerts.attachResident(alertId, residentId);
+        if (alert.floorAreaId() != null) alerts.setExtraFloor(alertId, alert.floorAreaId());
+        write(RESIDENT_ATTACHED, alert, Map.of("residentId", residentId), null);
     }
 
     private void requireCriticalOutcome(long alertId) {
@@ -383,10 +433,14 @@ public class AlertHandlingService {
      */
     int startAsSender(AlertRecord alert, CurrentUser user, Instant now, int version) {
         if (!senderShortcut(alert, user)) return version;
+        return receiveAndStart(alert, user, now, version, "bySender");
+    }
+
+    private int receiveAndStart(AlertRecord alert, CurrentUser user, Instant now, int version, String mark) {
         if (alert.status() != AlertStatus.RECEIVED) {
             alerts.receive(alert.id(), user.accountId(), now, alert.level(), version++);
             history.add(alert.id(), "RECEIVED", Map.of("by", user.accountId()), now);
-            write(RECEIVED, alert, Map.of("status", AlertStatus.RECEIVED.name(), "bySender", true), null);
+            write(RECEIVED, alert, Map.of("status", AlertStatus.RECEIVED.name(), mark, true), null);
         }
         alerts.startHandling(alert.id(), user.accountId(), version++);
         history.add(alert.id(), "HANDLING_STARTED", Map.of("by", user.accountId()), now);

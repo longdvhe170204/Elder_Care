@@ -15,6 +15,7 @@ import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.incident.api.spi.NotificationLogPort;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
 import com.eldercare.backend.incident.internal.incident.domain.IncidentDetails;
+import com.eldercare.backend.incident.internal.incident.domain.IncidentHealthPart;
 import com.eldercare.backend.incident.internal.incident.domain.IncidentView;
 import com.eldercare.backend.incident.internal.incident.persistence.FallMonitoringStore;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentProgressionStore;
@@ -89,7 +90,13 @@ public class IncidentQueryService {
                         scope.residentIds())
                 .stream()
                 .map(incident -> new IncidentDetails(
-                        incident, assigneeName(incident), List.of(), List.of(), List.of(), List.of(), Set.of()))
+                        visible(incident, user),
+                        assigneeName(incident),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of()))
                 .toList();
     }
 
@@ -106,11 +113,12 @@ public class IncidentQueryService {
                 .toList();
         var notified =
                 notifications.map(port -> port.bySource(ENTITY, incidentId)).orElse(List.of());
+        boolean hidden = IncidentHealthPart.hiddenFrom(user.roles(), incident.residentId());
         return new IncidentDetails(
-                incident,
+                visible(incident, user),
                 assigneeName(incident),
-                progressions.list(incidentId),
-                progressions.levelChanges(incidentId),
+                hidden ? List.of() : progressions.list(incidentId),
+                hidden ? List.of() : progressions.levelChanges(incidentId),
                 handlers,
                 notified,
                 allowedCommands(incident, user));
@@ -164,6 +172,12 @@ public class IncidentQueryService {
             commands.add("end-post-fall-monitoring");
         }
         return commands;
+    }
+
+    private static IncidentView visible(IncidentView incident, CurrentUser user) {
+        return IncidentHealthPart.hiddenFrom(user.roles(), incident.residentId())
+                ? IncidentHealthPart.withoutHealth(incident)
+                : incident;
     }
 
     private String assigneeName(IncidentView incident) {

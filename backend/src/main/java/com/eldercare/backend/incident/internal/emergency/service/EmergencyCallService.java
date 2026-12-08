@@ -239,6 +239,15 @@ public class EmergencyCallService {
                 hidden.add("chronicConditions");
             }
         }
+        // Nút bấm tại chỗ: nơi cần đến là chỗ đặt nút, không phải giường của người cao tuổi gắn sau đó
+        var fixedPlace = Optional.ofNullable(subject.alertId())
+                .flatMap(alerts::findById)
+                .filter(alert -> alert.typeLock().startsWith("FIXED_BUTTON:"))
+                .map(alert -> alert.description().replaceFirst("^Nút khẩn cấp: ", ""));
+        if (fixedPlace.isPresent()) {
+            floor = null;
+            room = fixedPlace.get();
+        }
         return new Call115Info(
                 facility == null
                         ? new Call115Info.Facility(null, null, null)

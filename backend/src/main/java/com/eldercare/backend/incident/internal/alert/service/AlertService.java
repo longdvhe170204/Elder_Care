@@ -112,6 +112,16 @@ public class AlertService {
             }
         }
 
+        // Nút bấm cố định: không có người cao tuổi, người gửi, gộp theo nút
+        if (cmd.residentId() == null
+                && cmd.requesterId() == null
+                && cmd.typeLock().startsWith("FIXED_BUTTON:")) {
+            var openAlert = alertStore.findOpenByTypeLock(cmd.typeLock());
+            if (openAlert.isPresent()) {
+                return Optional.of(mergeAlert(openAlert.get(), cmd, now));
+            }
+        }
+
         return Optional.of(createNewAlert(cmd, now, createdNotices));
     }
 

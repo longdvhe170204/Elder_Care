@@ -94,4 +94,36 @@ class BR_43_IncidentLevelChangeTest {
                 .publishEvent(new com.eldercare.backend.incident.api.events.IncidentRecorded(
                         41, 101L, "OTHER_INJURY", "MEDIUM", true));
     }
+
+    @Test
+    void FR_045_onlyNurseFloorManagerDoctorMayChangeLevel() {
+        when(incidents.lock(41))
+                .thenReturn(Optional.of(new IncidentState(41, 101L, 7L, "NEW", IncidentLevel.LOW, false, 3)));
+
+        for (var role : Set.of(Role.KITCHEN_STAFF, Role.OFFICE_STAFF, Role.CAREGIVER, Role.NURSING_HOME_MANAGER)) {
+            when(user.roles()).thenReturn(Set.of(role));
+            assertThatThrownBy(() -> service.changeLevel(null, 41, IncidentLevel.CRITICAL, new Reason("Thử"), user))
+                    .as(role.name())
+                    .isInstanceOf(PermissionDeniedException.class);
+        }
+
+        verify(events, never()).publishEvent(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void FR_045_shiftLeadByDutyMayStillChangeLevel() {
+        when(user.roles()).thenReturn(Set.of(Role.CAREGIVER));
+        when(permissions.hasPermission(
+                        org.mockito.ArgumentMatchers.eq(user),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenReturn(PermissionResult.allowed(
+                        PermissionBasis.duty(com.eldercare.backend.administration.account.api.spi.Duty.values()[0])));
+        when(incidents.lock(41))
+                .thenReturn(Optional.of(new IncidentState(41, 101L, 7L, "NEW", IncidentLevel.MEDIUM, false, 3)));
+
+        service.changeLevel(null, 41, IncidentLevel.LOW, new Reason("Đã ổn"), user);
+
+        verify(incidents).changeLevel(41, IncidentLevel.LOW, false, 3);
+    }
 }

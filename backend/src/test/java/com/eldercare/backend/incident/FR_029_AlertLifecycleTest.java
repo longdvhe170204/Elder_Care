@@ -1,5 +1,6 @@
 package com.eldercare.backend.incident;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -105,6 +106,17 @@ class FR_029_AlertLifecycleTest {
         verify(alerts).close(ID, "Đã làm", REASON.value(), 900L, NOW, 3);
     }
 
+    /** BR-M04-06 với khóa loại thật của cảnh báo công việc quá hạn: đóng cần lý do, nguồn xử lý xong thì tự đóng. */
+    @Test
+    void BR_M04_06_realOverdueCareTaskLockNeedsReasonAndClosesBySystem() {
+        lockOfType("OVERDUE_CARE_TASK", AlertStatus.IN_PROGRESS, IncidentLevel.MEDIUM, 900L, "OVERDUE_CARE_TASK:7");
+
+        assertThatThrownBy(() -> service.close(ID, "Đã làm", null, user)).isInstanceOf(ReasonRequiredException.class);
+        assertThat(com.eldercare.backend.incident.internal.alert.service.AlertSourceResolver.closesBySystem(
+                        "OVERDUE_CARE_TASK:7"))
+                .isTrue();
+    }
+
     /** Chốt BF-06 (2026-11-25): Điều dưỡng, Trưởng tầng, Bác sĩ đóng; Quản lý và Nhân viên chăm sóc không đóng cảnh báo sức khỏe. */
     @Test
     void BF_06_nurseFloorManagerDoctorClose_managerAndCaregiverDoNot() {
@@ -131,6 +143,20 @@ class FR_029_AlertLifecycleTest {
         service.close(ID, "Đã cho cụ uống nước", new Reason("Đã bù lúc 9h10"), user);
 
         verify(alerts).close(eq(ID), eq("Đã cho cụ uống nước"), any(), eq(900L), any(), anyInt());
+    }
+
+    /** BF-06: kho chỉ đóng cảnh báo Đang xử lý, nên Nhân viên chăm sóc đóng cảnh báo mới thì ghi nhận và bắt đầu xử lý trước. */
+    @Test
+    void BF_06_caregiverClosingNewReminderIsReceivedAndStartedFirst() {
+        when(user.roles()).thenReturn(Set.of(Role.CAREGIVER));
+        lockOfType("LOW_WATER_INTAKE", AlertStatus.NEW, IncidentLevel.LOW, null, "LOW_WATER_INTAKE:101");
+
+        service.close(ID, "Đã cho cụ uống nước", new Reason("Đã bù lúc 9h10"), user);
+
+        var order = org.mockito.Mockito.inOrder(alerts);
+        order.verify(alerts).receive(ID, 900L, NOW, IncidentLevel.LOW, 3);
+        order.verify(alerts).startHandling(ID, 900L, 4);
+        order.verify(alerts).close(eq(ID), eq("Đã cho cụ uống nước"), any(), eq(900L), any(), eq(5));
     }
 
     @Test
@@ -184,6 +210,16 @@ class FR_029_AlertLifecycleTest {
         when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
         lock(AlertStatus.CLOSED, IncidentLevel.MEDIUM, 900L, "VUOT_NGUONG:5");
         assertThatThrownBy(() -> service.recordFollowUp(ID, "Ghi", user)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void FR_087_followUpLongerThan2000CharactersIsRejected() {
+        when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
+        lock(AlertStatus.IN_PROGRESS, IncidentLevel.MEDIUM, 900L, "VUOT_NGUONG:5");
+
+        assertThatThrownBy(() -> service.recordFollowUp(ID, "a".repeat(2001), user))
+                .isInstanceOf(BusinessException.class);
+        verify(audit, org.mockito.Mockito.never()).write(any());
     }
 
     private static AccountView account(long accountId, long staffId) {

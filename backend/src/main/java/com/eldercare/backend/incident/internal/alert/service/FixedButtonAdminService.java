@@ -1,0 +1,114 @@
+package com.eldercare.backend.incident.internal.alert.service;
+
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
+import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.error.BusinessException;
+import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.incident.internal.alert.domain.AlertActions;
+import com.eldercare.backend.incident.internal.alert.persistence.FixedButtonStore;
+import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Quản lý viện khai báo, bật, tắt nút khẩn cấp cố định. Khóa nút chỉ trả một lần lúc thêm, máy chủ chỉ lưu SHA-256. */
+@Service
+public class FixedButtonAdminService {
+    private static final String ENTITY = "M05.FIXED_BUTTON";
+
+    public record AlertButtonFloor(long id, String name) {}
+
+    public record AlertButtonItem(long id, long floorAreaId, String floorName, String locationLabel, boolean active) {}
+
+    public record AlertButtonOverview(List<AlertButtonItem> buttons, List<AlertButtonFloor> floors) {}
+
+    public record AlertButtonAdded(long id, String key) {}
+
+    private final FixedButtonStore store;
+    private final AuditLogApi audit;
+    private final Optional<LocationStructureApi> structure;
+    private final SecureRandom random = new SecureRandom();
+
+    public FixedButtonAdminService(
+            FixedButtonStore store, AuditLogApi audit, @Autowired(required = false) LocationStructureApi structure) {
+        this.store = store;
+        this.audit = audit;
+        this.structure = Optional.ofNullable(structure);
+    }
+
+    @Transactional(readOnly = true)
+    public AlertButtonOverview overview(CurrentUser user) {
+        requireManager(user);
+        return new AlertButtonOverview(
+                store.list().stream()
+                        .map(row -> new AlertButtonItem(
+                                row.id(),
+                                row.floorAreaId(),
+                                floorName(row.floorAreaId()),
+                                row.locationLabel(),
+                                row.active()))
+                        .toList(),
+                floors());
+    }
+
+    @Transactional
+    public AlertButtonAdded add(CurrentUser user, long floorAreaId, String locationLabel) {
+        requireManager(user);
+        if (floors().stream().noneMatch(floor -> floor.id() == floorAreaId)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_FLOOR", "Chọn một tầng đang hoạt động");
+        }
+        var bytes = new byte[24];
+        random.nextBytes(bytes);
+        String key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String label = locationLabel.strip();
+        long id = store.insert(FixedButtonService.sha256(key), floorAreaId, label);
+        audit.write(AuditLogEntry.builder()
+                .action(AlertActions.BUTTON_ADDED)
+                .entity(ENTITY, id)
+                .after(Map.of("floorAreaId", floorAreaId, "locationLabel", label))
+                .build());
+        return new AlertButtonAdded(id, key);
+    }
+
+    @Transactional
+    public void setActive(CurrentUser user, long id, boolean active) {
+        requireManager(user);
+        if (!store.setActive(id, active)) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không có nút này");
+        }
+        audit.write(AuditLogEntry.builder()
+                .action(AlertActions.BUTTON_SWITCHED)
+                .entity(ENTITY, id)
+                .after(Map.of("active", active))
+                .build());
+    }
+
+    private static void requireManager(CurrentUser user) {
+        if (!user.roles().contains(Role.NURSING_HOME_MANAGER)) {
+            throw new PermissionDeniedException("Chỉ Quản lý viện quản lý nút khẩn cấp");
+        }
+    }
+
+    private List<AlertButtonFloor> floors() {
+        return structure
+                .map(api -> api.activeFloors().stream()
+                        .map(floor -> new AlertButtonFloor(floor.id(), floor.name() + ", " + floor.buildingName()))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    private String floorName(long floorAreaId) {
+        return structure
+                .flatMap(api -> api.floor(floorAreaId))
+                .map(floor -> floor.name() + ", " + floor.buildingName())
+                .orElse("Tầng " + floorAreaId);
+    }
+}

@@ -103,6 +103,17 @@ public class AlertStore {
     }
 
     /** Cảnh báo nút hỗ trợ đang mở của người bấm (cột sinh {@code open_assist_lock}, FR-047i). */
+    public Optional<AlertRecord> findOpenByTypeLock(String typeLock) {
+        return jdbc
+                .query(
+                        "SELECT * FROM alert WHERE type_lock = ?"
+                                + " AND status IN ('NEW', 'ESCALATED', 'RECEIVED', 'IN_PROGRESS') LIMIT 1",
+                        MAPPER,
+                        typeLock)
+                .stream()
+                .findFirst();
+    }
+
     public Optional<AlertRecord> findOpenAssist(long requesterId) {
         return jdbc
                 .query(

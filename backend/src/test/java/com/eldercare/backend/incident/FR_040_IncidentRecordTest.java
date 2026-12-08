@@ -326,6 +326,14 @@ class FR_040_IncidentRecordTest {
     }
 
     @Test
+    void FR_040_missingDetectedTimeIsFilledNotCrash() {
+        // Nhân viên chăm sóc ghi thì không tự tiếp nhận, test chỉ xét giờ phát hiện
+        when(user.roles()).thenReturn(Set.of(Role.CAREGIVER));
+        service.record(timed(NOW.minusSeconds(60), null, "Mô tả"), user);
+        verify(incidents).insert(org.mockito.ArgumentMatchers.argThat(incident -> NOW.equals(incident.discoveredAt())));
+    }
+
+    @Test
     void BF_06_rejectsFamilyNoticeInTheFuture() {
         var later = new com.eldercare.backend.incident.api.dto.FamilyNotice(
                 "INFORMED", NOW.plusSeconds(86400), "PHONE", null);

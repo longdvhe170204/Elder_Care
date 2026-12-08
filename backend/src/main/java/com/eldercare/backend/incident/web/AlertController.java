@@ -9,6 +9,7 @@ import com.eldercare.backend.incident.internal.alert.service.AlertQueryService;
 import com.eldercare.backend.incident.internal.alert.service.ManualAlertService;
 import com.eldercare.backend.incident.web.request.AlertFollowUpRequest;
 import com.eldercare.backend.incident.web.request.AssignAlertRequest;
+import com.eldercare.backend.incident.web.request.AttachAlertResidentRequest;
 import com.eldercare.backend.incident.web.request.ChangeAlertLevelRequest;
 import com.eldercare.backend.incident.web.request.CloseAlertRequest;
 import com.eldercare.backend.incident.web.request.CreateAlertRequest;
@@ -197,7 +198,27 @@ public class AlertController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody CloseAlertRequest request) {
         handling.close(
-                id, request.resolution(), request.reason(), Boolean.TRUE.equals(request.falseAlarm()), currentUser);
+                id,
+                request.resolution(),
+                request.reason(),
+                Boolean.TRUE.equals(request.falseAlarm()),
+                request.residentId(),
+                currentUser);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/{id}/resident")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OK"),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = M05ProblemBody.class)))
+    })
+    public ResponseEntity<Void> attachResident(
+            @PathVariable long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody AttachAlertResidentRequest request) {
+        handling.attachResident(id, request.residentId(), currentUser);
         return ResponseEntity.ok().build();
     }
 

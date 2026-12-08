@@ -40,7 +40,8 @@ class SessionTokenFilter extends OncePerRequestFilter {
             PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/login"),
             PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/qr-login"),
             PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/password-reset/**"),
-            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/sos/**"));
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/sos/**"),
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/fixed-buttons/**"));
     /**
      * Phiên buộc đổi mật khẩu chỉ gọi được đổi mật khẩu, đăng xuất (FR-006, research A-03) và đọc {@code GET /me} để
      * client biết phải đổi mật khẩu ({@code UserInfo.mustChangePassword}; plan 002 ghi chú Phase 5).

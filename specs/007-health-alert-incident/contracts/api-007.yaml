@@ -291,8 +291,69 @@ paths:
       x-fr: [FR-029, FR-050d]
       x-br: [BR-M04-06]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, minLength: 1 }, reason: { $ref: '#/components/schemas/Reason' }, falseAlarm: { type: boolean, description: 'Chỉ SOS: đóng là báo nhầm (Điều dưỡng, Trưởng tầng, Bác sĩ), Bác sĩ trực được báo; Đổi api 2026-11-30, chờ A duyệt' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, minLength: 1 }, reason: { $ref: '#/components/schemas/Reason' }, falseAlarm: { type: boolean, description: 'Chỉ SOS: đóng là báo nhầm (Điều dưỡng, Trưởng tầng, Bác sĩ), Bác sĩ trực được báo; Đổi api 2026-11-30, chờ A duyệt' }, residentId: { type: [integer, 'null'], format: int64, description: 'Cảnh báo chưa gắn người cao tuổi: người liên quan, ghi khi đóng; không bắt buộc. Đề xuất 2026-12-07, Đức Anh duyệt 2026-12-08' } } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' }, '422': { $ref: '#/components/responses/Problem' } }
+  /alerts/{id}/resident:
+    get:
+      tags: [alerts]
+      summary: Tên, phòng, tầng của người cao tuổi trong cảnh báo, cho người xem được cảnh báo đó. Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08
+      x-fr: [FR-044a]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentResident' } } } }, '404': { description: Không xem được cảnh báo hoặc cảnh báo chưa gắn người } }
+    post:
+      tags: [alerts]
+      summary: Gắn người cao tuổi vào cảnh báo nút bấm đang mở và chưa gắn ai (một lần, không đổi được). Đề xuất 2026-12-07, Đức Anh duyệt 2026-12-08
+      x-fr: [FR-029]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [residentId], properties: { residentId: { type: integer, format: int64 } } } } } }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' } }
+  /alert-buttons:
+    get:
+      tags: [alerts]
+      summary: Danh sách nút khẩn cấp cố định và tầng đang hoạt động (chỉ Quản lý viện). Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08
+      x-fr: [FR-026]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { buttons: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, floorAreaId: { type: integer, format: int64 }, floorName: { type: string }, locationLabel: { type: string }, active: { type: boolean } } } }, floors: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string } } } } } } } } }, '403': { description: Không phải Quản lý viện } }
+    post:
+      tags: [alerts]
+      summary: Thêm nút; khóa nút chỉ trả một lần. Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08
+      x-fr: [FR-026]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [floorAreaId, locationLabel], properties: { floorAreaId: { type: integer, format: int64 }, locationLabel: { type: string, minLength: 1, maxLength: 200 } } } } } }
+      responses: { '201': { description: Đã thêm, content: { application/json: { schema: { type: object, properties: { id: { type: integer, format: int64 }, key: { type: string } } } } } }, '403': { description: Không phải Quản lý viện } }
+  /alert-buttons/{id}:
+    put:
+      tags: [alerts]
+      summary: Bật hoặc tắt nút. Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08
+      x-fr: [FR-026]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } } }
+      responses: { '204': { description: Đã bật hoặc tắt }, '403': { description: Không phải Quản lý viện }, '404': { description: Không có nút này } }
+  /fixed-buttons/press:
+    post:
+      tags: [alerts, emergency]
+      summary: Bấm nút khẩn cấp cố định tại chỗ; tạo hoặc gộp cảnh báo Khẩn cấp của chỗ đặt nút
+      description: |
+        Không cần phiên đăng nhập; xác định nút bằng khóa bí mật ở header X-Button-Key (hệ thống chỉ lưu bản băm).
+        Cảnh báo chưa gắn người cao tuổi. Gửi lại cùng Idempotency-Key không tạo thêm cảnh báo. Đề xuất 2026-12-07, Đức Anh duyệt 2026-12-08.
+      x-fr: [FR-026]
+      security: []
+      parameters:
+        - { name: X-Button-Key, in: header, required: false, schema: { type: string } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '201': { description: Đã gửi, content: { application/json: { schema: { $ref: '#/components/schemas/FixedButtonStatus' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /fixed-buttons/current:
+    get:
+      tags: [alerts, emergency]
+      summary: Trạng thái cảnh báo đang mở của nút (đã gửi, đã có người nhận, đã tới nơi)
+      x-fr: [FR-047f]
+      security: []
+      parameters:
+        - { name: X-Button-Key, in: header, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FixedButtonStatus' } } } }
+        '204': { description: Không còn cảnh báo đang mở }
+        '401': { $ref: '#/components/responses/Problem' }
   /alerts/{id}/follow-ups:
     post:
       tags: [alerts]
@@ -973,6 +1034,14 @@ components:
       description: 'ALREADY_RECEIVED: kèm người và thời điểm tiếp nhận'
       content: { application/problem+json: { schema: { allOf: [ { $ref: '#/components/schemas/Problem' }, { type: object, properties: { receivedBy: { type: string }, receivedAt: { type: string, format: date-time } } } ] } } }
   schemas:
+    FixedButtonStatus:
+      type: object
+      properties:
+        alertId: { type: integer, format: int64 }
+        status: { type: string, description: 'SENT, RECEIVED, ARRIVED' }
+        location: { type: string }
+        receiverName: { type: [string, 'null'] }
+        arrivedAt: { type: [string, 'null'], format: date-time }
     SosStatus:
       type: object
       description: Bổ sung 2026-10-18 (FR-047f)
