@@ -403,8 +403,8 @@ Mọi yêu cầu dưới đây kế thừa feature 000: nhóm dữ liệu (mục
 
 | Từ | Sự kiện / lệnh | Đến | Người thực hiện | Điều kiện | Tác động |
 | --- | --- | --- | --- | --- | --- |
-| (chưa có) | Tạo ca trong lịch Nháp | Nháp | Trưởng tầng, Quản lý viện | Lịch ở Nháp | — |
-| Nháp | Công bố lịch | Đã công bố | Trưởng tầng, Quản lý viện | FR-016 | Thông báo nhân viên |
+| (chưa có) | Tạo ca trong lịch Nháp | Nháp | Lịch tầng, khu vực: Trưởng tầng được giao tầng đó; lịch toàn viện: Quản lý viện (sửa 2026-12-08, người dùng quyết định; Quản lý viện chỉ xem lịch tầng) | Lịch ở Nháp | — |
+| Nháp | Công bố lịch | Đã công bố | Lịch tầng, khu vực: Trưởng tầng được giao tầng đó; lịch toàn viện: Quản lý viện (sửa 2026-12-08) | FR-016 | Thông báo nhân viên |
 | Đã công bố | Tới giờ bắt đầu | Đang diễn ra | Hệ thống | — | Phạm vi dữ liệu theo ca (feature 002 FR-032) |
 | Đã công bố | Hủy ca | Đã hủy | Quản lý viện | Chưa tới giờ bắt đầu; lý do | Hủy phân công; thông báo |
 | Đang diễn ra | Tới giờ kết thúc | Đã đóng | Hệ thống | Mẫu ca không yêu cầu bàn giao; bàn giao không bắt buộc (FR-061, Q-441); hoặc bàn giao đã ở Đã lập / Đã xác nhận | — |
@@ -424,11 +424,11 @@ Mọi yêu cầu dưới đây kế thừa feature 000: nhóm dữ liệu (mục
 
 | Từ | Sự kiện / lệnh | Đến | Người thực hiện | Điều kiện | Tác động |
 | --- | --- | --- | --- | --- | --- |
-| (chưa có) | Lập phân công trên ca của lịch Nháp | Nháp | Trưởng tầng, Quản lý viện (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Không có tác động ngoài lịch Nháp |
+| (chưa có) | Lập phân công trên ca của lịch Nháp | Nháp | Ca tầng, khu vực: Trưởng tầng được giao tầng đó; ca toàn viện: Quản lý viện (sửa 2026-12-08) (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Không có tác động ngoài lịch Nháp |
 | Nháp | Công bố lịch | Tương lai hoặc Hiệu lực | Trưởng tầng, Quản lý viện | Kiểm tra lại FR-028, FR-030 đạt (FR-016) | Cập nhật người thực hiện của công việc, liều (feature 005, 006); phạm vi dữ liệu (feature 002) |
-| (chưa có) | Lập phân công trên ca đã công bố | Tương lai hoặc Hiệu lực | Trưởng tầng, Quản lý viện (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Cập nhật người thực hiện của công việc, liều (feature 005, 006) |
+| (chưa có) | Lập phân công trên ca đã công bố | Tương lai hoặc Hiệu lực | Ca tầng, khu vực: Trưởng tầng được giao tầng đó; ca toàn viện: Quản lý viện (sửa 2026-12-08) (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Cập nhật người thực hiện của công việc, liều (feature 005, 006) |
 | Tương lai | Tới thời điểm bắt đầu | Hiệu lực | Hệ thống | — | Phạm vi dữ liệu (feature 002) |
-| Tương lai | Hủy phân công | Đã hủy | Trưởng tầng, Quản lý viện, Hệ thống (FR-004, FR-009, FR-021, và FR-020 khi Trưởng tầng hoặc Người phụ trách ca ghi nhận vắng ca trước giờ bắt đầu ca; spec 015 FR-024, FR-029 khi áp dụng đổi ca, nghỉ đột xuất) | Lý do | — |
+| Tương lai | Hủy phân công | Đã hủy | Trưởng tầng (ca tầng), Quản lý viện (ca toàn viện; sửa 2026-12-08), Hệ thống (FR-004, FR-009, FR-021, và FR-020 khi Trưởng tầng hoặc Người phụ trách ca ghi nhận vắng ca trước giờ bắt đầu ca; spec 015 FR-024, FR-029 khi áp dụng đổi ca, nghỉ đột xuất) | Lý do | — |
 | Hiệu lực | Kết thúc phân công | Đã kết thúc | Trưởng tầng, Người phụ trách ca (trong ca), Quản lý viện, Hệ thống (FR-004, FR-009, FR-020) | Lý do | Công việc, liều chưa đóng được gán lại theo phân công còn lại hoặc thành chung (feature 005, 006) |
 | Hiệu lực | Tới thời điểm kết thúc | Đã kết thúc | Hệ thống | — | — |
 

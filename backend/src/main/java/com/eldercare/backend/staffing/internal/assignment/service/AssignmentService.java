@@ -600,6 +600,10 @@ public class AssignmentService {
     }
 
     private boolean allowed(Operation op, WorkShift s) {
+        // Quyết định 2026-12-08: phân công trên ca tầng, khu vực chỉ Trưởng tầng được giao; Quản lý viện chỉ xem
+        if (op != Operation.VIEW
+                && s.scopeId() != null
+                && !users.getObject().roles().contains(Role.FLOOR_MANAGER)) return false;
         return permissions
                 .hasPermission(
                         users.getObject(),
