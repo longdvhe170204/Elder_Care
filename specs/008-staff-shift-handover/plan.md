@@ -15,6 +15,8 @@ Feature 008 là module M09 (mục 13.1 → 13.5; UC-49, UC-50 phần lập và c
 6. Bàn giao ca do người phụ trách ca lập, danh sách bản ghi nguồn để tham khảo, hoàn tất, ý kiến, xác nhận nguyên tử với chuyển công việc và cảnh báo (mục E).
 7. Nhiệm vụ và dữ liệu ca theo thời điểm cho 002, 003, 005, 006, 007, 009, 011, 013, 016 (mục F).
 8. *(Bổ sung 2026-10-22, Q-382)* Import danh sách nhân viên bằng Excel: xem trước, hoặc toàn bộ hoặc không (FR-001b, FR-001c; UC-102).
+9. *(Bổ sung 2026-12-08, người dùng yêu cầu)* Import lịch ca Nháp bằng Excel (`ShiftImportService`, `/shift-schedules/{id}/import/*`): trang LichCa mỗi dòng một nhân viên (cột Mã NV), mỗi cột một ngày, ô ghi tên mẫu ca, `*` người phụ trách, `#` Bác sĩ trực; xem trước chạy đúng lệnh thêm, sửa ca rồi hoàn tác, xác nhận hoặc lưu toàn bộ hoặc không; chỉ thêm (ca cùng ngày, cùng mẫu được thêm người, không xóa ai); cảnh báo cần xác nhận kèm lý do như lệnh thêm ca, trừ cảnh báo tỷ lệ phục vụ. Không thêm bảng; kiểm tra file .xlsx dùng chung với import nhân viên (`common.document.XlsxUpload`).
+10. *(Bổ sung 2026-12-08, người dùng quyết định)* Lịch ca của tầng, khu vực chỉ Trưởng tầng được giao tầng đó lập, thêm, sửa, xóa ca, import và công bố; Quản lý viện chỉ xem lịch tầng, vẫn lập và công bố lịch toàn viện (`ShiftScheduleService.require`). Lịch trả `allowedCommands` (`edit`, `publish`) để web ẩn nút. Phân công trên ca tầng (FR-025, sao chép, sửa, xóa, hủy, kết thúc sớm) cũng chỉ Trưởng tầng (`AssignmentService.allowed`); lệnh sau công bố của ca (`PostPublicationService`) giữ quyền cũ. Phụ lục 27 của nghiep-vu.md còn ghi Quản lý viện, chưa sửa.
 
 Hướng kỹ thuật:
 - Gói `staffing` với bảy gói con; 015 (cùng M09) dùng port nội bộ, không qua API công khai (research N-01, N-07).

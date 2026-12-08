@@ -86,6 +86,27 @@ public class NonPerformanceReasonController {
         return ResponseEntity.ok().eTag(VersionEtag.of(row.getVersion())).build();
     }
 
+    @PostMapping("/{id}/reactivate")
+    @Operation(
+            parameters =
+                    @Parameter(
+                            name = "Idempotency-Key",
+                            in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER,
+                            required = true,
+                            schema = @Schema(type = "string")))
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(
+            responseCode = "409",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = CareProblemBody.class)))
+    public ResponseEntity<Void> reactivate(
+            @PathVariable long id, @RequestHeader("Idempotency-Key") String key, @RequestBody CareCatalogReason body) {
+        service.reactivate(id, body.reason());
+        return ResponseEntity.ok().build();
+    }
+
     @PostMapping("/{id}/deactivate")
     @Operation(
             parameters =

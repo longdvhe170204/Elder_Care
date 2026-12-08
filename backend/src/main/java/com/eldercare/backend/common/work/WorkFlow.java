@@ -13,5 +13,7 @@ public enum WorkFlow {
     FAMILY_RIGHT_REQUEST,
     FAMILY_STAY,
     FEEDBACK,
-    INVENTORY_CHECK
+    INVENTORY_CHECK,
+    /** BF-02 bước 1: ca sắp tới còn người cao tuổi chưa có người chăm sóc phụ trách (Trưởng tầng) */
+    SHIFT_ASSIGNMENT
 }

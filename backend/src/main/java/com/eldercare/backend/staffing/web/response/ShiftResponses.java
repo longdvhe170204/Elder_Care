@@ -61,7 +61,9 @@ public final class ShiftResponses {
             List<Shift> shifts,
 
             @Schema(accessMode = Schema.AccessMode.READ_ONLY)
-            long version) {}
+            long version,
+
+            List<String> allowedCommands) {}
 
     public record Staff(long staffId, boolean onDutyDoctor, boolean absent, boolean approvedLeave) {}
 

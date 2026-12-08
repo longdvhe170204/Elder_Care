@@ -135,6 +135,48 @@ public class CareCatalogController {
         return ResponseEntity.ok().build();
     }
 
+    @PostMapping("/task-types/{id}/reactivate")
+    @Operation(
+            parameters =
+                    @Parameter(
+                            name = "Idempotency-Key",
+                            in = ParameterIn.HEADER,
+                            required = true,
+                            schema = @Schema(type = "string")))
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(
+            responseCode = "409",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = CareProblemBody.class)))
+    public ResponseEntity<Void> reactivateTaskType(
+            @PathVariable long id, @RequestHeader("Idempotency-Key") String key, @RequestBody CareCatalogReason body) {
+        service.reactivateTaskType(id, body.reason());
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/result-values/{id}/reactivate")
+    @Operation(
+            parameters =
+                    @Parameter(
+                            name = "Idempotency-Key",
+                            in = ParameterIn.HEADER,
+                            required = true,
+                            schema = @Schema(type = "string")))
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(
+            responseCode = "409",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = CareProblemBody.class)))
+    public ResponseEntity<Void> reactivateResultValue(
+            @PathVariable long id, @RequestHeader("Idempotency-Key") String key, @RequestBody CareCatalogReason body) {
+        service.reactivateResultValue(id, body.reason());
+        return ResponseEntity.ok().build();
+    }
+
     @PostMapping("/result-values/{id}/deactivate")
     @Operation(
             parameters =

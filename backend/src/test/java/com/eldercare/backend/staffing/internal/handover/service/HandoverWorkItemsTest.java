@@ -50,7 +50,10 @@ class HandoverWorkItemsTest {
         ObjectProvider<CurrentUser> provider = mock(ObjectProvider.class);
         when(provider.getObject()).thenReturn(me);
 
-        var items = new HandoverWorkItems(store, service, provider).items();
+        var personal = mock(PersonalHandoverService.class);
+        when(personal.awaitingMyApproval()).thenReturn(List.of());
+
+        var items = new HandoverWorkItems(store, service, provider, personal).items();
 
         assertThat(items).isEmpty(); // Q-476: không còn việc nhận bản bàn giao cuối ca.
     }

@@ -94,6 +94,20 @@ public class AssignmentReadService {
         return new Unassigned(shift, s.startsAt(), List.copyOf(result));
     }
 
+    /**
+     * 000 FR-075b: người trong {@code expected} chưa có Nhân viên chăm sóc phụ trách lúc ca bắt đầu, cùng cách tính của
+     * {@link #unassigned} nhưng dùng danh sách người cao tuổi đã đọc (Việc của tôi tính cả tháng, đọc lại nguồn từng ca thì
+     * quá chậm). Không kiểm quyền: người gọi đã lọc theo Trưởng tầng được giao.
+     */
+    List<Long> missingCaregivers(WorkShift shift, Map<Long, Set<TargetRef>> expected) {
+        var rows = rows(shift, shift.startsAt());
+        var result = new ArrayList<Long>();
+        for (var e : expected.entrySet())
+            if (primary(rows, e.getValue(), Role.CAREGIVER, null, shift.startsAt(), false) == null)
+                result.add(e.getKey());
+        return result;
+    }
+
     private List<StaffAssignment> rows(WorkShift shift, Instant at) {
         var members = shifts.members(shift.id());
         return assignments.inShift(shift.id(), false).stream()

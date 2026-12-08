@@ -154,23 +154,9 @@ public class CareChecklistService {
                             .hasPermission(
                                     user, VIEW, new Target("M01.RESIDENT", Long.toString(id), id, shift.floorAreaId()))
                             .allowed()) ids.add(id);
-        // Q-475: Điều dưỡng phụ trách người cao tuổi trong ca thấy việc của Nhân viên chăm sóc của người đó để làm thay
-        if (user.roles().contains(Role.NURSING_STAFF)) {
-            var assigned = candidates.stream()
-                    .filter(id -> staffing.assignments(id, shiftId).stream()
-                            .anyMatch(a -> a.staffId() == actor && a.role() == Role.NURSING_STAFF))
-                    .toList();
-            var seen = new java.util.HashSet<Long>();
-            rows.forEach(t -> seen.add(t.id()));
-            var extra = tasks.caregiverTasks(shiftId, assigned).stream()
-                    .filter(t -> seen.add(t.id()))
-                    .toList();
-            if (!extra.isEmpty()) {
-                var merged = new java.util.ArrayList<>(rows);
-                merged.addAll(extra);
-                rows = List.copyOf(merged);
-            }
-        }
+        // Sửa 2026-12-08 (chủ dự án): checklist chỉ có việc của chính mình và việc chung chưa giao; Điều dưỡng không
+        // còn
+        // thấy việc của Nhân viên chăm sóc (dễ gây hiểu lầm), vẫn ghi thay được khi được giao lại.
         var identities = new LinkedHashMap<Long, IdentityView>();
         for (long id : ids) identities.put(id, residents.identity(id));
         var positions = locations.current(ids);
@@ -196,8 +182,11 @@ public class CareChecklistService {
         // "Đang theo dõi"; với người không phải điều dưỡng, thiếu nguồn cảnh báo thì bỏ nhãn, không chặn checklist.
         var alertReader = alerts.getIfAvailable();
         if (alertReader != null) {
+            var medicationSource = medication.getIfAvailable();
+            Set<Long> withMedication = medicationSource == null ? Set.of() : medicationSource.withMedication(ids);
             open = alertReader.open(ids).stream()
                     .filter(a -> ids.contains(a.residentId()))
+                    .filter(a -> followedOnChecklist(a, withMedication))
                     .toList();
         }
         return new CareChecklist(
@@ -299,5 +288,15 @@ public class CareChecklistService {
         if (!staff.qualified(actor, type.attributes().certificates(), time.today()))
             throw new PermissionDeniedException("Chưa đủ chứng chỉ hiện hành");
         return actor;
+    }
+
+    /**
+     * Nhãn "Đang theo dõi" (FR-057) bỏ cảnh báo "Thuốc chưa đối chiếu" (006 FR-034) khi người cao tuổi không có đơn thuốc
+     * nào (phiếu không có dòng, Q-411); có đơn thì hiện lại (sửa 2026-12-08, chủ dự án). Cảnh báo vẫn ở màn Cảnh báo.
+     */
+    static boolean followedOnChecklist(AlertReadPort.AlertView alert, Set<Long> withMedication) {
+        return alert.type() == null
+                || !alert.type().startsWith("CHUA_DOI_CHIEU")
+                || withMedication.contains(alert.residentId());
     }
 }

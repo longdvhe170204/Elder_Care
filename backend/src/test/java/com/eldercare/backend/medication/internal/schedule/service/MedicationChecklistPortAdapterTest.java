@@ -66,7 +66,7 @@ class MedicationChecklistPortAdapterTest {
             }
         };
 
-        var port = MedicationChecklistPort.class.cast(new MedicationChecklistPortAdapter(schedule));
+        var port = MedicationChecklistPort.class.cast(new MedicationChecklistPortAdapter(schedule, null));
 
         assertThat(port.inRange(List.of(7L), from, to))
                 .containsExactly(new MedicationChecklistPort.DoseView(

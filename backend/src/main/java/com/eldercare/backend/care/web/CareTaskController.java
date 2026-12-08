@@ -41,6 +41,7 @@ public class CareTaskController {
     private final SharedCareTasks shared;
     private final com.eldercare.backend.care.internal.timetable.service.CareTimetable timetable;
     private final CareTaskHistory taskHistory;
+    private final com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routines;
 
     public CareTaskController(
             CareTaskService commands,
@@ -59,7 +60,8 @@ public class CareTaskController {
             SharedCareTasks shared,
             com.eldercare.backend.care.internal.timetable.service.CareTimetable timetable,
             CareTaskHistory taskHistory,
-            com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording) {
+            com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording,
+            com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routines) {
         this.commands = commands;
         this.queries = queries;
         this.user = user;
@@ -77,11 +79,12 @@ public class CareTaskController {
         this.shared = shared;
         this.timetable = timetable;
         this.taskHistory = taskHistory;
+        this.routines = routines;
     }
 
     @GetMapping("/shifts/{shiftId}/source-data")
     public CareShiftSourceResponse sources(@PathVariable long shiftId) {
-        return CareShiftSourceResponse.of(queries.sources(commands.shiftTarget(shiftId), shiftId));
+        return CareShiftSourceResponse.of(queries.sources(commands.shiftTarget(shiftId), shiftId), routines::taskType);
     }
 
     /** Lịch sử công việc đã lập, không theo ca, ngày: việc lập gần nhất trước, phân trang (màn Lập công việc ca, FR-017). */

@@ -4,6 +4,7 @@ import com.eldercare.backend.administration.account.api.spi.*;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.staffing.internal.assignment.domain.*;
 import com.eldercare.backend.staffing.internal.assignment.domain.PrimaryAssigneeResolver.TargetRef;
 import com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore;
@@ -23,13 +24,19 @@ public class AssignmentQueries implements AssignmentApi {
     private final ShiftStore shifts;
     private final AssignmentSources sources;
     private final ParameterApi parameters;
+    private final BusinessTime time;
 
     public AssignmentQueries(
-            AssignmentStore store, ShiftStore shifts, AssignmentSources sources, ParameterApi parameters) {
+            AssignmentStore store,
+            ShiftStore shifts,
+            AssignmentSources sources,
+            ParameterApi parameters,
+            BusinessTime time) {
         this.store = store;
         this.shifts = shifts;
         this.sources = sources;
         this.parameters = parameters;
+        this.time = time;
     }
 
     /**
@@ -184,20 +191,25 @@ public class AssignmentQueries implements AssignmentApi {
     public List<com.eldercare.backend.care.api.dto.CareAssignmentView> careAssignments(long resident, long shift) {
         var s = shifts.shift(shift, false);
         if (Set.of("DRAFT", "CANCELLED").contains(s.status())) return List.of();
-        var rows = inResidentShift(resident, shift, s.startsAt());
-        var refs = positionRefs(resident, s.startsAt());
+        var at = s.startsAt();
+        var rows = inResidentShift(resident, shift, at);
+        // BF-02 bước 1: người tiếp nhận giữa ca được phân công sau giờ bắt đầu ca; ca đang diễn ra thì xét tại bây giờ
+        var now = time.now();
+        if (rows.isEmpty() && now.isAfter(s.startsAt()) && now.isBefore(s.endsAt())) {
+            at = now;
+            rows = inResidentShift(resident, shift, at);
+        }
+        var refs = positionRefs(resident, at);
         var selected = new LinkedHashSet<StaffAssignment>();
         rows.stream().filter(a -> "SUPPORT".equals(a.assignmentKind())).forEach(selected::add);
         for (var role : Role.values()) {
-            PrimaryAssigneeResolver.resolve(rows, refs, role, null, s.startsAt())
-                    .ifPresent(selected::add);
+            PrimaryAssigneeResolver.resolve(rows, refs, role, null, at).ifPresent(selected::add);
             for (long task : rows.stream()
                     .map(StaffAssignment::taskTypeId)
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList())
-                PrimaryAssigneeResolver.resolve(rows, refs, role, task, s.startsAt())
-                        .ifPresent(selected::add);
+                PrimaryAssigneeResolver.resolve(rows, refs, role, task, at).ifPresent(selected::add);
         }
         return selected.stream()
                 .map(a -> new com.eldercare.backend.care.api.dto.CareAssignmentView(
