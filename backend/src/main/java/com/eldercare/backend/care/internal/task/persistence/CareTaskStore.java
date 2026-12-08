@@ -141,6 +141,16 @@ public class CareTaskStore {
                 "SELECT * FROM care_task WHERE basis_type=? AND basis_id=? ORDER BY id", this::row, type.name(), id);
     }
 
+    /** Ca có việc đã gửi (không Nháp, không hủy) với giờ trong [from, to). */
+    public List<Long> sentShifts(Instant from, Instant to) {
+        return jdbc.queryForList(
+                "SELECT DISTINCT shift_id FROM care_task WHERE status NOT IN('DRAFT','CANCELLED') AND planned_at>=?"
+                        + " AND planned_at<? ORDER BY shift_id",
+                Long.class,
+                local(from),
+                local(to));
+    }
+
     public Set<Long> sourcesWithOpenTask(Set<SourceType> types, Collection<Long> sourceIds) {
         var args = new ArrayList<Object>(types.stream().map(Enum::name).toList());
         args.addAll(sourceIds);

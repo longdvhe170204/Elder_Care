@@ -1,0 +1,196 @@
+package com.eldercare.backend.care.internal.task.service;
+
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
+import com.eldercare.backend.care.api.dto.CareEventContext;
+import com.eldercare.backend.care.api.dto.Importance;
+import com.eldercare.backend.care.api.dto.TaskStatus;
+import com.eldercare.backend.care.api.events.CareTaskAdded;
+import com.eldercare.backend.care.api.spi.ShiftStaffPort;
+import com.eldercare.backend.care.api.spi.TaskSourcePort.SourceType;
+import com.eldercare.backend.care.internal.careplan.service.CarePlanQueries;
+import com.eldercare.backend.care.internal.catalog.domain.CareCatalogKinds;
+import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
+import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged;
+import com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource;
+import com.eldercare.backend.care.internal.task.domain.CareTask;
+import com.eldercare.backend.care.internal.task.domain.CareTaskDraft;
+import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
+import com.eldercare.backend.common.Reason;
+import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.resident.api.ResidentApi;
+import com.eldercare.backend.resident.api.dto.ResidentStatus;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+
+/**
+ * Chủ dự án 2026-12-08: Quản lý viện thêm, sửa, ngừng mốc sinh hoạt có loại công việc thì các ca Trưởng tầng đã gửi việc,
+ * từ ngày mốc áp dụng, tự cập nhật, không chờ Trưởng tầng gửi lại; ngày cũ giữ nguyên. Chỉ người cao tuổi chưa có kế hoạch
+ * Hiệu lực (Q-475: người có kế hoạch làm theo kế hoạch) và ở mức chăm sóc mốc áp dụng (Q-499). Việc mới giao theo vai trò
+ * cho người đã phân trong ca và báo người đó (CareTaskAdded); việc Chưa đến hạn của mốc nay không còn (ngừng, đổi giờ, đổi
+ * mức) tự hủy. Ca chưa gửi việc nào để nguyên. Là tác động kèm lệnh của Quản lý viện, cùng giao dịch (như Q-500).
+ */
+@Service
+public class DailyRoutineTaskSync {
+    private static final Reason ROUTINE_CHANGED = new Reason("Mốc sinh hoạt thay đổi");
+    private static final String RULE = "ROUTINE_CHANGED";
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
+    private static final Set<ResidentStatus> PRESENT = Set.of(
+            ResidentStatus.IN_RESIDENCE,
+            ResidentStatus.TEMPORARILY_ABSENT,
+            ResidentStatus.HOSPITALIZED,
+            ResidentStatus.OFF_SITE_ACTIVITY);
+
+    private final CareTaskService commands;
+    private final CareTaskValidator validator;
+    private final CareTaskStore tasks;
+    private final CareTaskNotices notices;
+    private final CarePlanQueries plans;
+    private final CareCatalogStore catalogs;
+    private final DailyRoutineTaskSource routines;
+    private final ResidentApi residents;
+    private final BedAllocationApi beds;
+    private final ApplicationEventPublisher events;
+    private final CurrentUser user;
+    private final BusinessTime time;
+
+    public DailyRoutineTaskSync(
+            CareTaskService commands,
+            CareTaskValidator validator,
+            CareTaskStore tasks,
+            CareTaskNotices notices,
+            CarePlanQueries plans,
+            CareCatalogStore catalogs,
+            DailyRoutineTaskSource routines,
+            ResidentApi residents,
+            BedAllocationApi beds,
+            ApplicationEventPublisher events,
+            CurrentUser user,
+            BusinessTime time) {
+        this.commands = commands;
+        this.validator = validator;
+        this.tasks = tasks;
+        this.notices = notices;
+        this.plans = plans;
+        this.catalogs = catalogs;
+        this.routines = routines;
+        this.residents = residents;
+        this.beds = beds;
+        this.events = events;
+        this.user = user;
+        this.time = time;
+    }
+
+    @EventListener
+    public void on(DailyRoutineChanged event) {
+        var now = time.now();
+        var start = time.startOfDay(event.from());
+        var from = start.isAfter(now) ? start : now;
+        var to = now.plus(CarePlanTaskSync.HORIZON);
+        // Ca đêm bắt đầu hôm trước vẫn có thể có giờ từ ngày áp dụng
+        for (long shiftId : tasks.sentShifts(from.minus(CarePlanTaskSync.HORIZON), to)) {
+            var shift = commands.shift(shiftId);
+            if (!shift.published()
+                    || !shift.endsAt().isAfter(from)
+                    || !shift.startsAt().isBefore(to)) continue;
+            sync(event.routineId(), shift, from.isAfter(shift.startsAt()) ? from : shift.startsAt(), now);
+        }
+    }
+
+    private void sync(long routineId, ShiftStaffPort.ShiftView shift, Instant from, Instant now) {
+        var inShift = tasks.inShift(shift.id());
+        for (long resident : residents.byStatus(PRESENT)) {
+            if (!inFloor(resident, shift)
+                    && commands.staff().assignments(resident, shift.id()).isEmpty()) continue;
+            boolean hasPlan = false;
+            var last = shift.endsAt().minusNanos(1).atZone(BusinessTime.ZONE).toLocalDate();
+            for (var day = from.atZone(BusinessTime.ZONE).toLocalDate(); !day.isAfter(last); day = day.plusDays(1))
+                hasPlan |= plans.effectiveOn(resident, day)
+                        .map(p -> !p.items().isEmpty())
+                        .orElse(false);
+            Set<Instant> wanted = new HashSet<>();
+            if (!hasPlan)
+                for (var source : routines.sources(resident, from, shift.endsAt()))
+                    if (source.id() == routineId && !source.at().isBefore(now)) wanted.add(source.at());
+            for (var task : inShift) {
+                if (task.residentId() == null
+                        || task.residentId() != resident
+                        || task.basisType() != SourceType.DAILY_ROUTINE
+                        || task.basisId() == null
+                        || task.basisId() != routineId) continue;
+                if (!wanted.remove(task.plannedAt())
+                        && task.status() == TaskStatus.NOT_YET_DUE
+                        && !task.plannedAt().isBefore(from)) cancel(task);
+            }
+            for (var at : wanted) add(routineId, resident, shift, at, now);
+        }
+    }
+
+    private void add(long routineId, long resident, ShiftStaffPort.ShiftView shift, Instant at, Instant now) {
+        var typeId = routines.taskType(routineId, at);
+        if (typeId.isEmpty()) return;
+        var type = catalogs.require(CareCatalogKinds.TASK_TYPES, typeId.get());
+        var performer = CareWeekPlanning.performer(
+                commands.staff().assignments(resident, shift.id()),
+                type.attributes().defaultRole());
+        var name = routines.titles().apply(typeId.get(), at);
+        var draft = new CareTaskDraft(
+                resident,
+                null,
+                null,
+                type.id(),
+                SourceType.DAILY_ROUTINE,
+                routineId,
+                name,
+                at,
+                null,
+                null,
+                Importance.valueOf(type.attributes().defaultImportance()),
+                performer.orElse(null),
+                performer.isEmpty());
+        var result = validator.validate(draft, shift, now, user.accountId(), null);
+        if (!result.codes().isEmpty()) return;
+        CareTask task;
+        try {
+            task = tasks.insert(result.task());
+        } catch (DuplicateKeyException duplicate) {
+            return; // Mốc đã có việc
+        }
+        commands.record(null, task, "CREATED", null, true);
+        var title = "Việc chăm sóc mới: " + Optional.ofNullable(name).orElse(type.name()) + " lúc "
+                + HOUR.format(at.atZone(BusinessTime.ZONE));
+        events.publishEvent(new CareTaskAdded(
+                task.id(),
+                task.floorAreaId(),
+                title,
+                new CareEventContext(
+                        "M04.TASK",
+                        task.id(),
+                        "ROUTINE_ADDED",
+                        now,
+                        Optional.of(task.floorAreaId()),
+                        notices.performer(task))));
+    }
+
+    private boolean inFloor(long resident, ShiftStaffPort.ShiftView shift) {
+        var bed = beds.openAt(resident, shift.startsAt());
+        var now = time.now();
+        if (bed.isEmpty() && now.isAfter(shift.startsAt()) && now.isBefore(shift.endsAt()))
+            bed = beds.openAt(resident, now);
+        return bed.map(b -> b.floorAreaId() == shift.floorAreaId()).orElse(false);
+    }
+
+    private void cancel(CareTask candidate) {
+        var before = tasks.get(candidate.id(), true);
+        if (before.status() != TaskStatus.NOT_YET_DUE) return;
+        var after = tasks.transition(before, TaskStatus.CANCELLED, time.now(), ROUTINE_CHANGED.value(), RULE);
+        commands.record(before, after, "CANCELLED_ON_ROUTINE_CHANGE", ROUTINE_CHANGED, true);
+    }
+}

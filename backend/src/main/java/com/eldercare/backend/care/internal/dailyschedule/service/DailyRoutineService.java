@@ -39,11 +39,23 @@ public class DailyRoutineService {
     private final CareCatalogStore store;
     private final AuditLogApi audit;
     private final BusinessTime time;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    public DailyRoutineService(CareCatalogStore store, AuditLogApi audit, BusinessTime time) {
+    public DailyRoutineService(
+            CareCatalogStore store,
+            AuditLogApi audit,
+            BusinessTime time,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.store = store;
         this.audit = audit;
         this.time = time;
+        this.events = events;
+    }
+
+    /** Chủ dự án 2026-12-08: ca đã gửi việc tự cập nhật theo mốc từ ngày áp dụng (DailyRoutineChanged). */
+    private void changed(long id) {
+        events.publishEvent(
+                new com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged(id, tomorrow()));
     }
 
     public record Routine(
@@ -79,6 +91,7 @@ public class DailyRoutineService {
                 levels(taskTypeId, careLevels));
         var row = store.create(DAILY_ROUTINES, version.name(), new DailyRoutineAttributes(List.of(version)));
         log("CREATED", null, row);
+        changed(row.id());
         return row;
     }
 
@@ -100,6 +113,7 @@ public class DailyRoutineService {
         var row = store.update(
                 DAILY_ROUTINES, before, version.name(), before.attributes().with(version));
         log("UPDATED", before, row);
+        changed(row.id());
         return row;
     }
 
@@ -119,6 +133,7 @@ public class DailyRoutineService {
                                 tomorrow(), last.name(), last.time(), false, last.taskTypeId(), last.careLevels())));
         var row = store.deactivate(DAILY_ROUTINES, changed);
         log("DEACTIVATED", before, row);
+        changed(row.id());
     }
 
     /**
@@ -158,6 +173,7 @@ public class DailyRoutineService {
                                 validTaskType(last.taskTypeId()),
                                 last.careLevels())));
         log("REACTIVATED", before, row);
+        changed(row.id());
     }
 
     static Routine view(CatalogItem<DailyRoutineAttributes> row) {

@@ -622,6 +622,81 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
                 .doesNotContain(regular);
     }
 
+    // Chủ dự án 2026-12-08: Quản lý viện thêm mốc có loại công việc thì việc vào luôn các ca đã gửi từ ngày hiệu lực,
+    // giao
+    // cho người đã phân cho người cao tuổi chưa có kế hoạch, kèm thông báo việc mới; không cần Trưởng tầng gửi lại
+    @Test
+    void routineAddedUpdatesSentShiftAndNotifiesPerformer() throws Exception {
+        long regular = residentWithoutPlan("[Họ tên kiểm thử Thường xuyên]", "REGULAR");
+        long special = residentWithoutPlan("[Họ tên kiểm thử Đặc biệt]", "SPECIAL");
+        planShift().andExpect(status().isOk());
+        long routine = TestUsers.nextId();
+        var at = planned.plusSeconds(3600);
+        shifts.onShift(caregiver.staffId(), at, true);
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.DAILY_ROUTINE','M04',?,'ACTIVE',?)",
+                routine,
+                "Mốc mới kiểm thử",
+                "{\"versions\":[{\"from\":\"" + time.today() + "\",\"name\":\"Mốc mới kiểm thử\",\"time\":\""
+                        + at.atZone(BusinessTime.ZONE).toLocalTime() + "\",\"active\":true,\"taskTypeId\":"
+                        + typeId + ",\"careLevels\":[\"REGULAR\"]}]}");
+        recorded.clear();
+        context.publishEvent(new com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged(
+                routine, time.today()));
+
+        var task = jdbc.queryForMap(
+                "SELECT id, resident_id, shift_id, performer_id, status FROM care_task"
+                        + " WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                routine);
+        assertThat(((Number) task.get("resident_id")).longValue()).isEqualTo(regular);
+        assertThat(((Number) task.get("shift_id")).longValue()).isEqualTo(shiftId);
+        assertThat(((Number) task.get("performer_id")).longValue()).isEqualTo(caregiver.staffId());
+        assertThat(task.get("status")).isEqualTo("NOT_YET_DUE");
+        // Mức không áp dụng và người đã có kế hoạch không nhận việc
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM care_task WHERE basis_type='DAILY_ROUTINE' AND resident_id IN (?,?)",
+                        Integer.class,
+                        special,
+                        residentId))
+                .isZero();
+        assertThat(recorded.stream(com.eldercare.backend.care.api.events.CareTaskAdded.class))
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.taskId()).isEqualTo(((Number) task.get("id")).longValue());
+                    assertThat(e.title()).contains("Mốc mới kiểm thử");
+                });
+
+        // Mốc ngừng thì việc chưa đến hạn tự hủy
+        jdbc.update(
+                "UPDATE catalog_item SET attributes=JSON_SET(attributes,'$.versions[0].active',false) WHERE id=?",
+                routine);
+        context.publishEvent(new com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged(
+                routine, time.today()));
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM care_task WHERE basis_type='DAILY_ROUTINE' AND basis_id=?",
+                        String.class,
+                        routine))
+                .isEqualTo("CANCELLED");
+    }
+
+    // Ca Trưởng tầng chưa gửi việc nào thì giữ như cũ
+    @Test
+    void routineAddedLeavesUnsentShiftForFloorManager() {
+        residentWithoutPlan("[Họ tên kiểm thử Thường xuyên]", "REGULAR");
+        long routine = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.DAILY_ROUTINE','M04',?,'ACTIVE',?)",
+                routine,
+                "Mốc chưa gửi kiểm thử",
+                "{\"versions\":[{\"from\":\"" + time.today() + "\",\"name\":\"Mốc chưa gửi kiểm thử\",\"time\":\""
+                        + planned.atZone(BusinessTime.ZONE).toLocalTime() + "\",\"active\":true,\"taskTypeId\":"
+                        + typeId + "}]}");
+        context.publishEvent(new com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged(
+                routine, time.today()));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM care_task WHERE shift_id=?", Integer.class, shiftId))
+                .isZero();
+    }
+
     private long residentWithoutPlan(String name, String careLevel) {
         long id = TestUsers.nextId();
         residents.resident(id, name, Gender.FEMALE, ResidentStatus.IN_RESIDENCE);
