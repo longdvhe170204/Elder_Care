@@ -7,7 +7,9 @@ import com.eldercare.backend.family.internal.relationship.domain.RelationshipAtt
 import com.eldercare.backend.family.internal.relationship.persistence.FamilyRelationshipStore;
 import com.eldercare.backend.family.internal.relationship.persistence.RelationshipHistoryStore;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,10 @@ public class RelationshipQueries {
 
     public Optional<FamilyMember> familyMember(long familyMemberId) {
         return store.familyMember(familyMemberId);
+    }
+
+    public Map<Long, String> familyMemberNames(Collection<Long> familyMemberIds) {
+        return store.memberNames(familyMemberIds);
     }
 
     public List<FamilyRelationship> activeOfFamilyMember(long familyMemberId) {

@@ -9,6 +9,10 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -103,6 +107,21 @@ public class DeviceBindings {
                         accountId)
                 .stream()
                 .findFirst();
+    }
+
+    /** Như {@link #activeOfAccount} cho nhiều tài khoản trong một câu (danh sách, NFR-03). */
+    public Map<Long, Binding> activeOfAccounts(Collection<Long> accountIds) {
+        Map<Long, Binding> bindings = new HashMap<>();
+        if (accountIds.isEmpty()) return bindings;
+        jdbc.query(
+                "SELECT id, account_id, device_id, created_at FROM device_credential WHERE active_account_id IN ("
+                        + String.join(",", Collections.nCopies(accountIds.size(), "?")) + ")",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    Binding binding = binding(rs);
+                    bindings.put(binding.accountId(), binding);
+                },
+                accountIds.toArray());
+        return bindings;
     }
 
     public void bind(long accountId, String deviceId, byte[] deviceTokenHash, Long qrCodeId) {

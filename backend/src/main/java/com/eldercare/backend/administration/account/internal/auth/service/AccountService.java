@@ -53,6 +53,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -839,11 +840,45 @@ public class AccountService implements AccountApi {
         boolean more = rows.size() > PAGE_SIZE;
         List<Account> items = more ? rows.subList(0, PAGE_SIZE) : rows;
         return new Page(
-                items.stream().map(a -> details(a, user)).toList(),
-                more ? String.valueOf(items.getLast().id()) : null);
+                details(items, user), more ? String.valueOf(items.getLast().id()) : null);
     }
 
     private AccountDetails details(Account stored, CurrentUser user) {
+        return details(
+                stored,
+                user,
+                store.roles(stored.id()),
+                store.hasCarePlanApprovalGrant(stored.id()),
+                stored.type() == AccountType.RESIDENT
+                        ? devices.active(stored.id())
+                                .map(b -> new DeviceBinding(b.boundAt(), b.deviceId()))
+                                .orElse(null)
+                        : null);
+    }
+
+    /** Vai trò, quyền gán thêm, thiết bị gắn đọc một lần cho cả trang (NFR-03). */
+    private List<AccountDetails> details(List<Account> accounts, CurrentUser user) {
+        List<Long> ids = accounts.stream().map(Account::id).toList();
+        Map<Long, Set<Role>> roles = store.roles(ids);
+        Set<Long> granted = store.withCarePlanApprovalGrant(ids);
+        var bindings = devices.active(accounts.stream()
+                .filter(a -> a.type() == AccountType.RESIDENT)
+                .map(Account::id)
+                .toList());
+        return accounts.stream()
+                .map(a -> details(
+                        a,
+                        user,
+                        roles.getOrDefault(a.id(), Set.of()),
+                        granted.contains(a.id()),
+                        Optional.ofNullable(bindings.get(a.id()))
+                                .map(b -> new DeviceBinding(b.boundAt(), b.deviceId()))
+                                .orElse(null)))
+                .toList();
+    }
+
+    private AccountDetails details(
+            Account stored, CurrentUser user, Set<Role> roles, boolean carePlanGrant, DeviceBinding binding) {
         Account account = displayed(stored);
         boolean manager = user.roles().contains(Role.NURSING_HOME_MANAGER);
         List<String> commands = new ArrayList<>();
@@ -857,9 +892,9 @@ public class AccountService implements AccountApi {
             }
             // Điều chỉnh quyền (US7, FR-024, FR-025): gán thêm chỉ cho tài khoản đang có vai trò Điều dưỡng
             commands.addAll(List.of("restrict", "restore-permission"));
-            if (store.hasCarePlanApprovalGrant(account.id())) {
+            if (carePlanGrant) {
                 commands.add("revoke-care-plan-approval");
-            } else if (store.roles(account.id()).contains(Role.NURSING_STAFF)) {
+            } else if (roles.contains(Role.NURSING_STAFF)) {
                 commands.add("grant-care-plan-approval");
             }
         }
@@ -876,9 +911,7 @@ public class AccountService implements AccountApi {
         }
         DeviceBinding bound = null;
         if (account.type() == AccountType.RESIDENT) {
-            bound = devices.active(account.id())
-                    .map(b -> new DeviceBinding(b.boundAt(), b.deviceId()))
-                    .orElse(null);
+            bound = binding;
             if (manager || user.roles().contains(Role.OFFICE_STAFF)) {
                 // Tài khoản đã khóa không tạo mã, không cấp lại mật khẩu (409 ACCOUNT_LOCKED); chỉ còn mở khóa
                 boolean usable = account.status() != AccountStatus.LOCKED;
@@ -894,7 +927,7 @@ public class AccountService implements AccountApi {
                 commands.add(account.status() == AccountStatus.LOCKED ? "unlock-resident" : "lock-resident");
             }
         }
-        return new AccountDetails(account, store.roles(account.id()), List.copyOf(commands), bound);
+        return new AccountDetails(account, roles, List.copyOf(commands), bound);
     }
 
     /** Khóa tạm đã quá thời điểm mở hiển thị là Hoạt động (research A-03: chuyển khi có lần đăng nhập kế tiếp). */
@@ -1148,6 +1181,33 @@ public class AccountService implements AccountApi {
     }
 
     /** Module chủ hồ sơ (008, 012) chưa có bản cài thì rỗng: họ tên chỉ để hiển thị, không chặn {@code /me}. */
+    @Override
+    public Map<Long, String> fullNames(Collection<Long> accountIds) {
+        List<Account> accounts = store.findAll(accountIds);
+        var staff = Optional.ofNullable(staffProfiles.getIfAvailable())
+                .map(p -> p.fullNames(accounts.stream()
+                        .map(Account::staffId)
+                        .filter(Objects::nonNull)
+                        .toList()))
+                .orElse(Map.of());
+        var family = Optional.ofNullable(familyRelationships.getIfAvailable())
+                .map(r -> r.familyMemberNames(accounts.stream()
+                        .map(Account::familyMemberId)
+                        .filter(Objects::nonNull)
+                        .toList()))
+                .orElse(Map.of());
+        Map<Long, String> names = new HashMap<>();
+        for (Account a : accounts) {
+            String name = switch (a.type()) {
+                case STAFF -> staff.get(a.staffId());
+                case FAMILY_MEMBER -> family.get(a.familyMemberId());
+                case RESIDENT -> fullName(a.id()).orElse(null);
+            };
+            if (name != null) names.put(a.id(), name);
+        }
+        return names;
+    }
+
     @Override
     public Optional<String> fullName(long accountId) {
         return store.find(accountId).flatMap(a -> switch (a.type()) {

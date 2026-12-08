@@ -10,6 +10,7 @@ import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.error.BusinessException;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -90,6 +91,10 @@ public class ResidentDevices implements BoundDeviceApi {
 
     public Optional<Binding> active(long accountId) {
         return bindings.activeOfAccount(accountId);
+    }
+
+    public Map<Long, Binding> active(Collection<Long> accountIds) {
+        return bindings.activeOfAccounts(accountIds);
     }
 
     @Override
