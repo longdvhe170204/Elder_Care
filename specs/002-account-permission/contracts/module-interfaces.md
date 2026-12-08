@@ -27,7 +27,7 @@ interface NguoiDungHienTai {
 }
 ```
 
-Bộ lập lịch có `NguoiDungHienTai` riêng, `laBoLapLich() = true`, được đặt khi job chạy (000 FR-045).
+Bộ lập lịch có `NguoiDungHienTai` riêng, `laBoLapLich() = true`, được đặt khi job chạy (000 FR-045). *(Bổ sung 2026-12-08)* Listener `@ApplicationModuleListener` chạy nền sau commit, không có phiên, cũng chạy với Bộ lập lịch; nhật ký ghi trong listener phải có căn cứ.
 
 *(Bổ sung 2026-11-29, Q-462)* Tài khoản liên kết cả hồ sơ nhân viên và hồ sơ người thân: `loai()`, `vaiTro()`, `nhanVienId()`, `nguoiThanId()` theo **cổng đang chọn** của phiên (`phien_dang_nhap.cong`). Cổng người thân: `loai() = NGUOI_THAN`, chỉ AC-10, `nhanVienId()` rỗng; cổng nhân viên: `loai() = NHAN_VIEN`, mọi vai trò trừ AC-10, `nguoiThanId()` rỗng. Quyền của `QuyenApi` cũng chỉ tính vai trò của cổng. Module khác không phải đổi cách đọc người dùng hiện tại.
 
