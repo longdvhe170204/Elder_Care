@@ -484,6 +484,64 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(tasksIn(shiftId, "NOT_YET_DUE")).isEqualTo(1);
     }
 
+    /** Kế hoạch mới có hiệu lực (thay bản 1): mục cũ đổi sang giờ mới. Trả id mục mới. */
+    long replacePlan(LocalTime due) {
+        jdbc.update(
+                "UPDATE care_plan SET status='EXPIRED',effective_from=?,effective_to=? WHERE resident_id=? AND revision=1",
+                time.today().minusDays(1),
+                time.today().minusDays(1),
+                residentId);
+        long item = effectiveItem(2, time.today(), due);
+        long plan = jdbc.queryForObject("SELECT care_plan_id FROM care_plan_item WHERE id=?", Long.class, item);
+        long previous = jdbc.queryForObject(
+                "SELECT id FROM care_plan WHERE resident_id=? AND revision=1", Long.class, residentId);
+        context.publishEvent(new com.eldercare.backend.care.api.events.CarePlanChanged(
+                residentId,
+                plan,
+                Optional.of(previous),
+                new com.eldercare.backend.care.api.dto.CareEventContext(
+                        "M04.CARE_PLAN",
+                        plan,
+                        "EFFECTIVE:" + time.today(),
+                        time.now(),
+                        Optional.of(floor),
+                        List.of())));
+        return item;
+    }
+
+    // Q-500 (chủ dự án 2026-12-08): kế hoạch Bác sĩ sửa có hiệu lực thì ca Trưởng tầng đã gửi tự cập nhật: mốc mới giao
+    // ngay cho người đã phân, mốc cũ chưa tới hạn tự hủy; không cần Trưởng tầng gửi lại
+    @Test
+    void Q500_planTakingEffectUpdatesSentShiftWithoutFloorManager() throws Exception {
+        planShift().andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        var later = planned.plusSeconds(3600);
+        shifts.onShift(caregiver.staffId(), later, true);
+        long item = replacePlan(later.atZone(BusinessTime.ZONE).toLocalTime());
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM care_task WHERE resident_id=? AND basis_id=?",
+                        String.class,
+                        residentId,
+                        sourceId))
+                .isEqualTo("CANCELLED");
+        var task = jdbc.queryForMap(
+                "SELECT shift_id, performer_id, status FROM care_task WHERE resident_id=? AND basis_type='CARE_PLAN_ITEM'"
+                        + " AND basis_id=?",
+                residentId,
+                item);
+        assertThat(((Number) task.get("shift_id")).longValue()).isEqualTo(shiftId);
+        assertThat(((Number) task.get("performer_id")).longValue()).isEqualTo(caregiver.staffId());
+        assertThat(task.get("status")).isEqualTo("NOT_YET_DUE");
+    }
+
+    // Q-500: ca Trưởng tầng chưa gửi việc nào thì giữ như cũ, việc mới vào ca ở lần gửi của Trưởng tầng
+    @Test
+    void Q500_unsentShiftIsLeftForFloorManager() throws Exception {
+        replacePlan(planned.plusSeconds(3600).atZone(BusinessTime.ZONE).toLocalTime());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM care_task WHERE shift_id=?", Integer.class, shiftId))
+                .isZero();
+    }
+
     @Test
     void BF02_residentAdmittedMidShiftGetsTasksForTheRestOfTheShift() throws Exception {
         // Ca bắt đầu lúc 07:00; người cao tuổi nhận giường lúc 07:50, Trưởng tầng bấm Gửi lúc 08:00

@@ -303,6 +303,9 @@ public class AssignmentService {
     private List<PublicationWarning> validate(StaffAssignment row, WorkShift s, Long exclude, boolean lock) {
         if (!Set.of("DRAFT", "PUBLISHED", "IN_PROGRESS").contains(s.status()))
             throw invalid("Ca không còn cho phép lập phân công");
+        // Chủ dự án 2026-12-08: ca đã hết giờ thì không đổi phân công, không chờ job chuyển trạng thái ca
+        if (!"DRAFT".equals(s.status()) && !s.endsAt().isAfter(time.now()))
+            throw invalid("Ca đã kết thúc, không đổi phân công được");
         if (row.role() == null
                 || !Set.of("PRIMARY", "SUPPORT").contains(row.assignmentKind())
                 || !row.endsAt().isAfter(row.startsAt())

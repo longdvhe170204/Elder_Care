@@ -62,6 +62,11 @@ public class CarePlanQueries implements CarePlanApi {
         return risks.list(id);
     }
 
+    /** Q-500: người lưu phiên bản kế hoạch (người lập việc tự cập nhật khi job cho kế hoạch hiệu lực). */
+    public long author(long planId) {
+        return store.require(planId).createdBy();
+    }
+
     @Override
     public Optional<CarePlanView> effectiveOn(long residentId, LocalDate date) {
         return store.list(residentId, false).stream()
