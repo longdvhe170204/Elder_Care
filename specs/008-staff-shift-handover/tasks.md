@@ -314,3 +314,13 @@ Spec mục "Cập nhật 2026-11-29, lượt 2", FR-001e; plan mục "Cập nh�
 - [x] T126 Web: lập đơn, Trưởng tầng duyệt/chỉ định, người được chỉ định nhận; kiểm thử, lint/build.
 - [x] T127 Mobile: cùng luồng và quyền, trực tuyến; analyze/test.
 - [x] T128 Chạy kiểm tra phù hợp, ghi kết quả và giới hạn ở progress.md.
+
+## Phase 14: File tài khoản sau import (bổ sung 2026-12-06)
+
+Spec, plan mục "Cập nhật 2026-12-06".
+
+- [x] T129 Web: màn Nhân sự giữ khung import (bảng mật khẩu tạm) khi đọc lại danh sách; test `StaffPage.test.jsx`
+- [x] T130 Backend: `StaffImportResult.accountsFile`, `StaffImportAccountsFile`; test `StaffImportAccountsFileTest`, `StaffImportIT`, `ApiContractIT`
+- [x] T131 Web: tự tải file .xlsx khi xác nhận xong, nút tải lại; test `StaffImportPanel.test.jsx`
+- [x] T132 Backend, web: nhân viên trùng số với tài khoản người thân có sẵn (Q-462) không gửi tin "null", báo dùng mật khẩu đang có; test `StaffCreateWithAccountIT`, `StaffImportIT`, `StaffImportAccountsFileTest`, `StaffForms.test.jsx`, `StaffImportPanel.test.jsx`
+- [x] T133 Web: thêm nhân viên kèm tài khoản xong thì đọc lại danh sách ngay, đóng khung bằng nút X vẫn thấy người mới; test `StaffPage.test.jsx`

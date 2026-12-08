@@ -14,9 +14,27 @@ public final class FinalPeriodCondition {
             Set<LocalDate> covered,
             boolean pendingTerminationAdjustment,
             List<YearMonth> openRegularMonths) {
+        return reasons(
+                finalized, required, covered, Set.of(), Set.of(), pendingTerminationAdjustment, openRegularMonths);
+    }
+
+    /**
+     * Chạy thử BF-10 (2026-12-01): thêm buổi bán trú đã điểm danh ({@code requiredSessions}) phải có khoản phí thuộc bảng
+     * đã chốt ({@code coveredSessions}), như ngày lưu trú của nội trú; trước đó bán trú kết thúc được mà chưa thu buổi nào.
+     */
+    public static List<String> reasons(
+            boolean finalized,
+            Set<LocalDate> required,
+            Set<LocalDate> covered,
+            Set<LocalDate> requiredSessions,
+            Set<LocalDate> coveredSessions,
+            boolean pendingTerminationAdjustment,
+            List<YearMonth> openRegularMonths) {
         var reasons = new ArrayList<String>();
         if (!finalized) reasons.add("Bảng kỳ cuối chưa chốt");
         if (!covered.containsAll(required)) reasons.add("Còn ngày lưu trú chưa có khoản phí thuộc bảng đã chốt");
+        if (!coveredSessions.containsAll(requiredSessions))
+            reasons.add("Còn buổi bán trú chưa có khoản phí thuộc bảng đã chốt");
         if (pendingTerminationAdjustment) reasons.add("Còn khoản ảnh hưởng kết thúc lưu trú chưa chốt");
         // Góp ý demo BF-10 (2026-11-29): bảng thường các tháng tới mốc dừng cũng phải chốt
         for (var month : openRegularMonths)

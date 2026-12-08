@@ -91,11 +91,15 @@ public class StaffImportService {
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
     public StaffImportData.Result confirm(String name, String mime, byte[] file, boolean sendSms) {
         var saved = save(name, read(name, mime, file));
-        if (!sendSms) return saved;
         // Q-474 (FR-001e): lần import đã commit mới gửi tin; gửi không được không làm hỏng kết quả
-        return saved.withAccounts(saved.accounts().stream()
-                .map(a -> a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
-                .toList());
+        var created = !sendSms
+                ? saved.accounts()
+                : saved.accounts().stream()
+                        .map(a -> a.temporaryPassword() == null // Q-462: tài khoản có sẵn, không có gì để gửi
+                                ? a
+                                : a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
+                        .toList();
+        return saved.withAccounts(created, StaffImportAccountsFile.of(created, sendSms));
     }
 
     private StaffImportData.Result save(String name, List<ExcelRow> rows) {
@@ -122,6 +126,7 @@ public class StaffImportService {
                                     id,
                                     account.accountId(),
                                     r.fullName(),
+                                    r.position(),
                                     account.username(),
                                     account.temporaryPassword(),
                                     false));
@@ -140,7 +145,7 @@ public class StaffImportService {
                                     "accountCount",
                                     created.size()))
                             .build());
-                    return new StaffImportData.Result(batch, ids.size(), ids, List.copyOf(created));
+                    return new StaffImportData.Result(batch, ids.size(), ids, List.copyOf(created), null);
                 });
             } catch (PessimisticLockingFailureException ex) {
                 if (attempt >= 2) throw ex;

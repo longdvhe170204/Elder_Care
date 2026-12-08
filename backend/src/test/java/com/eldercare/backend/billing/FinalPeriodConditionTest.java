@@ -36,6 +36,16 @@ class FinalPeriodConditionTest {
                 .isEmpty();
     }
 
+    // Chạy thử BF-10 (2026-12-01): bán trú kết thúc được dù chưa có khoản phí buổi nào; buổi đã điểm danh phải có khoản
+    // thuộc bảng đã chốt như ngày lưu trú của nội trú
+    @Test
+    void FR_034a_dayCareSessionWithoutFinalizedFee_blocks() {
+        assertThat(FinalPeriodCondition.reasons(true, Set.of(), Set.of(), Set.of(day), Set.of(), false, List.of()))
+                .containsExactly("Còn buổi bán trú chưa có khoản phí thuộc bảng đã chốt");
+        assertThat(FinalPeriodCondition.reasons(true, Set.of(), Set.of(), Set.of(day), Set.of(day), false, List.of()))
+                .isEmpty();
+    }
+
     // Góp ý demo BF-10 (2026-11-29): bảng thường tháng trước của người đó chưa chốt thì điều kiện chưa đạt
     @Test
     void openRegularStatementBeforeEnd_blocks_namingTheMonth() {

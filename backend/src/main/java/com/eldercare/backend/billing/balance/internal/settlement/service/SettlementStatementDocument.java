@@ -6,7 +6,6 @@ import static com.eldercare.backend.billing.balance.internal.document.domain.Doc
 import static com.eldercare.backend.billing.balance.internal.document.domain.DocumentFormat.transactionType;
 
 import com.eldercare.backend.billing.balance.internal.settlement.domain.SettlementStatementData;
-import com.eldercare.backend.common.document.FacilityInfo;
 import com.eldercare.backend.common.document.PdfDocument;
 import java.util.List;
 
@@ -18,9 +17,9 @@ public final class SettlementStatementDocument {
 
     private SettlementStatementDocument() {}
 
-    /** @param logo nội dung ảnh logo của viện, {@code null} nếu không có */
-    public static byte[] pdf(FacilityInfo facility, byte[] logo, SettlementStatementData data) {
-        PdfDocument pdf = PdfDocument.a4(facility, logo, "BẢNG QUYẾT TOÁN");
+    /** Góp ý demo BF-10 (2026-12-01, E): không in đầu trang thông tin viện (tên, địa chỉ, mã số thuế, điện thoại). */
+    public static byte[] pdf(SettlementStatementData data) {
+        PdfDocument pdf = PdfDocument.a4(null, null, "BẢNG QUYẾT TOÁN");
         pdf.paragraph("Phiên bản " + data.version());
         pdf.paragraph("Người cao tuổi: " + data.residentName());
         if (data.representativeName() != null) {

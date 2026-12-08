@@ -72,6 +72,7 @@ class CostAdjustmentServiceTest {
                         eq("WAIVER"),
                         eq(reason.value()),
                         isNull(),
+                        isNull(),
                         anyLong(),
                         any());
         verifyNoInteractions(destination);
@@ -84,7 +85,16 @@ class CostAdjustmentServiceTest {
         assertThatThrownBy(() -> service.adjust(1, -1, "WAIVER", reason, null)).isInstanceOf(BusinessException.class);
         verify(creation, never())
                 .adjustment(
-                        anyLong(), anyLong(), anyLong(), anyLong(), anyString(), anyString(), any(), anyLong(), any());
+                        anyLong(),
+                        anyLong(),
+                        anyLong(),
+                        anyLong(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyLong(),
+                        any());
         var ordered = inOrder(locks, statements, items, creation);
         ordered.verify(locks).resident(42);
         ordered.verify(statements).lockPeriod(3);

@@ -96,6 +96,14 @@ public class SourceCostCommands {
         return createFor(request, SYSTEM_ACTOR);
     }
 
+    /**
+     * Loại nguồn được lập trước cho ngày tới mốc dừng của kỳ cuối (BR-M11-08). Chạy thử BF-10 (2026-12-01): thêm buổi bán
+     * trú, trước đó bán trú kết thúc đúng ngày có lịch không chốt được kỳ cuối.
+     */
+    static boolean advanceType(String sourceType) {
+        return "RESIDENCY_DAY".equals(sourceType) || "DAY_CARE_SESSION".equals(sourceType);
+    }
+
     private SourceCostResult createFor(SourceCostSelection request, long actor) {
         locks.resident(request.residentId());
         var skipped = new ArrayList<SourceCostResult.Skipped>();
@@ -114,8 +122,7 @@ public class SourceCostCommands {
             }
             boolean advance = !source.date().isBefore(time.today());
             if (advance) {
-                if (!source.sourceType().equals("RESIDENCY_DAY")
-                        || !window.advanceAllowed(source.residentId(), source.date())) {
+                if (!advanceType(source.sourceType()) || !window.advanceAllowed(source.residentId(), source.date())) {
                     skipped.add(new SourceCostResult.Skipped(
                             key, "CONDITION_NOT_MET", "Ngày chưa kết thúc và không thuộc phạm vi lập trước kỳ cuối"));
                     continue;

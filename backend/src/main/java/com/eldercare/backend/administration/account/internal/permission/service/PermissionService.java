@@ -172,8 +172,16 @@ class PermissionService implements PermissionApi {
     @Override
     public Set<String> allowedCommands(CurrentUser user, Target target, Map<String, PermissionKey> commands) {
         Set<String> allowed = new LinkedHashSet<>();
+        if (user.isScheduler()) {
+            allowed.addAll(commands.keySet());
+            return allowed;
+        }
+        // Góp ý demo BF-10 (2026-12-01): quyền vai trò, thời điểm đọc một lần cho cả nhóm lệnh của cùng đối tượng, như
+        // gọi hasPermission từng lệnh trong cùng một lúc; danh sách người cao tuổi trước đó mất ~4 giây
+        Instant now = time.now();
+        Map<PermissionKey, Set<RoleGrant>> grants = roles.current(user);
         commands.forEach((name, key) -> {
-            if (hasPermission(user, key, target).allowed()) {
+            if (evaluate(user, key, target, now, grants).allowed()) {
                 allowed.add(name);
             }
         });

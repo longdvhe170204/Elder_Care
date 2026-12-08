@@ -9,10 +9,8 @@ import com.eldercare.backend.admission.internal.ending.service.ResidencyEndingSe
 import com.eldercare.backend.admission.internal.ending.service.ResidencyEndingService.NewEndingInput;
 import com.eldercare.backend.admission.web.request.ChangeExpectedEndDateBody;
 import com.eldercare.backend.admission.web.request.ReasonBody;
-import com.eldercare.backend.admission.web.request.RequestEndingExceptionBody;
 import com.eldercare.backend.admission.web.request.ResidencyEndingInputBody;
 import com.eldercare.backend.admission.web.request.ResidentHandoverBody;
-import com.eldercare.backend.admission.web.response.ApprovalRequestRefBody;
 import com.eldercare.backend.admission.web.response.ConditionListBody;
 import com.eldercare.backend.admission.web.response.ResidencyEndingBody;
 import com.eldercare.backend.common.error.web.ProblemBody;
@@ -160,21 +158,5 @@ class ResidencyEndingController {
                         body.handoverStaffId(),
                         body.pickupRecordId()));
         return ResponseEntity.status(HttpStatus.CREATED).build();
-    }
-
-    @PostMapping("/residency-endings/{id}/request-exception")
-    @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Đã lập yêu cầu"),
-        @ApiResponse(
-                responseCode = "403",
-                description = "Không có quyền lập ngoại lệ cho điều kiện này",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    ResponseEntity<ApprovalRequestRefBody> requestException(
-            @PathVariable long id,
-            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
-            @Valid @RequestBody RequestEndingExceptionBody body) {
-        var request = endings.requestException(endings.targetOf(id), id, body.conditionCode(), body.reason());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApprovalRequestRefBody.of(request));
     }
 }

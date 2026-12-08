@@ -3,6 +3,7 @@ package com.eldercare.backend.medication;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -18,6 +19,7 @@ import com.eldercare.backend.medication.internal.dose.domain.DoseStatus;
 import com.eldercare.backend.medication.internal.dose.domain.MedicationDose;
 import com.eldercare.backend.medication.internal.dose.persistence.DoseResultRepository;
 import com.eldercare.backend.medication.internal.dose.persistence.MedicationDoseRepository;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatch;
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository;
 import com.eldercare.backend.medication.internal.handover.domain.AbsenceIntervalType;
 import com.eldercare.backend.medication.internal.handover.domain.MedicationAbsenceInterval;
@@ -33,6 +35,8 @@ import com.eldercare.backend.medication.internal.prescription.persistence.Prescr
 import com.eldercare.backend.medication.internal.reconciliation.domain.MedicationReconciliation;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.MedicationReconciliationRepository;
 import com.eldercare.backend.medication.internal.status.service.MedicationStatusParticipant;
+import com.eldercare.backend.resident.api.dto.CommandContext;
+import com.eldercare.backend.resident.api.dto.Condition;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import com.eldercare.backend.resident.api.dto.StatusCommand;
 import com.eldercare.backend.resident.api.dto.TransitionResult;
@@ -148,6 +152,25 @@ class MedicationStatusParticipantTest {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Mã phải trùng mã điều kiện (c) của 004, nếu lệch thì màn điều kiện báo Đạt và ngoại lệ không miễn được. */
+    @Test
+    void FR_047_heldFamilyMedicationBlocksEndResidencyWithSharedConditionCode() {
+        when(batches.findByResidentIdAndStatusIn(eq(RESIDENT), anyList()))
+                .thenReturn(List.of(mock(FamilyMedicationBatch.class)));
+
+        List<Condition> unmet = participant.checkConditions(endResidency());
+
+        assertThat(unmet).singleElement().satisfies(condition -> {
+            assertThat(condition.code()).isEqualTo("END_C_STORED_MEDICATION");
+            assertThat(condition.waivable()).isTrue();
+        });
+    }
+
+    private static CommandContext endResidency() {
+        return new CommandContext(
+                RESIDENT, ResidentStatus.IN_RESIDENCE, StatusCommand.END_RESIDENCY, null, AT, details());
     }
 
     @Test

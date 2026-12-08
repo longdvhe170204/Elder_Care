@@ -40,6 +40,12 @@ public final class ResidencyPackageFee {
         return contractStart.plusMonths(k + 1).minusDays(1);
     }
 
+    /** Ngày cuối của gói còn trong thời hạn hợp đồng; khoản theo ngày sau đó là ngày quá hạn, không thuộc gói. */
+    public static LocalDate lastDayInTerm(Term term, LocalDate packageStart) {
+        var end = packageEnd(term.start(), packageStart);
+        return term.end() != null && term.end().isBefore(end) ? term.end() : end;
+    }
+
     /**
      * Thay nguồn ngày của ngắn ngày giá tháng trong thời hạn hợp đồng bằng nguồn gói ở ngày bắt đầu gói; các ngày khác
      * của gói không còn là nguồn riêng.
