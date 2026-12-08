@@ -1,7 +1,6 @@
 package com.eldercare.backend.resident;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.resident.api.ReassessmentApi;
@@ -79,12 +78,6 @@ class BR_05_ReassessmentNoticeIT extends StatusTestBase {
         assertThat(actual).isBetween(from.minus(1, ChronoUnit.MICROS), to.plus(1, ChronoUnit.MICROS));
     }
 
-    /** Đồng hồ giả lập vẫn chạy theo giờ thật nên so mốc thời gian với sai số vài giây. */
-    private static void assertNear(java.util.Optional<Instant> actual, Instant expected) {
-        assertThat(actual).isPresent();
-        assertThat(actual.get()).isCloseTo(expected, within(5, ChronoUnit.SECONDS));
-    }
-
     private ReassessmentStatus status(long residentId) {
         return reassessments.status(List.of(residentId)).get(residentId);
     }
@@ -109,13 +102,16 @@ class BR_05_ReassessmentNoticeIT extends StatusTestBase {
         clock.advanceBy(Duration.ofMinutes(2));
         Instant notifiedAt = clock.instant();
         notices.runPeriodic();
+        Instant notifiedBy = clock.instant();
         notices.runPeriodic();
 
         assertThat(dueCount(id)).as("chạy lại không báo trùng (NFR-04)").isEqualTo(1);
         assertThat(bases(id)).containsExactly("PERIODIC");
         ReassessmentStatus status = status(id);
         assertThat(status.state()).isEqualTo(ReassessmentState.DUE);
-        assertNear(status.dueAt(), notifiedAt.plus(DEADLINE));
+        // Đồng hồ giả lập vẫn chạy theo giờ thật: mốc báo nằm giữa lúc trước và sau khi chạy việc định kỳ
+        assertThat(status.dueAt()).isPresent();
+        assertBetween(status.dueAt().get(), notifiedAt.plus(DEADLINE), notifiedBy.plus(DEADLINE));
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM assessment WHERE resident_id = ? AND type = 'REASSESSMENT'",
                         Integer.class,
