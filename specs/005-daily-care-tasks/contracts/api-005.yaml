@@ -1518,6 +1518,10 @@ components:
           type: boolean
           readOnly: true
           description: 'Q-497: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc")'
+        title:
+          type: [string, 'null']
+          readOnly: true
+          description: 'Tên mốc sinh hoạt của việc (cùng loại công việc, cùng giờ), hiện làm tên chính ở checklist ca; null khi việc không theo mốc nào. Chủ dự án duyệt 2026-12-08.'
     CareTaskDetail:
       allOf:
         - $ref: "#/components/schemas/CareTask"

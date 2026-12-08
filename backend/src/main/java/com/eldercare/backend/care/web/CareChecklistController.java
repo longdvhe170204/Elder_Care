@@ -29,6 +29,7 @@ public class CareChecklistController {
     private final JsonMapper json;
     private final com.eldercare.backend.care.internal.result.service.CareResultService recording;
     private final com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording;
+    private final com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routines;
 
     public CareChecklistController(
             CareChecklistService checklist,
@@ -39,7 +40,8 @@ public class CareChecklistController {
             PermissionApi permissions,
             JsonMapper json,
             com.eldercare.backend.care.internal.result.service.CareResultService recording,
-            com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording) {
+            com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording,
+            com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routines) {
         this.checklist = checklist;
         this.tasks = tasks;
         this.user = user;
@@ -49,6 +51,7 @@ public class CareChecklistController {
         this.json = json;
         this.recording = recording;
         this.reRecording = reRecording;
+        this.routines = routines;
     }
 
     @GetMapping("/checklist")
@@ -84,6 +87,8 @@ public class CareChecklistController {
                 .filter(Objects::nonNull)
                 .collect(java.util.stream.Collectors.toSet()));
         var performerNames = new HashMap<Long, String>();
+        // Tên mốc sinh hoạt làm tên chính của việc (vd. "Luyện tập xoa bóp buổi sáng" thay cho "Xoa bóp, tập nhẹ")
+        var titles = routines.titles();
         var taskRows = data.tasks().stream()
                 .map(task -> {
                     boolean canSee = task.residentId() == null
@@ -123,21 +128,25 @@ public class CareChecklistController {
                             && !java.util.Objects.equals(
                                     task.performerId(), user.staffId().orElse(null));
                     return CareTaskResponse.of(
-                            task,
-                            card,
-                            task.performerId() == null
-                                    ? null
-                                    : performerNames.computeIfAbsent(task.performerId(), staffId -> {
-                                        var account = performerAccounts.get(staffId);
-                                        return account == null
-                                                ? Long.toString(staffId)
-                                                : accounts.fullName(account.accountId())
-                                                        .orElse(Long.toString(staffId));
-                                    }),
-                            canSee,
-                            permissions.allowedCommands(user, CareTaskService.target(task), available),
-                            0,
-                            onBehalf);
+                                    task,
+                                    card,
+                                    task.performerId() == null
+                                            ? null
+                                            : performerNames.computeIfAbsent(task.performerId(), staffId -> {
+                                                var account = performerAccounts.get(staffId);
+                                                return account == null
+                                                        ? Long.toString(staffId)
+                                                        : accounts.fullName(account.accountId())
+                                                                .orElse(Long.toString(staffId));
+                                            }),
+                                    canSee,
+                                    permissions.allowedCommands(user, CareTaskService.target(task), available),
+                                    0,
+                                    onBehalf)
+                            .withTitle(
+                                    task.residentId() == null
+                                            ? null
+                                            : titles.apply(task.data().publicTaskTypeId(), task.plannedAt()));
                 })
                 .toList();
         var grouped = new LinkedHashMap<Long, List<CareRiskAgreementResponse>>();

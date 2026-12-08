@@ -71,6 +71,27 @@ public class DailyRoutineTaskSource implements TaskSourcePort {
         return out;
     }
 
+    /**
+     * Tên mốc để hiện ở checklist: mốc đang dùng có cùng loại công việc và cùng giờ vào ngày của việc. Gồm việc theo mốc
+     * và mục kế hoạch được điền sẵn từ mốc (Q-475). Đọc danh mục một lần cho cả checklist.
+     */
+    public java.util.function.BiFunction<Long, Instant, String> titles() {
+        var routines = catalogs.list(DAILY_ROUTINES);
+        return (taskTypeId, at) -> {
+            if (taskTypeId == null || at == null) return null;
+            var date = LocalDate.ofInstant(at, BusinessTime.ZONE);
+            for (var routine : routines) {
+                var match = routine.attributes()
+                        .on(date)
+                        .filter(DailyRoutineTaskSource::isTask)
+                        .filter(v ->
+                                taskTypeId.equals(v.taskTypeId()) && at(date, v).equals(at));
+                if (match.isPresent()) return match.get().name();
+            }
+            return null;
+        };
+    }
+
     /** Loại công việc của mốc vào ngày của {@code at}; mốc ngừng hoặc không gắn loại thì trống. */
     public Optional<Long> taskType(long routineId, Instant at) {
         return version(routineId, LocalDate.ofInstant(at, BusinessTime.ZONE)).map(Version::taskTypeId);
