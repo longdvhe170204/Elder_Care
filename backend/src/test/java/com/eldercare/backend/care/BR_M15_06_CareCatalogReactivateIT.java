@@ -80,6 +80,39 @@ class BR_M15_06_CareCatalogReactivateIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void FR_056_calendarRoutineUnaffectedByTasksFromAnotherShift() throws Exception {
+        long floor = TestUsers.nextId();
+        long shift = TestUsers.nextId();
+        long task = TestUsers.nextId();
+        long type = taskType("Loại ca khác " + TestUsers.nextId(), "ACTIVE");
+        var at = time.today().plusDays(1).atTime(10, 0);
+        // Dữ liệu của test khác có ca không nằm trong nguồn ca của context hiện tại.
+        jdbc.update(
+                """
+                INSERT INTO care_task(id,location_type,location_id,task_type_id,basis_type,shift_id,floor_area_id,
+                  planned_at,window_from,window_to,importance,performer_role,status,data,created_by,created_at)
+                VALUES(?,'FLOOR',?,?,'AD_HOC',?,?,?,?,?,'NORMAL','CAREGIVER','NOT_YET_DUE','{}',?,?)
+                """,
+                task,
+                floor,
+                type,
+                shift,
+                floor,
+                at,
+                at.minusMinutes(15),
+                at.plusMinutes(15),
+                user.accountId(),
+                at);
+
+        mvc.perform(write(
+                        post("/api/v1/daily-routines"),
+                        "{\"name\":\"Lịch chung " + TestUsers.nextId() + "\",\"time\":\"10:00\"}"))
+                .andExpect(status().isCreated());
+        Assertions.assertEquals(
+                "NOT_YET_DUE", jdbc.queryForObject("SELECT status FROM care_task WHERE id=?", String.class, task));
+    }
+
+    @Test
     void BR_M15_06_inactiveTaskTypeIsReactivated() throws Exception {
         String name = "Loại bật lại " + TestUsers.nextId();
         long id = taskType(name, "INACTIVE");
