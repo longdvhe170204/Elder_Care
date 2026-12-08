@@ -19,11 +19,18 @@ import com.eldercare.backend.medication.api.dto.MedicationSummary;
 import com.eldercare.backend.medication.api.dto.PrescriptionView;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
+import com.eldercare.backend.medication.internal.catalog.service.MedicationAutoResolver;
 import com.eldercare.backend.medication.internal.dose.domain.DoseCancellationReason;
 import com.eldercare.backend.medication.internal.dose.domain.DoseStatus;
 import com.eldercare.backend.medication.internal.dose.domain.MedicationDose;
 import com.eldercare.backend.medication.internal.dose.persistence.MedicationDoseRepository;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatch;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchStatus;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationPrescription;
+import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository;
+import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationPrescriptionRepository;
 import com.eldercare.backend.medication.internal.prescription.domain.ChangeDosageBody;
+import com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.DiscontinuePrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.ExtendPrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.ExternalBasisBody;
@@ -56,6 +63,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -65,7 +73,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Nghiệp vụ Đơn thuốc (FR-004 -> FR-017, BR-M07-05 -> BR-M07-08; research D-05).
  */
 @Service
-public class PrescriptionService implements PrescriptionApi {
+public class PrescriptionService
+        implements PrescriptionApi, com.eldercare.backend.medication.internal.family.service.PrnGuidanceOrderPort {
 
     static final String ENTITY_TYPE = "M07.PRESCRIPTION";
 
@@ -81,6 +90,9 @@ public class PrescriptionService implements PrescriptionApi {
     private final BusinessTime businessTime;
     private final ParameterApi parameters;
     private final PrescribingAuthority prescribingAuthority;
+    private final MedicationAutoResolver medicationAutoResolver;
+    private final FamilyMedicationBatchRepository familyBatchRepository;
+    private final FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository;
 
     @Autowired
     public PrescriptionService(
@@ -96,7 +108,10 @@ public class PrescriptionService implements PrescriptionApi {
                     ReconciliationCheckPort reconciliationCheckPort,
             BusinessTime businessTime,
             ParameterApi parameters,
-            PrescribingAuthority prescribingAuthority) {
+            PrescribingAuthority prescribingAuthority,
+            @Autowired(required = false) MedicationAutoResolver medicationAutoResolver,
+            @Autowired(required = false) FamilyMedicationBatchRepository familyBatchRepository,
+            @Autowired(required = false) FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository) {
         this.prescribingAuthority = prescribingAuthority;
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionIssueRepository = prescriptionIssueRepository;
@@ -109,6 +124,40 @@ public class PrescriptionService implements PrescriptionApi {
         this.reconciliationCheckPort = reconciliationCheckPort != null ? reconciliationCheckPort : r -> false;
         this.businessTime = businessTime;
         this.parameters = parameters;
+        this.medicationAutoResolver = medicationAutoResolver;
+        this.familyBatchRepository = familyBatchRepository;
+        this.familyBatchPrescriptionRepository = familyBatchPrescriptionRepository;
+    }
+
+    public PrescriptionService(
+            PrescriptionRepository prescriptionRepository,
+            PrescriptionIssueRepository prescriptionIssueRepository,
+            PrescriptionBasisRepository prescriptionBasisRepository,
+            MedicationRepository medicationRepository,
+            MedicationDoseRepository doseRepository,
+            ResidentMedicationLock residentMedicationLock,
+            PrescriptionValidator prescriptionValidator,
+            HealthAllergyPort healthAllergyPort,
+            ReconciliationCheckPort reconciliationCheckPort,
+            BusinessTime businessTime,
+            ParameterApi parameters,
+            PrescribingAuthority prescribingAuthority) {
+        this(
+                prescriptionRepository,
+                prescriptionIssueRepository,
+                prescriptionBasisRepository,
+                medicationRepository,
+                doseRepository,
+                residentMedicationLock,
+                prescriptionValidator,
+                healthAllergyPort,
+                reconciliationCheckPort,
+                businessTime,
+                parameters,
+                prescribingAuthority,
+                null,
+                null,
+                null);
     }
 
     public record CreatePrescriptionCommand(
@@ -341,19 +390,185 @@ public class PrescriptionService implements PrescriptionApi {
     public PrescriptionCheckResult check(
             Target target, long residentId, CreatePrescriptionCommand cmd, Long replacedPrescriptionId) {
         Medication med = medicationRepository.findById(cmd.medicationId()).orElseThrow(NotFoundException::new);
-        List<Prescription> existing = prescriptionRepository.findUnendedByResidentId(residentId);
-        List<AllergyItemView> allergies = healthAllergyPort.getActiveAllergies(residentId);
-
-        return prescriptionValidator.validate(med.getAllergenIds(), existing, allergies, replacedPrescriptionId);
+        return validateForMedication(
+                residentId, med.getAllergenIds(), ingredientMap(med, null, null), replacedPrescriptionId);
     }
 
     @RequiresPermission(function = Function.PRESCRIPTION, operation = Operation.VIEW)
     @Transactional(readOnly = true)
-    public PrescriptionCheckResult check(
-            Target target,
+    public PrescriptionCheckResult check(Target target, long residentId, CreatePrescriptionBody body) {
+        if (body.getMedicationId() != null) {
+            return check(target, residentId, toCommand(body, 1L));
+        }
+        Medication existingMed =
+                findExistingByCustomName(body.getCustomMedicationName(), body.getCustomConcentration());
+        if (existingMed != null) {
+            return validateForMedication(
+                    residentId,
+                    existingMed.getAllergenIds(),
+                    ingredientMap(existingMed, body.getCustomMedicationName(), body.getCustomActiveIngredient()),
+                    null);
+        }
+        return validateForMedication(
+                residentId,
+                java.util.Set.of(),
+                ingredientMap(null, body.getCustomMedicationName(), body.getCustomActiveIngredient()),
+                null);
+    }
+
+    private PrescriptionCheckResult validateForMedication(
             long residentId,
-            com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody body) {
-        return check(target, residentId, toCommand(body, 1L));
+            java.util.Set<Long> newAllergenIds,
+            Map<String, String> newIngredients,
+            Long replacedPrescriptionId) {
+        List<Prescription> existing = prescriptionRepository.findUnendedByResidentId(residentId);
+        List<AllergyItemView> allergies = healthAllergyPort.getActiveAllergies(residentId);
+        if (medicationAutoResolver == null && (newIngredients == null || newIngredients.isEmpty())) {
+            return prescriptionValidator.validate(newAllergenIds, existing, allergies, replacedPrescriptionId);
+        }
+        Map<Long, java.util.Set<String>> existingIngredients = new java.util.HashMap<>();
+        for (Prescription rx : existing) {
+            Medication rxMed =
+                    medicationRepository.findById(rx.getMedicationId()).orElse(null);
+            existingIngredients.put(rx.getId(), ingredientMap(rxMed, null, null).keySet());
+        }
+        PrescriptionCheckResult extended = prescriptionValidator.validate(
+                newAllergenIds, newIngredients, existingIngredients, existing, allergies, replacedPrescriptionId);
+        PrescriptionCheckResult result = extended != null
+                ? extended
+                : prescriptionValidator.validate(newAllergenIds, existing, allergies, replacedPrescriptionId);
+        return resolveIssueIngredientNames(result);
+    }
+
+    private PrescriptionCheckResult resolveIssueIngredientNames(PrescriptionCheckResult result) {
+        if (result == null || medicationAutoResolver == null || result.issues().isEmpty()) {
+            return result;
+        }
+        Map<Long, String> names = medicationAutoResolver.allergenNamesById();
+        if (names.isEmpty()) {
+            return result;
+        }
+        List<PrescriptionIssueView> resolved = result.issues().stream()
+                .map(issue -> {
+                    if (issue.issueType()
+                                    == com.eldercare.backend.medication.internal.prescription.domain
+                                            .PrescriptionIssueType.DUPLICATE_ACTIVE_INGREDIENT
+                            && issue.activeIngredient() != null
+                            && issue.activeIngredient().chars().allMatch(Character::isDigit)) {
+                        try {
+                            long id = Long.parseLong(issue.activeIngredient());
+                            String name = names.get(id);
+                            if (name != null) {
+                                return new PrescriptionIssueView(
+                                        issue.issueCode(),
+                                        issue.issueType(),
+                                        name,
+                                        issue.duplicatePrescriptionId(),
+                                        issue.allergyItemId(),
+                                        issue.severity(),
+                                        issue.manualReviewRequired(),
+                                        issue.lineNumber());
+                            }
+                        } catch (NumberFormatException ignored) {
+                            // Giữ nguyên chuỗi gốc nếu không phải mã số
+                        }
+                    }
+                    return issue;
+                })
+                .toList();
+        return new PrescriptionCheckResult(resolved, result.reviewItems());
+    }
+
+    private Map<String, String> ingredientMap(Medication med, String fallbackName, String fallbackIngredient) {
+        if (medicationAutoResolver != null) {
+            if (med != null) {
+                Map<String, String> fromMed = medicationAutoResolver.ingredientDisplayMap(med, med.getAllergenIds());
+                if (fallbackIngredient != null && !fallbackIngredient.isBlank()) {
+                    Medication temp = new Medication(
+                            med.getName(),
+                            med.getConcentration(),
+                            med.getDosageForm(),
+                            med.getDefaultRoute(),
+                            med.getUsageUnit(),
+                            med.getBeforeWindowMinutes(),
+                            med.getAfterWindowMinutes(),
+                            med.isSpecialControl(),
+                            med.getAllergenIds());
+                    temp.setActiveIngredientText(fallbackIngredient);
+                    Map<String, String> merged = new java.util.LinkedHashMap<>(fromMed);
+                    merged.putAll(medicationAutoResolver.ingredientDisplayMap(temp, med.getAllergenIds()));
+                    return merged;
+                }
+                return fromMed;
+            }
+            if ((fallbackIngredient != null && !fallbackIngredient.isBlank())
+                    || (fallbackName != null && !fallbackName.isBlank())) {
+                Medication virtual = new Medication(
+                        fallbackName != null ? fallbackName : "",
+                        "",
+                        "viên",
+                        "Uống",
+                        "viên",
+                        30,
+                        30,
+                        false,
+                        java.util.Set.of());
+                virtual.setActiveIngredientText(fallbackIngredient);
+                return medicationAutoResolver.ingredientDisplayMap(virtual, java.util.Set.of());
+            }
+        }
+        return Map.of();
+    }
+
+    private Medication findExistingByCustomName(String customName, String customConcentration) {
+        if (customName == null || customName.isBlank()) {
+            return null;
+        }
+        String nameKey = MedicationAutoResolver.normalizeIngredientKey(customName);
+        String concKey = customConcentration == null
+                ? ""
+                : customConcentration.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+        return medicationRepository
+                .findByStatus(com.eldercare.backend.medication.internal.catalog.domain.MedicationStatus.ACTIVE)
+                .stream()
+                .filter(m -> MedicationAutoResolver.normalizeIngredientKey(m.getName())
+                        .equals(nameKey))
+                .filter(m -> concKey.isEmpty()
+                        || m.getConcentration() == null
+                        || m.getConcentration().isBlank()
+                        || m.getConcentration()
+                                .trim()
+                                .toLowerCase(java.util.Locale.ROOT)
+                                .replaceAll("\\s+", "")
+                                .equals(concKey))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void resolveMedicationOnBody(CreatePrescriptionBody body) {
+        if (body == null || body.getMedicationId() != null) {
+            return;
+        }
+        if (medicationAutoResolver == null) {
+            return;
+        }
+        String unit =
+                body.getCustomUsageUnit() != null && !body.getCustomUsageUnit().isBlank()
+                        ? body.getCustomUsageUnit()
+                        : body.getDosageUnit();
+        Medication resolved = medicationAutoResolver.resolveOrCreate(
+                null,
+                body.getCustomMedicationName(),
+                body.getCustomConcentration(),
+                body.getCustomDosageForm(),
+                body.getRoute(),
+                unit,
+                body.getCustomActiveIngredient(),
+                null);
+        body.setMedicationId(resolved.getId());
+        if (body.getDosageUnit() == null || body.getDosageUnit().isBlank()) {
+            body.setDosageUnit(resolved.getUsageUnit());
+        }
     }
 
     public CreatePrescriptionCommand toCommand(
@@ -451,10 +666,12 @@ public class PrescriptionService implements PrescriptionApi {
         // Đơn vị liều là đơn vị dùng của thuốc trong danh mục (api-006 NewPrescription không có trường đơn vị)
         String unit = body.getDosageUnit() != null && !body.getDosageUnit().isBlank()
                 ? body.getDosageUnit()
-                : medicationRepository
-                        .findById(body.getMedicationId())
-                        .map(Medication::getUsageUnit)
-                        .orElse(null);
+                : body.getMedicationId() != null
+                        ? medicationRepository
+                                .findById(body.getMedicationId())
+                                .map(Medication::getUsageUnit)
+                                .orElse(body.getCustomUsageUnit())
+                        : body.getCustomUsageUnit();
 
         return new CreatePrescriptionCommand(
                 body.getMedicationId(),
@@ -491,12 +708,50 @@ public class PrescriptionService implements PrescriptionApi {
     @RequiresPermission(function = Function.PRESCRIPTION, operation = Operation.CREATE)
     @Transactional
     public PrescriptionResponse create(
-            Target target,
-            long residentId,
-            com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody body,
-            Long currentUserId,
-            boolean isDoctor) {
-        return create(target, residentId, toCommand(body, currentUserId));
+            Target target, long residentId, CreatePrescriptionBody body, Long currentUserId, boolean isDoctor) {
+        resolveMedicationOnBody(body);
+        return announced(withDoctorAgreement(
+                create(residentId, toCommand(body, currentUserId), true, null, isDoctor),
+                body.getRequiresDoctorAgreement()));
+    }
+
+    /** Đơn dùng khi cần theo hướng dẫn gia đình lập cùng lệnh tiếp nhận lô (Q-504); quyền do lệnh tiếp nhận kiểm. */
+    @Override
+    @Transactional
+    public long createFamilyGuidancePrn(long residentId, CreatePrescriptionBody order, long recorderId) {
+        return announced(withDoctorAgreement(
+                        create(residentId, toCommand(order, recorderId), true, null, false),
+                        order.getRequiresDoctorAgreement()))
+                .id();
+    }
+
+    // Q-504: báo người đại diện xác nhận hướng dẫn vừa ghi
+    private PrnGuidanceService guidance;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setGuidance(PrnGuidanceService guidance) {
+        this.guidance = guidance;
+    }
+
+    private PrescriptionResponse announced(PrescriptionResponse created) {
+        if (guidance != null && created != null && created.id() != null) {
+            guidance.announce(created.id());
+        }
+        return created;
+    }
+
+    /** Q-504: ghi dấu "Cần Bác sĩ đồng ý" của đơn vừa tạo (cột sửa được, không thuộc trường cố định của đơn). */
+    private PrescriptionResponse withDoctorAgreement(PrescriptionResponse created, Boolean requiresDoctorAgreement) {
+        if (!Boolean.TRUE.equals(requiresDoctorAgreement)) {
+            return created;
+        }
+        return prescriptionRepository
+                .findById(created.id())
+                .map(p -> {
+                    p.changeRequiresDoctorAgreement(true);
+                    return toResponse(prescriptionRepository.save(p));
+                })
+                .orElse(created);
     }
 
     /**
@@ -506,17 +761,17 @@ public class PrescriptionService implements PrescriptionApi {
     @RequiresPermission(function = Function.PRESCRIPTION, operation = Operation.CREATE)
     @Transactional
     public PrescriptionResponse createFromReconciliation(
-            Target target,
-            long residentId,
-            com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody body,
-            Long currentUserId) {
-        return create(residentId, toCommand(body, currentUserId), false);
+            Target target, long residentId, CreatePrescriptionBody body, Long currentUserId) {
+        resolveMedicationOnBody(body);
+        return withDoctorAgreement(
+                create(residentId, toCommand(body, currentUserId), false, null, true, body.getReplacesId()),
+                body.getRequiresDoctorAgreement());
     }
 
     @RequiresPermission(function = Function.PRESCRIPTION, operation = Operation.CREATE)
     @Transactional
     public PrescriptionResponse create(Target target, long residentId, CreatePrescriptionCommand cmd) {
-        return create(residentId, cmd, true, null);
+        return create(residentId, cmd, true, null, false);
     }
 
     /** Kê đơn gồm nhiều dòng thuốc dùng chung {@code prescriptionGroupId} (M07-01). */
@@ -542,30 +797,56 @@ public class PrescriptionService implements PrescriptionApi {
         String groupId = java.util.UUID.randomUUID().toString();
         List<PrescriptionResponse> results = new ArrayList<>();
         for (CreatePrescriptionCommand cmd : commands) {
-            results.add(create(residentId, cmd, true, groupId));
+            results.add(create(residentId, cmd, true, groupId, isDoctor));
         }
         return results;
     }
 
-    private PrescriptionResponse create(long residentId, CreatePrescriptionCommand cmd, boolean outsideTicket) {
-        return create(residentId, cmd, outsideTicket, null);
+    @RequiresPermission(function = Function.PRESCRIPTION, operation = Operation.CREATE)
+    @Transactional
+    public List<PrescriptionResponse> createBatchBodies(
+            Target target, long residentId, List<CreatePrescriptionBody> bodies, Long currentUserId, boolean isDoctor) {
+        if (bodies == null || bodies.isEmpty()) {
+            throw new ConditionNotMetException(
+                    List.of(new UnmetCondition("ITEMS_REQUIRED", "Đơn thuốc phải có ít nhất một dòng thuốc")));
+        }
+        String groupId = java.util.UUID.randomUUID().toString();
+        List<PrescriptionResponse> results = new ArrayList<>();
+        for (CreatePrescriptionBody body : bodies) {
+            resolveMedicationOnBody(body);
+            results.add(create(residentId, toCommand(body, currentUserId), true, groupId, isDoctor));
+        }
+        return results;
     }
 
     private PrescriptionResponse create(
-            long residentId, CreatePrescriptionCommand cmd, boolean outsideTicket, String groupId) {
+            long residentId, CreatePrescriptionCommand cmd, boolean outsideTicket, String groupId, boolean isDoctor) {
+        return create(residentId, cmd, outsideTicket, groupId, isDoctor, null);
+    }
+
+    private PrescriptionResponse create(
+            long residentId,
+            CreatePrescriptionCommand cmd,
+            boolean outsideTicket,
+            String groupId,
+            boolean isDoctor,
+            Long replacesId) {
         // 1. Khóa trạng thái M07 theo người trên resident_module_state (research D-03, R-15)
         residentMedicationLock.lock(residentId);
 
-        // 2. Chặn nếu đang có phiếu đối chiếu Mở hoặc Chờ xác nhận (FR-037)
-        if (outsideTicket && reconciliationCheckPort.hasOpenOrPendingReconciliation(residentId)) {
+        // 2. Kiểm tra nguồn thuốc & phạm vi kê: viện không kê đơn, không cấp thuốc (Q-461, Q-504)
+        rejectFacilityPrescribingAndSupply(cmd, isDoctor);
+
+        // 3. Chặn nếu đang có phiếu đối chiếu Mở hoặc Chờ xác nhận (FR-037); đơn dùng khi cần theo hướng dẫn gia đình
+        // không bị chặn để cụ có thuốc hạ sốt, giảm đau ngay (Q-504)
+        boolean familyGuidancePrn =
+                cmd.prescriberType() == PrescriberType.FAMILY && cmd.prescriptionType() == PrescriptionType.PRN;
+        if (outsideTicket && !familyGuidancePrn && reconciliationCheckPort.hasOpenOrPendingReconciliation(residentId)) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "RECONCILIATION_IN_PROGRESS",
                     "Người cao tuổi đang có phiếu đối chiếu thuốc chưa hoàn tất (FR-037)");
         }
-
-        // 3. Viện không kê đơn và không cấp thuốc (Q-461, BR-M07-05)
-        rejectFacilityPrescribingAndSupply(cmd);
         // 3a. Toa bên ngoài chỉ vào qua phiếu đối chiếu (BF-07 bước 1, Q-461); ngoài phiếu chỉ còn hướng dẫn gia đình
         if (outsideTicket && cmd.prescriberType() == PrescriberType.EXTERNAL) {
             throw new BusinessException(
@@ -603,7 +884,11 @@ public class PrescriptionService implements PrescriptionApi {
             }
         }
 
-        // 4. Kiểm tra thuốc trong danh mục & phạm vi kê đơn nội bộ (M07-02)
+        // 4. Kiểm tra thuốc trong danh mục & phạm vi kê đơn (M07-02)
+        if (cmd.medicationId() == null) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "MEDICATION_REQUIRED", "Vui lòng chọn thuốc hoặc nhập tên thuốc");
+        }
         Medication med = medicationRepository.findById(cmd.medicationId()).orElseThrow(NotFoundException::new);
         if (!med.isActive()) {
             throw new ConditionNotMetException(
@@ -653,10 +938,8 @@ public class PrescriptionService implements PrescriptionApi {
         }
 
         // 6. Kiểm tra trùng hoạt chất và dị ứng qua PrescriptionValidator (FR-007, FR-008, BR-M07-06)
-        List<Prescription> existing = prescriptionRepository.findUnendedByResidentId(residentId);
-        List<AllergyItemView> allergies = healthAllergyPort.getActiveAllergies(residentId);
         PrescriptionCheckResult checkResult =
-                prescriptionValidator.validate(med.getAllergenIds(), existing, allergies, null);
+                validateForMedication(residentId, med.getAllergenIds(), ingredientMap(med, null, null), null);
 
         if (checkResult.hasUnconfirmedIssues(cmd.confirmedIssues())) {
             List<PrescriptionIssueResponse> unconfirmed =
@@ -706,7 +989,7 @@ public class PrescriptionService implements PrescriptionApi {
                 cmd.instructionNote(),
                 initialStatus,
                 cmd.pendingAdmission(),
-                null,
+                replacesId,
                 null,
                 cmd.prescriberId(),
                 businessTime.now(),
@@ -744,7 +1027,58 @@ public class PrescriptionService implements PrescriptionApi {
             prescriptionIssueRepository.saveAll(issuesToSave);
         }
 
+        // Luồng A (Cách 1): Tự động gắn các lô thuốc PRN sẵn sàng trong tủ của cụ vào đơn PRN vừa tạo
+        if (outsideTicket
+                && saved.getPrescriptionType() == PrescriptionType.PRN
+                && saved.getMedicationSource() == MedicationSource.FAMILY_SENT
+                && (saved.getStatus() == PrescriptionStatus.ACTIVE
+                        || saved.getStatus() == PrescriptionStatus.PENDING_EFFECTIVE)) {
+            autoBindReadyCabinetPrnBatches(saved, med, businessTime.now());
+        }
+
         return toResponse(saved);
+    }
+
+    private void autoBindReadyCabinetPrnBatches(Prescription saved, Medication med, Instant now) {
+        if (familyBatchRepository == null || familyBatchPrescriptionRepository == null) {
+            return;
+        }
+        LocalDate today = businessTime.today();
+        List<FamilyMedicationBatch> readyBatches = familyBatchRepository.findByResidentIdAndStatusIn(
+                saved.getResidentId(),
+                List.of(FamilyMedicationBatchStatus.PENDING_RECONCILIATION, FamilyMedicationBatchStatus.HOLD_ONLY));
+        for (FamilyMedicationBatch batch : readyBatches) {
+            if (batch.isHasPrescription() || batch.intakeChecksFailed()) {
+                continue;
+            }
+            if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)) {
+                continue;
+            }
+            if (!Objects.equals(batch.getMedicationId(), saved.getMedicationId())) {
+                continue;
+            }
+            if (!concentrationMatches(batch.getCustomConcentration(), med.getConcentration())) {
+                continue;
+            }
+            batch.markInUse(saved.getMedicationId(), now);
+            familyBatchRepository.save(batch);
+            boolean alreadyLinked =
+                    familyBatchPrescriptionRepository.findByBatchIdAndBoundToIsNull(batch.getId()).stream()
+                            .anyMatch(l -> Objects.equals(l.getPrescriptionId(), saved.getId()));
+            if (!alreadyLinked) {
+                familyBatchPrescriptionRepository.save(
+                        new FamilyMedicationPrescription(batch.getId(), saved.getId(), now));
+            }
+        }
+    }
+
+    private static boolean concentrationMatches(String batchConc, String medConc) {
+        if (batchConc == null || batchConc.isBlank() || medConc == null || medConc.isBlank()) {
+            return true;
+        }
+        String a = batchConc.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+        String b = medConc.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+        return a.equals(b);
     }
 
     /** Sửa mức quan trọng, chỉ số cần đo, chỉ định như ghi chú hướng dẫn (11.1): không đổi thuốc, liều, tần suất. */
@@ -757,7 +1091,8 @@ public class PrescriptionService implements PrescriptionApi {
             String newNote,
             String timeCriticality,
             List<String> requiredMeasurements,
-            String indication) {
+            String indication,
+            Boolean requiresDoctorAgreement) {
         Prescription p = prescriptionRepository.findById(id).orElseThrow(NotFoundException::new);
         VersionEtag.requireMatch(ifMatch, p.getVersion(), toResponse(p));
         if (newNote != null) {
@@ -771,6 +1106,9 @@ public class PrescriptionService implements PrescriptionApi {
         }
         if (indication != null) {
             p.changeIndication(indication);
+        }
+        if (requiresDoctorAgreement != null) {
+            p.changeRequiresDoctorAgreement(requiresDoctorAgreement);
         }
         return toResponse(prescriptionRepository.save(p));
     }
@@ -790,14 +1128,17 @@ public class PrescriptionService implements PrescriptionApi {
      * Đơn nội bộ chỉ do Bác sĩ có quyền kê đơn hợp lệ tại thời điểm lệnh (FR-005, BR-M07-05, BR-M06-05): lớp pháp lý của
      * 002 qua {@link PrescribingAuthority}, không chỉ vai trò.
      */
-    /** Viện không kê đơn nội bộ và không cấp thuốc (Q-461): chặn tạo mới, đơn cũ chỉ còn để xem và ngừng. */
-    private static void rejectFacilityPrescribingAndSupply(CreatePrescriptionCommand cmd) {
+    /**
+     * Chặn nguồn thuốc do viện cấp và đơn nội bộ (Q-461): viện không khám chữa bệnh, không kê đơn. Thuốc dùng khi cần
+     * theo hướng dẫn gia đình; Bác sĩ xác nhận an toàn ở từng lần dùng, không kê đơn (Q-504).
+     */
+    private static void rejectFacilityPrescribingAndSupply(CreatePrescriptionCommand cmd, boolean isDoctor) {
         if (cmd.prescriberType() == PrescriberType.INTERNAL) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "INTERNAL_PRESCRIBING_DISABLED",
-                    "Viện không kê đơn nội bộ: thuốc theo toa nhập từ cơ sở bên ngoài qua phiếu đối chiếu, thuốc nhẹ theo"
-                            + " hướng dẫn của gia đình (Q-461)");
+                    "Viện không kê đơn (Q-461): toa bên ngoài qua phiếu đối chiếu; thuốc dùng khi cần lập theo hướng dẫn"
+                            + " của gia đình");
         }
         if (cmd.medicationSource() == MedicationSource.FACILITY) {
             throw new BusinessException(
@@ -1042,8 +1383,9 @@ public class PrescriptionService implements PrescriptionApi {
 
         // Chuyển đổi và kiểm tra đơn thuốc mới (bỏ qua trùng hoạt chất với chính oldPrescription - BR-M07-06 scenario
         // 4)
+        resolveMedicationOnBody(body.getNewPrescription());
         CreatePrescriptionCommand cmd = toCommand(body.getNewPrescription(), currentUserId);
-        rejectFacilityPrescribingAndSupply(cmd);
+        rejectFacilityPrescribingAndSupply(cmd, isDoctor);
         PrescriptionCheckResult checkResult =
                 check(target, oldPrescription.getResidentId(), cmd, oldPrescription.getId());
 

@@ -105,6 +105,8 @@ public class FamilyMedicationController {
         command.setCustomName(body.customName());
         command.setCustomActiveIngredient(body.customActiveIngredient());
         command.setCustomConcentration(body.concentration());
+        command.setDosageForm(body.dosageForm());
+        command.setRoute(body.route());
         command.setInitialQuantity(body.quantity());
         command.setUnit(body.unit());
         command.setExpiryDate(body.expiryDate());
@@ -129,6 +131,25 @@ public class FamilyMedicationController {
             command.setNameOk(body.intakeChecks().nameOk());
         }
         command.setReceivedAt(body.receivedAt());
+        if (body.reconciliationOrder() != null) {
+            var ro = body.reconciliationOrder();
+            var order = new ReceiveBatchBody.ReconciliationOrderBody();
+            order.setReason(ro.reason() == null ? null : ro.reason().name());
+            order.setReasonDetail(ro.reasonDetail());
+            order.setFacilityName(ro.facilityName());
+            order.setPrescriberName(ro.prescriberName());
+            order.setPrescribedAt(ro.prescribedAt());
+            order.setComparisonSource(ro.comparisonSource());
+            order.setAttachmentFileId(ro.attachmentFileId());
+            order.setAttachmentName(ro.attachmentName());
+            order.setNurseNote(ro.nurseNote());
+            order.setNewPrescription(
+                    ro.newPrescription() == null ? null : M07RequestMapper.prescription(ro.newPrescription()));
+            command.setReconciliationOrder(order);
+        }
+        if (body.prnOrder() != null) {
+            command.setPrnOrder(M07RequestMapper.prescription(body.prnOrder()));
+        }
         familyMedicationService.receiveBatch(residentId, command, currentUser.accountId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }

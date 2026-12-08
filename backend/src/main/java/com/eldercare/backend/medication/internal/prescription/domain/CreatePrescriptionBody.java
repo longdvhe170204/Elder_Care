@@ -14,8 +14,17 @@ import java.util.List;
  */
 public class CreatePrescriptionBody {
 
-    @NotNull
     private Long medicationId;
+
+    private String customMedicationName;
+
+    private String customConcentration;
+
+    private String customDosageForm;
+
+    private String customUsageUnit;
+
+    private String customActiveIngredient;
 
     @NotNull
     @DecimalMin("0.01")
@@ -52,6 +61,21 @@ public class CreatePrescriptionBody {
 
     private boolean pendingAdmission;
 
+    /**
+     * Đơn cũ mà đơn này thay thế (Thay đổi liều trên phiếu đối chiếu, BR-M07-07): chỉ gán trong hệ thống, không nhận từ
+     * API; ghi lúc tạo vì trigger trg_prescription_lock chặn sửa replaces_id.
+     */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long replacesId;
+
+    public Long getReplacesId() {
+        return replacesId;
+    }
+
+    public void setReplacesId(Long replacesId) {
+        this.replacesId = replacesId;
+    }
+
     private String timeCriticality; // NORMAL | CRITICAL
 
     private List<String> requiredMeasurements;
@@ -59,6 +83,17 @@ public class CreatePrescriptionBody {
     private String measurementConditions;
 
     private boolean chronicDisease;
+
+    /** Q-504: mỗi lần dùng khi cần phải có Bác sĩ đồng ý. */
+    private Boolean requiresDoctorAgreement;
+
+    public Boolean getRequiresDoctorAgreement() {
+        return requiresDoctorAgreement;
+    }
+
+    public void setRequiresDoctorAgreement(Boolean requiresDoctorAgreement) {
+        this.requiresDoctorAgreement = requiresDoctorAgreement;
+    }
 
     private String indication;
 
@@ -71,6 +106,46 @@ public class CreatePrescriptionBody {
 
     public void setMedicationId(Long medicationId) {
         this.medicationId = medicationId;
+    }
+
+    public String getCustomMedicationName() {
+        return customMedicationName;
+    }
+
+    public void setCustomMedicationName(String customMedicationName) {
+        this.customMedicationName = customMedicationName;
+    }
+
+    public String getCustomConcentration() {
+        return customConcentration;
+    }
+
+    public void setCustomConcentration(String customConcentration) {
+        this.customConcentration = customConcentration;
+    }
+
+    public String getCustomDosageForm() {
+        return customDosageForm;
+    }
+
+    public void setCustomDosageForm(String customDosageForm) {
+        this.customDosageForm = customDosageForm;
+    }
+
+    public String getCustomUsageUnit() {
+        return customUsageUnit;
+    }
+
+    public void setCustomUsageUnit(String customUsageUnit) {
+        this.customUsageUnit = customUsageUnit;
+    }
+
+    public String getCustomActiveIngredient() {
+        return customActiveIngredient;
+    }
+
+    public void setCustomActiveIngredient(String customActiveIngredient) {
+        this.customActiveIngredient = customActiveIngredient;
     }
 
     public BigDecimal getDosage() {

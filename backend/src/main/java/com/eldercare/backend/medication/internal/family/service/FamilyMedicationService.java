@@ -2,9 +2,12 @@ package com.eldercare.backend.medication.internal.family.service;
 
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.events.FamilyMedicationBatchReceived;
 import com.eldercare.backend.medication.api.events.FamilyMedicationRunningLow;
+import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
+import com.eldercare.backend.medication.internal.catalog.service.MedicationAutoResolver;
 import com.eldercare.backend.medication.internal.family.domain.ConfirmBatchUseBody;
 import com.eldercare.backend.medication.internal.family.domain.DelivererType;
 import com.eldercare.backend.medication.internal.family.domain.DisposeBatchBody;
@@ -17,14 +20,19 @@ import com.eldercare.backend.medication.internal.family.domain.ReturnBatchBody;
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository;
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationPrescriptionRepository;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
+import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
+import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import com.eldercare.backend.medication.internal.status.domain.StoredMedicationClosed;
 import com.eldercare.backend.medication.web.request.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +49,32 @@ public class FamilyMedicationService {
     private final ApplicationEventPublisher events;
     private final ObjectMapper objectMapper;
     private final BusinessTime businessTime;
+    private final MedicationAutoResolver medicationAutoResolver;
+    private final PeriodicIntakeReconciliationPort periodicIntakeReconciliationPort;
+    private PrnGuidanceOrderPort prnGuidanceOrderPort;
+
+    @Autowired
+    public FamilyMedicationService(
+            FamilyMedicationBatchRepository batchRepo,
+            FamilyMedicationPrescriptionRepository batchPrescriptionRepo,
+            PrescriptionRepository prescriptionRepo,
+            MedicationRepository medicationRepo,
+            ResidentMedicationLock residentMedicationLock,
+            ApplicationEventPublisher events,
+            BusinessTime businessTime,
+            @Autowired(required = false) MedicationAutoResolver medicationAutoResolver,
+            @Lazy @Autowired(required = false) PeriodicIntakeReconciliationPort periodicIntakeReconciliationPort) {
+        this.batchRepo = batchRepo;
+        this.batchPrescriptionRepo = batchPrescriptionRepo;
+        this.prescriptionRepo = prescriptionRepo;
+        this.medicationRepo = medicationRepo;
+        this.residentMedicationLock = residentMedicationLock;
+        this.events = events;
+        this.objectMapper = new ObjectMapper();
+        this.businessTime = businessTime;
+        this.medicationAutoResolver = medicationAutoResolver;
+        this.periodicIntakeReconciliationPort = periodicIntakeReconciliationPort;
+    }
 
     public FamilyMedicationService(
             FamilyMedicationBatchRepository batchRepo,
@@ -50,18 +84,26 @@ public class FamilyMedicationService {
             ResidentMedicationLock residentMedicationLock,
             ApplicationEventPublisher events,
             BusinessTime businessTime) {
-        this.batchRepo = batchRepo;
-        this.batchPrescriptionRepo = batchPrescriptionRepo;
-        this.prescriptionRepo = prescriptionRepo;
-        this.medicationRepo = medicationRepo;
-        this.residentMedicationLock = residentMedicationLock;
-        this.events = events;
-        this.objectMapper = new ObjectMapper();
-        this.businessTime = businessTime;
+        this(
+                batchRepo,
+                batchPrescriptionRepo,
+                prescriptionRepo,
+                medicationRepo,
+                residentMedicationLock,
+                events,
+                businessTime,
+                null,
+                null);
+    }
+
+    @Autowired(required = false)
+    public void setPrnGuidanceOrderPort(@Lazy PrnGuidanceOrderPort prnGuidanceOrderPort) {
+        this.prnGuidanceOrderPort = prnGuidanceOrderPort;
     }
 
     /**
-     * Receives a family-sent medication batch (FR-040, FR-041). Initially in PENDING_RECONCILIATION status.
+     * Tiếp nhận lô thuốc gia đình gửi: tự sinh thuốc nếu chưa có, tự gắn nếu đã có đơn PRN hiệu lực (luồng A),
+     * hoặc đưa thẳng vào phiếu đối chiếu gửi Bác sĩ nếu là thuốc định kỳ/theo toa đạt kiểm tra (luồng B hướng 1).
      */
     public FamilyMedicationBatchResponse receiveBatch(Long residentId, ReceiveBatchBody body, Long receiverId) {
         residentMedicationLock.lock(residentId);
@@ -81,12 +123,39 @@ public class FamilyMedicationService {
             }
         }
 
+        Long resolvedMedicationId = body.getMedicationId();
+        String customName = body.getCustomName();
+        String customIngredient = body.getCustomActiveIngredient();
+        String customConc = body.getCustomConcentration();
+
+        if (medicationAutoResolver != null
+                && (resolvedMedicationId != null || (customName != null && !customName.isBlank()))) {
+            Medication resolved = medicationAutoResolver.resolveOrCreate(
+                    resolvedMedicationId,
+                    customName,
+                    customConc,
+                    body.getDosageForm(),
+                    body.getRoute(),
+                    body.getUnit(),
+                    customIngredient,
+                    null);
+            resolvedMedicationId = resolved.getId();
+            if (customName == null || customName.isBlank()) {
+                customName = resolved.getName();
+            }
+            if ((customIngredient == null || customIngredient.isBlank())
+                    && resolved.getActiveIngredientText() != null) {
+                customIngredient = resolved.getActiveIngredientText();
+            }
+        }
+
+        Instant now = businessTime.now();
         FamilyMedicationBatch batch = new FamilyMedicationBatch(
                 residentId,
-                body.getMedicationId(),
-                body.getCustomName(),
-                body.getCustomActiveIngredient(),
-                body.getCustomConcentration(),
+                resolvedMedicationId,
+                customName,
+                customIngredient,
+                customConc,
                 body.getInitialQuantity(),
                 body.getUnit(),
                 body.getExpiryDate(),
@@ -99,10 +168,10 @@ public class FamilyMedicationService {
                 body.getRelationship(),
                 body.getPurchaseRequestId(),
                 receiverId,
-                body.getReceivedAt() != null ? body.getReceivedAt() : businessTime.now(),
+                body.getReceivedAt() != null ? body.getReceivedAt() : now,
                 FamilyMedicationBatchStatus.PENDING_RECONCILIATION,
                 null,
-                businessTime.now());
+                now);
 
         batch.recordIntakeChecks(body.getLabelOk(), body.getExpiryOk(), body.getPackagingOk(), body.getNameOk());
         FamilyMedicationBatch saved = batchRepo.save(batch);
@@ -114,7 +183,116 @@ public class FamilyMedicationService {
                 saved.isHasPrescription(),
                 receiverId,
                 saved.getReceivedAt()));
-        return toResponse(saved, List.of());
+
+        List<Long> autoBoundIds = new ArrayList<>();
+        boolean checksPassed = !saved.intakeChecksFailed();
+        boolean notExpired =
+                saved.getExpiryDate() == null || !saved.getExpiryDate().isBefore(businessTime.today());
+
+        // Thuốc gửi thêm cho đơn đang dùng (PRN, hoặc định kỳ theo Q-505): cùng thuốc, cùng hàm lượng thì gắn ngay
+        if (checksPassed && notExpired && saved.getMedicationId() != null) {
+            autoBoundIds = autoBindToExistingActivePrescriptions(saved, now);
+        }
+
+        // Q-504: thuốc dùng khi cần chưa có đơn thì lập luôn đơn theo hướng dẫn gia đình rồi gắn lô (một lần thao tác)
+        if (!saved.isHasPrescription()
+                && autoBoundIds.isEmpty()
+                && checksPassed
+                && notExpired
+                && body.getPrnOrder() != null
+                && prnGuidanceOrderPort != null) {
+            long orderId = prnGuidanceOrderPort.createFamilyGuidancePrn(
+                    residentId, familyGuidanceOrder(body.getPrnOrder(), saved, body.getRoute()), receiverId);
+            if (batchPrescriptionRepo.findByBatchIdAndBoundToIsNull(saved.getId()).stream()
+                    .noneMatch(l -> Objects.equals(l.getPrescriptionId(), orderId))) {
+                batchPrescriptionRepo.save(new FamilyMedicationPrescription(saved.getId(), orderId, now));
+            }
+            if (saved.getStatus() != FamilyMedicationBatchStatus.IN_USE) {
+                saved.markInUse(saved.getMedicationId(), now);
+                batchRepo.save(saved);
+            }
+            autoBoundIds = List.of(orderId);
+        }
+
+        // Luồng B hướng 1: Thuốc định kỳ/theo toa mới (chưa có đơn) đạt kiểm tra -> đưa vào phiếu đối chiếu gửi Bác sĩ
+        if (saved.isHasPrescription()
+                && autoBoundIds.isEmpty()
+                && checksPassed
+                && notExpired
+                && body.getReconciliationOrder() != null
+                && periodicIntakeReconciliationPort != null) {
+            periodicIntakeReconciliationPort.attachReceivedBatchToReconciliation(
+                    residentId, saved, body.getReconciliationOrder(), receiverId);
+        }
+
+        return toResponse(saved, autoBoundIds);
+    }
+
+    /**
+     * Đơn PRN theo hướng dẫn gia đình cho thuốc của lô: thuốc, nguồn, loại đơn lấy theo lô; người hướng dẫn mặc định là
+     * người giao thuốc, ngày hướng dẫn là hôm nay; dùng tới hết hạn của lô nếu không ghi ngày kết thúc.
+     */
+    private com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody familyGuidanceOrder(
+            com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody order,
+            FamilyMedicationBatch batch,
+            String route) {
+        order.setMedicationId(batch.getMedicationId());
+        order.setPrescriptionType("PRN");
+        order.setMedicationSource("FAMILY_SENT");
+        if (order.getRoute() == null || order.getRoute().isBlank()) {
+            order.setRoute(route != null && !route.isBlank() ? route : "Uống");
+        }
+        if (order.getStartedAt() == null) {
+            order.setStartedAt(businessTime.now());
+        }
+        if (order.getEndedAt() == null) {
+            order.setEndedAt(batch.getExpiryDate());
+        }
+        var prescriber = order.getPrescriber() != null
+                ? order.getPrescriber()
+                : new com.eldercare.backend.medication.internal.prescription.domain.PrescriberBody();
+        prescriber.setType("FAMILY");
+        if (prescriber.getPrescriberName() == null
+                || prescriber.getPrescriberName().isBlank()) {
+            prescriber.setPrescriberName(batch.getDelivererName());
+        }
+        if (prescriber.getPrescribedAt() == null) {
+            prescriber.setPrescribedAt(businessTime.today());
+        }
+        order.setPrescriber(prescriber);
+        return order;
+    }
+
+    private List<Long> autoBindToExistingActivePrescriptions(FamilyMedicationBatch batch, Instant now) {
+        List<Prescription> candidates = prescriptionRepo.findByResidentIdAndStatusIn(
+                batch.getResidentId(), List.of(PrescriptionStatus.ACTIVE, PrescriptionStatus.PENDING_EFFECTIVE));
+        if (candidates == null || candidates.isEmpty()) {
+            return List.of();
+        }
+        Medication catalogMed = batch.getMedicationId() != null
+                ? medicationRepo.findById(batch.getMedicationId()).orElse(null)
+                : null;
+        if (!concentrationsMatch(
+                batch.getCustomConcentration(), catalogMed == null ? null : catalogMed.getConcentration())) {
+            return List.of();
+        }
+        List<Long> matchedIds = candidates.stream()
+                // Lô theo toa gắn đơn định kỳ, lô dùng khi cần gắn đơn PRN
+                .filter(p -> p.getPrescriptionType()
+                        == (batch.isHasPrescription() ? PrescriptionType.PERIODIC : PrescriptionType.PRN))
+                .filter(p -> p.getMedicationSource() == MedicationSource.FAMILY_SENT)
+                .filter(p -> Objects.equals(p.getMedicationId(), batch.getMedicationId()))
+                .map(Prescription::getId)
+                .toList();
+        if (matchedIds.isEmpty()) {
+            return List.of();
+        }
+        batch.markInUse(batch.getMedicationId(), now);
+        batchRepo.save(batch);
+        for (Long prescriptionId : matchedIds) {
+            batchPrescriptionRepo.save(new FamilyMedicationPrescription(batch.getId(), prescriptionId, now));
+        }
+        return matchedIds;
     }
 
     /**
@@ -129,11 +307,12 @@ public class FamilyMedicationService {
         residentMedicationLock.lock(batch.getResidentId());
 
         if (batch.getStatus() != FamilyMedicationBatchStatus.PENDING_RECONCILIATION
-                && batch.getStatus() != FamilyMedicationBatchStatus.HOLD_ONLY) {
+                && batch.getStatus() != FamilyMedicationBatchStatus.HOLD_ONLY
+                && batch.getStatus() != FamilyMedicationBatchStatus.IN_USE) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "INVALID_STATE",
-                    "Chỉ xác nhận sử dụng được khi lô đang Chờ đối chiếu hoặc Chỉ giữ hộ.");
+                    "Chỉ xác nhận sử dụng được khi lô đang Chờ đối chiếu, Chỉ giữ hộ hoặc Đang sử dụng.");
         }
 
         if (batch.intakeChecksFailed()) {
@@ -160,19 +339,12 @@ public class FamilyMedicationService {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "MEDICATION_REQUIRED",
-                    "Cần chọn thuốc trong danh mục khớp với lô trước khi xác nhận sử dụng.");
+                    "Cần chọn thuốc khớp với lô trước khi xác nhận sử dụng.");
         }
 
         // M07-10: Thuốc khác hàm lượng với đơn phải giữ hộ và báo bác sĩ xử lý, không tự ý thay thế
         var catalogMed = medicationRepo.findById(medicationId).orElse(null);
-        if (catalogMed != null
-                && batch.getCustomConcentration() != null
-                && !batch.getCustomConcentration().isBlank()
-                && catalogMed.getConcentration() != null
-                && !catalogMed
-                        .getConcentration()
-                        .trim()
-                        .equalsIgnoreCase(batch.getCustomConcentration().trim())) {
+        if (catalogMed != null && !concentrationsMatch(batch.getCustomConcentration(), catalogMed.getConcentration())) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "CONCENTRATION_MISMATCH",
@@ -206,17 +378,27 @@ public class FamilyMedicationService {
             }
         }
 
-        batch.markInUse(medicationId, businessTime.now());
+        Instant now = businessTime.now();
+        batch.markInUse(medicationId, now);
         batchRepo.save(batch);
 
-        // Bind prescriptions
+        Set<Long> existingBound = new HashSet<>(boundPrescriptionIds(batch.getId()));
         for (Long pId : body.getPrescriptionIds()) {
-            FamilyMedicationPrescription link =
-                    new FamilyMedicationPrescription(batch.getId(), pId, businessTime.now());
-            batchPrescriptionRepo.save(link);
+            if (!existingBound.contains(pId)) {
+                batchPrescriptionRepo.save(new FamilyMedicationPrescription(batch.getId(), pId, now));
+            }
         }
 
         return getBatch(batchId);
+    }
+
+    private static boolean concentrationsMatch(String batchConc, String medConc) {
+        if (batchConc == null || batchConc.isBlank() || medConc == null || medConc.isBlank()) {
+            return true;
+        }
+        String a = batchConc.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        String b = medConc.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        return a.equals(b);
     }
 
     /**
@@ -443,6 +625,12 @@ public class FamilyMedicationService {
         res.setWitness(batch.getWitness());
         res.setDisposeKind(
                 batch.getDisposeKind() == null ? null : batch.getDisposeKind().name());
+        if (batch.getMedicationId() != null) {
+            medicationRepo.findById(batch.getMedicationId()).ifPresent(med -> {
+                res.setDosageForm(med.getDosageForm());
+                res.setRoute(med.getDefaultRoute());
+            });
+        }
         return res;
     }
 }

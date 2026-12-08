@@ -43,7 +43,8 @@ public record PrescriptionResponse(
         boolean chronicDisease,
         String indication,
         Instant tempResumedAt,
-        String tempResumeBasis) {
+        String tempResumeBasis,
+        boolean requiresDoctorAgreement) {
 
     public record MeasurementCondition(
             String metric, BigDecimal minValue, BigDecimal maxValue, String holdInstruction) {}
@@ -199,6 +200,7 @@ public record PrescriptionResponse(
                 p.isChronicDisease(),
                 p.getIndication(),
                 p.getTempResumedAt(),
-                p.getTempResumeBasis());
+                p.getTempResumeBasis(),
+                p.isRequiresDoctorAgreement());
     }
 }

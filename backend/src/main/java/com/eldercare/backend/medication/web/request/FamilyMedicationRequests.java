@@ -18,6 +18,19 @@ public final class FamilyMedicationRequests {
 
     private FamilyMedicationRequests() {}
 
+    /** Thông tin toa thuốc gửi kèm khi tiếp nhận thuốc định kỳ / theo toa (tạo phiếu đối chiếu tự động gửi Bác sĩ). */
+    public record ReconciliationOrderRequest(
+            ReconciliationRequests.ReconciliationReason reason,
+            String reasonDetail,
+            String facilityName,
+            String prescriberName,
+            LocalDate prescribedAt,
+            String comparisonSource,
+            Long attachmentFileId,
+            String attachmentName,
+            String nurseNote,
+            @Valid NewPrescriptionRequest newPrescription) {}
+
     /** api-006 {@code ReceiveFamilyMedication}: tiếp nhận một lô. */
     public record ReceiveFamilyMedicationRequest(
             Long medicationId,
@@ -26,6 +39,9 @@ public final class FamilyMedicationRequests {
 
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotBlank
             String concentration,
+
+            String dosageForm,
+            String route,
 
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
             BigDecimal quantity,
@@ -52,7 +68,51 @@ public final class FamilyMedicationRequests {
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
             Instant receivedAt,
 
-            @Valid IntakeChecks intakeChecks) {}
+            @Valid IntakeChecks intakeChecks,
+
+            @Schema(accessMode = Schema.AccessMode.WRITE_ONLY) @Valid
+            ReconciliationOrderRequest reconciliationOrder,
+
+            // Q-504: lập luôn đơn dùng khi cần theo hướng dẫn gia đình cùng lệnh tiếp nhận
+            @Schema(accessMode = Schema.AccessMode.WRITE_ONLY) @Valid
+            NewPrescriptionRequest prnOrder) {
+
+        public ReceiveFamilyMedicationRequest(
+                Long medicationId,
+                String customName,
+                String customActiveIngredient,
+                String concentration,
+                BigDecimal quantity,
+                String unit,
+                LocalDate expiryDate,
+                String packagingCondition,
+                Boolean hasPrescription,
+                List<Long> fileIds,
+                ExternalPersonRequest deliverer,
+                Long purchaseAssistanceId,
+                Instant receivedAt,
+                IntakeChecks intakeChecks) {
+            this(
+                    medicationId,
+                    customName,
+                    customActiveIngredient,
+                    concentration,
+                    null,
+                    null,
+                    quantity,
+                    unit,
+                    expiryDate,
+                    packagingCondition,
+                    hasPrescription,
+                    fileIds,
+                    deliverer,
+                    purchaseAssistanceId,
+                    receivedAt,
+                    intakeChecks,
+                    null,
+                    null);
+        }
+    }
 
     /** Kết quả kiểm tra khi tiếp nhận: mỗi mục Đạt (true) hoặc Không đạt (false); BR-M07-30. */
     public record IntakeChecks(

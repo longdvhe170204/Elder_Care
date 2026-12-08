@@ -1,5 +1,6 @@
 package com.eldercare.backend.medication.internal.prescription.service;
 
+import com.eldercare.backend.medication.internal.catalog.service.MedicationAutoResolver;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionCheckResult;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionIssueView;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -20,16 +22,24 @@ import org.springframework.stereotype.Component;
 public class PrescriptionValidator {
 
     /**
-     * Checks active ingredient duplication and allergy conflicts.
-     *
-     * @param newAllergenIds         Active ingredient allergen IDs of the new medication
-     * @param existingPrescriptions  Existing prescriptions of the resident in ACTIVE, SUSPENDED, or PENDING_EFFECTIVE status
-     * @param activeAllergies        Active allergy items of the resident
-     * @param replacedPrescriptionId Prescription ID being replaced (if any, skipped during dosage changes)
-     * @return Result containing blocking issues and review items
+     * Checks active ingredient duplication and allergy conflicts (bằng ID hoạt chất).
      */
     public PrescriptionCheckResult validate(
             Set<Long> newAllergenIds,
+            Collection<Prescription> existingPrescriptions,
+            Collection<AllergyItemView> activeAllergies,
+            Long replacedPrescriptionId) {
+        return validate(
+                newAllergenIds, Map.of(), Map.of(), existingPrescriptions, activeAllergies, replacedPrescriptionId);
+    }
+
+    /**
+     * Checks active ingredient duplication and allergy conflicts theo cả ID dị nguyên và tên hoạt chất tự sinh.
+     */
+    public PrescriptionCheckResult validate(
+            Set<Long> newAllergenIds,
+            Map<String, String> newIngredientKeys,
+            Map<Long, Set<String>> existingIngredientKeysByPrescriptionId,
             Collection<Prescription> existingPrescriptions,
             Collection<AllergyItemView> activeAllergies,
             Long replacedPrescriptionId) {
@@ -40,6 +50,7 @@ public class PrescriptionValidator {
         if (newAllergenIds == null) {
             newAllergenIds = Set.of();
         }
+        Map<String, String> safeNewIngredients = newIngredientKeys == null ? Map.of() : newIngredientKeys;
 
         // 1. Check duplicate active ingredient against unended prescriptions (excluding replaced prescription)
         if (existingPrescriptions != null) {
@@ -48,7 +59,6 @@ public class PrescriptionValidator {
                     continue; // Skip replaced prescription itself (BR-M07-06 scenario 4)
                 }
 
-                // Only consider prescriptions in ACTIVE, SUSPENDED, PENDING_EFFECTIVE
                 if (prescription.getStatus() != PrescriptionStatus.ACTIVE
                         && prescription.getStatus() != PrescriptionStatus.SUSPENDED
                         && prescription.getStatus() != PrescriptionStatus.PENDING_EFFECTIVE) {
@@ -61,6 +71,18 @@ public class PrescriptionValidator {
                 for (Long allergenId : intersection) {
                     issues.add(PrescriptionIssueView.duplicateIngredient(prescription.getId(), allergenId, null));
                 }
+
+                if (intersection.isEmpty() && existingIngredientKeysByPrescriptionId != null) {
+                    Set<String> existingKeys =
+                            existingIngredientKeysByPrescriptionId.getOrDefault(prescription.getId(), Set.of());
+                    for (Map.Entry<String, String> entry : safeNewIngredients.entrySet()) {
+                        if (existingKeys.contains(entry.getKey())) {
+                            issues.add(PrescriptionIssueView.duplicateIngredientByName(
+                                    prescription.getId(), entry.getKey(), entry.getValue()));
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -68,14 +90,23 @@ public class PrescriptionValidator {
         if (activeAllergies != null) {
             for (AllergyItemView allergy : activeAllergies) {
                 if (allergy.fromCatalog() && allergy.allergenId() != null) {
-                    if (newAllergenIds.contains(allergy.allergenId())) {
+                    boolean matchedById = newAllergenIds.contains(allergy.allergenId());
+                    String allergyKey = MedicationAutoResolver.normalizeIngredientKey(allergy.allergenName());
+                    boolean matchedByName = !allergyKey.isEmpty() && safeNewIngredients.containsKey(allergyKey);
+                    if (matchedById || matchedByName) {
                         issues.add(PrescriptionIssueView.allergyConflict(
                                 allergy.allergyId(), allergy.allergenName(), allergy.severity()));
                     }
                 } else {
-                    // Free-text other allergy -> non-blocking review item (FR-008)
-                    reviewItems.add(PrescriptionIssueView.otherAllergyReview(
-                            allergy.allergyId(), allergy.allergenName(), allergy.severity()));
+                    String allergyKey = MedicationAutoResolver.normalizeIngredientKey(allergy.allergenName());
+                    if (!allergyKey.isEmpty() && safeNewIngredients.containsKey(allergyKey)) {
+                        issues.add(PrescriptionIssueView.allergyConflict(
+                                allergy.allergyId(), allergy.allergenName(), allergy.severity()));
+                    } else {
+                        // Free-text other allergy -> non-blocking review item (FR-008)
+                        reviewItems.add(PrescriptionIssueView.otherAllergyReview(
+                                allergy.allergyId(), allergy.allergenName(), allergy.severity()));
+                    }
                 }
             }
         }
