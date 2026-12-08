@@ -5,6 +5,7 @@ import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
@@ -157,7 +158,9 @@ public class MedicationScheduleController {
             return round;
         }
         Set<PermissionKey> granted = perms.permissions(user);
-        boolean isDoctor = granted.contains(new PermissionKey(Function.PRESCRIPTION, Operation.PROFESSIONAL));
+        // Bác sĩ theo vai trò: Điều dưỡng cũng có PRESCRIPTION:PROFESSIONAL (chú thích 4, đơn theo hướng dẫn người
+        // nhà).
+        boolean isDoctor = user.roles().contains(Role.DOCTOR);
         boolean isNurse =
                 granted.contains(new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.PROFESSIONAL));
         if (isDoctor || !isNurse || user.staffId().isEmpty()) {
