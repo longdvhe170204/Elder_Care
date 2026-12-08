@@ -53,7 +53,7 @@ public class AlertRequestListener {
                 event.context().floorAreaId().orElse(null),
                 event.type(),
                 OVERDUE_CARE_TASK.equals(event.type()) && event.sourceDetails().isPresent()
-                        ? OVERDUE_CARE_TASK + ":" + event.sourceDetails().get().taskTypeId()
+                        ? TypeLock.forOverdueTask(event.sourceDetails().get().taskTypeId())
                         : event.type(),
                 level,
                 event.context().occurredAt(),

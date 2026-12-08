@@ -30,7 +30,8 @@ public class BelongingStore {
     }
 
     private static final String VIEW_COLUMNS = "id, resident_id, type_id, description, quantity, cash_amount, unit,"
-            + " status, holder_type, holder_id, storage_location_id, original_belonging_id, current_handover_at, version";
+            + " status, holder_type, holder_id, storage_location_id, original_belonging_id, current_handover_at, version,"
+            + " condition_level_id";
 
     public long insert(NewBelonging b) {
         var keys = new GeneratedKeyHolder();
@@ -237,7 +238,8 @@ public class BelongingStore {
                 rs.getObject("storage_location_id", Long.class),
                 rs.getObject("original_belonging_id", Long.class),
                 BelongingHandoverStore.instant(rs, "current_handover_at"),
-                rs.getInt("version"));
+                rs.getInt("version"),
+                rs.getObject("condition_level_id", Long.class));
     }
 
     /** Khóa các đồ của một người cao tuổi theo {@code id} tăng (K-03); đồ của người khác không có trong kết quả. */

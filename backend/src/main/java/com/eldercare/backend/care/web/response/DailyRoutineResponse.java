@@ -14,7 +14,7 @@ public record DailyRoutineResponse(
         LocalDate effectiveFrom,
         int version,
         Long taskTypeId,
-        /** Q-499: mức chăm sóc được việc mặc định của mốc; rỗng là mọi mức. */
+        /** Q-506: mức chăm sóc được việc mặc định của mốc; rỗng là mọi mức. */
         List<CareLevel> careLevels) {
     public static DailyRoutineResponse of(Routine r) {
         return new DailyRoutineResponse(

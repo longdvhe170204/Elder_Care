@@ -509,7 +509,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         return item;
     }
 
-    // Q-500 (chủ dự án 2026-12-08): kế hoạch Bác sĩ sửa có hiệu lực thì ca Trưởng tầng đã gửi tự cập nhật: mốc mới giao
+    // Q-507 (chủ dự án 2026-12-08): kế hoạch Bác sĩ sửa có hiệu lực thì ca Trưởng tầng đã gửi tự cập nhật: mốc mới giao
     // ngay cho người đã phân, mốc cũ chưa tới hạn tự hủy; không cần Trưởng tầng gửi lại
     @Test
     void Q500_planTakingEffectUpdatesSentShiftWithoutFloorManager() throws Exception {
@@ -534,7 +534,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(task.get("status")).isEqualTo("NOT_YET_DUE");
     }
 
-    // Q-500: ca Trưởng tầng chưa gửi việc nào thì giữ như cũ, việc mới vào ca ở lần gửi của Trưởng tầng
+    // Q-507: ca Trưởng tầng chưa gửi việc nào thì giữ như cũ, việc mới vào ca ở lần gửi của Trưởng tầng
     @Test
     void Q500_unsentShiftIsLeftForFloorManager() throws Exception {
         replacePlan(planned.plusSeconds(3600).atZone(BusinessTime.ZONE).toLocalTime());

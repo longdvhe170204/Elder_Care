@@ -10,6 +10,7 @@ import com.eldercare.backend.incident.api.events.AlertSourceCloseRequested;
 import com.eldercare.backend.incident.api.events.IncidentNotificationCreated;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
+import com.eldercare.backend.incident.internal.alert.domain.TypeLock;
 import com.eldercare.backend.incident.internal.alert.persistence.AlertStore;
 import com.eldercare.backend.incident.internal.incident.service.IncidentProgressionService;
 import java.time.Instant;
@@ -93,7 +94,8 @@ public class AlertSourceResolver {
      * cảnh báo về tình trạng sức khỏe chỉ được ghi nguồn đã xử lý, người đóng là Trưởng tầng hoặc Bác sĩ.
      */
     public static boolean closesBySystem(String typeLock) {
-        return typeLock != null && (typeLock.startsWith("QUA_HAN:") || typeLock.startsWith("BO_LO_LAN_DO:"));
+        return typeLock != null
+                && (typeLock.startsWith(TypeLock.OVERDUE_TASK_PREFIX) || typeLock.startsWith("BO_LO_LAN_DO:"));
     }
 
     private void notifyIncident(AlertRecord alert, String reason, Instant at) {

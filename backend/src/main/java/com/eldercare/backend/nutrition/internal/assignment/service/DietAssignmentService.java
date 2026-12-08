@@ -8,6 +8,7 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.data.BusinessCommand;
@@ -203,7 +204,7 @@ public class DietAssignmentService {
         Instant now = time.now();
         boolean immediate = !current.requestedEffectiveFrom().isAfter(now);
         if (immediate) {
-            discontinueActive(current.residentId(), now);
+            discontinueActive(current.residentId(), now, null);
         }
         DietAssignmentStatus to = immediate ? DietAssignmentStatus.ACTIVE : DietAssignmentStatus.PENDING_EFFECTIVE;
         store.apply(id, to, immediate ? now : null, reason, List.of(), user.accountId(), now);
@@ -260,7 +261,8 @@ public class DietAssignmentService {
                 || current.requestedEffectiveFrom().isAfter(now)) {
             return;
         }
-        discontinueActive(current.residentId(), now);
+        Basis basis = new Basis("FR-011", null, id, null);
+        discontinueActive(current.residentId(), now, basis);
         store.activate(id, current.requestedEffectiveFrom());
         audit.write(AuditLogEntry.builder()
                 .action(ACTIVATED)
@@ -268,6 +270,7 @@ public class DietAssignmentService {
                 .resident(current.residentId())
                 .before(Map.of("status", current.status().name()))
                 .after(Map.of("status", DietAssignmentStatus.ACTIVE.name()))
+                .basis(basis)
                 .build());
         events.publishEvent(new DietAssignmentTookEffect(
                 current.residentId(), id, current.dietId(), current.texture(), current.requestedEffectiveFrom()));
@@ -280,7 +283,7 @@ public class DietAssignmentService {
     @Transactional
     public void onFinalStatus(long residentId, ResidentStatus to, Instant at) {
         lock.lock(residentId);
-        discontinueActive(residentId, at);
+        discontinueActive(residentId, at, null);
         store.waiting(residentId).ifPresent(waiting -> {
             String reason = "Người cao tuổi chuyển " + finalStatusName(to) + " (FR-015)";
             store.cancel(waiting.id(), reason, null, at);
@@ -303,7 +306,7 @@ public class DietAssignmentService {
         }
     }
 
-    private void discontinueActive(long residentId, Instant at) {
+    private void discontinueActive(long residentId, Instant at, Basis basis) {
         store.active(residentId).ifPresent(active -> {
             store.discontinue(active.id(), at);
             audit.write(AuditLogEntry.builder()
@@ -312,6 +315,7 @@ public class DietAssignmentService {
                     .resident(residentId)
                     .before(Map.of("status", active.status().name()))
                     .after(Map.of("status", DietAssignmentStatus.DISCONTINUED.name()))
+                    .basis(basis)
                     .build());
         });
     }

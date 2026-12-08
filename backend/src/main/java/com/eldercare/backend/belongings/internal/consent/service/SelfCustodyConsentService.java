@@ -421,7 +421,7 @@ public class SelfCustodyConsentService {
 
     private void requireRepresentative(long familyMemberId, long residentId) {
         if (!family.isRepresentative(familyMemberId, residentId, time.now())) {
-            throw new PermissionDeniedException("Chỉ người đại diện hiện tại ghi, rút đồng ý cho tự giữ (FR-015a)");
+            throw new PermissionDeniedException("Chỉ người đại diện hiện tại ghi, rút đồng ý cho tự giữ");
         }
     }
 
@@ -435,7 +435,7 @@ public class SelfCustodyConsentService {
 
     private void requireOfficeStaff() {
         if (!users.getObject().roles().contains(Role.OFFICE_STAFF)) {
-            throw new PermissionDeniedException("Chỉ Hành chính ghi bản ký đồng ý cho tự giữ (FR-015a)");
+            throw new PermissionDeniedException("Chỉ Hành chính ghi bản ký đồng ý cho tự giữ");
         }
     }
 

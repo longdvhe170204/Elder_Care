@@ -35,6 +35,20 @@ final class BalanceEntries {
                 null);
     }
 
+    /** Q-502: dòng sao kê có phương thức, tham chiếu, diễn giải. */
+    static BalanceEntry detailed(BalanceEntry entry, PaymentMethod method, String reference, String description) {
+        return new BalanceEntry(
+                entry.residentId(),
+                entry.ledger(),
+                entry.type(),
+                entry.amount(),
+                entry.at(),
+                entry.status(),
+                method,
+                reference,
+                description);
+    }
+
     static BalanceEntry withStatus(BalanceEntry entry, TransactionStatus status) {
         return new BalanceEntry(
                 entry.residentId(),
@@ -44,6 +58,7 @@ final class BalanceEntries {
                 entry.at(),
                 status,
                 entry.method(),
-                entry.reference());
+                entry.reference(),
+                entry.description());
     }
 }

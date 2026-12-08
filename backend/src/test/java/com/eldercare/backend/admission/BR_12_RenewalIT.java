@@ -8,11 +8,13 @@ import com.eldercare.backend.admission.internal.registration.domain.ResidenceReg
 import com.eldercare.backend.admission.internal.registration.service.RegistrationExpiry;
 import com.eldercare.backend.admission.internal.registration.service.RegistrationRenewalReminders;
 import com.eldercare.backend.admission.internal.registration.service.ResidenceRegistrationService;
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.file.FileApi;
 import com.eldercare.backend.common.file.FileTypes;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
+import com.eldercare.backend.support.FakePermissions;
 import com.eldercare.backend.support.fake.file.FakeFileConfig;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -117,4 +119,21 @@ class BR_12_RenewalIT extends RegistrationTestBase {
     // ---- Ngày hết hạn đã đính chính (plan "PHASE 5 HANDOFF") ----------------------------------------------------
 
     // ---- Danh sách cần làm --------------------------------------------------------------------------------------
+
+    // Demo 2026-12-03: job REG_EXPIRY chạy dưới Bộ lập lịch, nhật ký thiếu căn cứ (FR-045) làm hỏng cả lần chuyển
+    @Test
+    void Q13_schedulerExpiresPastRegistration_withBasisInAuditLog() {
+        LocalDate expiryDate = today().plusDays(5);
+        ResidenceRegistration old = confirmedUntil(expiryDate);
+
+        user.set(FakePermissions.user(0, Role.SCHEDULER));
+        expiry.expire(expiryDate.plusDays(1));
+
+        assertThat(statusOf(old.id())).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject(
+                        "SELECT basis FROM audit_log WHERE entity_id = ? AND actor_type = 'SCHEDULER'",
+                        String.class,
+                        String.valueOf(old.id())))
+                .contains("BR-M02-12");
+    }
 }

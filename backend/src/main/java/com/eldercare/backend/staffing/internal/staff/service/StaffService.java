@@ -152,7 +152,8 @@ public class StaffService {
     public StaffCreation create(StaffInput input, boolean createAccount, boolean sendSms) {
         var created = tx.execute(status -> createProfile(input, createAccount));
         var account = created.account();
-        if (account == null || !sendSms) return created;
+        // Q-462: gắn vào tài khoản người thân có sẵn thì không có mật khẩu tạm, không có gì để gửi
+        if (account == null || account.temporaryPassword() == null || !sendSms) return created;
         return created.withSmsSent(accounts.sendStaffCredentials(account.accountId(), account.temporaryPassword()));
     }
 

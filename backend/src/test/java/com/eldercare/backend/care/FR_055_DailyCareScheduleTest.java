@@ -207,7 +207,7 @@ class FR_055_DailyCareScheduleTest {
 
     /** Chủ dự án 2026-12-08: lịch mức Thường xuyên, Đặc biệt là lịch Cơ bản cộng mốc riêng của mức đó. */
     @Test
-    void Q_499_basicRoutineAppliesToEveryLevel_ownRoutineOnlyToItsLevel() {
+    void Q_506_basicRoutineAppliesToEveryLevel_ownRoutineOnlyToItsLevel() {
         var basic = new Version(DAY, "Tắm", LocalTime.of(8, 30), true, 3L, List.of(CareLevel.BASIC));
         assertThat(basic.careLevels()).isEmpty();
         for (var level : CareLevel.values())

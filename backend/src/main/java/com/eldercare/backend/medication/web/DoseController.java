@@ -15,6 +15,7 @@ import com.eldercare.backend.medication.internal.dose.service.DoseExtrasService;
 import com.eldercare.backend.medication.internal.dose.service.DoseReviewService;
 import com.eldercare.backend.medication.internal.dose.service.DoseViewService;
 import com.eldercare.backend.medication.internal.dose.service.DoseWorkflowService;
+import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.web.request.DoseRequests.DoseResultRequest;
 import com.eldercare.backend.medication.web.request.DoseRequests.DoseReviewResultRequest;
 import com.eldercare.backend.medication.web.request.DoseRequests.ReviewResult;
@@ -53,6 +54,8 @@ public class DoseController {
     private final BusinessTime businessTime;
     private final DoseCommandPermission doseCommands;
 
+    private final MedicationAccess access;
+
     public DoseController(
             DoseAdministrationService doseAdministrationService,
             DoseReviewService doseReviewService,
@@ -61,7 +64,8 @@ public class DoseController {
             DoseWorkflowService doseWorkflow,
             CurrentUser currentUser,
             BusinessTime businessTime,
-            DoseCommandPermission doseCommands) {
+            DoseCommandPermission doseCommands,
+            MedicationAccess access) {
         this.doseAdministrationService = doseAdministrationService;
         this.doseReviewService = doseReviewService;
         this.doseViews = doseViews;
@@ -70,6 +74,7 @@ public class DoseController {
         this.currentUser = currentUser;
         this.businessTime = businessTime;
         this.doseCommands = doseCommands;
+        this.access = access;
     }
 
     @PostMapping("/api/v1/medication-doses/{doseKey}/administer")
@@ -248,7 +253,9 @@ public class DoseController {
     @GetMapping("/api/v1/dose-reviews")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<DoseReviewBody> listReviews(@RequestParam(name = "status", required = false) DoseReviewStatus status) {
+        access.requireDoseViewer();
         return doseReviewService.listReviews(status).stream()
+                .filter(review -> access.seesDoses(review.residentId()))
                 .map(DoseReviewBody::of)
                 .toList();
     }
@@ -264,6 +271,7 @@ public class DoseController {
             @PathVariable("id") Long reviewId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody DoseReviewResultRequest body) {
+        access.requireDoseReview(MedicationAccess.resident(doseReviewService.residentOf(reviewId)));
         doseReviewService.reviewDose(
                 reviewId,
                 body.result() == ReviewResult.ACCEPTED,

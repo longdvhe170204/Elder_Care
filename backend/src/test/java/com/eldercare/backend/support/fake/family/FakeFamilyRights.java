@@ -77,6 +77,11 @@ public class FakeFamilyRights implements FamilyRightsApi {
     }
 
     @Override
+    public List<FamilyMemberView> activeMembers(long residentId) {
+        return ofResident(residentId).stream().map(Member::view).toList();
+    }
+
+    @Override
     public List<FamilyMemberView> representatives(long residentId) {
         return ofResident(residentId).stream()
                 .filter(m -> m.representative)

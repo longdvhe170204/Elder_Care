@@ -420,6 +420,17 @@ components:
         totalsByType: { type: array, items: { type: object, properties: { type: { $ref: '#/components/schemas/CostType' }, total: { type: integer, format: int64 } } } }
         total: { type: integer, format: int64 }
         items: { type: array, items: { $ref: '#/components/schemas/CostItem' } }
+        progress: { $ref: '#/components/schemas/CostStatementProgress' }
+    CostStatementProgress:
+      type: object
+      description: 'Chỉ có ở danh sách GET /costs/statements: số khoản theo trạng thái và việc xuất kế toán, để màn Chi phí nêu việc tiếp theo (BF-09, 2026-12-03)'
+      properties:
+        draftItems: { type: integer, format: int32 }
+        checkedItems: { type: integer, format: int32 }
+        checkedItemsNeedingOwnApproval: { type: integer, format: int32 }
+        approvedItems: { type: integer, format: int32 }
+        unpricedItems: { type: integer, format: int32 }
+        exported: { type: boolean }
     CostStatementSubmitBatch:
       type: object
       required: [statementIds]

@@ -19,7 +19,7 @@ public record DailyRoutineAttributes(List<Version> versions) {
     }
 
     /**
-     * Q-475: {@code taskTypeId} (không bắt buộc) thì mốc thành mục mặc định của kế hoạch chăm sóc đầu tiên. Q-499:
+     * Q-475: {@code taskTypeId} (không bắt buộc) thì mốc thành mục mặc định của kế hoạch chăm sóc đầu tiên. Q-506:
      * {@code careLevels} là các mức chăm sóc được việc mặc định này; rỗng (hoặc đủ ba mức) là mọi mức.
      */
     public record Version(
@@ -37,7 +37,7 @@ public record DailyRoutineAttributes(List<Version> versions) {
         }
 
         /**
-         * Q-499: người cao tuổi ở mức {@code level} có được việc mặc định của mốc không. Chưa có mức thì chỉ được mốc áp
+         * Q-506: người cao tuổi ở mức {@code level} có được việc mặc định của mốc không. Chưa có mức thì chỉ được mốc áp
          * dụng cho mọi mức.
          */
         public boolean appliesTo(Optional<CareLevel> level) {

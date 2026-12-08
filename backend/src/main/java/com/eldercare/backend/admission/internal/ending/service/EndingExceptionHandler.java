@@ -15,12 +15,10 @@ import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.admission.api.events.EndingExceptionApproved;
 import com.eldercare.backend.admission.internal.death.service.PostDeathTaskService;
 import com.eldercare.backend.admission.internal.ending.domain.EndingConditionCode;
-import com.eldercare.backend.admission.internal.ending.domain.ResidencyEnding;
 import com.eldercare.backend.admission.internal.ending.persistence.ResidencyEndingStore;
 import com.eldercare.backend.admission.internal.transition.service.ResidencyLock;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.InvalidValueException;
-import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -48,7 +46,6 @@ class EndingExceptionHandler implements RequestTypeHandler {
     /** Đối tượng của yêu cầu ngoại lệ ý tiền (h); chú thích 39 cho phép Kế toán khi đối tượng này. */
     static final String SETTLEMENT_ENTITY = "M02.ENDING_EXCEPTION.SETTLEMENT";
 
-    static final String EXCEPTION_ENTITY = "M02.ENDING_EXCEPTION";
     static final AuditAction APPROVED = new AuditAction("M02_ENDING_EXCEPTION_APPROVED", false);
 
     private final ResidencyEndingStore store;
@@ -83,23 +80,17 @@ class EndingExceptionHandler implements RequestTypeHandler {
 
     @Override
     public void validateContent(JsonNode content) {
-        EndingConditionCode code = code(content);
-        if (postDeath(content)) {
-            residentId(content);
-            if (code != EndingConditionCode.END_H_SETTLEMENT) {
-                throw new InvalidValueException(
-                        "Danh sách việc sau qua đời chỉ có ngoại lệ cho mục quyết toán số dư và tiền cọc (FR-071a)");
-            }
-        } else {
-            endingId(content);
+        if (!postDeath(content)) {
+            throw new InvalidValueException("Hồ sơ kết thúc lưu trú không có ngoại lệ (BF-10)");
+        }
+        residentId(content);
+        if (code(content) != EndingConditionCode.END_H_SETTLEMENT) {
+            throw new InvalidValueException(
+                    "Danh sách việc sau qua đời chỉ có ngoại lệ cho mục quyết toán số dư và tiền cọc (FR-071a)");
         }
         CurrentUser user = currentUser.getObject();
-        boolean office = user.roles().contains(Role.OFFICE_STAFF);
-        boolean accountantForMoney =
-                user.roles().contains(Role.ACCOUNTANT) && code == EndingConditionCode.END_H_SETTLEMENT;
-        if (!office && !accountantForMoney) {
-            throw new PermissionDeniedException(
-                    "Hành chính lập ngoại lệ điều kiện kết thúc; Kế toán chỉ với ý tiền của điều kiện (h) (FR-064)");
+        if (!user.roles().contains(Role.OFFICE_STAFF) && !user.roles().contains(Role.ACCOUNTANT)) {
+            throw new PermissionDeniedException("Hành chính hoặc Kế toán lập ngoại lệ mục quyết toán (FR-071a)");
         }
     }
 
@@ -117,15 +108,7 @@ class EndingExceptionHandler implements RequestTypeHandler {
 
     @Override
     public Target scope(JsonNode content) {
-        if (postDeath(content)) {
-            long residentId = residentId(content);
-            return new Target(SETTLEMENT_ENTITY, null, residentId, null);
-        }
-        long id = endingId(content);
-        String entity = code(content) == EndingConditionCode.END_H_SETTLEMENT ? SETTLEMENT_ENTITY : EXCEPTION_ENTITY;
-        return store.find(id)
-                .map(ending -> new Target(entity, String.valueOf(ending.id()), ending.residentId(), null))
-                .orElse(new Target(entity, String.valueOf(id), null, null));
+        return new Target(SETTLEMENT_ENTITY, null, residentId(content), null);
     }
 
     @Override
@@ -138,31 +121,9 @@ class EndingExceptionHandler implements RequestTypeHandler {
         return notPreparing(request);
     }
 
-    /** DBR: mỗi yêu cầu cho đúng một dòng ngoại lệ; thêm dòng, nhật ký và báo 017 trong transaction áp dụng. */
+    /** DBR: mỗi yêu cầu cho đúng một dòng ngoại lệ. Ngoại lệ của mục quyết toán sau qua đời: không gắn hồ sơ kết thúc, báo 017 tính lại (FR-071a). */
     @Override
     public ResultRef apply(ApprovalRequestView request, LocalDate actualEffectiveDate) {
-        if (postDeath(request.content())) {
-            return applyPostDeath(request);
-        }
-        long endingId = endingId(request.content());
-        ResidencyEnding found = store.find(endingId).orElseThrow(NotFoundException::new);
-        residencyLock.lock(found.residentId());
-        ResidencyEnding ending = store.lock(endingId).orElseThrow(NotFoundException::new);
-        EndingConditionCode code = code(request.content());
-        long id = store.insertException(endingId, ending.residentId(), code, request.id(), time.now());
-        auditLog.write(AuditLogEntry.builder()
-                .action(APPROVED)
-                .entity(ResidencyEndingService.ENTITY_TYPE, endingId)
-                .resident(ending.residentId())
-                .after(Map.of("conditionCode", code.name(), "exceptionId", id))
-                .basis(new Basis(null, request.id(), null, null))
-                .build());
-        events.publishEvent(new EndingExceptionApproved(endingId, ending.residentId(), code.name()));
-        return new ResultRef("M02.ENDING_CONDITION_EXCEPTION", String.valueOf(id));
-    }
-
-    /** Ngoại lệ của mục quyết toán sau qua đời: không gắn hồ sơ kết thúc, báo 017 tính lại (FR-071a). */
-    private ResultRef applyPostDeath(ApprovalRequestView request) {
         long residentId = residentId(request.content());
         residencyLock.lock(residentId);
         long id =
@@ -179,21 +140,12 @@ class EndingExceptionHandler implements RequestTypeHandler {
     }
 
     private List<UnmetCondition> notPreparing(ApprovalRequestView request) {
-        if (postDeath(request.content())) {
-            return postDeathTasks.settlementExceptionAllowed(residentId(request.content()))
-                    ? List.of()
-                    : List.of(new UnmetCondition(
-                            "POST_DEATH_SETTLEMENT_NOT_OPEN",
-                            "Danh sách việc sau qua đời đã đóng hoặc mục quyết toán đã xong nên không áp dụng ngoại lệ"
-                                    + " (FR-071a, FR-072)"));
-        }
-        return store.find(endingId(request.content()))
-                        .filter(ResidencyEnding::preparing)
-                        .isPresent()
+        return postDeathTasks.settlementExceptionAllowed(residentId(request.content()))
                 ? List.of()
                 : List.of(new UnmetCondition(
-                        "RESIDENCY_ENDING_NOT_PREPARING",
-                        "Hồ sơ kết thúc lưu trú không còn Đang chuẩn bị nên không áp dụng ngoại lệ (FR-064, FR-067)"));
+                        "POST_DEATH_SETTLEMENT_NOT_OPEN",
+                        "Danh sách việc sau qua đời đã đóng hoặc mục quyết toán đã xong nên không áp dụng ngoại lệ"
+                                + " (FR-071a, FR-072)"));
     }
 
     private static boolean postDeath(JsonNode content) {
@@ -205,14 +157,6 @@ class EndingExceptionHandler implements RequestTypeHandler {
         JsonNode id = content == null ? null : content.get("residentId");
         if (id == null || !id.isIntegralNumber() || id.asLong() <= 0) {
             throw new InvalidValueException("Nội dung cần residentId là mã số nguyên dương");
-        }
-        return id.asLong();
-    }
-
-    private static long endingId(JsonNode content) {
-        JsonNode id = content == null ? null : content.get("residencyEndingId");
-        if (id == null || !id.isIntegralNumber() || id.asLong() <= 0) {
-            throw new InvalidValueException("Nội dung cần residencyEndingId là mã số nguyên dương");
         }
         return id.asLong();
     }

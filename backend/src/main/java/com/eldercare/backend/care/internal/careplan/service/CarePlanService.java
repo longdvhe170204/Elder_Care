@@ -159,7 +159,7 @@ public class CarePlanService {
     /**
      * Q-475: bản Nháp đầu tiên điền sẵn lịch sinh hoạt chung: mỗi mốc đang dùng có loại công việc thành một mục làm mỗi
      * ngày đúng giờ mốc; vai trò, kết quả, mức quan trọng, tính phí lấy theo loại công việc. Bác sĩ bỏ, sửa trước khi ban
-     * hành. Q-499: chỉ lấy mốc áp dụng cho mức chăm sóc hiện tại của người cao tuổi.
+     * hành. Q-506: chỉ lấy mốc áp dụng cho mức chăm sóc hiện tại của người cao tuổi.
      */
     private List<CarePlanItem> defaultItems(
             long planId, Optional<com.eldercare.backend.resident.api.dto.CareLevel> level) {

@@ -15,5 +15,5 @@ public record DailyRoutineWrite(
         /** Q-475: loại công việc (không bắt buộc); có thì mốc thành mục mặc định của kế hoạch đầu tiên. */
         Long taskTypeId,
 
-        /** Q-499: mức chăm sóc được việc mặc định của mốc (chỉ với mốc có loại công việc); rỗng là mọi mức. */
+        /** Q-506: mức chăm sóc được việc mặc định của mốc (chỉ với mốc có loại công việc); rỗng là mọi mức. */
         List<CareLevel> careLevels) {}

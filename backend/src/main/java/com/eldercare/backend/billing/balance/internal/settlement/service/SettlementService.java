@@ -9,8 +9,6 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
-import com.eldercare.backend.administration.parameter.api.ParameterApi;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
@@ -43,7 +41,6 @@ import com.eldercare.backend.billing.balance.internal.settlement.domain.SignedCo
 import com.eldercare.backend.billing.balance.internal.status.domain.BalanceNotice;
 import com.eldercare.backend.billing.internal.provision.domain.CostForBalancePort;
 import com.eldercare.backend.common.data.BusinessCommand;
-import com.eldercare.backend.common.document.FacilityInfo;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.file.FileApi;
@@ -128,7 +125,6 @@ public class SettlementService {
     private final ContractReadApi contracts;
     private final ResidentApi residents;
     private final AccountApi accounts;
-    private final ParameterApi parameters;
     private final SettlementChanges changes;
     private final AuditLogApi audit;
     private final ApplicationEventPublisher events;
@@ -149,7 +145,6 @@ public class SettlementService {
             ContractReadApi contracts,
             ResidentApi residents,
             AccountApi accounts,
-            ParameterApi parameters,
             SettlementChanges changes,
             AuditLogApi audit,
             ApplicationEventPublisher events,
@@ -169,7 +164,6 @@ public class SettlementService {
         this.contracts = contracts;
         this.residents = residents;
         this.accounts = accounts;
-        this.parameters = parameters;
         this.changes = changes;
         this.audit = audit;
         this.events = events;
@@ -247,7 +241,7 @@ public class SettlementService {
         long remaining = ev.balance();
         SettlementStatementData data =
                 data(ev, residentId, version, now, accounts.fullName(by).orElse(""));
-        byte[] pdf = SettlementStatementDocument.pdf(facility(), null, data);
+        byte[] pdf = SettlementStatementDocument.pdf(data);
         long fileId =
                 files.upload("bang-quyet-toan-" + residentId + "-v" + version + ".pdf", "application/pdf", pdf, by);
         RecordEvent<SettlementStatementRecord> row = records.add(
@@ -435,11 +429,6 @@ public class SettlementService {
                 || port.finalizedStatement(statementId)
                         .map(s -> s.statement().finalPeriod())
                         .orElse(false);
-    }
-
-    private FacilityInfo facility() {
-        var value = parameters.read(ParameterCode.CFG_M11_11);
-        return value.isSet() ? value.asTable(FacilityInfo.class) : null;
     }
 
     private NotificationRequest notice(

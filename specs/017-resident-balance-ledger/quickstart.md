@@ -58,8 +58,8 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()`, ArchUnit (ch�
 | Q26 | Bảng có khoản thuốc Amlodipin; xem phiếu PDF, Excel | Khoản ghi "Thuốc" và mã vật phẩm, không có "Amlodipin" | US9 #3, FR-037 |
 | Q27 | Sau phát hành: R mở cổng, N mở cổng; tải file hai lần | R nhận Nhẹ, thấy phiếu, tải đúng file (cùng byte); N không nhận, 403 | US9 #4, FR-038, SC-016 |
 | Q28 | Bảng bổ sung tháng 11 chứa điều chỉnh tháng 10 chốt; phát hành | Phiếu riêng; phiếu tháng 10 không đổi | US9 #5 |
-| Q29 | Xuất sao kê A 01/10 → 31/10 Excel rồi PDF | Đầu kỳ 1.000.000, hai giao dịch, cuối kỳ 1.700.000; PDF cùng số liệu, có thông tin viện | US8 #1, #7, FR-025 |
-| Q30 | Xuất báo cáo thu chi tháng 10 (nộp 55.000.000, trừ 48.000.000, hoàn 2.000.000, B nợ 1.500.000) | Ba tổng và danh sách còn nợ gồm B; không có giao dịch Chờ duyệt, Từ chối | US8 #2, #3, Q-386 |
+| Q29 | Xuất sao kê A 01/10 → 31/10 Excel rồi PDF | Đầu kỳ 1.000.000, hai giao dịch, cuối kỳ 1.700.000; PDF cùng số liệu, có thông tin viện; mỗi dòng có tăng hoặc giảm và số dư sau giao dịch (3.000.000 rồi 1.700.000), dòng cộng phát sinh, mã hồ sơ, ô ký; trừ bảng ghi tham chiếu "Bảng chi phí tháng 10/2026" (Q-502) | US8 #1, #7, FR-025, Q-502 |
+| Q30 | Xuất tổng hợp số dư tháng 10 (nộp 55.000.000, trừ 48.000.000, hoàn 2.000.000, B nợ 1.500.000) | Ba tổng và danh sách còn nợ gồm B; không có giao dịch Chờ duyệt, Từ chối; bảng đối chiếu từng sổ khép (đầu kỳ + phát sinh = cuối kỳ), dòng từng người cộng lại bằng cột sổ số dư (Q-501) | US8 #2, #3, Q-386, Q-501 |
 | Q31 | HC xuất báo cáo; xuất khoảng 13 tháng | 403; 422 `VUOT_KHOANG_XUAT` | US8 #4, #6 |
 | Q32 | Mỗi lần xuất; dữ liệu đổi rồi tải lại | Có `lan_xuat_so_du` đủ trường; file không đổi | US8 #5, FR-027 *(R-15: `lan_xuat_so_du` → hành động `nhat_ky`)* |
 | Q33 | R xuất sao kê trên cổng PDF; N thử | 200 file; 403 | FR-026 |

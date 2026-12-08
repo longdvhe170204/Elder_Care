@@ -62,18 +62,25 @@ public final class StaffImportData {
             long staffId,
             long accountId,
             String fullName,
+            String position,
             String username,
             String temporaryPassword,
             boolean smsSent) {
         /** Q-474: kết quả gửi tin tài khoản sau khi lần import đã lưu. */
         public Account withSmsSent(boolean sent) {
-            return new Account(rowNumber, staffId, accountId, fullName, username, temporaryPassword, sent);
+            return new Account(rowNumber, staffId, accountId, fullName, position, username, temporaryPassword, sent);
         }
     }
 
-    public record Result(long importBatchId, int createdProfileCount, List<Long> staffIds, List<Account> accounts) {
-        public Result withAccounts(List<Account> next) {
-            return new Result(importBatchId, createdProfileCount, staffIds, next);
+    /** {@code accountsFile}: file .xlsx của {@link StaffImportAccountsFile}, {@code null} khi không tạo tài khoản nào. */
+    public record Result(
+            long importBatchId,
+            int createdProfileCount,
+            List<Long> staffIds,
+            List<Account> accounts,
+            byte[] accountsFile) {
+        public Result withAccounts(List<Account> next, byte[] file) {
+            return new Result(importBatchId, createdProfileCount, staffIds, next, file);
         }
     }
 }

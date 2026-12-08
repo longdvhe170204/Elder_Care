@@ -209,9 +209,9 @@ Chủ dự án chốt Q-495 (docs/business/nghiep-vu.md 24.2, cách A). Thay ph�
 - **Mẫu mặc định (FR-056):** "Lập kế hoạch" đọc mẫu từ mốc sinh hoạt có loại công việc, không lưu gì; chỉ khi Lưu mới có kế hoạch.
 - **Hiển thị:** một kế hoạch; mục có thay đổi chưa tới ngày áp dụng hiện nhãn "Áp dụng từ dd/MM". Hàng chờ FR-059 không còn bản đang soạn. Bản Nháp cũ trong dữ liệu chuyển Đã hủy.
 
-### Cập nhật 2026-12-06 (đồng bộ Q-499: việc hằng ngày theo mức chăm sóc)
+### Cập nhật 2026-12-06 (đồng bộ Q-506: việc hằng ngày theo mức chăm sóc)
 
-Chủ dự án chốt Q-499 (docs/business/nghiep-vu.md 24.2). Bổ sung FR-056 và mục "Mẫu mặc định" của Cập nhật 2026-11-30, 2026-12-01:
+Chủ dự án chốt Q-506 (docs/business/nghiep-vu.md 24.2). Bổ sung FR-056 và mục "Mẫu mặc định" của Cập nhật 2026-11-30, 2026-12-01:
 
 - **Mức áp dụng (FR-056):** mốc có loại công việc có thêm danh sách mức chăm sóc áp dụng (`careLevels`, rỗng hoặc đủ ba mức là mọi mức); Quản lý viện chọn ở danh mục Mốc sinh hoạt cố định, áp dụng từ ngày hôm sau như mọi thay đổi của mốc.
 - **Việc mặc định, mẫu kế hoạch:** khi lập công việc tuần cho người chưa có kế hoạch Hiệu lực, và khi đọc mẫu kế hoạch đầu tiên, chỉ lấy mốc áp dụng cho mức chăm sóc của người cao tuổi vào ngày đó (FR-053 của 001); người chưa có mức chỉ nhận mốc áp dụng cho mọi mức.

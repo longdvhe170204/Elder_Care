@@ -25,9 +25,12 @@ public final class TypeLock {
         return "BO_LO_LAN_DO:" + indicatorId;
     }
 
-    /** Công việc Bắt buộc quá hạn: {@code QUA_HAN:<loaiCongViecId>}. */
+    /** Tiền tố khóa của công việc Bắt buộc quá hạn; trùng loại cảnh báo {@code OVERDUE_CARE_TASK} của 005. */
+    public static final String OVERDUE_TASK_PREFIX = "OVERDUE_CARE_TASK:";
+
+    /** Công việc Bắt buộc quá hạn: {@code OVERDUE_CARE_TASK:<loaiCongViecId>}. */
     public static String forOverdueTask(long taskTypeId) {
-        return "QUA_HAN:" + taskTypeId;
+        return OVERDUE_TASK_PREFIX + taskTypeId;
     }
 
     /** Thuốc: {@code THUOC:<loai>:<id>}. */

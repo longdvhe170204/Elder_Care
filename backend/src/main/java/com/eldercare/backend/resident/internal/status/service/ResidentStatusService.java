@@ -107,7 +107,7 @@ public class ResidentStatusService {
      * Vai trò thực hiện từng lệnh người dùng (spec 001 bảng trạng thái, data-model cột "Người thực hiện", Phụ lục 26.2).
      * Khóa quyền chưa đủ vì nhiều lệnh dùng chung ô với việc khác: T²⁶ và T³⁹ của Kế toán chỉ là ghi thu cọc và yêu cầu ngoại
      * lệ, T⁸ của Quản lý viện chỉ là Quyết định giữ giường; {@code FootnoteRules} giao các chú thích này cho module sở hữu
-     * lệnh kiểm. Ghi nhận qua đời tại viện chỉ Bác sĩ, kiểm ở {@link #basisOf}.
+     * lệnh kiểm. Hành chính ghi nhận qua đời phải kèm giấy tờ, kiểm ở {@link #basisOf}.
      */
     private static final Map<StatusCommand, Set<Role>> COMMAND_ROLES = Map.of(
             StatusCommand.COMPLETE_ADMISSION, Set.of(Role.OFFICE_STAFF),
@@ -611,16 +611,9 @@ public class ResidentStatusService {
             boolean doctor = user.roles().contains(Role.DOCTOR);
             JsonNode evidence = details.get(EVIDENCE_FIELD);
             boolean hasEvidence = evidence != null && evidence.isIntegralNumber();
-            if (from == ResidentStatus.IN_RESIDENCE && !doctor) {
-                throw new BusinessException(
-                        HttpStatus.FORBIDDEN,
-                        "DEATH_AT_FACILITY_NEEDS_DOCTOR",
-                        "Người cao tuổi mất tại viện phải do Bác sĩ xác nhận (FR-047b)");
-            }
             if (!doctor && !hasEvidence) {
                 throw invalidDetails(
-                        "EVIDENCE_REQUIRED",
-                        "Hành chính ghi nhận qua đời ngoài viện phải kèm giấy tờ bằng chứng (FR-047b)");
+                        "EVIDENCE_REQUIRED", "Hành chính ghi nhận qua đời phải kèm giấy tờ bằng chứng (FR-047b)");
             }
             return hasEvidence ? new BasisRef(EVIDENCE_BASIS, evidence.longValue()) : null;
         }

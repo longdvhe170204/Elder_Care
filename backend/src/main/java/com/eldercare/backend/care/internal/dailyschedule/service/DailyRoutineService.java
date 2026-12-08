@@ -214,7 +214,7 @@ public class DailyRoutineService {
         return taskTypeId;
     }
 
-    /** Q-499: mức áp dụng chỉ có nghĩa với mốc có loại công việc; mốc chỉ hiện trên lịch chung áp dụng cho mọi người. */
+    /** Q-506: mức áp dụng chỉ có nghĩa với mốc có loại công việc; mốc chỉ hiện trên lịch chung áp dụng cho mọi người. */
     private static List<CareLevel> levels(Long taskTypeId, List<CareLevel> careLevels) {
         return taskTypeId == null ? null : careLevels;
     }

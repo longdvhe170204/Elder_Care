@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 /**
  * Q-475 (chủ dự án 2026-12-01): mốc sinh hoạt có loại công việc (Tắm, xoa bóp…) là việc mặc định của mọi người cao tuổi;
  * căn cứ {@code DAILY_ROUTINE} là mã mốc, giờ là giờ mốc trong ngày theo phiên bản của ngày đó. Chỉ trả căn cứ, công việc
- * do Trưởng tầng lập (Q-306). Q-499: mốc chỉ là việc mặc định của người cao tuổi có mức chăm sóc (vào ngày đó) nằm trong
+ * do Trưởng tầng lập (Q-306). Q-506: mốc chỉ là việc mặc định của người cao tuổi có mức chăm sóc (vào ngày đó) nằm trong
  * mức áp dụng của mốc.
  */
 @Component
@@ -97,7 +97,7 @@ public class DailyRoutineTaskSource implements TaskSourcePort {
         return version(routineId, LocalDate.ofInstant(at, BusinessTime.ZONE)).map(Version::taskTypeId);
     }
 
-    /** Q-499: mức chăm sóc của người cao tuổi vào ngày đó (chưa có thì trống). */
+    /** Q-506: mức chăm sóc của người cao tuổi vào ngày đó (chưa có thì trống). */
     public Optional<CareLevel> level(long residentId, LocalDate date) {
         return careLevels.atDate(residentId, date).map(CareLevelAtDate::careLevel);
     }

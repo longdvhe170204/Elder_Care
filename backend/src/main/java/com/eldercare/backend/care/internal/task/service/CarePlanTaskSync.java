@@ -25,7 +25,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /**
- * Q-500 (chủ dự án 2026-12-08): kế hoạch chăm sóc có hiệu lực (lần lưu đầu: ngay; sửa: từ ngày hôm sau, theo các ngày Bác
+ * Q-507 (chủ dự án 2026-12-08): kế hoạch chăm sóc có hiệu lực (lần lưu đầu: ngay; sửa: từ ngày hôm sau, theo các ngày Bác
  * sĩ chọn) thì các ca Trưởng tầng đã gửi việc tự cập nhật, không chờ Trưởng tầng gửi lại: mốc mới thành việc giao theo vai
  * trò cho người đã phân cho người cao tuổi trong ca; việc Chưa đến hạn của mục đã bỏ, đổi giờ (và việc mặc định theo mốc
  * sinh hoạt khi người đó nay có kế hoạch) tự hủy. Ca chưa gửi việc nào để nguyên, việc vào ca ở lần gửi của Trưởng tầng.

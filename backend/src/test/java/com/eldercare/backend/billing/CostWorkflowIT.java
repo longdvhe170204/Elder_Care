@@ -285,6 +285,48 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(status("cost_item", manual)).isEqualTo("FINALIZED");
     }
 
+    // BF-09 bước 7 (2026-12-03): bảng thường cũng chốt một lệnh; khoản theo sự kiện Đã kiểm tra được duyệt cùng lệnh,
+    // ghi
+    // người duyệt như lệnh Duyệt
+    @Test
+    void regular_managerFinalizesCheckedEventItemsInOneCommand_recordsApprover() {
+        long id = item("EVENT_BASED", 300L, "");
+        items.check(selection(id));
+        statements.submit(statement);
+        managerFinalizes(statement);
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
+        assertThat(status("cost_item", id)).isEqualTo("FINALIZED");
+        assertThat(jdbc.queryForObject("SELECT approved_by FROM cost_item WHERE id=?", Long.class, id))
+                .isEqualTo(manager.user().accountId());
+    }
+
+    @Test
+    void regular_manualItemNotApproved_managerCannotFinalize_nothingApproved() {
+        long event = item("EVENT_BASED", 300L, "");
+        long manual = item("MANUAL", 50L, "");
+        items.check(selection(event, manual));
+        statements.submit(statement);
+        assertThatThrownBy(() -> managerFinalizes(statement))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chưa duyệt riêng");
+        current.set(office.user());
+        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+        assertThat(status("cost_item", event)).isEqualTo("CHECKED");
+        assertThat(status("cost_item", manual)).isEqualTo("CHECKED");
+    }
+
+    @Test
+    void regular_itemCheckedByTheFinalizer_isNotSelfApproved() {
+        long id = item("EVENT_BASED", 300L, "");
+        items.check(selection(id));
+        statements.submit(statement);
+        jdbc.update(
+                "UPDATE cost_item SET checked_by=? WHERE id=?", manager.user().accountId(), id);
+        assertThatThrownBy(() -> managerFinalizes(statement)).isInstanceOf(BusinessException.class);
+        current.set(office.user());
+        assertThat(status("cost_item", id)).isEqualTo("CHECKED");
+    }
+
     // Đổi ngày kết thúc sau khi đã chốt bảng kỳ cuối thì ngày lưu trú gom
     // thêm
     // thành khoản bổ sung muộn ở bảng bổ sung; Quản lý viện chốt bảng này một lệnh như bảng kỳ cuối. Điều chỉnh tay
@@ -328,6 +370,43 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                 Timestamp.from(time.now()),
                 office.accountId());
         return id;
+    }
+
+    @Autowired
+    com.eldercare.backend.billing.internal.item.service.CostDestination destination;
+
+    // FR-002a (sửa 2026-12-05): bảng bổ sung của kỳ đã chốt thì khoản mới vào một bảng bổ sung mới của cùng kỳ
+    @Test
+    void FR_002a_finalizedSupplement_nextAdjustmentOpensANewOne() {
+        org.mockito.Mockito.doReturn(true).when(residentApi).isFinalStatus(resident);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        long first = tx.execute(
+                s -> destination.adjustment(resident, office.accountId()).id());
+        long again = tx.execute(
+                s -> destination.adjustment(resident, office.accountId()).id());
+        assertThat(again).isEqualTo(first);
+        finalizeDirectly(first);
+
+        long second = tx.execute(
+                s -> destination.adjustment(resident, office.accountId()).id());
+        assertThat(second).isNotEqualTo(first);
+        assertThat(status("cost_statement", second)).isEqualTo("OPEN");
+        finalizeDirectly(second);
+
+        long third = tx.execute(
+                s -> destination.adjustment(resident, office.accountId()).id());
+        assertThat(third).isNotIn(first, second);
+        assertThat(tx.<Long>execute(s ->
+                        destination.adjustment(resident, office.accountId()).id()))
+                .isEqualTo(third);
+    }
+
+    void finalizeDirectly(long id) {
+        var at = Timestamp.from(time.now());
+        jdbc.update("""
+                UPDATE cost_statement SET status='FINALIZED',total=0,totals_by_type=JSON_ARRAY(),
+                  finalized_at=?,locked_at=? WHERE id=?
+                """, at, at, id);
     }
 
     @Test
@@ -420,7 +499,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                         com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND,
                         resident,
                         new com.eldercare.backend.billing.internal.period.domain.BillingResidentState(
-                                null, statement, billedMonth.atEndOfMonth(), null, 1)));
+                                null, statement, billedMonth.atEndOfMonth(), null, 1, null)));
         long id = item("EVENT_BASED", 2_083_325L, "");
         items.check(selection(id));
 

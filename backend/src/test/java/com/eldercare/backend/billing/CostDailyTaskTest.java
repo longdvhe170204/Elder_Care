@@ -95,6 +95,37 @@ class CostDailyTaskTest {
     }
 
     @Test
+    void STC_09_005_awaitingPeriodWhoseStatementsAreAllFinalizedBecomesFinalized() {
+        var store = mock(CostPeriodStore.class);
+        var coverage = mock(CostBillingCoverage.class);
+        var statements = mock(CostStatementStore.class);
+        var audit = mock(AuditLogApi.class);
+        var month = YearMonth.of(2026, 10);
+        when(store.periods())
+                .thenReturn(
+                        List.of(new CostPeriodRecord(10, month, "AWAITING_FINALIZATION", LocalDate.of(2026, 11, 30))));
+        when(coverage.expected(month)).thenReturn(Set.of());
+        var slot = Instant.parse("2026-11-02T00:00:00Z");
+        when(statements.finalizePeriodIfComplete(10L, Set.of(), slot)).thenReturn(true);
+        var task = new CostDailyTask(
+                store,
+                coverage,
+                mock(ParameterApi.class),
+                mock(ReminderMarkers.class),
+                mock(CostNotifications.class),
+                statements,
+                mock(CostItemStore.class),
+                mock(CostLock.class),
+                audit);
+        task.run(slot);
+        var entry = org.mockito.ArgumentCaptor.forClass(
+                com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry.class);
+        verify(statements).finalizePeriodIfComplete(10L, Set.of(), slot);
+        verify(audit, atLeastOnce()).write(entry.capture());
+        assertThat(entry.getAllValues()).anyMatch(e -> e.action().code().equals("COST_PERIOD_FINALIZED"));
+    }
+
+    @Test
     void FR_001_finalizationDeadlineComesFromTheCurrentConfiguration() {
         var store = mock(CostPeriodStore.class);
         var coverage = mock(CostBillingCoverage.class);

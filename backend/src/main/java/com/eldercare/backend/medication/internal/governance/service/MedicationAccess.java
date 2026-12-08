@@ -1,0 +1,111 @@
+package com.eldercare.backend.medication.internal.governance.service;
+
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
+import com.eldercare.backend.administration.account.api.RequiresPermission;
+import com.eldercare.backend.administration.account.api.dto.Function;
+import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.administration.account.api.dto.Target;
+import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+
+/**
+ * Quyền với thông tin thuốc của người cao tuổi. Đọc (FR-049): liều theo dòng "Phát thuốc" (Quản lý viện, Trưởng tầng, Bác
+ * sĩ, Điều dưỡng trong phạm vi), thuốc gia đình gửi theo dòng "Đối chiếu thuốc" (thêm người thân có quan hệ Hiệu lực). Lệnh
+ * giao, nhận lại thuốc mang theo, Không mang thuốc (FR-048a, 048b) và kết quả xem lại liều (FR-029): ghi theo dòng "Phát
+ * thuốc", chỉ Điều dưỡng trong phạm vi. Service không tự kiểm vì việc định kỳ và module khác cũng gọi; controller gọi lớp
+ * này trước.
+ */
+@Service
+public class MedicationAccess {
+
+    private static final PermissionKey DOSES = new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.VIEW);
+
+    private final ObjectProvider<PermissionApi> permissions;
+    private final ObjectProvider<CurrentUser> currentUser;
+
+    public MedicationAccess(ObjectProvider<PermissionApi> permissions, ObjectProvider<CurrentUser> currentUser) {
+        this.permissions = permissions;
+        this.currentUser = currentUser;
+    }
+
+    /** Đối tượng kiểm quyền: dữ liệu thuốc của một người cao tuổi. */
+    public static Target resident(long residentId) {
+        return new Target(MedicationScopeAssignment.TYPE, null, residentId, null);
+    }
+
+    /** Liều của một người cao tuổi: ngoài phạm vi là 404, thiếu quyền là 403 (002 FR-043). */
+    @RequiresPermission(function = Function.MEDICATION_ADMINISTRATION, operation = Operation.VIEW)
+    public void requireDoses(Target resident) {}
+
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.VIEW)
+    public void requireFamilyMedications(Target resident) {}
+
+    /** Giao thuốc mang theo, Không mang thuốc. */
+    @RequiresPermission(function = Function.MEDICATION_ADMINISTRATION, operation = Operation.CREATE)
+    public void requireHandoverRecording(Target resident) {}
+
+    /** Nhận lại thuốc mang theo. */
+    @RequiresPermission(function = Function.MEDICATION_ADMINISTRATION, operation = Operation.UPDATE)
+    public void requireHandoverReturn(Target resident) {}
+
+    /** Kết quả xem lại; người xem lại khác người ghi do service kiểm. */
+    @RequiresPermission(function = Function.MEDICATION_ADMINISTRATION, operation = Operation.CONFIRM)
+    public void requireDoseReview(Target resident) {}
+
+    /** Danh sách của nhân viên không gắn một người cao tuổi; từng dòng lọc bằng {@link #seesDoses(long)}. */
+    public void requireDoseViewer() {
+        if (!permissions.getObject().permissions(currentUser.getObject()).contains(DOSES)) {
+            throw new PermissionDeniedException(
+                    "PERMISSION_DENIED", "Không có quyền xem liều thuốc", Map.of("failedLayer", "ROLE"));
+        }
+    }
+
+    public boolean seesDoses(long residentId) {
+        return permissions
+                .getObject()
+                .hasPermission(currentUser.getObject(), DOSES, resident(residentId))
+                .allowed();
+    }
+
+    /**
+     * Liều của vòng phát thuốc (FR-026, FR-026a): Điều dưỡng thấy liều được phân công, liều mình đã ghi và liều chung trong
+     * phạm vi; người xem khác thấy theo phạm vi.
+     */
+    public List<DoseDetailView> visibleInRound(List<DoseDetailView> round) {
+        CurrentUser user = currentUser.getObject();
+        var granted = permissions.getObject().permissions(user);
+        boolean nurseOnly =
+                granted.contains(new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.PROFESSIONAL))
+                        && !granted.contains(new PermissionKey(Function.PRESCRIPTION, Operation.PROFESSIONAL));
+        Map<Long, Boolean> inScope = new HashMap<>();
+        return round.stream()
+                .filter(dose -> {
+                    boolean own = isAssignedNurse(dose) || Objects.equals(dose.recorderId(), user.accountId());
+                    if (own) {
+                        return true;
+                    }
+                    if (nurseOnly && dose.assignedNurseId() != null) {
+                        return false;
+                    }
+                    return inScope.computeIfAbsent(dose.residentId(), this::seesDoses);
+                })
+                .toList();
+    }
+
+    /** Điều dưỡng được phân công liều đọc được liều đó, kể cả khi chỉ phụ trách tạm (BR-M07-31). */
+    public boolean isAssignedNurse(DoseDetailView dose) {
+        return currentUser
+                .getObject()
+                .staffId()
+                .map(staffId -> Objects.equals(dose.assignedNurseId(), staffId))
+                .orElse(false);
+    }
+}

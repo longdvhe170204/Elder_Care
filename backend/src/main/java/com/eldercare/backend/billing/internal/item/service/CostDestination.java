@@ -3,11 +3,9 @@ package com.eldercare.backend.billing.internal.item.service;
 import com.eldercare.backend.billing.internal.item.persistence.CostCreationStore;
 import com.eldercare.backend.billing.internal.period.domain.CostStatementRecord;
 import com.eldercare.backend.billing.internal.period.persistence.*;
-import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.ResidentApi;
 import java.time.*;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -58,11 +56,10 @@ public class CostDestination {
                         || regular.map(s -> s.status().equals("FINALIZED")).orElse(false)
                 ? "SUPPLEMENTARY"
                 : "REGULAR";
-        long id = creation.statement(period, resident, type, actor, time.now());
-        var target = statements.lockedStatement(id);
-        if (target.status().equals("FINALIZED"))
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "STATEMENT_FINALIZED", "Bảng nhận điều chỉnh của kỳ hiện tại đã chốt");
+        var target = statements.lockedStatement(creation.statement(period, resident, type, actor, time.now()));
+        // FR-002a: bảng bổ sung đã chốt thì khoản mới vào bảng bổ sung kế tiếp của kỳ (dưới khóa kỳ ở trên)
+        for (int next = 2; target.status().equals("FINALIZED"); next++)
+            target = statements.lockedStatement(creation.statement(period, resident, type, next, actor, time.now()));
         return target;
     }
 
