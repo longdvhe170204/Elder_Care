@@ -2,6 +2,7 @@ package com.eldercare.backend.common.error.web;
 
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.ConditionNotMetException;
+import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.error.VersionMismatchException;
 import java.sql.SQLException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,6 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -28,11 +30,15 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ProblemDetail> handle(BusinessException e) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), PlainMessage.of(e.getMessage()));
         problem.setTitle(e.status().getReasonPhrase());
         problem.setProperty(ERROR_CODE, e.errorCode());
         if (e instanceof ConditionNotMetException c) {
-            problem.setProperty("unmetConditions", c.unmetConditions());
+            problem.setProperty(
+                    "unmetConditions",
+                    c.unmetConditions().stream()
+                            .map(ProblemDetailsHandler::plain)
+                            .toList());
         }
         if (e instanceof VersionMismatchException v) {
             problem.setProperty("currentValue", v.currentValue());
@@ -67,6 +73,39 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
             }
         }
         return super.handleHttpMessageNotReadable(ex, headers, status, request);
+    }
+
+    private static UnmetCondition plain(UnmetCondition c) {
+        return new UnmetCondition(c.code(), PlainMessage.of(c.description()), c.basis(), c.module(), c.waivable());
+    }
+
+    /**
+     * Lỗi do khung máy chủ phát ra mang câu tiếng Anh; thay bằng câu tiếng Việt theo trạng thái (NFR-02). Câu do lệnh tự
+     * đặt qua {@link ResponseStatusException} giữ nguyên.
+     */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        if (!(ex instanceof ResponseStatusException)
+                && response != null
+                && response.getBody() instanceof ProblemDetail problem) {
+            problem.setDetail(frameworkDetail(statusCode));
+        }
+        return response;
+    }
+
+    private static String frameworkDetail(HttpStatusCode status) {
+        if (status.is5xxServerError()) {
+            return "Máy chủ gặp lỗi. Thử lại sau ít phút.";
+        }
+        return switch (status.value()) {
+            case 404 -> "Không tìm thấy địa chỉ hoặc dữ liệu được yêu cầu.";
+            case 405 -> "Máy chủ không hỗ trợ thao tác này.";
+            case 406, 415 -> "Máy chủ không nhận được định dạng dữ liệu này.";
+            case 413 -> "Dữ liệu hoặc tệp gửi lên quá lớn.";
+            default -> "Yêu cầu thiếu dữ liệu hoặc dữ liệu sai định dạng. Kiểm tra lại rồi gửi lại.";
+        };
     }
 
     @Override

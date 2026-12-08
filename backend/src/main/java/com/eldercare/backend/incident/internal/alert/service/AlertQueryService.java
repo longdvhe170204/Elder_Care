@@ -85,19 +85,24 @@ public class AlertQueryService {
             throw new PermissionDeniedException("Không có quyền xem");
         var scope = scopes.filter(user, VIEW);
         var floors = new HashMap<Long, String>();
-        return alerts
-                .search(
-                        statuses,
-                        floorAreaId,
-                        residentId,
-                        maxEscalationReached,
-                        scope.facilityWide(),
-                        scope.floorAreaIds(),
-                        scope.residentIds())
-                .stream()
+        var found = alerts.search(
+                statuses,
+                floorAreaId,
+                residentId,
+                maxEscalationReached,
+                scope.facilityWide(),
+                scope.floorAreaIds(),
+                scope.residentIds());
+        // Tên người nhận đọc một lần cho cả danh sách (NFR-03)
+        var assignees = accounts.fullNames(found.stream()
+                .map(AlertRecord::assigneeId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        return found.stream()
                 .map(alert -> new AlertDetails(
                         alert,
-                        assigneeName(alert),
+                        alert.assigneeId() == null ? null : assignees.get(alert.assigneeId()),
                         List.of(),
                         allowedCommands(alert, user, null),
                         AlertDetails.Press.NONE,

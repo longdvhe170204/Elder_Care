@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -72,7 +73,13 @@ class AccountController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor) {
         AccountService.Page page = accounts.page(type, status, q, cursor);
-        return new AccountPage(page.items().stream().map(this::body).toList(), page.nextCursor());
+        Map<Long, String> names = accounts.fullNames(
+                page.items().stream().map(d -> d.account().id()).toList());
+        return new AccountPage(
+                page.items().stream()
+                        .map(d -> AccountBody.of(d, names.get(d.account().id())))
+                        .toList(),
+                page.nextCursor());
     }
 
     @PostMapping
