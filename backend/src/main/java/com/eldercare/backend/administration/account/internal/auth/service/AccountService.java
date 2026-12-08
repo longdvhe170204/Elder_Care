@@ -844,7 +844,16 @@ public class AccountService implements AccountApi {
     }
 
     private AccountDetails details(Account stored, CurrentUser user) {
-        return details(List.of(stored), user).getFirst();
+        return details(
+                stored,
+                user,
+                store.roles(stored.id()),
+                store.hasCarePlanApprovalGrant(stored.id()),
+                stored.type() == AccountType.RESIDENT
+                        ? devices.active(stored.id())
+                                .map(b -> new DeviceBinding(b.boundAt(), b.deviceId()))
+                                .orElse(null)
+                        : null);
     }
 
     /** Vai trò, quyền gán thêm, thiết bị gắn đọc một lần cho cả trang (NFR-03). */
