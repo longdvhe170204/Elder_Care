@@ -328,6 +328,50 @@ paths:
       x-family-member: true
       parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
       responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' } }
+  /family-portal/residents/{residentId}/prn-guidance:
+    get:
+      tags: [family-portal]
+      summary: Hướng dẫn dùng thuốc khi cần viện đã ghi theo lời gia đình và ý kiến của người đại diện (006 Q-504; chỉ người đại diện)
+      x-family-member: true
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    prescriptionId: { type: integer, format: int64 }
+                    medicationName: { type: string }
+                    dosage: { type: number }
+                    dosageUnit: { type: string }
+                    indication: { type: string }
+                    minIntervalMinutes: { type: integer, format: int32 }
+                    maxDosesPer24h: { type: integer, format: int32 }
+                    guidedBy: { type: string, description: 'Người đại diện đã hướng dẫn' }
+                    guidedOn: { type: string, format: date }
+                    status: { type: string }
+                    decision: { type: string, description: 'AGREE, DISPUTE; trống khi chưa có ý kiến' }
+                    decidedAt: { type: string, format: date-time }
+                    decisionNote: { type: string }
+        '403': { $ref: '#/components/responses/Problem' }
+  /family-portal/residents/{residentId}/prn-guidance/{prescriptionId}/decision:
+    post:
+      tags: [family-portal]
+      summary: Người đại diện xác nhận hoặc báo sai hướng dẫn dùng thuốc khi cần (006 Q-504)
+      description: 'Mỗi đơn một ý kiến (409 GUIDANCE_DECISION_ALREADY_RECORDED). Báo sai (agree=false) bắt buộc note (422 INVALID_VALUE); hệ thống báo Điều dưỡng phụ trách và Bác sĩ trực xem lại đơn, không tự ngừng đơn. Người thân không phải người đại diện 403.'
+      x-family-member: true
+      parameters: [ { $ref: '#/components/parameters/ResidentId' }, { name: prescriptionId, in: path, required: true, schema: { type: integer, format: int64 } }, { name: Idempotency-Key, in: header, required: false, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [agree], properties: { agree: { type: boolean }, note: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        '201': { description: Đã ghi ý kiến }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /health-view-logs:
     get:
       tags: [family-portal]
