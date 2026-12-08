@@ -189,6 +189,12 @@ final class ContractDocument {
         pdf.paragraph(
                 "5. Được thu phí theo hợp đồng; được đánh giá lại mức chăm sóc khi sức khỏe người cao tuổi thay đổi"
                         + " và đề nghị điều chỉnh hợp đồng.");
+        // Q-504 (006): căn cứ hỗ trợ dùng thuốc; viện không khám chữa bệnh, không kê đơn (Q-461)
+        pdf.paragraph(
+                "6. Hỗ trợ người cao tuổi dùng thuốc do Bên B gửi: thuốc theo toa của cơ sở y tế khi Bác sĩ của Bên A"
+                        + " đã đối chiếu, xác nhận; thuốc không kê đơn dùng khi cần theo hướng dẫn của người đại diện Bên B. Bên A"
+                        + " không khám bệnh, chữa bệnh, không kê đơn; báo Bên B sau mỗi lần dùng thuốc khi cần và đề nghị đưa đi"
+                        + " khám khi cần dùng kéo dài.");
 
         pdf.heading("Điều " + article++ + ". Quyền và nghĩa vụ của Bên B");
         pdf.paragraph("1. Thanh toán đầy đủ, đúng hạn các khoản phí và nộp tiền đặt cọc theo hợp đồng.");
@@ -199,6 +205,10 @@ final class ContractDocument {
         pdf.paragraph("4. Được thăm, được xem thông tin chăm sóc, chi phí của người cao tuổi; được đề nghị điều chỉnh,"
                 + " chấm dứt hợp đồng.");
         pdf.paragraph("5. Thực hiện nội quy của Bên A.");
+        pdf.paragraph(
+                "6. Ủy quyền cho Bên A hỗ trợ người cao tuổi dùng thuốc không kê đơn khi cần theo hướng dẫn do người"
+                        + " đại diện Bên B cung cấp; xác nhận hoặc báo sai hướng dẫn đã ghi qua cổng người thân; gửi đủ thuốc, đúng"
+                        + " hạn dùng.");
 
         pdf.heading("Điều " + article++ + ". Chấm dứt hợp đồng");
         pdf.paragraph("1. Hợp đồng kết thúc khi hết thời hạn mà không gia hạn.");
