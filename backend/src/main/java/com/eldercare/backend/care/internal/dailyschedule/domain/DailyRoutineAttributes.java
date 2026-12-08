@@ -45,12 +45,18 @@ public record DailyRoutineAttributes(List<Version> versions) {
             return level.map(careLevels::contains).orElse(false);
         }
 
-        /** Rỗng, trùng hay đủ ba mức đều quy về rỗng (mọi mức); còn lại sắp theo thứ tự mức. */
+        /**
+         * Rỗng, trùng, đủ ba mức hay có mức Cơ bản đều quy về rỗng (mọi mức); còn lại sắp theo thứ tự mức. Chủ dự án
+         * 2026-12-08: lịch của mức Thường xuyên, Đặc biệt là lịch Cơ bản cộng mốc riêng của mức đó, nên mốc của mức Cơ bản
+         * là mốc của mọi mức.
+         */
         static List<CareLevel> normalized(List<CareLevel> levels) {
             if (levels == null || levels.isEmpty()) return List.of();
             var set = EnumSet.noneOf(CareLevel.class);
             for (var level : levels) if (level != null) set.add(level);
-            return set.isEmpty() || set.size() == CareLevel.values().length ? List.of() : List.copyOf(set);
+            return set.isEmpty() || set.contains(CareLevel.BASIC) || set.size() == CareLevel.values().length
+                    ? List.of()
+                    : List.copyOf(set);
         }
     }
 

@@ -23,6 +23,7 @@ import com.eldercare.backend.care.internal.task.domain.CareTaskData;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
 import com.eldercare.backend.common.data.CatalogStatus;
 import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.resident.api.dto.CareLevel;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
@@ -202,5 +203,19 @@ class FR_055_DailyCareScheduleTest {
         assertThat(attributes.on(DAY).orElseThrow().time()).isEqualTo(LocalTime.of(6, 0));
         assertThat(attributes.on(tomorrow).orElseThrow().name()).isEqualTo("Thức dậy sớm");
         assertThat(attributes.on(DAY.minusDays(1))).isEmpty();
+    }
+
+    /** Chủ dự án 2026-12-08: lịch mức Thường xuyên, Đặc biệt là lịch Cơ bản cộng mốc riêng của mức đó. */
+    @Test
+    void Q_499_basicRoutineAppliesToEveryLevel_ownRoutineOnlyToItsLevel() {
+        var basic = new Version(DAY, "Tắm", LocalTime.of(8, 30), true, 3L, List.of(CareLevel.BASIC));
+        assertThat(basic.careLevels()).isEmpty();
+        for (var level : CareLevel.values())
+            assertThat(basic.appliesTo(Optional.of(level))).isTrue();
+
+        var special = new Version(DAY, "Vệ sinh", LocalTime.of(10, 0), true, 3L, List.of(CareLevel.SPECIAL));
+        assertThat(special.appliesTo(Optional.of(CareLevel.SPECIAL))).isTrue();
+        assertThat(special.appliesTo(Optional.of(CareLevel.REGULAR))).isFalse();
+        assertThat(special.appliesTo(Optional.of(CareLevel.BASIC))).isFalse();
     }
 }
