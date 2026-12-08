@@ -29,6 +29,10 @@ public class ReconciliationResponse {
     private String createdBy;
     private String submittedBy;
     private String confirmedBy;
+    // Họ tên người lập, gửi, xác nhận: người xem không tra được nhân viên ngoài phạm vi của mình
+    private String createdByName;
+    private String submittedByName;
+    private String confirmedByName;
     private String returnReason;
     private String cancelReason;
     private List<ReconciliationItemResponse> items = new ArrayList<>();
@@ -123,6 +127,30 @@ public class ReconciliationResponse {
 
     public void setConfirmedBy(String confirmedBy) {
         this.confirmedBy = confirmedBy;
+    }
+
+    public String getCreatedByName() {
+        return createdByName;
+    }
+
+    public void setCreatedByName(String createdByName) {
+        this.createdByName = createdByName;
+    }
+
+    public String getSubmittedByName() {
+        return submittedByName;
+    }
+
+    public void setSubmittedByName(String submittedByName) {
+        this.submittedByName = submittedByName;
+    }
+
+    public String getConfirmedByName() {
+        return confirmedByName;
+    }
+
+    public void setConfirmedByName(String confirmedByName) {
+        this.confirmedByName = confirmedByName;
     }
 
     public String getReturnReason() {

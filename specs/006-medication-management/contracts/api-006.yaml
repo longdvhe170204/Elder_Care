@@ -1171,6 +1171,9 @@ components:
         createdBy: { type: string }
         submittedBy: { type: string }
         confirmedBy: { type: string }
+        createdByName: { type: string, description: 'Họ tên người lập (người xem không tra được nhân viên ngoài phạm vi)' }
+        submittedByName: { type: string }
+        confirmedByName: { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/ReconciliationItem' } }
         allowedCommands: { type: array, items: { type: string } }
     ReconciliationWorklistEntry:

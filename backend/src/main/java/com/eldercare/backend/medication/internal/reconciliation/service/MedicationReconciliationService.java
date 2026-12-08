@@ -18,6 +18,7 @@ import com.eldercare.backend.medication.internal.family.domain.ReceiveBatchBody.
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository;
 import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationPrescriptionRepository;
 import com.eldercare.backend.medication.internal.family.service.PeriodicIntakeReconciliationPort;
+import com.eldercare.backend.medication.internal.governance.service.ActorNames;
 import com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberType;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
@@ -78,6 +79,8 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     private final FamilyMedicationBatchRepository familyBatchRepo;
     private final FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepo;
     private final MedicationRepository medicationRepo;
+    // Tên người lập, gửi, xác nhận trả kèm phiếu; không có (test dựng tay) thì chỉ có mã tài khoản
+    private ActorNames actorNames;
 
     @Autowired
     public MedicationReconciliationService(
@@ -233,6 +236,15 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     }
 
     @Transactional(readOnly = true)
+    @Autowired(required = false)
+    public void setActorNames(ActorNames actorNames) {
+        this.actorNames = actorNames;
+    }
+
+    private String nameOf(Long accountId) {
+        return actorNames == null || accountId == null ? null : actorNames.of(accountId);
+    }
+
     public ReconciliationResponse get(Long id) {
         MedicationReconciliation ticket = reconciliationRepo.findById(id).orElseThrow(NotFoundException::new);
         List<ReconciliationItem> items = itemRepo.findByReconciliationIdOrderByItemOrderAsc(id);
@@ -1087,6 +1099,9 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         res.setOverdue(t.getOverdueAt() != null
                 || (t.getDeadlineAt() != null && t.getDeadlineAt().isBefore(businessTime.now())));
         res.setCreatedBy(String.valueOf(t.getCreatedById()));
+        res.setCreatedByName(nameOf(t.getCreatedById()));
+        res.setSubmittedByName(nameOf(t.getSubmittedById()));
+        res.setConfirmedByName(nameOf(t.getConfirmedById()));
         if (t.getSubmittedById() != null) {
             res.setSubmittedBy(String.valueOf(t.getSubmittedById()));
         }

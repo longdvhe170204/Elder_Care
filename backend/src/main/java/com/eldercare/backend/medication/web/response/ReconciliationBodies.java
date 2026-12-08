@@ -125,6 +125,9 @@ public final class ReconciliationBodies {
             String createdBy,
             String submittedBy,
             String confirmedBy,
+            String createdByName,
+            String submittedByName,
+            String confirmedByName,
             List<ReconciliationItemBody> items,
             List<String> allowedCommands) {
 
@@ -163,6 +166,9 @@ public final class ReconciliationBodies {
                     r.getCreatedBy(),
                     r.getSubmittedBy(),
                     r.getConfirmedBy(),
+                    r.getCreatedByName(),
+                    r.getSubmittedByName(),
+                    r.getConfirmedByName(),
                     r.getItems() == null
                             ? List.of()
                             : r.getItems().stream()
