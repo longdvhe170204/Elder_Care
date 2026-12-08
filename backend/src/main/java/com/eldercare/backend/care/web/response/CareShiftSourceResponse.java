@@ -33,9 +33,13 @@ public record CareShiftSourceResponse(Shift shift, List<Member> members, List<Re
             com.eldercare.backend.care.api.spi.TaskSourcePort.SourceType type,
             long id,
             Instant at,
-            String description) {}
+            String description,
 
-    public static CareShiftSourceResponse of(CareShiftSources source) {
+            @Schema(description = "Mốc sinh hoạt: loại công việc của mốc vào giờ đó (Q-475)")
+            Long taskTypeId) {}
+
+    public static CareShiftSourceResponse of(
+            CareShiftSources source, java.util.function.BiFunction<Long, Instant, Optional<Long>> routineTaskType) {
         var s = source.shift();
         return new CareShiftSourceResponse(
                 new Shift(s.id(), s.startsAt(), s.endsAt(), s.floorAreaId()),
@@ -52,7 +56,18 @@ public record CareShiftSourceResponse(Shift shift, List<Member> members, List<Re
                                         .toList(),
                                 r.planOccurrences(),
                                 r.otherSources().stream()
-                                        .map(v -> new OtherSource(v.type(), v.id(), v.at(), v.description()))
+                                        .map(v -> new OtherSource(
+                                                v.type(),
+                                                v.id(),
+                                                v.at(),
+                                                v.description(),
+                                                v.type()
+                                                                == com.eldercare.backend.care.api.spi.TaskSourcePort
+                                                                        .SourceType.DAILY_ROUTINE
+                                                        ? routineTaskType
+                                                                .apply(v.id(), v.at())
+                                                                .orElse(null)
+                                                        : null))
                                         .toList()))
                         .toList());
     }

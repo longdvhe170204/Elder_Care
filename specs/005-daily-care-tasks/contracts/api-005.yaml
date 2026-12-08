@@ -1671,6 +1671,11 @@ components:
                       format: date-time
                     description:
                       type: string
+                    taskTypeId:
+                      type: [integer, "null"]
+                      format: int64
+                      readOnly: true
+                      description: Mốc sinh hoạt (DAILY_ROUTINE) thì là loại công việc của mốc vào giờ đó (Q-475); nguồn khác để trống
     CareTaskBasisType:
       type: string
       enum:
