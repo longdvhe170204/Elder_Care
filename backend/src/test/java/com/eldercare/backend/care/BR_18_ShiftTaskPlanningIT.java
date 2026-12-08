@@ -80,7 +80,13 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
 
     @BeforeEach
     void fixture() {
-        clock.setTo(time.today().atTime(8, 0).atZone(BusinessTime.ZONE).toInstant());
+        // DailyRoutineChanged quét ca đã gửi từ hôm trước; test bean thật có thể để lại việc của ca không có trong
+        // FakeShiftStaff. Đặt ngày thử sau dữ liệu đang có để cả khoảng quét chỉ gồm ca của fixture này.
+        var date = time.today();
+        var lastTask = jdbc.queryForObject("SELECT MAX(planned_at) FROM care_task", LocalDateTime.class);
+        if (lastTask != null && !lastTask.toLocalDate().isBefore(date.minusDays(1)))
+            date = lastTask.toLocalDate().plusDays(2);
+        clock.setTo(date.atTime(8, 0).atZone(BusinessTime.ZONE).toInstant());
         residentId = TestUsers.nextId();
         floor = TestUsers.nextId();
         shiftId = TestUsers.nextId();
