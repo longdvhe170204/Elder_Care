@@ -13,5 +13,7 @@ public enum WorkFlow {
     FAMILY_RIGHT_REQUEST,
     FAMILY_STAY,
     FEEDBACK,
-    INVENTORY_CHECK
+    INVENTORY_CHECK,
+    /** Phiếu đối chiếu thuốc chờ Bác sĩ xác nhận, bị trả lại (Q-507) */
+    MEDICATION_RECONCILIATION
 }

@@ -511,19 +511,19 @@ components:
       type: object
       required: [flow, subject, title, steps, since]
       properties:
-        flow: { type: string, enum: [ADMISSION, APPROVAL, SHIFT_SWAP, HANDOVER, PROCUREMENT, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK], description: 'Luồng (BF-01 = ADMISSION; yêu cầu phê duyệt = APPROVAL, FR-075a; luồng khác FR-075b); thêm dần theo luồng' }
+        flow: { type: string, enum: [ADMISSION, APPROVAL, SHIFT_SWAP, HANDOVER, PROCUREMENT, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK, MEDICATION_RECONCILIATION], description: 'Luồng (BF-01 = ADMISSION; yêu cầu phê duyệt = APPROVAL, FR-075a; luồng khác FR-075b); thêm dần theo luồng' }
         subject:
           type: object
           required: [type, id]
           properties:
-            type: { type: string, enum: [ADMISSION_APPLICATION, RESIDENT, APPROVAL_REQUEST, SHIFT_SWAP, HANDOVER, PROCUREMENT_REQUEST, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK] }
+            type: { type: string, enum: [ADMISSION_APPLICATION, RESIDENT, APPROVAL_REQUEST, SHIFT_SWAP, HANDOVER, PROCUREMENT_REQUEST, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK, MEDICATION_RECONCILIATION] }
             id: { type: integer, format: int64 }
         residentId: { type: [integer, 'null'], format: int64 }
         title: { type: string, description: 'Tên hiển thị của đối tượng, ví dụ "Trần Văn A · NCT-2026-000001"' }
         steps:
           type: array
           description: 'Bước của người dùng ở đối tượng, theo thứ tự của luồng (FR-075)'
-          items: { type: string, enum: [CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE, ACCEPT_SWAP, CONFIRM_HANDOVER, APPROVE_PURCHASE, RECORD_PURCHASE, RECONCILE_PURCHASE, RESOLVE_DISCREPANCY, ENDING_COSTS, ENDING_BELONGINGS, ENDING_MEDICATION, ENDING_HANDOVER, ENDING_SETTLEMENT, COMPLETE_ENDING, CONFIRM_FAMILY_REQUEST, CONFIRM_STAY, HANDLE_FEEDBACK, COUNT_INVENTORY] }
+          items: { type: string, enum: [CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE, ACCEPT_SWAP, CONFIRM_HANDOVER, APPROVE_PURCHASE, RECORD_PURCHASE, RECONCILE_PURCHASE, RESOLVE_DISCREPANCY, ENDING_COSTS, ENDING_BELONGINGS, ENDING_MEDICATION, ENDING_HANDOVER, ENDING_SETTLEMENT, COMPLETE_ENDING, CONFIRM_FAMILY_REQUEST, CONFIRM_STAY, HANDLE_FEEDBACK, COUNT_INVENTORY, CONFIRM_RECONCILIATION, REVISE_RECONCILIATION] }
         since: { type: string, format: date-time, description: 'Thời điểm đối tượng bắt đầu chờ' }
     WorkItemList:
       type: object
