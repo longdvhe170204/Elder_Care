@@ -83,6 +83,15 @@ public class DoseReviewService {
                 .toList();
     }
 
+    /** Người cao tuổi của bản ghi chờ xem lại, để kiểm quyền trước khi gắn kết quả. */
+    @Transactional(readOnly = true)
+    public long residentOf(Long reviewId) {
+        return doseReviewRepository
+                .findById(reviewId)
+                .map(r -> view(r).residentId())
+                .orElseThrow(NotFoundException::new);
+    }
+
     private ReviewView view(DoseReview r) {
         String reviewedBy = names.of(r.getReviewerId());
         if (r.getDoseResultId() != null) {

@@ -3,6 +3,7 @@ package com.eldercare.backend.medication.web;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.medication.internal.dose.service.DoseViewService;
+import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.internal.handover.domain.CreateHandoverBody;
 import com.eldercare.backend.medication.internal.handover.domain.HandoverItemBody;
 import com.eldercare.backend.medication.internal.handover.domain.NoMedicationOrderBody;
@@ -43,17 +44,24 @@ public class MedicationHandoverController {
     private final DoseViewService doseViews;
     private final CurrentUser currentUser;
 
+    private final MedicationAccess access;
+
     public MedicationHandoverController(
-            MedicationHandoverService handoverService, DoseViewService doseViews, CurrentUser currentUser) {
+            MedicationHandoverService handoverService,
+            DoseViewService doseViews,
+            CurrentUser currentUser,
+            MedicationAccess access) {
         this.handoverService = handoverService;
         this.doseViews = doseViews;
         this.currentUser = currentUser;
+        this.access = access;
     }
 
     @GetMapping("/api/v1/residents/{residentId}/medications-to-bring")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<MedicationToBringBody> getMedicationsToBring(
             @PathVariable("residentId") Long residentId, @RequestParam(name = "tripId", required = false) Long tripId) {
+        access.requireDoses(MedicationAccess.resident(residentId));
         return handoverService.getMedicationsToBring(residentId, tripId).stream()
                 .map(m -> MedicationToBringBody.of(
                         m, doseViews.usableBatches(residentId, m.getPrescriptionId(), m.getMedicationSource())))
@@ -63,6 +71,7 @@ public class MedicationHandoverController {
     @GetMapping("/api/v1/residents/{residentId}/medication-handovers")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<MedicationHandoverBody> listHandovers(@PathVariable("residentId") Long residentId) {
+        access.requireDoses(MedicationAccess.resident(residentId));
         return handoverService.listHandovers(residentId).stream()
                 .map(MedicationHandoverBody::of)
                 .toList();
@@ -79,6 +88,7 @@ public class MedicationHandoverController {
             @PathVariable("residentId") Long residentId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody NewMedicationHandoverRequest body) {
+        access.requireHandoverRecording(MedicationAccess.resident(residentId));
         CreateHandoverBody command = new CreateHandoverBody();
         command.setTripId(body.tripId());
         // Người nhận nhân viên trên chuyến đi là trưởng đoàn (FR-048a)
@@ -113,6 +123,8 @@ public class MedicationHandoverController {
             @PathVariable("id") Long id,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReturnHandoverRequest body) {
+        access.requireHandoverReturn(
+                MedicationAccess.resident(handoverService.getHandover(id).getResidentId()));
         ReturnHandoverBody command = new ReturnHandoverBody();
         command.setItems(body.items().stream()
                 .map(i -> {
@@ -138,6 +150,7 @@ public class MedicationHandoverController {
             @PathVariable("residentId") Long residentId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody NoMedicationOrderRequest body) {
+        access.requireHandoverRecording(MedicationAccess.resident(residentId));
         NoMedicationOrderBody command = new NoMedicationOrderBody();
         command.setTripId(body.tripId());
         command.setReason(body.reason());

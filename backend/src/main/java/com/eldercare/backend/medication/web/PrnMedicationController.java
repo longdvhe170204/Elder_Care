@@ -6,6 +6,7 @@ import com.eldercare.backend.medication.internal.dose.domain.RecordPrnBody;
 import com.eldercare.backend.medication.internal.dose.service.DoseCommandPermission;
 import com.eldercare.backend.medication.internal.dose.service.PrnMedicationService;
 import com.eldercare.backend.medication.internal.governance.service.ActorNames;
+import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.web.request.DoseRequests.ResultBasis;
 import com.eldercare.backend.medication.web.request.NewPrnAdministrationRequest;
 import com.eldercare.backend.medication.web.response.M07Problems;
@@ -38,22 +39,27 @@ public class PrnMedicationController {
     private final CurrentUser currentUser;
     private final DoseCommandPermission doseCommands;
 
+    private final MedicationAccess access;
+
     public PrnMedicationController(
             PrnMedicationService prnService,
             com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService effectiveness,
             ActorNames names,
             CurrentUser currentUser,
-            DoseCommandPermission doseCommands) {
+            DoseCommandPermission doseCommands,
+            MedicationAccess access) {
         this.prnService = prnService;
         this.effectiveness = effectiveness;
         this.names = names;
         this.currentUser = currentUser;
         this.doseCommands = doseCommands;
+        this.access = access;
     }
 
     @GetMapping("/api/v1/prescriptions/{id}/prn-administrations")
     @ApiResponse(responseCode = "200", description = "OK")
     public PrnHistoryBody getPrnHistory(@PathVariable("id") Long prescriptionId) {
+        access.requireDoses(MedicationAccess.resident(prnService.residentOf(prescriptionId)));
         var history = prnService.getPrnHistory(prescriptionId);
         var recorded = effectiveness.byAdministration(
                 history.getAdministrations().stream().map(a -> a.getId()).toList());

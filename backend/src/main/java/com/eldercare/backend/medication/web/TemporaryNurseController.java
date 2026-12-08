@@ -7,6 +7,7 @@ import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.dose.domain.TemporaryFloorNurseAssignment;
 import com.eldercare.backend.medication.internal.dose.service.TemporaryNurseAssignmentService;
+import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -35,11 +36,17 @@ public class TemporaryNurseController {
     private final CurrentUser currentUser;
     private final BusinessTime businessTime;
 
+    private final MedicationAccess access;
+
     public TemporaryNurseController(
-            TemporaryNurseAssignmentService service, CurrentUser currentUser, BusinessTime businessTime) {
+            TemporaryNurseAssignmentService service,
+            CurrentUser currentUser,
+            BusinessTime businessTime,
+            MedicationAccess access) {
         this.service = service;
         this.currentUser = currentUser;
         this.businessTime = businessTime;
+        this.access = access;
     }
 
     /** api-006 {@code TemporaryNurseRequest}. */
@@ -93,6 +100,7 @@ public class TemporaryNurseController {
     @GetMapping("/api/v1/floors/{floorAreaId}/temporary-nurses")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<TemporaryNurseBody> list(@PathVariable("floorAreaId") Long floorAreaId) {
+        access.requireDoseViewer();
         return service.active(floorAreaId, businessTime.now()).stream()
                 .map(TemporaryNurseBody::of)
                 .toList();

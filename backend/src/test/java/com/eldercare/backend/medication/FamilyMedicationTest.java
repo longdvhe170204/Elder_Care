@@ -262,7 +262,11 @@ class FamilyMedicationTest {
         FamilyMedicationService service = mock(FamilyMedicationService.class);
         CurrentUser user = mock(CurrentUser.class);
         PermissionApi permissionApi = mock(PermissionApi.class);
-        FamilyMedicationController controller = new FamilyMedicationController(service, user, permissionApi);
+        FamilyMedicationController controller = new FamilyMedicationController(
+                service,
+                user,
+                permissionApi,
+                mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class));
         when(user.accountId()).thenReturn(9L);
         when(permissionApi.permissions(user))
                 .thenReturn(Set.of(
