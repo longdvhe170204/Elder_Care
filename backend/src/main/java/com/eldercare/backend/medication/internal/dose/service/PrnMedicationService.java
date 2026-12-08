@@ -207,20 +207,11 @@ public class PrnMedicationService {
                             + prescription.getDosage() + ")");
         }
 
-        // Q-504: chỉ số đơn yêu cầu đo trước khi dùng (BR-M07-26); lần ghi theo báo lại không đo được nên không áp
-        String measurementsJson = body.getReportedBy() == null
-                ? PreDoseMeasurements.require(prescription, body.getMeasurements())
-                : PreDoseMeasurements.require(null, body.getMeasurements());
+        // Q-506: chỉ số đo trước khi dùng ghi nếu có, không bắt buộc; ngoài hướng dẫn mà chưa có Bác sĩ đồng ý thì vẫn
+        // lưu và báo Bác sĩ trực (không chặn)
+        String measurementsJson = PreDoseMeasurements.collect(body.getMeasurements());
         String agreementReason =
                 body.getReportedBy() == null ? doctorAgreementReason(prescription, body.getMeasurements()) : null;
-        if (agreementReason != null && body.getAgreedDoctorId() == null) {
-            throw new com.eldercare.backend.common.error.ConditionNotMetException(
-                    List.of(new com.eldercare.backend.common.error.UnmetCondition(
-                            "DOCTOR_AGREEMENT_REQUIRED",
-                            "ORDER_REQUIRES".equals(agreementReason)
-                                    ? "Đơn yêu cầu Bác sĩ đồng ý trước mỗi lần dùng: chọn Bác sĩ đã đồng ý (Q-504)"
-                                    : "Chỉ số không đạt điều kiện dùng của đơn: cần Bác sĩ đồng ý (Q-504)")));
-        }
         if (body.getAgreedDoctorId() != null
                 && accounts != null
                 && !accounts.hasRole(body.getAgreedDoctorId(), com.eldercare.backend.common.Role.DOCTOR)) {
@@ -341,6 +332,15 @@ public class PrnMedicationService {
                                     saved.getReason(),
                                     currentUserId,
                                     now)));
+        }
+        if (agreementReason != null && saved.getAgreedDoctorId() == null) {
+            events.publishEvent(new com.eldercare.backend.medication.api.events.PrnOutsideGuidance(
+                    saved.getId(),
+                    prescription.getResidentId(),
+                    medicationName,
+                    agreementReason,
+                    measurementsText(body.getMeasurements()),
+                    now));
         }
         // Q-504: ghi theo báo lại mà vượt giới hạn gia đình đã hướng dẫn thì đề nghị đi khám
         if (saved.isExceededLimit()) {

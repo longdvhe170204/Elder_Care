@@ -308,21 +308,27 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void requiredMeasurement_blocksAdministerUntilGiven_andIsStoredWithResult() {
+    void Q506_measurementOptional_administerWithoutIt_andGivenValuesAreStored() {
         Prescription p = prescription(
                 PrescriptionType.PERIODIC, TimeCriticality.CRITICAL, "[\"BLOOD_GLUCOSE\"]", PrescriberType.INTERNAL);
+        long nurse = TestUsers.nextId();
+
+        // Q-506: không đo vẫn ghi được Đã dùng
+        Instant earlier = now.minus(10, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        MedicationDose unmeasured = openDose(p, earlier);
+        String earlierKey = MedicationScheduleCalculator.doseKey(p.getId(), earlier);
+        workflow.receive(earlierKey, nurse, now);
+        administration.administerDose(earlierKey, administer(now, null), nurse, null, now);
+        assertThat(jdbc.queryForObject(
+                        "SELECT pre_dose_measurements FROM dose_result WHERE dose_id = ?",
+                        String.class,
+                        unmeasured.getId()))
+                .isNull();
+
         Instant scheduled = now.minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
         MedicationDose dose = openDose(p, scheduled);
         String key = MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
-        long nurse = TestUsers.nextId();
-
         workflow.receive(key, nurse, now);
-        assertThat(catchThrowableOfType(
-                        ConditionNotMetException.class,
-                        () -> administration.administerDose(key, administer(now, null), nurse, null, now)))
-                .isNotNull();
-        assertThat(doseRepository.findById(dose.getId()).orElseThrow().getStatus())
-                .isEqualTo(DoseStatus.DUE);
 
         administration.administerDose(
                 key,

@@ -170,19 +170,19 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void guidanceIsRejected_forNonOtcMedication_andForFacilitySource_andForInternalType() {
-        Medication prescriptionOnly = new Medication(
+    void guidanceIsRejected_forFacilitySource_andForInternalType_unmarkedMedicationAllowed() {
+        // Q-506: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn lập được đơn theo hướng dẫn gia đình
+        Medication unmarked = new Medication(
                 "Amlodipin " + TestUsers.nextId(), "5mg", "Viên nén", "Uống", "viên", 30, 30, false, Set.of(302L));
-        prescriptionOnly.setAllowInternalPrescribe(false);
-        Long rxOnly = medicationRepository.save(prescriptionOnly).getId();
-
-        assertThatThrownBy(() -> prescriptionService.create(
+        unmarked.setAllowInternalPrescribe(false);
+        Long unmarkedId = medicationRepository.save(unmarked).getId();
+        assertThat(prescriptionService.create(
                         PrescriptionService.target(residentId),
                         residentId,
-                        guidance("FAMILY", "FAMILY_SENT", rxOnly),
+                        guidance("FAMILY", "FAMILY_SENT", unmarkedId),
                         nurseAccountId,
                         false))
-                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
+                .isNotNull();
 
         assertThatThrownBy(() -> prescriptionService.create(
                         PrescriptionService.target(residentId),

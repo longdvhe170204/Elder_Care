@@ -837,16 +837,7 @@ public class PrescriptionService
         // 2. Kiểm tra nguồn thuốc & phạm vi kê: viện không kê đơn, không cấp thuốc (Q-461, Q-504)
         rejectFacilityPrescribingAndSupply(cmd, isDoctor);
 
-        // 3. Chặn nếu đang có phiếu đối chiếu Mở hoặc Chờ xác nhận (FR-037); đơn dùng khi cần theo hướng dẫn gia đình
-        // không bị chặn để cụ có thuốc hạ sốt, giảm đau ngay (Q-504)
-        boolean familyGuidancePrn =
-                cmd.prescriberType() == PrescriberType.FAMILY && cmd.prescriptionType() == PrescriptionType.PRN;
-        if (outsideTicket && !familyGuidancePrn && reconciliationCheckPort.hasOpenOrPendingReconciliation(residentId)) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "RECONCILIATION_IN_PROGRESS",
-                    "Người cao tuổi đang có phiếu đối chiếu thuốc chưa hoàn tất (FR-037)");
-        }
+        // 3. Phiếu đối chiếu đang mở không chặn lập đơn (Q-506): ngoài phiếu chỉ còn đơn theo hướng dẫn gia đình
         // 3a. Toa bên ngoài chỉ vào qua phiếu đối chiếu (BF-07 bước 1, Q-461); ngoài phiếu chỉ còn hướng dẫn gia đình
         if (outsideTicket && cmd.prescriberType() == PrescriberType.EXTERNAL) {
             throw new BusinessException(
@@ -894,18 +885,12 @@ public class PrescriptionService
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("MEDICATION_INACTIVE", "Thuốc đã ngừng hiệu lực trong danh mục")));
         }
-        if (cmd.prescriberType() == PrescriberType.FAMILY) {
-            // Cờ allowInternalPrescribe của danh mục nay là "thuốc không kê đơn được dùng theo hướng dẫn gia đình"
-            if (med.isSpecialControl()) {
-                throw new ConditionNotMetException(List.of(new UnmetCondition(
-                        "SPECIAL_CONTROL_FAMILY_GUIDANCE_BLOCKED",
-                        "Thuốc kiểm soát đặc biệt không dùng theo hướng dẫn của gia đình")));
-            }
-            if (!med.isAllowInternalPrescribe()) {
-                throw new ConditionNotMetException(List.of(new UnmetCondition(
-                        "NOT_OVER_THE_COUNTER",
-                        "Thuốc không thuộc danh mục thuốc không kê đơn, chỉ dùng khi có toa của cơ sở y tế")));
-            }
+        // Q-506: thuốc dùng theo hướng dẫn gia đình không cần cờ "không kê đơn" trong danh mục (Điều dưỡng tự xem nhãn,
+        // ngoài hệ thống); chỉ chặn thuốc kiểm soát đặc biệt
+        if (cmd.prescriberType() == PrescriberType.FAMILY && med.isSpecialControl()) {
+            throw new ConditionNotMetException(List.of(new UnmetCondition(
+                    "SPECIAL_CONTROL_FAMILY_GUIDANCE_BLOCKED",
+                    "Thuốc kiểm soát đặc biệt không dùng theo hướng dẫn của gia đình")));
         }
 
         // 5. Kiểm tra loại đơn, thời hạn và tần suất (FR-004, M07-04, M07-02)
@@ -1208,10 +1193,6 @@ public class PrescriptionService
             throw conditionNotMet(
                     "CHO_DOI_CHIEU",
                     "Prescription suspended for reconciliation can only be resumed via reconciliation ticket");
-        }
-
-        if (reconciliationCheckPort.hasOpenOrPendingReconciliation(p.getResidentId())) {
-            throw conditionNotMet("RECONCILIATION_IN_PROGRESS", "Cannot resume while reconciliation ticket is open");
         }
 
         validateAndSaveBasis(p, body.getExternalBasis(), PrescriptionBasisCommand.RESUME, currentUserId, isDoctor);

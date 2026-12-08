@@ -249,7 +249,7 @@ class BR_29_PrnLimitTest {
     }
 
     @Test
-    void Q504_prnRequiresPreDoseMeasurementsOfOrder_savesThemAndAlertsOnAdverseReaction() {
+    void Q506_prnMeasurementsOptional_savesGivenOnesAndAlertsOnAdverseReaction() {
         Prescription p = createPrnPrescription(301L, 100L, 240, 4);
         p.changePreDoseMeasurements("[\"NHIET_DO\"]");
         when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
@@ -272,9 +272,8 @@ class BR_29_PrnLimitTest {
         RecordPrnBody body = new RecordPrnBody();
         body.setDosage(new BigDecimal("500.0"));
         body.setReason("Sốt");
-        // Thiếu chỉ số đơn yêu cầu: chặn như liều định kỳ (BR-M07-26)
-        assertThatThrownBy(() -> svc.recordPrn(301L, body, 1L))
-                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
+        // Q-506: không đo chỉ số đơn ghi vẫn lưu được lần dùng
+        assertThat(svc.recordPrn(301L, body, 1L).getMeasurements()).isEmpty();
 
         body.setMeasurements(java.util.List.of(
                 new com.eldercare.backend.medication.api.dto.DoseMeasurement("NHIET_DO", new BigDecimal("38.9"))));
@@ -308,7 +307,7 @@ class BR_29_PrnLimitTest {
     }
 
     @Test
-    void Q504_doctorAgreementRequiredWhenOrderFlaggedOrConditionNotMet_thenNotifiesDoctorAndFamily() {
+    void Q506_outsideGuidanceWithoutDoctorIsSavedAndAlertsOnDutyDoctor_withDoctorNotifiesThatDoctor() {
         Prescription p = createPrnPrescription(301L, 100L, 240, 4);
         p.changePreDoseMeasurements("[\"BODY_TEMPERATURE\"]");
         p.assignClinicalMetadata(false, "[{\"metric\":\"BODY_TEMPERATURE\",\"minValue\":38.5}]", null);
@@ -338,11 +337,18 @@ class BR_29_PrnLimitTest {
         RecordPrnBody body = new RecordPrnBody();
         body.setDosage(new BigDecimal("500.0"));
         body.setReason("Đau đầu");
-        // 37.8 dưới ngưỡng 38.5 của đơn: không khóa, nhưng phải có Bác sĩ đồng ý
+        // 37.8 dưới ngưỡng 38.5 của đơn, chưa ghi Bác sĩ đồng ý: vẫn lưu, báo Bác sĩ trực xem lại (Q-506)
         body.setMeasurements(java.util.List.of(new com.eldercare.backend.medication.api.dto.DoseMeasurement(
                 "BODY_TEMPERATURE", new BigDecimal("37.8"))));
-        assertThatThrownBy(() -> svc.recordPrn(301L, body, 1L))
-                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
+        var withoutDoctor = svc.recordPrn(301L, body, 1L);
+        assertThat(withoutDoctor.getAgreedDoctorId()).isNull();
+        assertThat(withoutDoctor.getDoctorAgreementReason()).isEqualTo("CONDITION_NOT_MET");
+        org.mockito.ArgumentCaptor<Object> first = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(first.capture());
+        assertThat(first.getAllValues())
+                .anySatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnOutsideGuidance.class));
+        org.mockito.Mockito.clearInvocations(events);
 
         body.setAgreedDoctorId(77L);
         var res = svc.recordPrn(301L, body, 1L);
@@ -354,7 +360,9 @@ class BR_29_PrnLimitTest {
                 .anySatisfy(e -> assertThat(e)
                         .isInstanceOf(com.eldercare.backend.medication.api.events.PrnDoctorAgreementRecorded.class))
                 .anySatisfy(e -> assertThat(e)
-                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnAdministeredForFamily.class));
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnAdministeredForFamily.class))
+                .noneSatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnOutsideGuidance.class));
 
         // Đơn có dấu Cần Bác sĩ đồng ý: người được chọn phải là Bác sĩ
         p.changeRequiresDoctorAgreement(true);

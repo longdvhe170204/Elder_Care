@@ -441,16 +441,6 @@ class PrescriptionLifecycleTest {
                         prescriptionService.create(PrescriptionService.target(residentId), residentId, specialControl))
                 .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
 
-        Medication prescriptionOnly =
-                new Medication("Amlodipin", "5mg", "Viên", "Uống", "viên", 30, 30, false, Set.of(103L));
-        prescriptionOnly.setAllowInternalPrescribe(false);
-        setId(prescriptionOnly, 503L);
-        when(medicationRepository.findById(503L)).thenReturn(Optional.of(prescriptionOnly));
-        var notOtc = familyGuidance(503L, PrescriptionType.PRN, "Sốt", "Người nhà A");
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> prescriptionService.create(PrescriptionService.target(residentId), residentId, notOtc))
-                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
-
         when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> {
             Prescription saved = inv.getArgument(0);
             setId(saved, 555L);
@@ -461,6 +451,17 @@ class PrescriptionLifecycleTest {
                 residentId,
                 familyGuidance(medId, PrescriptionType.PRN, "Sốt", "Người nhà A"));
         assertThat(saved).isNotNull();
+
+        // Q-506: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn dùng được theo hướng dẫn gia đình
+        Medication unmarked = new Medication("Amlodipin", "5mg", "Viên", "Uống", "viên", 30, 30, false, Set.of(103L));
+        unmarked.setAllowInternalPrescribe(false);
+        setId(unmarked, 503L);
+        when(medicationRepository.findById(503L)).thenReturn(Optional.of(unmarked));
+        assertThat(prescriptionService.create(
+                        PrescriptionService.target(residentId),
+                        residentId,
+                        familyGuidance(503L, PrescriptionType.PRN, "Sốt", "Người nhà A")))
+                .isNotNull();
     }
 
     /** Đơn dùng khi cần theo hướng dẫn gia đình: đường duy nhất tạo ngoài phiếu đối chiếu (Q-461). */

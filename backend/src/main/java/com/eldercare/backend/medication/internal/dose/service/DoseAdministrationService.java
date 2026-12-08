@@ -128,8 +128,8 @@ public class DoseAdministrationService {
                 && request.leaveHandoverId() == null) {
             requireReceiptFor(dose, recorderId, request.offlineFlag());
         }
-        String measurementsJson = PreDoseMeasurements.require(
-                prescriptionRepository.findById(dose.getPrescriptionId()).orElse(null), request.measurements());
+        // Q-506: chỉ số đo trước khi dùng không bắt buộc, có thì lưu
+        String measurementsJson = PreDoseMeasurements.collect(request.measurements());
 
         // Check offline restrictions for special control drugs (BR-M07-20)
         if (dose.isSpecialControl() && request.offlineFlag()) {
@@ -532,7 +532,7 @@ public class DoseAdministrationService {
                 prescription.getDosageUnit(),
                 prescription.getMedicationSource(),
                 medication != null && medication.isSpecialControl(),
-                status,
+                DoseStatus.UPCOMING,
                 floorAreaId,
                 businessTime.now());
 
