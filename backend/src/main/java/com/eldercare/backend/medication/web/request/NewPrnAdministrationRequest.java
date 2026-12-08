@@ -27,4 +27,33 @@ public record NewPrnAdministrationRequest(
         String note,
         ResultBasis basis,
         @Valid ExternalPersonRequest reportedBy,
-        Boolean recordedAfterDisconnect) {}
+        Boolean recordedAfterDisconnect,
+
+        // Q-504: chỉ số đo trước khi dùng (BR-M07-26)
+        java.util.List<DoseRequests.@Valid MeasurementInput> measurements,
+
+        // Q-504: Bác sĩ đã đồng ý cho lần dùng (tại chỗ hoặc qua điện thoại)
+        Long agreedDoctorId) {
+
+    public NewPrnAdministrationRequest(
+            Instant administeredAt,
+            BigDecimal dosage,
+            String reason,
+            String adverseReaction,
+            String note,
+            ResultBasis basis,
+            ExternalPersonRequest reportedBy,
+            Boolean recordedAfterDisconnect) {
+        this(
+                administeredAt,
+                dosage,
+                reason,
+                adverseReaction,
+                note,
+                basis,
+                reportedBy,
+                recordedAfterDisconnect,
+                null,
+                null);
+    }
+}

@@ -12,6 +12,15 @@ public class PrnHistoryResponse {
     private List<PrnAdministrationResponse> administrations = new ArrayList<>();
     private Instant earliestNextAllowedTime;
     private boolean canAdministerNow;
+    private boolean medicationAvailable = true;
+
+    public boolean isMedicationAvailable() {
+        return medicationAvailable;
+    }
+
+    public void setMedicationAvailable(boolean medicationAvailable) {
+        this.medicationAvailable = medicationAvailable;
+    }
 
     public Long getPrescriptionId() {
         return prescriptionId;

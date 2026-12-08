@@ -32,6 +32,27 @@ public class RecordPrnBody {
 
     private boolean recordedAfterDisconnect;
 
+    private java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> measurements;
+
+    /** Q-504: tài khoản Bác sĩ đã đồng ý cho lần dùng (tại chỗ hoặc qua điện thoại). */
+    private Long agreedDoctorId;
+
+    public Long getAgreedDoctorId() {
+        return agreedDoctorId;
+    }
+
+    public void setAgreedDoctorId(Long agreedDoctorId) {
+        this.agreedDoctorId = agreedDoctorId;
+    }
+
+    public java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> getMeasurements() {
+        return measurements;
+    }
+
+    public void setMeasurements(java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> measurements) {
+        this.measurements = measurements;
+    }
+
     public BigDecimal getDosage() {
         return dosage;
     }

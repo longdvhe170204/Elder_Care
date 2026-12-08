@@ -51,13 +51,147 @@ public class PrnMedicationController {
         this.doseCommands = doseCommands;
     }
 
+    // Q-504: Bác sĩ xác nhận lại lần dùng đã đồng ý; danh sách Bác sĩ để Điều dưỡng chọn
+    private com.eldercare.backend.medication.internal.dose.service.PrnDoctorConfirmationService doctorConfirmations;
+    private com.eldercare.backend.administration.account.api.AccountApi accounts;
+    private com.eldercare.backend.medication.internal.prescription.service.PrnGuidanceService guidance;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setGuidance(
+            com.eldercare.backend.medication.internal.prescription.service.PrnGuidanceService guidance) {
+        this.guidance = guidance;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDoctorConfirmations(
+            com.eldercare.backend.medication.internal.dose.service.PrnDoctorConfirmationService doctorConfirmations) {
+        this.doctorConfirmations = doctorConfirmations;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAccounts(com.eldercare.backend.administration.account.api.AccountApi accounts) {
+        this.accounts = accounts;
+    }
+
+    private java.util.Map<Long, com.eldercare.backend.medication.internal.dose.domain.PrnDoctorConfirmation>
+            confirmationsOf(java.util.List<Long> ids) {
+        return doctorConfirmations == null ? java.util.Map.of() : doctorConfirmations.byAdministration(ids);
+    }
+
+    private void requireDoctor() {
+        if (!currentUser.roles().contains(com.eldercare.backend.common.Role.DOCTOR)) {
+            throw new com.eldercare.backend.common.error.PermissionDeniedException(
+                    "PERMISSION_DENIED", "Chỉ Bác sĩ xác nhận lần dùng thuốc khi cần (Q-504)", java.util.Map.of());
+        }
+    }
+
+    @GetMapping("/api/v1/prn-orders")
+    @ApiResponse(responseCode = "200", description = "OK")
+    public java.util.List<com.eldercare.backend.medication.web.response.PrnBodies.PrnOrderSummaryBody> activeOrders(
+            @org.springframework.web.bind.annotation.RequestParam(value = "floorAreaId", required = false)
+                    Long floorAreaId) {
+        return prnService.activeOrders(floorAreaId).stream()
+                .map(s -> {
+                    var recorded = effectiveness.byAdministration(s.administrationIdsIn24h());
+                    int awaiting = (int) s.administrationIdsIn24h().stream()
+                            .filter(id -> !recorded.containsKey(id))
+                            .count();
+                    return new com.eldercare.backend.medication.web.response.PrnBodies.PrnOrderSummaryBody(
+                            s.prescriptionId(),
+                            s.residentId(),
+                            s.floorAreaId(),
+                            s.medicationId(),
+                            s.dosage(),
+                            s.dosageUnit(),
+                            s.indication(),
+                            s.usesIn24h(),
+                            s.maxDosesPer24h(),
+                            s.lastAdministeredAt(),
+                            s.canAdministerNow(),
+                            s.earliestNextAllowedTime(),
+                            s.medicationAvailable(),
+                            s.requiresDoctorAgreement(),
+                            awaiting);
+                })
+                .toList();
+    }
+
+    @GetMapping("/api/v1/prn-doctors")
+    @ApiResponse(responseCode = "200", description = "OK")
+    public java.util.List<com.eldercare.backend.medication.web.response.PrnBodies.PrnDoctorBody> doctors() {
+        if (accounts == null) {
+            return java.util.List.of();
+        }
+        return accounts.activeWithRole(com.eldercare.backend.common.Role.DOCTOR).stream()
+                .map(a -> new com.eldercare.backend.medication.web.response.PrnBodies.PrnDoctorBody(
+                        a.accountId(), names.of(a.accountId())))
+                .toList();
+    }
+
+    @GetMapping("/api/v1/prn-administrations/awaiting-doctor-confirmation")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OK"),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public java.util.List<com.eldercare.backend.medication.web.response.PrnBodies.PrnAdministrationBody>
+            awaitingDoctorConfirmation() {
+        requireDoctor();
+        if (doctorConfirmations == null) {
+            return java.util.List.of();
+        }
+        var awaiting = doctorConfirmations.awaiting(currentUser.accountId());
+        var recorded = effectiveness.byAdministration(
+                awaiting.stream().map(a -> a.getId()).toList());
+        return awaiting.stream()
+                .map(a -> com.eldercare.backend.medication.web.response.PrnBodies.PrnAdministrationBody.of(
+                        prnService.toResponse(a), names::of, recorded.get(a.getId()), null))
+                .toList();
+    }
+
+    /** api-006 {@code PrnDoctorConfirmationRequest}. */
+    public record PrnDoctorConfirmationRequest(
+            @jakarta.validation.constraints.Size(max = 2000) String note) {}
+
+    @PostMapping("/api/v1/prescriptions/{id}/prn-administrations/{prnId}/doctor-confirmation")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Bác sĩ đã xác nhận", content = @Content),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "404",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public ResponseEntity<Void> confirmByDoctor(
+            @PathVariable("id") Long prescriptionId,
+            @PathVariable("prnId") Long prnId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody PrnDoctorConfirmationRequest body) {
+        requireDoctor();
+        doctorConfirmations.confirm(prescriptionId, prnId, body.note(), currentUser.accountId());
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
     @GetMapping("/api/v1/prescriptions/{id}/prn-administrations")
     @ApiResponse(responseCode = "200", description = "OK")
     public PrnHistoryBody getPrnHistory(@PathVariable("id") Long prescriptionId) {
         var history = prnService.getPrnHistory(prescriptionId);
         var recorded = effectiveness.byAdministration(
                 history.getAdministrations().stream().map(a -> a.getId()).toList());
-        return PrnHistoryBody.of(history, names::of, recorded, effectiveness.indicationOf(prescriptionId));
+        return PrnHistoryBody.of(
+                history,
+                names::of,
+                recorded,
+                confirmationsOf(history.getAdministrations().stream()
+                        .map(a -> a.getId())
+                        .toList()),
+                effectiveness.indicationOf(prescriptionId),
+                guidance == null ? null : guidance.decisionOf(prescriptionId).orElse(null));
     }
 
     /** api-006 {@code PrnEffectivenessRequest}. */
@@ -113,6 +247,12 @@ public class PrnMedicationController {
             command.setReportedBy(body.reportedBy().fullName());
         }
         command.setRecordedAfterDisconnect(Boolean.TRUE.equals(body.recordedAfterDisconnect()));
+        command.setAgreedDoctorId(body.agreedDoctorId());
+        if (body.measurements() != null) {
+            command.setMeasurements(body.measurements().stream()
+                    .map(m -> new com.eldercare.backend.medication.api.dto.DoseMeasurement(m.code(), m.value()))
+                    .toList());
+        }
         prnService.recordPrn(prescriptionId, command, currentUser.accountId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }

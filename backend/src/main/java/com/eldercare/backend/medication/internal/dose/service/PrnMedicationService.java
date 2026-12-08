@@ -85,6 +85,81 @@ public class PrnMedicationService {
         this.assigneeResolver = assigneeResolver;
     }
 
+    // Q-504: kiểm người đồng ý là Bác sĩ, tìm nhân viên để báo; tên thuốc cho thông báo người thân
+    private com.eldercare.backend.administration.account.api.AccountApi accounts;
+    private com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository medications;
+
+    @Autowired(required = false)
+    public void setAccounts(com.eldercare.backend.administration.account.api.AccountApi accounts) {
+        this.accounts = accounts;
+    }
+
+    @Autowired(required = false)
+    public void setMedications(
+            com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository medications) {
+        this.medications = medications;
+    }
+
+    private static final Map<String, String> MEASUREMENT_NAMES = Map.of(
+            "BODY_TEMPERATURE", "Nhiệt độ",
+            "BLOOD_PRESSURE", "Huyết áp tâm thu",
+            "HEART_RATE", "Mạch",
+            "BLOOD_GLUCOSE", "Đường huyết",
+            "SPO2", "SpO2");
+
+    /**
+     * Q-504: lần dùng cần Bác sĩ đồng ý khi đơn có dấu "Cần Bác sĩ đồng ý" hoặc chỉ số đo nằm ngoài điều kiện của đơn
+     * (cảnh báo, không khóa). Trả lý do (ORDER_REQUIRES, CONDITION_NOT_MET, BOTH) hoặc null.
+     */
+    static String doctorAgreementReason(
+            Prescription prescription, List<com.eldercare.backend.medication.api.dto.DoseMeasurement> given) {
+        boolean order = prescription.isRequiresDoctorAgreement();
+        boolean condition = false;
+        if (given != null) {
+            for (var c : com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse
+                    .parseMeasurementConditions(prescription.getMeasurementConditions())) {
+                for (var m : given) {
+                    if (m == null
+                            || m.value() == null
+                            || c.metric() == null
+                            || !c.metric().equals(m.code())) {
+                        continue;
+                    }
+                    if ((c.minValue() != null && m.value().compareTo(c.minValue()) < 0)
+                            || (c.maxValue() != null && m.value().compareTo(c.maxValue()) > 0)) {
+                        condition = true;
+                    }
+                }
+            }
+        }
+        return order && condition ? "BOTH" : order ? "ORDER_REQUIRES" : condition ? "CONDITION_NOT_MET" : null;
+    }
+
+    private String medicationName(Prescription prescription) {
+        if (medications == null || prescription.getMedicationId() == null) {
+            return "thuốc dùng khi cần";
+        }
+        return medications
+                .findById(prescription.getMedicationId())
+                .map(m -> m.getConcentration() == null || m.getConcentration().isBlank()
+                        ? m.getName()
+                        : m.getName() + " " + m.getConcentration())
+                .orElse("thuốc dùng khi cần");
+    }
+
+    private static String measurementsText(List<com.eldercare.backend.medication.api.dto.DoseMeasurement> given) {
+        if (given == null || given.isEmpty()) {
+            return null;
+        }
+        return String.join(
+                ", ",
+                given.stream()
+                        .filter(m -> m != null && m.code() != null && m.value() != null)
+                        .map(m -> MEASUREMENT_NAMES.getOrDefault(m.code(), m.code()) + " "
+                                + m.value().stripTrailingZeros().toPlainString())
+                        .toList());
+    }
+
     @Transactional
     public PrnAdministrationResponse recordPrn(Long prescriptionId, RecordPrnBody body, Long currentUserId) {
 
@@ -130,6 +205,27 @@ public class PrnMedicationService {
                     "EXCEEDS_PRESCRIBED_DOSE",
                     "Dosage (" + body.getDosage() + ") exceeds maximum single dose in prescription ("
                             + prescription.getDosage() + ")");
+        }
+
+        // Q-504: chỉ số đơn yêu cầu đo trước khi dùng (BR-M07-26); lần ghi theo báo lại không đo được nên không áp
+        String measurementsJson = body.getReportedBy() == null
+                ? PreDoseMeasurements.require(prescription, body.getMeasurements())
+                : PreDoseMeasurements.require(null, body.getMeasurements());
+        String agreementReason =
+                body.getReportedBy() == null ? doctorAgreementReason(prescription, body.getMeasurements()) : null;
+        if (agreementReason != null && body.getAgreedDoctorId() == null) {
+            throw new com.eldercare.backend.common.error.ConditionNotMetException(
+                    List.of(new com.eldercare.backend.common.error.UnmetCondition(
+                            "DOCTOR_AGREEMENT_REQUIRED",
+                            "ORDER_REQUIRES".equals(agreementReason)
+                                    ? "Đơn yêu cầu Bác sĩ đồng ý trước mỗi lần dùng: chọn Bác sĩ đã đồng ý (Q-504)"
+                                    : "Chỉ số không đạt điều kiện dùng của đơn: cần Bác sĩ đồng ý (Q-504)")));
+        }
+        if (body.getAgreedDoctorId() != null
+                && accounts != null
+                && !accounts.hasRole(body.getAgreedDoctorId(), com.eldercare.backend.common.Role.DOCTOR)) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_VALUE", "Người đồng ý cho dùng phải là Bác sĩ (Q-504)");
         }
 
         Instant now = businessTime.now();
@@ -228,7 +324,57 @@ public class PrnMedicationService {
                 floorAreaId,
                 businessTime.now());
 
+        prn.recordPreDoseMeasurements(measurementsJson);
+        prn.recordDoctorAgreement(body.getAgreedDoctorId(), agreementReason);
         PrnAdministration saved = prnRepo.save(prn);
+        String medicationName = medicationName(prescription);
+        // Q-504: Bác sĩ đồng ý (tại chỗ hoặc qua điện thoại) được báo để xác nhận lại trên hệ thống
+        if (saved.getAgreedDoctorId() != null && !saved.getAgreedDoctorId().equals(currentUserId) && accounts != null) {
+            accounts.byId(saved.getAgreedDoctorId())
+                    .map(com.eldercare.backend.administration.account.api.dto.AccountView::staffId)
+                    .ifPresent(staffId -> events.publishEvent(
+                            new com.eldercare.backend.medication.api.events.PrnDoctorAgreementRecorded(
+                                    saved.getId(),
+                                    prescription.getResidentId(),
+                                    staffId,
+                                    medicationName,
+                                    saved.getReason(),
+                                    currentUserId,
+                                    now)));
+        }
+        // Q-504: ghi theo báo lại mà vượt giới hạn gia đình đã hướng dẫn thì đề nghị đi khám
+        if (saved.isExceededLimit()) {
+            events.publishEvent(new com.eldercare.backend.medication.api.events.PrnProlongedUse(
+                    prescription.getId(),
+                    prescription.getResidentId(),
+                    medicationName,
+                    "EXCEEDED_LIMIT",
+                    0,
+                    String.valueOf(saved.getId()),
+                    now));
+        }
+        // Q-504: báo người thân sau mỗi lần dùng (lần ghi theo báo lại do người khác cho dùng thì không báo lại)
+        if (body.getReportedBy() == null) {
+            events.publishEvent(new com.eldercare.backend.medication.api.events.PrnAdministeredForFamily(
+                    saved.getId(),
+                    prescription.getResidentId(),
+                    medicationName,
+                    saved.getReason(),
+                    measurementsText(body.getMeasurements()),
+                    currentUserId,
+                    saved.getAdministeredAt()));
+        }
+        // Có phản ứng sau dùng thì báo người phụ trách như liều định kỳ (FR-031, Q-504)
+        if (body.getAdverseReaction() != null && !body.getAdverseReaction().isBlank()) {
+            events.publishEvent(new com.eldercare.backend.medication.api.events.MedicationAlertRequestedEvent(
+                    "PHAN_UNG_THUOC",
+                    "TRUNG_BINH",
+                    prescription.getResidentId(),
+                    "prn:" + saved.getId(),
+                    "reaction:prn:" + saved.getId(),
+                    now,
+                    List.of()));
+        }
         if (prescription.getMedicationSource() == MedicationSource.FACILITY) {
             events.publishEvent(new MedicationBilledEvent(
                     BilledSource.PRN_ADMINISTRATION,
@@ -283,7 +429,56 @@ public class PrnMedicationService {
         res.setAdministrations(administrations.stream().map(this::toResponse).toList());
         res.setEarliestNextAllowedTime(earliestAllowed);
         res.setCanAdministerNow(earliestAllowed == null || !earliestAllowed.isAfter(now));
+        // Q-504: màn biết trước hết thuốc thì không mở khung ghi rồi mới báo 409 (FR-044)
+        res.setMedicationAvailable(prescription.getMedicationSource() != MedicationSource.FAMILY_SENT
+                || familyMedication.hasUsableBatch(prescription.getResidentId(), prescriptionId));
         return res;
+    }
+
+    /**
+     * Q-504: đơn dùng khi cần Hiệu lực của cả viện hoặc một tầng (theo vị trí hiện tại của người cao tuổi), kèm số lần dùng
+     * trong 24 giờ, giờ sớm nhất được dùng tiếp và còn thuốc hay không, để Điều dưỡng xem một lượt.
+     */
+    @Transactional(readOnly = true)
+    public List<com.eldercare.backend.medication.internal.dose.domain.PrnOrderSummary> activeOrders(Long floorAreaId) {
+        Instant now = businessTime.now();
+        List<com.eldercare.backend.medication.internal.dose.domain.PrnOrderSummary> out = new java.util.ArrayList<>();
+        for (Prescription p : prescriptionRepo.findByStatus(PrescriptionStatus.ACTIVE)) {
+            if (p.getPrescriptionType() != PrescriptionType.PRN) {
+                continue;
+            }
+            Long floor = locations == null
+                    ? null
+                    : locations.at(p.getResidentId(), now).map(l -> l.floorId()).orElse(null);
+            if (floorAreaId != null && !floorAreaId.equals(floor)) {
+                continue;
+            }
+            PrnHistoryResponse h = getPrnHistory(p.getId());
+            Instant since = now.minus(Duration.ofHours(24));
+            List<PrnAdministrationResponse> recent = h.getAdministrations().stream()
+                    .filter(a -> !a.getAdministeredAt().isBefore(since)
+                            && !a.getAdministeredAt().isAfter(now))
+                    .toList();
+            out.add(new com.eldercare.backend.medication.internal.dose.domain.PrnOrderSummary(
+                    p.getId(),
+                    p.getResidentId(),
+                    floor,
+                    p.getMedicationId(),
+                    p.getDosage(),
+                    p.getDosageUnit(),
+                    p.getIndication(),
+                    recent.size(),
+                    p.getMaxDosesPer24h(),
+                    h.getAdministrations().isEmpty()
+                            ? null
+                            : h.getAdministrations().get(0).getAdministeredAt(),
+                    h.canAdministerNow(),
+                    h.getEarliestNextAllowedTime(),
+                    h.isMedicationAvailable(),
+                    p.isRequiresDoctorAgreement(),
+                    recent.stream().map(PrnAdministrationResponse::getId).toList()));
+        }
+        return out;
     }
 
     private Set<Long> getReplacementChainIds(Prescription p) {
@@ -303,7 +498,7 @@ public class PrnMedicationService {
         return ids;
     }
 
-    private PrnAdministrationResponse toResponse(PrnAdministration a) {
+    public PrnAdministrationResponse toResponse(PrnAdministration a) {
         PrnAdministrationResponse res = new PrnAdministrationResponse();
         res.setId(a.getId());
         res.setPrescriptionId(a.getPrescriptionId());
@@ -318,6 +513,9 @@ public class PrnMedicationService {
         res.setAdverseReaction(a.getAdverseReaction());
         res.setNote(a.getNote());
         res.setRecordedAfterDisconnect(a.isRecordedAfterDisconnect());
+        res.setMeasurements(PreDoseMeasurements.parse(a.getPreDoseMeasurements()));
+        res.setAgreedDoctorId(a.getAgreedDoctorId());
+        res.setDoctorAgreementReason(a.getDoctorAgreementReason());
         return res;
     }
 }
