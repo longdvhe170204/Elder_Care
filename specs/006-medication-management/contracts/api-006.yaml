@@ -89,7 +89,7 @@ paths:
       summary: Nhập đơn (nội bộ hoặc bên ngoài)
       description: |
         Đơn nội bộ: Bác sĩ có quyền (PRESCRIPTION, PROFESSIONAL), thiếu thì 403 LEGAL_CONDITION_NOT_MET (BR-M07-05).
-        Đơn bên ngoài: Bác sĩ, Điều dưỡng, bắt buộc prescriber. Có phiếu đối chiếu Mở/Chờ xác nhận thì 409 RECONCILIATION_IN_PROGRESS (FR-037).
+        Đơn bên ngoài: Bác sĩ, Điều dưỡng, bắt buộc prescriber. Phiếu đối chiếu đang mở không chặn lập đơn (Q-506).
         Kiểm trùng hoạt chất và dị ứng (FR-007): còn vấn đề chưa có lý do thì 409 ISSUES_REQUIRE_CONFIRMATION kèm issues[]; gửi lại với issueConfirmations[].
         Mục dị ứng loại "khác" trả trong reviewItems[] và không chặn (FR-008).
       x-fr: [FR-004, FR-005, FR-006, FR-007, FR-008, FR-010, FR-011, FR-037]
@@ -601,32 +601,6 @@ paths:
       x-br: [BR-M07-09]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: Đã xác nhận }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Blocked' } }
-  /medication-reconciliations/{id}/propose-correction:
-    post:
-      tags: [reconciliation]
-      summary: Lập đề nghị đính chính phiếu Đã xác nhận (người thực hiện hoặc người xác nhận của phiếu)
-      description: 'Có hiệu lực khi một Bác sĩ hoặc Điều dưỡng khác người lập xác nhận; chỉ sửa nội dung ghi trên phiếu, không đổi đơn thuốc (FR-039, BR-M07-17).'
-      x-fr: [FR-039]
-      x-br: [BR-M07-17]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [correctedContent, reason], properties: { correctedContent: { type: object, additionalProperties: true }, reason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '201': { description: 'Chờ xác nhận; trả đề nghị vừa lập (bổ sung 2026-11-19, 006 T076)', content: { application/json: { schema: { $ref: '#/components/schemas/ReconciliationCorrection' } } } }, '403': { $ref: '#/components/responses/Problem' } }
-  /reconciliation-corrections/{id}/confirm:
-    post:
-      tags: [reconciliation]
-      summary: Xác nhận đề nghị đính chính phiếu (tạo bản đính chính của 000 trong cùng lệnh)
-      x-fr: [FR-039]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' } }
-  /reconciliation-corrections/{id}/return:
-    post:
-      tags: [reconciliation]
-      summary: Trả lại đề nghị đính chính phiếu
-      x-fr: [FR-039]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { $ref: '#/components/requestBodies/Reason' }
-      responses: { '200': { description: OK } }
-
   # ---------------- Thuốc gia đình gửi ----------------
   /residents/{residentId}/family-medications:
     get:
@@ -1002,7 +976,7 @@ components:
         recordedAfterDisconnect: { type: boolean, description: 'Chỉ cho thuốc kiểm soát đặc biệt ghi trực tuyến sau khi mất kết nối (FR-029)' }
         late: { type: boolean, readOnly: true, description: 'Đã dùng muộn: dùng khi liều đã Trễ hoặc Bỏ lỡ, administeredAt là giờ thực tế (BR-M07-26)' }
         id: { type: integer, format: int64, readOnly: true, description: 'Mã kết quả liều, dùng để đính chính qua POST /corrections/M07.DOSE_RESULT/{id} (api-000)' }
-        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Chỉ số đo trước khi dùng; bắt buộc đủ mã của requiredMeasurements khi Đã dùng' }
+        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Chỉ số đo trước khi dùng nếu có; không bắt buộc đủ mã của requiredMeasurements (Q-506)' }
     NewPrnAdministration:
       type: object
       required: [administeredAt, dosage, reason]
@@ -1015,8 +989,8 @@ components:
         basis: { type: string, enum: [REGULAR, LEAVE_MEDICATION, REPORTED_BY_OTHERS] }
         reportedBy: { $ref: '#/components/schemas/ExternalPerson' }
         recordedAfterDisconnect: { type: boolean }
-        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Q-504: chỉ số đo trước khi dùng; bắt buộc đủ mã của requiredMeasurements của đơn (BR-M07-26), trừ lần ghi theo báo lại' }
-        agreedDoctorId: { type: integer, format: int64, description: 'Q-504: Bác sĩ đã đồng ý (tại chỗ hoặc qua điện thoại). Bắt buộc khi đơn requiresDoctorAgreement hoặc chỉ số ngoài measurementConditions của đơn (422 DOCTOR_AGREEMENT_REQUIRED, không khóa lần dùng); không phải Bác sĩ thì 422 INVALID_VALUE. Hệ thống báo Bác sĩ đó xác nhận lại' }
+        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Q-504: chỉ số đo trước khi dùng nếu có; không bắt buộc đủ mã của requiredMeasurements (Q-506)' }
+        agreedDoctorId: { type: integer, format: int64, description: 'Q-504: Bác sĩ đã đồng ý (tại chỗ hoặc qua điện thoại). Không bắt buộc (Q-506): đơn requiresDoctorAgreement hoặc chỉ số ngoài measurementConditions mà không ghi thì vẫn lưu, hệ thống báo Bác sĩ trực xem lại; không phải Bác sĩ thì 422 INVALID_VALUE. Có ghi thì hệ thống báo Bác sĩ đó xác nhận lại' }
     ExternalPerson:
       type: object
       properties:
@@ -1189,22 +1163,6 @@ components:
         confirmedBy: { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/ReconciliationItem' } }
         allowedCommands: { type: array, items: { type: string } }
-        corrections: { type: array, readOnly: true, items: { $ref: '#/components/schemas/ReconciliationCorrection' }, description: 'Đề nghị đính chính của phiếu, mọi trạng thái, mới nhất trước (FR-039; bổ sung 2026-11-19, 006 T076)' }
-    ReconciliationCorrection:
-      type: object
-      description: 'Đề nghị đính chính phiếu Đã xác nhận (FR-039, BR-M07-17; bổ sung 2026-11-19, 006 T076). allowedCommands theo người xem: CONFIRM, RETURN khi Chờ xác nhận và người xem khác người lập.'
-      properties:
-        id: { type: integer, format: int64 }
-        reconciliationId: { type: integer, format: int64 }
-        correctedContent: { type: object, additionalProperties: true }
-        reason: { type: string }
-        status: { type: string, enum: [PENDING_CONFIRMATION, CONFIRMED, REJECTED] }
-        createdBy: { type: string }
-        createdAt: { type: string, format: date-time }
-        confirmedBy: { type: string }
-        confirmedAt: { type: string, format: date-time }
-        returnReason: { type: string }
-        allowedCommands: { type: array, items: { type: string, enum: [CONFIRM, RETURN] } }
     ReconciliationWorklistEntry:
       type: object
       description: 'Một dòng danh sách "Cần đối chiếu" (bổ sung 2026-11-19, 006 T075, T076); reconciliationId, status, reason rỗng khi chưa lập phiếu.'
