@@ -948,6 +948,16 @@ components:
         receivedAt: { type: string, format: date-time }
         timeCriticality: { type: string, enum: [NORMAL, CRITICAL] }
         requiredMeasurements: { type: array, items: { type: string }, description: 'Mã chỉ số phải đo trước khi dùng (BR-M07-26)' }
+        measurementConditions:
+          type: array
+          description: 'Q-504: ngưỡng chỉ số và hướng dẫn tạm giữ của đơn, để hiện cạnh ô nhập chỉ số'
+          items:
+            type: object
+            properties:
+              metric: { type: string }
+              minValue: { type: number, nullable: true }
+              maxValue: { type: number, nullable: true }
+              holdInstruction: { type: string, maxLength: 500 }
         hiddenFields: { type: array, items: { type: string } }
     HandoffDoseReceiptRequest:
       type: object

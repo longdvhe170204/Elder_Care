@@ -77,6 +77,9 @@ public class DoseExtrasService {
                 prescription == null
                         ? List.of()
                         : PrescriptionResponse.parseMeasurements(prescription.getPreDoseMeasurements()),
+                prescription == null
+                        ? List.of()
+                        : PrescriptionResponse.parseMeasurementConditions(prescription.getMeasurementConditions()),
                 result != null && result.isLateFlag(),
                 measured,
                 result == null ? null : result.getId());

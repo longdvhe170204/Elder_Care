@@ -1,5 +1,6 @@
 package com.eldercare.backend.medication.internal.dose.service;
 
+import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +17,7 @@ public record DoseExtras(
         Instant receivedAt,
         String timeCriticality,
         List<String> requiredMeasurements,
+        List<PrescriptionResponse.MeasurementCondition> measurementConditions,
         boolean late,
         List<MeasurementValue> measurements,
         Long resultId) {
@@ -23,5 +25,5 @@ public record DoseExtras(
     public record MeasurementValue(String code, BigDecimal value) {}
 
     public static final DoseExtras NONE =
-            new DoseExtras(false, null, null, null, null, "NORMAL", List.of(), false, List.of(), null);
+            new DoseExtras(false, null, null, null, null, "NORMAL", List.of(), List.of(), false, List.of(), null);
 }
