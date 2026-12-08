@@ -83,6 +83,15 @@ public class AccountStore {
                 utc(now));
     }
 
+    public List<Account> findAll(Collection<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        return jdbc.query(
+                "SELECT " + COLUMNS + " FROM account WHERE id IN ("
+                        + String.join(",", Collections.nCopies(ids.size(), "?")) + ")",
+                AccountStore::row,
+                ids.toArray());
+    }
+
     public Optional<Account> byStaff(long staffId) {
         return jdbc.query("SELECT " + COLUMNS + " FROM account WHERE staff_id = ?", AccountStore::row, staffId).stream()
                 .findFirst();
@@ -187,6 +196,23 @@ public class AccountStore {
                 now,
                 now);
         return rows != null && rows > 0;
+    }
+
+    /** Như {@link #hasCarePlanApprovalGrant} cho nhiều tài khoản trong một câu. */
+    public Set<Long> withCarePlanApprovalGrant(Collection<Long> accountIds) {
+        Set<Long> granted = new HashSet<>();
+        if (accountIds.isEmpty()) return granted;
+        LocalDateTime now = utc(time.now());
+        List<Object> args = new ArrayList<>(accountIds);
+        args.add(now);
+        args.add(now);
+        jdbc.query(
+                "SELECT account_id FROM permission_assignment WHERE kind = 'ADDITIONAL_GRANT' AND account_id IN ("
+                        + String.join(",", Collections.nCopies(accountIds.size(), "?"))
+                        + ") AND effective_from <= ? AND (effective_to IS NULL OR effective_to > ?)",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> granted.add(rs.getLong(1)),
+                args.toArray());
+        return granted;
     }
 
     /** Vai trò gán tại {@code at} ({@code effective_from <= at < effective_to}; FR-026a). */

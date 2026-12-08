@@ -2,7 +2,10 @@ package com.eldercare.backend.administration.account.api.spi;
 
 import com.eldercare.backend.common.Role;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -24,6 +27,13 @@ public interface StaffProfileApi {
 
     /** Họ tên trên hồ sơ nhân viên, cho {@code AccountApi.fullName} (002 T032a). */
     Optional<String> fullName(long staffId);
+
+    /** Như {@link #fullName} cho nhiều hồ sơ, dùng cho danh sách (NFR-03); hồ sơ không có thì không có khóa. */
+    default Map<Long, String> fullNames(Collection<Long> staffIds) {
+        Map<Long, String> names = new HashMap<>();
+        staffIds.forEach(id -> fullName(id).ifPresent(name -> names.put(id, name)));
+        return names;
+    }
 
     /**
      * Số điện thoại liên hệ trên hồ sơ nhân viên, cho tin nhắn của 009 (FR-016, FR-019; luật "Đổi api", chủ dự án duyệt
