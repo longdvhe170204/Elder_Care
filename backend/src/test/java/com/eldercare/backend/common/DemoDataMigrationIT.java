@@ -333,6 +333,17 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
                         assignmentsSeededAt))
                 .containsOnly(remainingShifts)
                 .hasSize(20);
+        // V900_39: cả ca đã kết thúc lúc nạp cũng không còn phân công người cao tuổi ở tầng khác tầng người đó lúc
+        // đầu ca (lỗi "Người cao tuổi · mã 9002" ở ca ngày Tầng 2, 2026-12-08)
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM staff_assignment x JOIN work_shift w ON w.id=x.shift_id"
+                                + " JOIN v_current_allocation v ON v.resident_id=x.target_id"
+                                + " AND v.status IN ('ACTIVE','CLOSED') AND v.start_at<=w.starts_at"
+                                + " AND (v.end_at IS NULL OR v.end_at>w.starts_at)"
+                                + " WHERE x.kind='CARE' AND x.target_type='RESIDENT' AND x.status<>'CANCELLED'"
+                                + " AND w.scope_type='FLOOR' AND w.status<>'CANCELLED' AND v.floor_id<>w.scope_id",
+                        Integer.class))
+                .isZero();
         // V900_17: dòng dịch vụ của hợp đồng có quantity là số dương (ContractStore đọc bằng decimalValue,
         // ContractRules
         // bắt > 0); quantity JSON null làm backend dừng khi khởi động (CareDailyJob đọc hợp đồng, 2026-11-25)
