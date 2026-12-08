@@ -3,10 +3,7 @@ package com.eldercare.backend.medication.web.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import java.util.Map;
 
 /** Thân lệnh đối chiếu thuốc của api-006 (FR-034 → FR-039). */
 public final class ReconciliationRequests {
@@ -152,12 +149,4 @@ public final class ReconciliationRequests {
                     null);
         }
     }
-
-    /** Đề nghị đính chính phiếu Đã xác nhận (FR-039, BR-M07-17). */
-    public record ProposeCorrectionRequest(
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
-            Map<String, Object> correctedContent,
-
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotBlank @Size(max = 2000)
-            String reason) {}
 }

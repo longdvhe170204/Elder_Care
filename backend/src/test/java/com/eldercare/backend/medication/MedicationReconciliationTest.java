@@ -25,9 +25,6 @@ import com.eldercare.backend.medication.internal.prescription.persistence.Prescr
 import com.eldercare.backend.medication.internal.prescription.service.PrescriptionService;
 import com.eldercare.backend.medication.internal.reconciliation.domain.CreateReconciliationBody;
 import com.eldercare.backend.medication.internal.reconciliation.domain.MedicationReconciliation;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ProposeCorrectionBody;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationCorrectionRequest;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationCorrectionResponse;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationDecision;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItem;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItemBody;
@@ -35,12 +32,10 @@ import com.eldercare.backend.medication.internal.reconciliation.domain.Reconcili
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationReason;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationResponse;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.MedicationReconciliationRepository;
-import com.eldercare.backend.medication.internal.reconciliation.persistence.ReconciliationCorrectionRequestRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ReconciliationItemRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import com.eldercare.backend.medication.internal.reconciliation.service.MedicationReconciliationService;
 import com.eldercare.backend.medication.internal.reconciliation.service.ReconciliationDeadlines;
-import com.eldercare.backend.medication.web.response.ReconciliationBodies;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -65,7 +60,6 @@ class MedicationReconciliationTest {
 
     private MedicationReconciliationRepository reconciliationRepo;
     private ReconciliationItemRepository itemRepo;
-    private ReconciliationCorrectionRequestRepository correctionRepo;
     private PrescriptionRepository prescriptionRepo;
     private MedicationDoseRepository doseRepo;
     private PrescriptionService prescriptionService;
@@ -80,7 +74,6 @@ class MedicationReconciliationTest {
     void setUp() {
         reconciliationRepo = mock(MedicationReconciliationRepository.class);
         itemRepo = mock(ReconciliationItemRepository.class);
-        correctionRepo = mock(ReconciliationCorrectionRequestRepository.class);
         prescriptionRepo = mock(PrescriptionRepository.class);
         doseRepo = mock(MedicationDoseRepository.class);
         prescriptionService = mock(PrescriptionService.class);
@@ -93,7 +86,6 @@ class MedicationReconciliationTest {
         reconciliationService = new MedicationReconciliationService(
                 reconciliationRepo,
                 itemRepo,
-                correctionRepo,
                 prescriptionRepo,
                 doseRepo,
                 prescriptionService,
@@ -478,97 +470,6 @@ class MedicationReconciliationTest {
         // Liều chưa đóng của đơn 2 bị hủy
         assertThat(openDose.getStatus()).isEqualTo(DoseStatus.CANCELLED);
         verify(doseRepo).save(openDose);
-    }
-
-    @Test
-    @DisplayName("T034: Đề nghị đính chính và xác nhận đính chính tuân thủ quy tắc hai người (FR-039, BR-M07-17)")
-    void testCorrection_ProposeAndConfirm_TwoPersonRule() {
-        MedicationReconciliation ticket = new MedicationReconciliation(
-                100L, ReconciliationReason.ADMISSION, null, Instant.now(), 10L, Instant.now(), Instant.now());
-        setId(ticket, 9L);
-        ticket.submit(10L, Instant.now());
-        ticket.confirm(30L, Instant.now()); // Trạng thái CONFIRMED
-        when(reconciliationRepo.findById(9L)).thenReturn(Optional.of(ticket));
-
-        // 1. Người ngoài (ID = 99) đề nghị đính chính -> 403 FORBIDDEN
-        ProposeCorrectionBody body = new ProposeCorrectionBody();
-        body.setReason("Sửa nhầm mô tả");
-        body.setCorrectedContent(Map.of("note", "Sua dung"));
-
-        assertThatThrownBy(() -> reconciliationService.proposeCorrection(9L, body, 99L))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(e -> {
-                    BusinessException be = (BusinessException) e;
-                    assertThat(be.status()).isEqualTo(HttpStatus.FORBIDDEN);
-                });
-
-        // 2. Người lập (ID = 10) đề nghị đính chính -> Thành công
-        when(correctionRepo.save(any(ReconciliationCorrectionRequest.class))).thenAnswer(inv -> {
-            ReconciliationCorrectionRequest req = inv.getArgument(0);
-            setId(req, 101L);
-            return req;
-        });
-
-        ReconciliationCorrectionResponse propRes = reconciliationService.proposeCorrection(9L, body, 10L);
-        assertThat(propRes.getId()).isEqualTo(101L);
-        assertThat(propRes.getStatus()).isEqualTo("PENDING_CONFIRMATION");
-
-        // 3. Người lập (ID = 10) tự xác nhận đề nghị đính chính -> 409 QUY_TAC_HAI_NGUOI
-        ReconciliationCorrectionRequest req =
-                new ReconciliationCorrectionRequest(9L, "{}", "Sua nham", 10L, Instant.now(), Instant.now());
-        setId(req, 101L);
-        when(correctionRepo.findById(101L)).thenReturn(Optional.of(req));
-        when(correctionRepo.save(any())).thenReturn(req);
-
-        assertThatThrownBy(() -> reconciliationService.confirmCorrection(101L, 10L))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(e -> {
-                    BusinessException be = (BusinessException) e;
-                    assertThat(be.status()).isEqualTo(HttpStatus.CONFLICT);
-                    assertThat(be.errorCode()).isEqualTo("TWO_PERSON_RULE");
-                });
-
-        // 4. Người khác (ID = 30) xác nhận -> Thành công
-        ReconciliationCorrectionResponse confRes = reconciliationService.confirmCorrection(101L, 30L);
-        assertThat(confRes.getStatus()).isEqualTo("CONFIRMED");
-        assertThat(confRes.getConfirmedById()).isEqualTo(30L);
-    }
-
-    @Test
-    @DisplayName("T076, FR-039: phiếu kèm các đề nghị đính chính (nội dung, lý do, người lập, lý do trả lại); "
-            + "người xác nhận khác người lập mới có lệnh CONFIRM, RETURN")
-    void get_includesCorrections_withCommandsForOtherViewerOnly() {
-        MedicationReconciliation ticket = new MedicationReconciliation(
-                100L, ReconciliationReason.ADMISSION, null, null, 10L, Instant.now(), Instant.now());
-        setId(ticket, 9L);
-        ticket.submit(10L, Instant.now());
-        ticket.confirm(30L, Instant.now());
-        when(reconciliationRepo.findById(9L)).thenReturn(Optional.of(ticket));
-        when(itemRepo.findByReconciliationIdOrderByItemOrderAsc(9L)).thenReturn(List.of());
-        ReconciliationCorrectionRequest pending = new ReconciliationCorrectionRequest(
-                9L, "{\"description\":\"Dòng 1 ghi nhầm liều\"}", "Ghi nhầm", 10L, Instant.now(), Instant.now());
-        setId(pending, 101L);
-        ReconciliationCorrectionRequest returned =
-                new ReconciliationCorrectionRequest(9L, "{}", "Lần trước", 10L, Instant.now(), Instant.now());
-        setId(returned, 100L);
-        returned.reject(30L, Instant.now(), "Thiếu nội dung đúng");
-        when(correctionRepo.findByReconciliationId(9L)).thenReturn(List.of(returned, pending));
-
-        var res = reconciliationService.get(9L);
-
-        assertThat(res.getCorrections()).hasSize(2);
-        var first = res.getCorrections().get(0);
-        assertThat(first.getId()).isEqualTo(101L);
-        assertThat(first.getStatus()).isEqualTo("PENDING_CONFIRMATION");
-        assertThat(first.getCorrectedContent()).containsEntry("description", "Dòng 1 ghi nhầm liều");
-        assertThat(first.getCreatedById()).isEqualTo(10L);
-        assertThat(res.getCorrections().get(1).getReturnReason()).isEqualTo("Thiếu nội dung đúng");
-
-        var byCreator = ReconciliationBodies.ReconciliationBody.of(res, 10L);
-        assertThat(byCreator.corrections().get(0).allowedCommands()).isEmpty();
-        var byOther = ReconciliationBodies.ReconciliationBody.of(res, 31L);
-        assertThat(byOther.corrections().get(0).allowedCommands()).containsExactly("CONFIRM", "RETURN");
-        assertThat(byOther.corrections().get(1).allowedCommands()).isEmpty();
     }
 
     @Test

@@ -49,7 +49,6 @@ import com.eldercare.backend.medication.internal.reconciliation.domain.Reconcili
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItemSource;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationReason;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.MedicationReconciliationRepository;
-import com.eldercare.backend.medication.internal.reconciliation.persistence.ReconciliationCorrectionRequestRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ReconciliationItemRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import com.eldercare.backend.medication.internal.reconciliation.service.MedicationReconciliationService;
@@ -404,7 +403,6 @@ class MedicationFlowRedesignTest {
     void REDESIGN_05_flowB2_doctorConfirmNewMedAutoCreatesBatchInUse() throws Exception {
         MedicationReconciliationRepository reconRepo = mock(MedicationReconciliationRepository.class);
         ReconciliationItemRepository itemRepo = mock(ReconciliationItemRepository.class);
-        ReconciliationCorrectionRequestRepository corrRepo = mock(ReconciliationCorrectionRequestRepository.class);
         PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);
         MedicationDoseRepository doseRepo = mock(MedicationDoseRepository.class);
         PrescriptionService rxSvc = mock(PrescriptionService.class);
@@ -418,8 +416,8 @@ class MedicationFlowRedesignTest {
 
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         MedicationReconciliationService svc = new MedicationReconciliationService(
-                reconRepo, itemRepo, corrRepo, rxRepo, doseRepo, rxSvc, lock, mapper, TIME, deadlines, authority,
-                residents, batchRepo, linkRepo, medRepo);
+                reconRepo, itemRepo, rxRepo, doseRepo, rxSvc, lock, mapper, TIME, deadlines, authority, residents,
+                batchRepo, linkRepo, medRepo);
 
         MedicationReconciliation ticket =
                 new MedicationReconciliation(9L, ReconciliationReason.HOSPITAL_RETURN, null, null, 5L, NOW, NOW);
@@ -540,7 +538,6 @@ class MedicationFlowRedesignTest {
     void REDESIGN_07_confirmDiscontinuesBeforeCreatingAndEnrichesIssueLineNumber() throws Exception {
         MedicationReconciliationRepository reconRepo = mock(MedicationReconciliationRepository.class);
         ReconciliationItemRepository itemRepo = mock(ReconciliationItemRepository.class);
-        ReconciliationCorrectionRequestRepository corrRepo = mock(ReconciliationCorrectionRequestRepository.class);
         PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);
         MedicationDoseRepository doseRepo = mock(MedicationDoseRepository.class);
         PrescriptionService rxSvc = mock(PrescriptionService.class);
@@ -554,8 +551,8 @@ class MedicationFlowRedesignTest {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
         MedicationReconciliationService svc = new MedicationReconciliationService(
-                reconRepo, itemRepo, corrRepo, rxRepo, doseRepo, rxSvc, lock, mapper, TIME, deadlines, authority,
-                residents, batchRepo, linkRepo, medRepo);
+                reconRepo, itemRepo, rxRepo, doseRepo, rxSvc, lock, mapper, TIME, deadlines, authority, residents,
+                batchRepo, linkRepo, medRepo);
 
         MedicationReconciliation ticket =
                 new MedicationReconciliation(9L, ReconciliationReason.HOSPITAL_RETURN, null, null, 5L, NOW, NOW);
@@ -918,7 +915,6 @@ class MedicationFlowRedesignTest {
         MedicationReconciliationService svc = new MedicationReconciliationService(
                 reconRepo,
                 itemRepo,
-                mock(ReconciliationCorrectionRequestRepository.class),
                 rxRepo,
                 mock(MedicationDoseRepository.class),
                 mock(PrescriptionService.class),
@@ -1065,7 +1061,6 @@ class MedicationFlowRedesignTest {
             throws Exception {
         MedicationReconciliationRepository reconRepo = mock(MedicationReconciliationRepository.class);
         ReconciliationItemRepository itemRepo = mock(ReconciliationItemRepository.class);
-        ReconciliationCorrectionRequestRepository corrRepo = mock(ReconciliationCorrectionRequestRepository.class);
         PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);
         MedicationDoseRepository doseRepo = mock(MedicationDoseRepository.class);
         PrescriptionService rxSvc = mock(PrescriptionService.class);
@@ -1079,8 +1074,8 @@ class MedicationFlowRedesignTest {
 
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         MedicationReconciliationService svc = new MedicationReconciliationService(
-                reconRepo, itemRepo, corrRepo, rxRepo, doseRepo, rxSvc, lock, mapper, TIME, deadlines, authority,
-                residents, batchRepo, linkRepo, medRepo);
+                reconRepo, itemRepo, rxRepo, doseRepo, rxSvc, lock, mapper, TIME, deadlines, authority, residents,
+                batchRepo, linkRepo, medRepo);
 
         MedicationReconciliation ticket =
                 new MedicationReconciliation(9L, ReconciliationReason.HOSPITAL_RETURN, null, null, 5L, NOW, NOW);

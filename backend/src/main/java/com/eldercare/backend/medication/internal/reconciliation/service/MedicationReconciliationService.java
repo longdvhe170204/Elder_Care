@@ -30,10 +30,6 @@ import com.eldercare.backend.medication.internal.prescription.service.Prescribin
 import com.eldercare.backend.medication.internal.prescription.service.PrescriptionService;
 import com.eldercare.backend.medication.internal.reconciliation.domain.CreateReconciliationBody;
 import com.eldercare.backend.medication.internal.reconciliation.domain.MedicationReconciliation;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ProposeCorrectionBody;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationCorrectionRequest;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationCorrectionResponse;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationCorrectionStatus;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationDecision;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItem;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItemBody;
@@ -43,7 +39,6 @@ import com.eldercare.backend.medication.internal.reconciliation.domain.Reconcili
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationResponse;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationStatus;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.MedicationReconciliationRepository;
-import com.eldercare.backend.medication.internal.reconciliation.persistence.ReconciliationCorrectionRequestRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ReconciliationItemRepository;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import com.eldercare.backend.resident.api.ResidentApi;
@@ -71,7 +66,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
 
     private final MedicationReconciliationRepository reconciliationRepo;
     private final ReconciliationItemRepository itemRepo;
-    private final ReconciliationCorrectionRequestRepository correctionRepo;
     private final PrescriptionRepository prescriptionRepo;
     private final MedicationDoseRepository doseRepo;
     private final PrescriptionService prescriptionService;
@@ -89,7 +83,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     public MedicationReconciliationService(
             MedicationReconciliationRepository reconciliationRepo,
             ReconciliationItemRepository itemRepo,
-            ReconciliationCorrectionRequestRepository correctionRepo,
             PrescriptionRepository prescriptionRepo,
             @Autowired(required = false) MedicationDoseRepository doseRepo,
             PrescriptionService prescriptionService,
@@ -107,7 +100,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         this.prescribingAuthority = prescribingAuthority;
         this.reconciliationRepo = reconciliationRepo;
         this.itemRepo = itemRepo;
-        this.correctionRepo = correctionRepo;
         this.prescriptionRepo = prescriptionRepo;
         this.doseRepo = doseRepo;
         this.prescriptionService = prescriptionService;
@@ -122,7 +114,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     public MedicationReconciliationService(
             MedicationReconciliationRepository reconciliationRepo,
             ReconciliationItemRepository itemRepo,
-            ReconciliationCorrectionRequestRepository correctionRepo,
             PrescriptionRepository prescriptionRepo,
             MedicationDoseRepository doseRepo,
             PrescriptionService prescriptionService,
@@ -135,7 +126,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         this(
                 reconciliationRepo,
                 itemRepo,
-                correctionRepo,
                 prescriptionRepo,
                 doseRepo,
                 prescriptionService,
@@ -1009,116 +999,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         return "[Theo toa kèm lô #" + batch.getId() + "] " + String.join(" · ", parts);
     }
 
-    @Transactional
-    public ReconciliationCorrectionResponse proposeCorrection(Long id, ProposeCorrectionBody body, Long currentUserId) {
-        MedicationReconciliation ticket = reconciliationRepo.findById(id).orElseThrow(NotFoundException::new);
-
-        if (ticket.getStatus() != ReconciliationStatus.CONFIRMED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "INVALID_STATE", "Chỉ có thể đề nghị đính chính phiếu đã xác nhận (FR-039)");
-        }
-
-        Long actualUserId = currentUserId;
-
-        // Chỉ người lập, người gửi hoặc người xác nhận phiếu mới được đề nghị đính
-        // chính
-        boolean isParticipant = Objects.equals(ticket.getCreatedById(), actualUserId)
-                || Objects.equals(ticket.getSubmittedById(), actualUserId)
-                || Objects.equals(ticket.getConfirmedById(), actualUserId);
-
-        if (!isParticipant) {
-            throw new BusinessException(
-                    HttpStatus.FORBIDDEN,
-                    "FORBIDDEN",
-                    "Chỉ người liên quan phiếu mới được đề nghị đính chính (BR-M07-17)");
-        }
-
-        if (body.getReason() == null || body.getReason().isBlank()) {
-            throw new BusinessException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_VALUE", "Lý do đính chính là bắt buộc (FR-039)");
-        }
-
-        String jsonContent;
-        try {
-            jsonContent = objectMapper.writeValueAsString(body.getCorrectedContent());
-        } catch (JsonProcessingException e) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_VALUE", "Nội dung đúng không hợp lệ");
-        }
-
-        ReconciliationCorrectionRequest req = new ReconciliationCorrectionRequest(
-                id, jsonContent, body.getReason(), actualUserId, businessTime.now(), businessTime.now());
-        ReconciliationCorrectionRequest saved = correctionRepo.save(req);
-
-        ReconciliationCorrectionResponse res = new ReconciliationCorrectionResponse();
-        res.setId(saved.getId());
-        res.setReconciliationId(saved.getReconciliationId());
-        res.setCorrectedContent(body.getCorrectedContent());
-        res.setReason(saved.getReason());
-        res.setStatus(saved.getStatus().name());
-        res.setCreatedById(saved.getCreatedById());
-        res.setCreatedAt(saved.getCreatedAt());
-        return res;
-    }
-
-    @Transactional
-    public ReconciliationCorrectionResponse confirmCorrection(Long correctionId, Long currentUserId) {
-        ReconciliationCorrectionRequest req =
-                correctionRepo.findById(correctionId).orElseThrow(NotFoundException::new);
-
-        if (req.getStatus() != ReconciliationCorrectionStatus.PENDING_CONFIRMATION) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "INVALID_STATE", "Đề nghị đính chính không ở trạng thái Chờ xác nhận");
-        }
-
-        Long actualUserId = currentUserId;
-        if (Objects.equals(req.getCreatedById(), actualUserId)) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "TWO_PERSON_RULE",
-                    "Người xác nhận đính chính phải khác người lập đề nghị (BR-M07-17)");
-        }
-
-        req.confirm(actualUserId, businessTime.now(), correctionId);
-        ReconciliationCorrectionRequest saved = correctionRepo.save(req);
-
-        ReconciliationCorrectionResponse res = new ReconciliationCorrectionResponse();
-        res.setId(saved.getId());
-        res.setReconciliationId(saved.getReconciliationId());
-        res.setReason(saved.getReason());
-        res.setStatus(saved.getStatus().name());
-        res.setCreatedById(saved.getCreatedById());
-        res.setCreatedAt(saved.getCreatedAt());
-        res.setConfirmedById(saved.getConfirmedById());
-        res.setConfirmedAt(saved.getConfirmedAt());
-        return res;
-    }
-
-    @Transactional
-    public ReconciliationCorrectionResponse rejectCorrection(Long correctionId, String reason, Long currentUserId) {
-        ReconciliationCorrectionRequest req =
-                correctionRepo.findById(correctionId).orElseThrow(NotFoundException::new);
-
-        if (req.getStatus() != ReconciliationCorrectionStatus.PENDING_CONFIRMATION) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "INVALID_STATE", "Đề nghị đính chính không ở trạng thái Chờ xác nhận");
-        }
-
-        Long actualUserId = currentUserId;
-        req.reject(actualUserId, businessTime.now(), reason);
-        ReconciliationCorrectionRequest saved = correctionRepo.save(req);
-
-        ReconciliationCorrectionResponse res = new ReconciliationCorrectionResponse();
-        res.setId(saved.getId());
-        res.setReconciliationId(saved.getReconciliationId());
-        res.setReason(saved.getReason());
-        res.setStatus(saved.getStatus().name());
-        res.setCreatedById(saved.getCreatedById());
-        res.setCreatedAt(saved.getCreatedAt());
-        res.setConfirmedById(saved.getConfirmedById());
-        res.setConfirmedAt(saved.getConfirmedAt());
-        return res;
-    }
-
     // --- Helpers ---
 
     private ReconciliationReason parseReason(String reasonStr) {
@@ -1276,41 +1156,9 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             }
             actions.add("XAC_NHAN");
             actions.add("HUY");
-        } else if (t.getStatus() == ReconciliationStatus.CONFIRMED) {
-            actions.add("DE_NGHI_DINH_CHINH");
         }
         res.setPermittedActions(actions);
 
-        if (t.getId() != null) {
-            res.setCorrections(correctionRepo.findByReconciliationId(t.getId()).stream()
-                    .sorted(java.util.Comparator.comparing(ReconciliationCorrectionRequest::getId)
-                            .reversed())
-                    .map(this::toCorrectionResponse)
-                    .toList());
-        }
-        return res;
-    }
-
-    /** Một đề nghị đính chính để hiện trên phiếu (FR-039; 006 T076). */
-    private ReconciliationCorrectionResponse toCorrectionResponse(ReconciliationCorrectionRequest req) {
-        ReconciliationCorrectionResponse res = new ReconciliationCorrectionResponse();
-        res.setId(req.getId());
-        res.setReconciliationId(req.getReconciliationId());
-        if (req.getCorrectedContentJson() != null) {
-            try {
-                res.setCorrectedContent(objectMapper.readValue(
-                        req.getCorrectedContentJson(),
-                        new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, Object>>() {}));
-            } catch (JsonProcessingException ignored) {
-            }
-        }
-        res.setReason(req.getReason());
-        res.setStatus(req.getStatus().name());
-        res.setCreatedById(req.getCreatedById());
-        res.setCreatedAt(req.getCreatedAt());
-        res.setConfirmedById(req.getConfirmedById());
-        res.setConfirmedAt(req.getConfirmedAt());
-        res.setReturnReason(req.getReturnReason());
         return res;
     }
 }
