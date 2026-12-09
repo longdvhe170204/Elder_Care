@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Thuốc dùng khi cần vượt hướng dẫn của gia đình (Q-504): dùng cùng một đơn liên tiếp từ CFG-M07-13 ngày, hoặc có lần ghi
+ * Thuốc dùng khi cần vượt hướng dẫn của gia đình (Q-512): dùng cùng một đơn liên tiếp từ CFG-M07-13 ngày, hoặc có lần ghi
  * vượt giới hạn (ghi theo báo lại). Viện không khám chữa bệnh nên báo Bác sĩ trực và người thân, đề nghị đưa đi khám ở cơ sở
  * bên ngoài. Mỗi đơn báo tối đa một lần mỗi ngày (khóa sự kiện theo ngày).
  */

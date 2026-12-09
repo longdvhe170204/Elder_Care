@@ -85,7 +85,7 @@ public class PrnMedicationService {
         this.assigneeResolver = assigneeResolver;
     }
 
-    // Q-504: kiểm người đồng ý là Bác sĩ, tìm nhân viên để báo; tên thuốc cho thông báo người thân
+    // Q-512: kiểm người đồng ý là Bác sĩ, tìm nhân viên để báo; tên thuốc cho thông báo người thân
     private com.eldercare.backend.administration.account.api.AccountApi accounts;
     private com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository medications;
 
@@ -108,7 +108,7 @@ public class PrnMedicationService {
             "SPO2", "SpO2");
 
     /**
-     * Q-504: lần dùng cần Bác sĩ đồng ý khi đơn có dấu "Cần Bác sĩ đồng ý" hoặc chỉ số đo nằm ngoài điều kiện của đơn
+     * Q-512: lần dùng cần Bác sĩ đồng ý khi đơn có dấu "Cần Bác sĩ đồng ý" hoặc chỉ số đo nằm ngoài điều kiện của đơn
      * (cảnh báo, không khóa). Trả lý do (ORDER_REQUIRES, CONDITION_NOT_MET, BOTH) hoặc null.
      */
     static String doctorAgreementReason(
@@ -207,7 +207,7 @@ public class PrnMedicationService {
                             + prescription.getDosage() + ")");
         }
 
-        // Q-506: chỉ số đo trước khi dùng ghi nếu có, không bắt buộc; ngoài hướng dẫn mà chưa có Bác sĩ đồng ý thì vẫn
+        // Q-514: chỉ số đo trước khi dùng ghi nếu có, không bắt buộc; ngoài hướng dẫn mà chưa có Bác sĩ đồng ý thì vẫn
         // lưu và báo Bác sĩ trực (không chặn)
         String measurementsJson = PreDoseMeasurements.collect(body.getMeasurements());
         String agreementReason =
@@ -216,7 +216,7 @@ public class PrnMedicationService {
                 && accounts != null
                 && !accounts.hasRole(body.getAgreedDoctorId(), com.eldercare.backend.common.Role.DOCTOR)) {
             throw new BusinessException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_VALUE", "Người đồng ý cho dùng phải là Bác sĩ (Q-504)");
+                    HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_VALUE", "Người đồng ý cho dùng phải là Bác sĩ (Q-512)");
         }
 
         Instant now = businessTime.now();
@@ -319,7 +319,7 @@ public class PrnMedicationService {
         prn.recordDoctorAgreement(body.getAgreedDoctorId(), agreementReason);
         PrnAdministration saved = prnRepo.save(prn);
         String medicationName = medicationName(prescription);
-        // Q-504: Bác sĩ đồng ý (tại chỗ hoặc qua điện thoại) được báo để xác nhận lại trên hệ thống
+        // Q-512: Bác sĩ đồng ý (tại chỗ hoặc qua điện thoại) được báo để xác nhận lại trên hệ thống
         if (saved.getAgreedDoctorId() != null && !saved.getAgreedDoctorId().equals(currentUserId) && accounts != null) {
             accounts.byId(saved.getAgreedDoctorId())
                     .map(com.eldercare.backend.administration.account.api.dto.AccountView::staffId)
@@ -342,7 +342,7 @@ public class PrnMedicationService {
                     measurementsText(body.getMeasurements()),
                     now));
         }
-        // Q-504: ghi theo báo lại mà vượt giới hạn gia đình đã hướng dẫn thì đề nghị đi khám
+        // Q-512: ghi theo báo lại mà vượt giới hạn gia đình đã hướng dẫn thì đề nghị đi khám
         if (saved.isExceededLimit()) {
             events.publishEvent(new com.eldercare.backend.medication.api.events.PrnProlongedUse(
                     prescription.getId(),
@@ -353,7 +353,7 @@ public class PrnMedicationService {
                     String.valueOf(saved.getId()),
                     now));
         }
-        // Q-504: báo người thân sau mỗi lần dùng (lần ghi theo báo lại do người khác cho dùng thì không báo lại)
+        // Q-512: báo người thân sau mỗi lần dùng (lần ghi theo báo lại do người khác cho dùng thì không báo lại)
         if (body.getReportedBy() == null) {
             events.publishEvent(new com.eldercare.backend.medication.api.events.PrnAdministeredForFamily(
                     saved.getId(),
@@ -364,7 +364,7 @@ public class PrnMedicationService {
                     currentUserId,
                     saved.getAdministeredAt()));
         }
-        // Có phản ứng sau dùng thì báo người phụ trách như liều định kỳ (FR-031, Q-504)
+        // Có phản ứng sau dùng thì báo người phụ trách như liều định kỳ (FR-031, Q-512)
         if (body.getAdverseReaction() != null && !body.getAdverseReaction().isBlank()) {
             events.publishEvent(new com.eldercare.backend.medication.api.events.MedicationAlertRequestedEvent(
                     "PHAN_UNG_THUOC",
@@ -438,14 +438,14 @@ public class PrnMedicationService {
         res.setAdministrations(administrations.stream().map(this::toResponse).toList());
         res.setEarliestNextAllowedTime(earliestAllowed);
         res.setCanAdministerNow(earliestAllowed == null || !earliestAllowed.isAfter(now));
-        // Q-504: màn biết trước hết thuốc thì không mở khung ghi rồi mới báo 409 (FR-044)
+        // Q-512: màn biết trước hết thuốc thì không mở khung ghi rồi mới báo 409 (FR-044)
         res.setMedicationAvailable(prescription.getMedicationSource() != MedicationSource.FAMILY_SENT
                 || familyMedication.hasUsableBatch(prescription.getResidentId(), prescriptionId));
         return res;
     }
 
     /**
-     * Q-504: đơn dùng khi cần Hiệu lực của cả viện hoặc một tầng (theo vị trí hiện tại của người cao tuổi), kèm số lần dùng
+     * Q-512: đơn dùng khi cần Hiệu lực của cả viện hoặc một tầng (theo vị trí hiện tại của người cao tuổi), kèm số lần dùng
      * trong 24 giờ, giờ sớm nhất được dùng tiếp và còn thuốc hay không, để Điều dưỡng xem một lượt.
      */
     @Transactional(readOnly = true)

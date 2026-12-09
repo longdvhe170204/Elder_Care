@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Bác sĩ xác nhận lại lần dùng thuốc khi cần mà mình đã đồng ý (Q-504): phù hợp hướng dẫn của gia đình, không thấy
+ * Bác sĩ xác nhận lại lần dùng thuốc khi cần mà mình đã đồng ý (Q-512): phù hợp hướng dẫn của gia đình, không thấy
  * chống chỉ định. Không phải kê đơn. Chỉ thêm, mỗi lần dùng tối đa một dòng.
  */
 @Entity

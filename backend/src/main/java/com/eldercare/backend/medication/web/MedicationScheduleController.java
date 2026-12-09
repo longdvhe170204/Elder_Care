@@ -1,11 +1,5 @@
 package com.eldercare.backend.medication.web;
 
-import com.eldercare.backend.administration.account.api.CurrentUser;
-import com.eldercare.backend.administration.account.api.PermissionApi;
-import com.eldercare.backend.administration.account.api.dto.Function;
-import com.eldercare.backend.administration.account.api.dto.Operation;
-import com.eldercare.backend.administration.account.api.dto.PermissionKey;
-import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
@@ -126,30 +120,6 @@ public class MedicationScheduleController {
                 access.visibleInRound(scheduleService.getMedicationRound(floorAreaId, effectiveFrom, effectiveTo, now));
         return doseViews.views(round).stream()
                 .map(v -> DoseBody.of(v, doseExtras.of(v)))
-                .toList();
-    }
-
-    private List<DoseDetailView> filterForCurrentUser(List<DoseDetailView> round) {
-        CurrentUser user = currentUsers != null ? currentUsers.getIfAvailable() : null;
-        PermissionApi perms = permissionApis != null ? permissionApis.getIfAvailable() : null;
-        if (user == null || perms == null) {
-            return round;
-        }
-        Set<PermissionKey> granted = perms.permissions(user);
-        // Bác sĩ theo vai trò: Điều dưỡng cũng có PRESCRIPTION:PROFESSIONAL (chú thích 4, đơn theo hướng dẫn người
-        // nhà).
-        boolean isDoctor = user.roles().contains(Role.DOCTOR);
-        boolean isNurse =
-                granted.contains(new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.PROFESSIONAL));
-        if (isDoctor || !isNurse || user.staffId().isEmpty()) {
-            return round;
-        }
-        long staffId = user.staffId().get();
-        long accountId = user.accountId();
-        return round.stream()
-                .filter(d -> d.assignedNurseId() == null
-                        || Objects.equals(d.assignedNurseId(), staffId)
-                        || Objects.equals(d.recorderId(), accountId))
                 .toList();
     }
 

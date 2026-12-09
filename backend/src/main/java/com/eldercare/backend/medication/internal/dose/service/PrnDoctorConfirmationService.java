@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Bác sĩ xác nhận lại lần dùng thuốc khi cần đã đồng ý (Q-504): chỉ Bác sĩ được ghi tên đồng ý xác nhận, mỗi lần dùng
+ * Bác sĩ xác nhận lại lần dùng thuốc khi cần đã đồng ý (Q-512): chỉ Bác sĩ được ghi tên đồng ý xác nhận, mỗi lần dùng
  * một lần. Danh sách chờ xác nhận giới hạn 7 ngày gần nhất (giới hạn kỹ thuật của danh sách, không phải mốc nghiệp vụ).
  */
 @Service
@@ -49,7 +49,7 @@ public class PrnDoctorConfirmationService {
             throw new BusinessException(
                     HttpStatus.FORBIDDEN,
                     "NOT_AGREED_DOCTOR",
-                    "Chỉ Bác sĩ đã đồng ý cho lần dùng này mới xác nhận lại (Q-504)");
+                    "Chỉ Bác sĩ đã đồng ý cho lần dùng này mới xác nhận lại (Q-512)");
         }
         if (confirmations.findByDoseResultId(prnId).isPresent()) {
             throw new BusinessException(

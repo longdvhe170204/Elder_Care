@@ -57,7 +57,7 @@ public record NewPrescriptionRequest(
         List<@Valid MeasurementConditionInput> measurementConditions,
         Boolean chronicDisease,
         @Size(max = 500) String indication,
-        // Q-504: mỗi lần dùng khi cần phải có Bác sĩ đồng ý
+        // Q-512: mỗi lần dùng khi cần phải có Bác sĩ đồng ý
         Boolean requiresDoctorAgreement) {
 
     public NewPrescriptionRequest(

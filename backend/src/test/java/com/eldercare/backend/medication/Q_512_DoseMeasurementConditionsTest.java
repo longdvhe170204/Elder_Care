@@ -25,8 +25,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** Liều trả ngưỡng chỉ số của đơn để Điều dưỡng thấy khi nhập chỉ số đo trước khi dùng (Q-504, BR-M07-26). */
-class Q_504_DoseMeasurementConditionsTest {
+/** Liều trả ngưỡng chỉ số của đơn để Điều dưỡng thấy khi nhập chỉ số đo trước khi dùng (Q-512, BR-M07-26). */
+class Q_512_DoseMeasurementConditionsTest {
 
     @Test
     void doseCarriesPrescriptionMeasurementConditions() {

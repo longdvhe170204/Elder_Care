@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** Tóm tắt một đơn dùng khi cần Hiệu lực cho danh sách cả tầng (Q-504). */
+/** Tóm tắt một đơn dùng khi cần Hiệu lực cho danh sách cả tầng (Q-512). */
 public record PrnOrderSummary(
         Long prescriptionId,
         Long residentId,

@@ -204,8 +204,8 @@ class BF07_DoseRulesTest {
     }
 
     @Test
-    void Q506_measurementOptional_savesWithoutIt_andKeepsGivenValues() {
-        // Q-506: đơn ghi chỉ số cần đo để nhắc; không đo vẫn ghi được liều
+    void Q514_measurementOptional_savesWithoutIt_andKeepsGivenValues() {
+        // Q-514: đơn ghi chỉ số cần đo để nhắc; không đo vẫn ghi được liều
         DoseAdministrationService withoutMeasurement = administration(
                 lateDose(NOW.minusSeconds(300)), prescription(TimeCriticality.NORMAL, "[\"HEART_RATE\"]"));
         withoutMeasurement.administerDose(doseKey, request(null, false), 88L, null, NOW);

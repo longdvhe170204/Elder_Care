@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Điều dưỡng ghi lần dùng thuốc khi cần có Bác sĩ đồng ý (Q-504): báo Bác sĩ đó xác nhận lại trên hệ thống rằng lần dùng
+ * Điều dưỡng ghi lần dùng thuốc khi cần có Bác sĩ đồng ý (Q-512): báo Bác sĩ đó xác nhận lại trên hệ thống rằng lần dùng
  * phù hợp hướng dẫn của gia đình, không thấy chống chỉ định. Không áp khi chính Bác sĩ ghi.
  */
 public record PrnDoctorAgreementRecorded(

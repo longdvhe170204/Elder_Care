@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Chỉ số đo trước khi dùng (BR-M07-26), dùng chung cho liều định kỳ và lần dùng khi cần: đơn ghi chỉ số cần đo để nhắc;
- * lần ghi lưu chỉ số đã đo, không bắt buộc đủ (Q-506). Hệ thống không quyết định dùng hay không theo giá trị.
+ * lần ghi lưu chỉ số đã đo, không bắt buộc đủ (Q-514). Hệ thống không quyết định dùng hay không theo giá trị.
  */
 final class PreDoseMeasurements {
 
@@ -18,7 +18,7 @@ final class PreDoseMeasurements {
 
     private PreDoseMeasurements() {}
 
-    /** Chỉ số đã đo (Q-506: không bắt buộc đủ theo đơn); trả JSON để lưu cùng lần ghi, null khi không có giá trị nào. */
+    /** Chỉ số đã đo (Q-514: không bắt buộc đủ theo đơn); trả JSON để lưu cùng lần ghi, null khi không có giá trị nào. */
     static String collect(List<DoseMeasurement> given) {
         Map<String, BigDecimal> byCode = new LinkedHashMap<>();
         if (given != null) {

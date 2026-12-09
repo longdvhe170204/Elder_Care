@@ -88,7 +88,7 @@ public final class ReconciliationRequests {
             String receivedUnit,
             java.time.LocalDate expiryDate,
 
-            @Schema(description = "Kiểm tra tiếp nhận lô thuốc ghi trên dòng tạo đơn (BR-M07-30, Q-503)") @Valid
+            @Schema(description = "Kiểm tra tiếp nhận lô thuốc ghi trên dòng tạo đơn (BR-M07-30, Q-511)") @Valid
             FamilyMedicationRequests.IntakeChecks intakeChecks) {
         public ReconciliationItemRequest(
                 Long id,

@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Q-504: (RECORDED) viện vừa ghi hướng dẫn dùng thuốc khi cần theo lời gia đình, báo người đại diện mở cổng để xác nhận
+ * Q-512: (RECORDED) viện vừa ghi hướng dẫn dùng thuốc khi cần theo lời gia đình, báo người đại diện mở cổng để xác nhận
  * hoặc báo sai; (DISPUTED) người đại diện báo hướng dẫn ghi sai, báo Điều dưỡng phụ trách và Bác sĩ trực xem lại đơn.
  */
 public record PrnGuidanceNotice(

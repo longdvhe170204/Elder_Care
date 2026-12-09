@@ -171,7 +171,7 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
 
     @Test
     void guidanceIsRejected_forFacilitySource_andForInternalType_unmarkedMedicationAllowed() {
-        // Q-506: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn lập được đơn theo hướng dẫn gia đình
+        // Q-514: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn lập được đơn theo hướng dẫn gia đình
         Medication unmarked = new Medication(
                 "Amlodipin " + TestUsers.nextId(), "5mg", "Viên nén", "Uống", "viên", 30, 30, false, Set.of(302L));
         unmarked.setAllowInternalPrescribe(false);

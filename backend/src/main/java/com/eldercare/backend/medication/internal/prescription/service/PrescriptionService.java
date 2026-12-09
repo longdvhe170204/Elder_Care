@@ -715,7 +715,7 @@ public class PrescriptionService
                 body.getRequiresDoctorAgreement()));
     }
 
-    /** Đơn dùng khi cần theo hướng dẫn gia đình lập cùng lệnh tiếp nhận lô (Q-504); quyền do lệnh tiếp nhận kiểm. */
+    /** Đơn dùng khi cần theo hướng dẫn gia đình lập cùng lệnh tiếp nhận lô (Q-512); quyền do lệnh tiếp nhận kiểm. */
     @Override
     @Transactional
     public long createFamilyGuidancePrn(long residentId, CreatePrescriptionBody order, long recorderId) {
@@ -726,7 +726,7 @@ public class PrescriptionService
     }
 
     /**
-     * Q-509: đơn theo toa ghi cùng lệnh tiếp nhận thuốc khi người cao tuổi chưa có đơn nào đang dùng (không cần phiếu đối
+     * Q-517: đơn theo toa ghi cùng lệnh tiếp nhận thuốc khi người cao tuổi chưa có đơn nào đang dùng (không cần phiếu đối
      * chiếu); vẫn kiểm trùng hoạt chất, dị ứng (BR-M07-06) và cơ sở kê, người kê, ngày kê (BR-M07-05). Quyền do lệnh tiếp
      * nhận kiểm.
      */
@@ -738,7 +738,7 @@ public class PrescriptionService
                 order.getRequiresDoctorAgreement());
     }
 
-    // Q-504: báo người đại diện xác nhận hướng dẫn vừa ghi
+    // Q-512: báo người đại diện xác nhận hướng dẫn vừa ghi
     private PrnGuidanceService guidance;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -753,7 +753,7 @@ public class PrescriptionService
         return created;
     }
 
-    /** Q-504: ghi dấu "Cần Bác sĩ đồng ý" của đơn vừa tạo (cột sửa được, không thuộc trường cố định của đơn). */
+    /** Q-512: ghi dấu "Cần Bác sĩ đồng ý" của đơn vừa tạo (cột sửa được, không thuộc trường cố định của đơn). */
     private PrescriptionResponse withDoctorAgreement(PrescriptionResponse created, Boolean requiresDoctorAgreement) {
         if (!Boolean.TRUE.equals(requiresDoctorAgreement)) {
             return created;
@@ -847,10 +847,10 @@ public class PrescriptionService
         // 1. Khóa trạng thái M07 theo người trên resident_module_state (research D-03, R-15)
         residentMedicationLock.lock(residentId);
 
-        // 2. Kiểm tra nguồn thuốc & phạm vi kê: viện không kê đơn, không cấp thuốc (Q-461, Q-504)
+        // 2. Kiểm tra nguồn thuốc & phạm vi kê: viện không kê đơn, không cấp thuốc (Q-461, Q-512)
         rejectFacilityPrescribingAndSupply(cmd, isDoctor);
 
-        // 3. Phiếu đối chiếu đang mở không chặn lập đơn (Q-506): ngoài phiếu chỉ còn đơn theo hướng dẫn gia đình
+        // 3. Phiếu đối chiếu đang mở không chặn lập đơn (Q-514): ngoài phiếu chỉ còn đơn theo hướng dẫn gia đình
         // 3a. Toa bên ngoài chỉ vào qua phiếu đối chiếu (BF-07 bước 1, Q-461); ngoài phiếu chỉ còn hướng dẫn gia đình
         if (outsideTicket && cmd.prescriberType() == PrescriberType.EXTERNAL) {
             throw new BusinessException(
@@ -898,7 +898,7 @@ public class PrescriptionService
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("MEDICATION_INACTIVE", "Thuốc đã ngừng hiệu lực trong danh mục")));
         }
-        // Q-506: thuốc dùng theo hướng dẫn gia đình không cần cờ "không kê đơn" trong danh mục (Điều dưỡng tự xem nhãn,
+        // Q-514: thuốc dùng theo hướng dẫn gia đình không cần cờ "không kê đơn" trong danh mục (Điều dưỡng tự xem nhãn,
         // ngoài hệ thống); chỉ chặn thuốc kiểm soát đặc biệt
         if (cmd.prescriberType() == PrescriberType.FAMILY && med.isSpecialControl()) {
             throw new ConditionNotMetException(List.of(new UnmetCondition(
@@ -1128,7 +1128,7 @@ public class PrescriptionService
      */
     /**
      * Chặn nguồn thuốc do viện cấp và đơn nội bộ (Q-461): viện không khám chữa bệnh, không kê đơn. Thuốc dùng khi cần
-     * theo hướng dẫn gia đình; Bác sĩ xác nhận an toàn ở từng lần dùng, không kê đơn (Q-504).
+     * theo hướng dẫn gia đình; Bác sĩ xác nhận an toàn ở từng lần dùng, không kê đơn (Q-512).
      */
     private static void rejectFacilityPrescribingAndSupply(CreatePrescriptionCommand cmd, boolean isDoctor) {
         if (cmd.prescriberType() == PrescriberType.INTERNAL) {

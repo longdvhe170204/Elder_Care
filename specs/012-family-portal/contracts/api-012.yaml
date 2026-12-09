@@ -339,7 +339,7 @@ paths:
   /family-portal/residents/{residentId}/prn-guidance:
     get:
       tags: [family-portal]
-      summary: Hướng dẫn dùng thuốc khi cần viện đã ghi theo lời gia đình và ý kiến của người đại diện (006 Q-504; chỉ người đại diện)
+      summary: Hướng dẫn dùng thuốc khi cần viện đã ghi theo lời gia đình và ý kiến của người đại diện (006 Q-512; chỉ người đại diện)
       x-family-member: true
       parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
       responses:
@@ -369,7 +369,7 @@ paths:
   /family-portal/residents/{residentId}/prn-guidance/{prescriptionId}/decision:
     post:
       tags: [family-portal]
-      summary: Người đại diện xác nhận hoặc báo sai hướng dẫn dùng thuốc khi cần (006 Q-504)
+      summary: Người đại diện xác nhận hoặc báo sai hướng dẫn dùng thuốc khi cần (006 Q-512)
       description: 'Mỗi đơn một ý kiến (409 GUIDANCE_DECISION_ALREADY_RECORDED). Báo sai (agree=false) bắt buộc note (422 INVALID_VALUE); hệ thống báo Điều dưỡng phụ trách và Bác sĩ trực xem lại đơn, không tự ngừng đơn. Người thân không phải người đại diện 403.'
       x-family-member: true
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { name: prescriptionId, in: path, required: true, schema: { type: integer, format: int64 } }, { name: Idempotency-Key, in: header, required: false, schema: { type: string } } ]

@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Hướng dẫn dùng thuốc khi cần viện đã ghi theo lời gia đình, kèm ý kiến của người đại diện (Q-504). decision trống khi
+ * Hướng dẫn dùng thuốc khi cần viện đã ghi theo lời gia đình, kèm ý kiến của người đại diện (Q-512). decision trống khi
  * chưa có ý kiến; AGREE hoặc DISPUTE.
  */
 public record PrnGuidanceView(

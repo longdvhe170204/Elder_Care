@@ -10,7 +10,7 @@ public interface PeriodicIntakeReconciliationPort {
 
     /**
      * Đưa lô theo toa vừa tiếp nhận vào phiếu đối chiếu; người cao tuổi chưa có đơn nào đang dùng thì lập đơn theo toa
-     * và gắn lô ngay, không lập phiếu (Q-509). Trả mã đơn vừa lập, hoặc null khi lô vào phiếu.
+     * và gắn lô ngay, không lập phiếu (Q-517). Trả mã đơn vừa lập, hoặc null khi lô vào phiếu.
      */
     Long attachReceivedBatchToReconciliation(
             long residentId, FamilyMedicationBatch batch, ReconciliationOrderBody order, long nurseAccountId);

@@ -128,7 +128,7 @@ public class DoseAdministrationService {
                 && request.leaveHandoverId() == null) {
             requireReceiptFor(dose, recorderId, request.offlineFlag());
         }
-        // Q-506: chỉ số đo trước khi dùng không bắt buộc, có thì lưu
+        // Q-514: chỉ số đo trước khi dùng không bắt buộc, có thì lưu
         String measurementsJson = PreDoseMeasurements.collect(request.measurements());
 
         // Check offline restrictions for special control drugs (BR-M07-20)

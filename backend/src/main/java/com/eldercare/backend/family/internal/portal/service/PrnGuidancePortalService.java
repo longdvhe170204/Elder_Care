@@ -12,7 +12,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Cổng người thân: hướng dẫn dùng thuốc khi cần viện ghi theo lời gia đình (006 Q-504). Chỉ người đại diện hiện tại xem
+ * Cổng người thân: hướng dẫn dùng thuốc khi cần viện ghi theo lời gia đình (006 Q-512). Chỉ người đại diện hiện tại xem
  * và cho ý kiến (xác nhận hoặc báo sai); người thân khác 403.
  */
 @Service
@@ -55,7 +55,7 @@ public class PrnGuidancePortalService {
         }
         long self = user.familyMemberId().get();
         if (!rights.isRepresentative(self, residentId, time.now())) {
-            throw new PermissionDeniedException("Chỉ người đại diện hiện tại xác nhận hướng dẫn dùng thuốc (Q-504)");
+            throw new PermissionDeniedException("Chỉ người đại diện hiện tại xác nhận hướng dẫn dùng thuốc (Q-512)");
         }
         return self;
     }

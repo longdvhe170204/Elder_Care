@@ -56,7 +56,7 @@ public class PrnMedicationController {
         this.access = access;
     }
 
-    // Q-504: Bác sĩ xác nhận lại lần dùng đã đồng ý; danh sách Bác sĩ để Điều dưỡng chọn
+    // Q-512: Bác sĩ xác nhận lại lần dùng đã đồng ý; danh sách Bác sĩ để Điều dưỡng chọn
     private com.eldercare.backend.medication.internal.dose.service.PrnDoctorConfirmationService doctorConfirmations;
     private com.eldercare.backend.administration.account.api.AccountApi accounts;
     private com.eldercare.backend.medication.internal.prescription.service.PrnGuidanceService guidance;
@@ -86,7 +86,7 @@ public class PrnMedicationController {
     private void requireDoctor() {
         if (!currentUser.roles().contains(com.eldercare.backend.common.Role.DOCTOR)) {
             throw new com.eldercare.backend.common.error.PermissionDeniedException(
-                    "PERMISSION_DENIED", "Chỉ Bác sĩ xác nhận lần dùng thuốc khi cần (Q-504)", java.util.Map.of());
+                    "PERMISSION_DENIED", "Chỉ Bác sĩ xác nhận lần dùng thuốc khi cần (Q-512)", java.util.Map.of());
         }
     }
 

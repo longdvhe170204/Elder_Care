@@ -12,7 +12,9 @@ import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionBasis;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.administration.account.api.dto.PermissionResult;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
@@ -86,7 +88,9 @@ class MedicationScheduleControllerTest {
         when(perms.permissions(nurse))
                 .thenReturn(Set.of(
                         new PermissionKey(Function.PRESCRIPTION, Operation.PROFESSIONAL),
+                        new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.VIEW),
                         new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.PROFESSIONAL)));
+        when(perms.hasPermission(any(), any(), any())).thenReturn(PermissionResult.allowed(PermissionBasis.ROLE));
 
         MedicationScheduleController controller = new MedicationScheduleController(
                 schedules,
@@ -95,8 +99,8 @@ class MedicationScheduleControllerTest {
                 mock(com.eldercare.backend.medication.internal.dose.service.DoseExtrasService.class),
                 new BusinessTime(Clock.fixed(now, ZoneOffset.UTC)),
                 calculator,
-                provider(nurse),
-                provider(perms));
+                new com.eldercare.backend.medication.internal.governance.service.MedicationAccess(
+                        provider(perms), provider(nurse)));
 
         controller.getMedicationRound(null, now, now.plusSeconds(3600));
 
@@ -106,7 +110,7 @@ class MedicationScheduleControllerTest {
     @SuppressWarnings("unchecked")
     private static <T> ObjectProvider<T> provider(T value) {
         ObjectProvider<T> p = mock(ObjectProvider.class);
-        when(p.getIfAvailable()).thenReturn(value);
+        when(p.getObject()).thenReturn(value);
         return p;
     }
 

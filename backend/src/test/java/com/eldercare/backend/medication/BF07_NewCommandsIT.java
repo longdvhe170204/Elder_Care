@@ -308,12 +308,12 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void Q506_measurementOptional_administerWithoutIt_andGivenValuesAreStored() {
+    void Q514_measurementOptional_administerWithoutIt_andGivenValuesAreStored() {
         Prescription p = prescription(
                 PrescriptionType.PERIODIC, TimeCriticality.CRITICAL, "[\"BLOOD_GLUCOSE\"]", PrescriberType.INTERNAL);
         long nurse = TestUsers.nextId();
 
-        // Q-506: không đo vẫn ghi được Đã dùng
+        // Q-514: không đo vẫn ghi được Đã dùng
         Instant earlier = now.minus(10, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
         MedicationDose unmeasured = openDose(p, earlier);
         String earlierKey = MedicationScheduleCalculator.doseKey(p.getId(), earlier);
@@ -533,7 +533,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void flowA_Q504_prnIntakeAutoResolvesMedication_noInternalPrn_familyGuidanceOrderAutoBindsReadyBatch() {
+    void flowA_Q512_prnIntakeAutoResolvesMedication_noInternalPrn_familyGuidanceOrderAutoBindsReadyBatch() {
         shiftNurses.assignNurse(residentId, nurse.staffId());
         user.set(nurse.user());
 
@@ -570,7 +570,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         PrescriberBody prescriber = new PrescriberBody();
         prescriber.setType("INTERNAL");
         doctorPrn.setPrescriber(prescriber);
-        // Viện không kê đơn (Q-461, Q-504): Bác sĩ cũng không tạo đơn nội bộ
+        // Viện không kê đơn (Q-461, Q-512): Bác sĩ cũng không tạo đơn nội bộ
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> prescriptionService.create(
                         PrescriptionService.target(residentId),
                         residentId,
@@ -642,7 +642,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         reconOrder.setNewPrescription(rx1);
         intake.setReconciliationOrder(reconOrder);
 
-        // Q-509: cụ chưa có đơn nào đang dùng -> không lập phiếu, lệnh tiếp nhận lập đơn theo toa, lô dùng được ngay
+        // Q-517: cụ chưa có đơn nào đang dùng -> không lập phiếu, lệnh tiếp nhận lập đơn theo toa, lô dùng được ngay
         FamilyMedicationBatchResponse first =
                 familyMedication.receiveBatch(resId, intake, nurse.user().accountId());
         assertThat(first.getStatus()).isEqualTo("IN_USE");

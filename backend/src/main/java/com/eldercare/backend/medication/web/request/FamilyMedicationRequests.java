@@ -73,7 +73,7 @@ public final class FamilyMedicationRequests {
             @Schema(accessMode = Schema.AccessMode.WRITE_ONLY) @Valid
             ReconciliationOrderRequest reconciliationOrder,
 
-            // Q-504: lập luôn đơn dùng khi cần theo hướng dẫn gia đình cùng lệnh tiếp nhận
+            // Q-512: lập luôn đơn dùng khi cần theo hướng dẫn gia đình cùng lệnh tiếp nhận
             @Schema(accessMode = Schema.AccessMode.WRITE_ONLY) @Valid
             NewPrescriptionRequest prnOrder) {
 

@@ -162,7 +162,7 @@ public final class DoseBodies {
             @Schema(description = "Mã chỉ số phải đo trước khi dùng (BR-M07-26)")
             List<String> requiredMeasurements,
 
-            @Schema(description = "Q-504: ngưỡng chỉ số và hướng dẫn tạm giữ của đơn, để hiện cạnh ô nhập chỉ số")
+            @Schema(description = "Q-512: ngưỡng chỉ số và hướng dẫn tạm giữ của đơn, để hiện cạnh ô nhập chỉ số")
             List<
                             com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse
                                     .MeasurementCondition>

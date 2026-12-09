@@ -249,7 +249,7 @@ class BR_29_PrnLimitTest {
     }
 
     @Test
-    void Q506_prnMeasurementsOptional_savesGivenOnesAndAlertsOnAdverseReaction() {
+    void Q514_prnMeasurementsOptional_savesGivenOnesAndAlertsOnAdverseReaction() {
         Prescription p = createPrnPrescription(301L, 100L, 240, 4);
         p.changePreDoseMeasurements("[\"NHIET_DO\"]");
         when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
@@ -272,7 +272,7 @@ class BR_29_PrnLimitTest {
         RecordPrnBody body = new RecordPrnBody();
         body.setDosage(new BigDecimal("500.0"));
         body.setReason("Sốt");
-        // Q-506: không đo chỉ số đơn ghi vẫn lưu được lần dùng
+        // Q-514: không đo chỉ số đơn ghi vẫn lưu được lần dùng
         assertThat(svc.recordPrn(301L, body, 1L).getMeasurements()).isEmpty();
 
         body.setMeasurements(java.util.List.of(
@@ -288,7 +288,7 @@ class BR_29_PrnLimitTest {
     }
 
     @Test
-    void Q504_historyTellsWhenNoUsableFamilyBatch() {
+    void Q512_historyTellsWhenNoUsableFamilyBatch() {
         Prescription p = createPrnPrescription(301L, 100L, 240, 4);
         setField(p, "medicationSource", MedicationSource.FAMILY_SENT);
         when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
@@ -307,7 +307,7 @@ class BR_29_PrnLimitTest {
     }
 
     @Test
-    void Q506_outsideGuidanceWithoutDoctorIsSavedAndAlertsOnDutyDoctor_withDoctorNotifiesThatDoctor() {
+    void Q514_outsideGuidanceWithoutDoctorIsSavedAndAlertsOnDutyDoctor_withDoctorNotifiesThatDoctor() {
         Prescription p = createPrnPrescription(301L, 100L, 240, 4);
         p.changePreDoseMeasurements("[\"BODY_TEMPERATURE\"]");
         p.assignClinicalMetadata(false, "[{\"metric\":\"BODY_TEMPERATURE\",\"minValue\":38.5}]", null);
@@ -337,7 +337,7 @@ class BR_29_PrnLimitTest {
         RecordPrnBody body = new RecordPrnBody();
         body.setDosage(new BigDecimal("500.0"));
         body.setReason("Đau đầu");
-        // 37.8 dưới ngưỡng 38.5 của đơn, chưa ghi Bác sĩ đồng ý: vẫn lưu, báo Bác sĩ trực xem lại (Q-506)
+        // 37.8 dưới ngưỡng 38.5 của đơn, chưa ghi Bác sĩ đồng ý: vẫn lưu, báo Bác sĩ trực xem lại (Q-514)
         body.setMeasurements(java.util.List.of(new com.eldercare.backend.medication.api.dto.DoseMeasurement(
                 "BODY_TEMPERATURE", new BigDecimal("37.8"))));
         var withoutDoctor = svc.recordPrn(301L, body, 1L);

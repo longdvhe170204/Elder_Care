@@ -189,7 +189,7 @@ final class ContractDocument {
         pdf.paragraph(
                 "5. Được thu phí theo hợp đồng; được đánh giá lại mức chăm sóc khi sức khỏe người cao tuổi thay đổi"
                         + " và đề nghị điều chỉnh hợp đồng.");
-        // Q-504 (006): căn cứ hỗ trợ dùng thuốc; viện không khám chữa bệnh, không kê đơn (Q-461)
+        // Q-512 (006): căn cứ hỗ trợ dùng thuốc; viện không khám chữa bệnh, không kê đơn (Q-461)
         pdf.paragraph(
                 "6. Hỗ trợ người cao tuổi dùng thuốc do Bên B gửi: thuốc theo toa của cơ sở y tế khi Bác sĩ của Bên A"
                         + " đã đối chiếu, xác nhận; thuốc không kê đơn dùng khi cần theo hướng dẫn của người đại diện Bên B. Bên A"

@@ -84,7 +84,7 @@ public class CreatePrescriptionBody {
 
     private boolean chronicDisease;
 
-    /** Q-504: mỗi lần dùng khi cần phải có Bác sĩ đồng ý. */
+    /** Q-512: mỗi lần dùng khi cần phải có Bác sĩ đồng ý. */
     private Boolean requiresDoctorAgreement;
 
     public Boolean getRequiresDoctorAgreement() {

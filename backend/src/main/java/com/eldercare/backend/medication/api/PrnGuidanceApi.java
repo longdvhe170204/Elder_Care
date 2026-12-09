@@ -4,7 +4,7 @@ import com.eldercare.backend.medication.api.dto.PrnGuidanceView;
 import java.util.List;
 
 /**
- * Hướng dẫn dùng thuốc khi cần theo lời gia đình cho cổng người thân (Q-504). Module gọi (012) kiểm người gọi là người
+ * Hướng dẫn dùng thuốc khi cần theo lời gia đình cho cổng người thân (Q-512). Module gọi (012) kiểm người gọi là người
  * đại diện hiện tại của người cao tuổi trước khi gọi.
  */
 public interface PrnGuidanceApi {

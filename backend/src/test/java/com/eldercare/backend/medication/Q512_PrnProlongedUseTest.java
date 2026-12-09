@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
-/** Q-504, CFG-M07-13: dùng cùng một đơn khi cần liên tiếp 3 ngày thì báo Bác sĩ trực, người thân đề nghị đi khám. */
-class Q504_PrnProlongedUseTest {
+/** Q-512, CFG-M07-13: dùng cùng một đơn khi cần liên tiếp 3 ngày thì báo Bác sĩ trực, người thân đề nghị đi khám. */
+class Q512_PrnProlongedUseTest {
 
     // 10:00 giờ Việt Nam ngày 2026-12-08
     private static final Instant NOW = Instant.parse("2026-12-08T03:00:00Z");

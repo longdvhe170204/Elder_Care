@@ -9,7 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
-/** Ý kiến của người đại diện về hướng dẫn dùng thuốc khi cần viện đã ghi (Q-504); chỉ thêm, mỗi đơn một ý kiến. */
+/** Ý kiến của người đại diện về hướng dẫn dùng thuốc khi cần viện đã ghi (Q-512); chỉ thêm, mỗi đơn một ý kiến. */
 @Entity
 @Table(name = "prn_guidance_decision")
 @DataGroup(DataGroup.Group.RECORD)

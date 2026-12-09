@@ -28,10 +28,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
- * Q-507 (000 FR-075b, BF-07): phiếu đối chiếu Chờ xác nhận là việc của Bác sĩ xem được người cao tuổi đó; phiếu bị trả lại
+ * Q-515 (000 FR-075b, BF-07): phiếu đối chiếu Chờ xác nhận là việc của Bác sĩ xem được người cao tuổi đó; phiếu bị trả lại
  * về Mở là việc của người đã gửi.
  */
-class Q_507_ReconciliationWorkItemsTest {
+class Q_515_ReconciliationWorkItemsTest {
 
     private static final Instant SUBMITTED = Instant.parse("2026-12-08T14:47:00Z");
     private static final long NURSE = 17L;
@@ -63,7 +63,7 @@ class Q_507_ReconciliationWorkItemsTest {
     }
 
     @Test
-    void Q507_pendingTicketIsDoctorsWork_openingTheTicket() {
+    void Q515_pendingTicketIsDoctorsWork_openingTheTicket() {
         List<WorkItem> items = itemsFor(
                 FakePermissions.user(4, Role.DOCTOR),
                 true,
@@ -80,7 +80,7 @@ class Q_507_ReconciliationWorkItemsTest {
     }
 
     @Test
-    void Q507_doctorOutsideScopeAndNurseDoNotGetPendingTicket() {
+    void Q515_doctorOutsideScopeAndNurseDoNotGetPendingTicket() {
         var pending = ticket(14, ReconciliationStatus.PENDING_CONFIRMATION, null);
         assertThat(itemsFor(FakePermissions.user(4, Role.DOCTOR), false, pending))
                 .isEmpty();
@@ -89,7 +89,7 @@ class Q_507_ReconciliationWorkItemsTest {
     }
 
     @Test
-    void Q507_returnedTicketIsWorkOfWhoSubmittedIt() {
+    void Q515_returnedTicketIsWorkOfWhoSubmittedIt() {
         var returned = ticket(14, ReconciliationStatus.OPEN, "Thiếu liều cuối ở bệnh viện");
 
         assertThat(itemsFor(FakePermissions.user(NURSE, Role.NURSING_STAFF), true, returned))

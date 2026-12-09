@@ -165,7 +165,7 @@ class MedicationReconciliationTest {
 
     @Test
     @DisplayName(
-            "T060, Q-510: Lập phiếu đối chiếu toa mới ngoài lệnh trở về -> Mở, không tạm dừng đơn, không đặt hạn (BR-M07-25)")
+            "T060, Q-518: Lập phiếu đối chiếu toa mới ngoài lệnh trở về -> Mở, không tạm dừng đơn, không đặt hạn (BR-M07-25)")
     void testCreate_NewPrescription_Success_NoDeadline_NoPrescriptionsSuspended() {
         CreateReconciliationBody body = new CreateReconciliationBody();
         body.setReason("DOI_CHIEU_TOA_MOI");
@@ -213,7 +213,7 @@ class MedicationReconciliationTest {
 
     @Test
     @DisplayName(
-            "FR-034, FR-035, Q-510: phiếu đối chiếu toa mới lập sau lệnh trở về lấy hạn từ lệnh, không tạm dừng đơn lần nữa")
+            "FR-034, FR-035, Q-518: phiếu đối chiếu toa mới lập sau lệnh trở về lấy hạn từ lệnh, không tạm dừng đơn lần nữa")
     void createNewPrescriptionAfterReturnCommandTakesDeadlineFromCommand() {
         stubSave();
         Instant due = Instant.parse("2026-11-18T08:00:00Z");
@@ -232,7 +232,7 @@ class MedicationReconciliationTest {
 
     @Test
     @DisplayName(
-            "Q-510: không lập mới phiếu trở về từ bệnh viện, rà soát chuyên môn; đối chiếu toa mới bắt buộc căn cứ toa")
+            "Q-518: không lập mới phiếu trở về từ bệnh viện, rà soát chuyên môn; đối chiếu toa mới bắt buộc căn cứ toa")
     void mergedReasonsAreRejectedAndNewPrescriptionNeedsToaBasis() {
         for (String old : List.of("HOSPITAL_RETURN", "PROFESSIONAL_REQUEST")) {
             CreateReconciliationBody body = new CreateReconciliationBody();
@@ -240,7 +240,7 @@ class MedicationReconciliationTest {
             body.setReasonDetail("Rà soát");
             assertThatThrownBy(() -> reconciliationService.create(100L, body, 1L, false))
                     .isInstanceOf(BusinessException.class)
-                    .hasMessageContaining("Q-510");
+                    .hasMessageContaining("Q-518");
         }
         CreateReconciliationBody nurseAdmission = new CreateReconciliationBody();
         nurseAdmission.setReason("ADMISSION");

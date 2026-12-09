@@ -29,10 +29,10 @@ public record NewPrnAdministrationRequest(
         @Valid ExternalPersonRequest reportedBy,
         Boolean recordedAfterDisconnect,
 
-        // Q-504: chỉ số đo trước khi dùng (BR-M07-26)
+        // Q-512: chỉ số đo trước khi dùng (BR-M07-26)
         java.util.List<DoseRequests.@Valid MeasurementInput> measurements,
 
-        // Q-504: Bác sĩ đã đồng ý cho lần dùng (tại chỗ hoặc qua điện thoại)
+        // Q-512: Bác sĩ đã đồng ý cho lần dùng (tại chỗ hoặc qua điện thoại)
         Long agreedDoctorId) {
 
     public NewPrnAdministrationRequest(

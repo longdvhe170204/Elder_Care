@@ -20,8 +20,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** Q-504: Bác sĩ đã đồng ý xác nhận lại lần dùng thuốc khi cần, mỗi lần dùng một lần. */
-class Q504_PrnDoctorConfirmationTest {
+/** Q-512: Bác sĩ đã đồng ý xác nhận lại lần dùng thuốc khi cần, mỗi lần dùng một lần. */
+class Q512_PrnDoctorConfirmationTest {
 
     private static final Instant NOW = Instant.parse("2026-12-08T03:00:00Z");
 

@@ -7,7 +7,7 @@ import java.util.Objects;
 /**
  * Medication reconciliation item line entity (FR-036). Dòng lưu trong cột JSON `lines` của phiếu: so sánh theo giá trị
  * để Hibernate không coi phiếu là bẩn mỗi lần đọc (phiếu Đã xác nhận bị trigger chặn UPDATE; FR-034a).
- * Bỏ qua khóa không còn dùng trong JSON của phiếu cũ (lastHospitalDoseAt, bỏ theo Q-508).
+ * Bỏ qua khóa không còn dùng trong JSON của phiếu cũ (lastHospitalDoseAt, bỏ theo Q-516).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ReconciliationItem {
@@ -54,7 +54,7 @@ public class ReconciliationItem {
 
     private Long createdBatchId;
 
-    /** Kiểm tra tiếp nhận lô thuốc ghi trên dòng (4 nhóm của 8 tiêu chí, BR-M07-30, Q-503). */
+    /** Kiểm tra tiếp nhận lô thuốc ghi trên dòng (4 nhóm của 8 tiêu chí, BR-M07-30, Q-511). */
     private Boolean labelOk;
 
     private Boolean expiryOk;

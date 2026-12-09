@@ -167,19 +167,19 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         ReconciliationReason reason = parseReason(body.getReason());
         Instant deadlineAt = null;
 
-        // Q-510: trở về từ bệnh viện và rà soát chuyên môn gộp thành Đối chiếu toa mới; không lập mới hai loại cũ
+        // Q-518: trở về từ bệnh viện và rà soát chuyên môn gộp thành Đối chiếu toa mới; không lập mới hai loại cũ
         if (reason == ReconciliationReason.HOSPITAL_RETURN || reason == ReconciliationReason.PROFESSIONAL_REQUEST) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "REASON_MERGED",
-                    "Loại phiếu đã gộp thành Đối chiếu toa mới (Q-510)");
+                    "Loại phiếu đã gộp thành Đối chiếu toa mới (Q-518)");
         }
-        // Q-510: phiếu "Mới tiếp nhận" chỉ Bác sĩ lập (và tự xác nhận); Điều dưỡng chỉ tiếp nhận thuốc, lô theo toa tự
+        // Q-518: phiếu "Mới tiếp nhận" chỉ Bác sĩ lập (và tự xác nhận); Điều dưỡng chỉ tiếp nhận thuốc, lô theo toa tự
         // vào
         // phiếu gửi Bác sĩ
         if (reason == ReconciliationReason.ADMISSION && !isDoctor) {
             throw new com.eldercare.backend.common.error.PermissionDeniedException(
-                    "Phiếu đối chiếu thuốc khi tiếp nhận do Bác sĩ lập (Q-510)");
+                    "Phiếu đối chiếu thuốc khi tiếp nhận do Bác sĩ lập (Q-518)");
         }
         if (reason == ReconciliationReason.NEW_PRESCRIPTION
                 && (blank(body.getFacilityName())
@@ -188,7 +188,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "INVALID_VALUE",
-                    "Đối chiếu toa mới bắt buộc ghi cơ sở kê, người kê và ngày kê của toa (BR-M07-05, Q-510)");
+                    "Đối chiếu toa mới bắt buộc ghi cơ sở kê, người kê và ngày kê của toa (BR-M07-05, Q-518)");
         }
 
         if (reason == ReconciliationReason.PROFESSIONAL_REQUEST) {
@@ -536,7 +536,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
                         "MISSING_ITEMS",
                         "Chưa có quyết định điều trị của bác sĩ cho tất cả thuốc");
             }
-            // Q-503: dòng sinh lô thuốc khi xác nhận phải có kết quả kiểm tra tiếp nhận (BR-M07-30)
+            // Q-511: dòng sinh lô thuốc khi xác nhận phải có kết quả kiểm tra tiếp nhận (BR-M07-30)
             if (requiresIntakeChecks(item) && !item.hasIntakeChecks()) {
                 throw new BusinessException(
                         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -758,7 +758,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
                     ? item.getExpiryDate()
                     : businessTime.today().plusYears(1);
 
-            // Q-503: lô sinh theo kết quả kiểm tra tiếp nhận ghi trên dòng; có mục Không đạt thì Chỉ giữ hộ,
+            // Q-511: lô sinh theo kết quả kiểm tra tiếp nhận ghi trên dòng; có mục Không đạt thì Chỉ giữ hộ,
             // không gắn đơn (BR-M07-30)
             boolean passed = item.intakeChecksPassed();
             FamilyMedicationBatch generated = new FamilyMedicationBatch(
@@ -795,7 +795,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
 
     /**
      * Dòng Thêm mới thuốc do gia đình gửi mà chưa kèm lô đã tiếp nhận: khi xác nhận sẽ sinh lô thuốc, nên phải có
-     * kết quả kiểm tra tiếp nhận (Q-503). Dòng tạo đơn khác chỉ sinh lô khi đã ghi kết quả kiểm tra.
+     * kết quả kiểm tra tiếp nhận (Q-511). Dòng tạo đơn khác chỉ sinh lô khi đã ghi kết quả kiểm tra.
      */
     private boolean requiresIntakeChecks(ReconciliationItem item) {
         if (item.getDecision() != ReconciliationDecision.ADD_NEW
@@ -845,7 +845,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         boolean newTicket = ticket == null;
         List<ReconciliationItem> items;
         if (ticket == null) {
-            // Q-510: loại phiếu theo hồ sơ, không theo lựa chọn ở form tiếp nhận thuốc
+            // Q-518: loại phiếu theo hồ sơ, không theo lựa chọn ở form tiếp nhận thuốc
             ReconciliationReason reason = resolveIntakeReason(residentId);
             String reasonDetail = order.getReasonDetail();
             Instant deadlineAt = deadlines.currentDeadline(residentId).orElse(null);
@@ -988,7 +988,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     }
 
     /**
-     * Q-509: người cao tuổi chưa có đơn nào đang dùng (ngoài các đơn của cùng toa lập ở lần tiếp nhận trước) và không có
+     * Q-517: người cao tuổi chưa có đơn nào đang dùng (ngoài các đơn của cùng toa lập ở lần tiếp nhận trước) và không có
      * phiếu Mở, Chờ xác nhận thì không có gì để đối chiếu: lập đơn theo toa ngay rồi gắn lô Được sử dụng, không lập phiếu.
      * Hồ sơ còn Đang tiếp nhận thì đơn chờ, có hiệu lực tại lệnh Hoàn tất tiếp nhận (Q-57). Còn đơn khác thì null: lô vào
      * phiếu như trước.
@@ -1000,7 +1000,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             long nurseAccountId,
             Instant now) {
         CreatePrescriptionBody np = order.getNewPrescription();
-        // Q-510: hồ sơ Đang tiếp nhận thì thuốc theo toa vào phiếu "Mới tiếp nhận" (BF-01 bước 12), không lập đơn ngay
+        // Q-518: hồ sơ Đang tiếp nhận thì thuốc theo toa vào phiếu "Mới tiếp nhận" (BF-01 bước 12), không lập đơn ngay
         if (np == null
                 || reconciliationRepo.findOpenOrPendingByResidentId(residentId).isPresent()
                 || residents.status(residentId) == ResidentStatus.ADMISSION_IN_PROGRESS) {
@@ -1034,7 +1034,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     }
 
     /**
-     * Loại phiếu cho lô theo toa vừa tiếp nhận (Q-510): hồ sơ Đang tiếp nhận và chưa có phiếu "tiếp nhận" thì phiếu "Mới
+     * Loại phiếu cho lô theo toa vừa tiếp nhận (Q-518): hồ sơ Đang tiếp nhận và chưa có phiếu "tiếp nhận" thì phiếu "Mới
      * tiếp nhận" (BF-01 bước 12); còn lại là Đối chiếu toa mới.
      */
     private ReconciliationReason resolveIntakeReason(long residentId) {

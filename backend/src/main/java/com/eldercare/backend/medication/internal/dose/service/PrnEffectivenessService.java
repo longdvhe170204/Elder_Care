@@ -100,7 +100,7 @@ public class PrnEffectivenessService {
     private static final java.time.ZoneId ZONE_VN = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
     /**
-     * Việc theo phút (Q-504, CFG-M07-13): đơn dùng khi cần Hiệu lực có lần dùng ở mỗi ngày trong CFG-M07-13 ngày gần nhất
+     * Việc theo phút (Q-512, CFG-M07-13): đơn dùng khi cần Hiệu lực có lần dùng ở mỗi ngày trong CFG-M07-13 ngày gần nhất
      * (tính cả hôm nay, theo giờ Việt Nam) thì báo Bác sĩ trực và người thân đề nghị đi khám; mỗi đơn một lần mỗi ngày.
      */
     @Transactional

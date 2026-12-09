@@ -452,7 +452,7 @@ class PrescriptionLifecycleTest {
                 familyGuidance(medId, PrescriptionType.PRN, "Sốt", "Người nhà A"));
         assertThat(saved).isNotNull();
 
-        // Q-506: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn dùng được theo hướng dẫn gia đình
+        // Q-514: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn dùng được theo hướng dẫn gia đình
         Medication unmarked = new Medication("Amlodipin", "5mg", "Viên", "Uống", "viên", 30, 30, false, Set.of(103L));
         unmarked.setAllowInternalPrescribe(false);
         setId(unmarked, 503L);

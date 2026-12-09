@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Lần dùng thuốc khi cần ngoài hướng dẫn mà không ghi Bác sĩ đồng ý (Q-506): đơn có dấu "Cần Bác sĩ đồng ý" hoặc chỉ số
+ * Lần dùng thuốc khi cần ngoài hướng dẫn mà không ghi Bác sĩ đồng ý (Q-514): đơn có dấu "Cần Bác sĩ đồng ý" hoặc chỉ số
  * không đạt điều kiện gia đình đã ghi. Không chặn lần dùng; báo Bác sĩ trực xem lại.
  */
 public record PrnOutsideGuidance(

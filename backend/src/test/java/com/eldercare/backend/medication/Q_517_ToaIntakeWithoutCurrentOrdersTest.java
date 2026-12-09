@@ -43,11 +43,11 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * Q-509: người cao tuổi chưa có đơn nào đang dùng thì lô thuốc theo toa vừa tiếp nhận không vào phiếu đối chiếu: lệnh
+ * Q-517: người cao tuổi chưa có đơn nào đang dùng thì lô thuốc theo toa vừa tiếp nhận không vào phiếu đối chiếu: lệnh
  * tiếp nhận lập đơn theo toa và gắn lô Được sử dụng ngay. Còn đơn khác (khác toa) hoặc đang có phiếu thì vào phiếu như
  * trước.
  */
-class Q_509_ToaIntakeWithoutCurrentOrdersTest {
+class Q_517_ToaIntakeWithoutCurrentOrdersTest {
 
     private static final Instant NOW = Instant.parse("2026-12-09T03:00:00Z");
     private static final LocalDate TOA_DATE = LocalDate.of(2026, 12, 8);
@@ -111,7 +111,7 @@ class Q_509_ToaIntakeWithoutCurrentOrdersTest {
     }
 
     @Test
-    void Q_509_chuaCoDonNao_lapDonTheoToa_ganLoDuocSuDung_khongLapPhieu() {
+    void Q_517_chuaCoDonNao_lapDonTheoToa_ganLoDuocSuDung_khongLapPhieu() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
         when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of());
@@ -132,7 +132,7 @@ class Q_509_ToaIntakeWithoutCurrentOrdersTest {
     }
 
     @Test
-    void Q_509_thuocThuHaiCungToa_vanLapDonNgay() {
+    void Q_517_thuocThuHaiCungToa_vanLapDonNgay() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
         Prescription sameToa = external("BV Bạch Mai", PrescriptionStatus.ACTIVE);
@@ -144,7 +144,7 @@ class Q_509_ToaIntakeWithoutCurrentOrdersTest {
     }
 
     @Test
-    void Q_510_hoSoDangTiepNhan_thuocTheoToaVaoPhieuMoiTiepNhan_khongLapDonNgay() {
+    void Q_518_hoSoDangTiepNhan_thuocTheoToaVaoPhieuMoiTiepNhan_khongLapDonNgay() {
         var order = order();
         order.setReason("PROFESSIONAL_REQUEST");
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
@@ -168,7 +168,7 @@ class Q_509_ToaIntakeWithoutCurrentOrdersTest {
     }
 
     @Test
-    void Q_509_conDonCuaToaKhac_vaoPhieuDoiChieuNhuTruoc() throws Exception {
+    void Q_517_conDonCuaToaKhac_vaoPhieuDoiChieuNhuTruoc() throws Exception {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
         Prescription other = external("BV Khác", PrescriptionStatus.ACTIVE);
@@ -195,7 +195,7 @@ class Q_509_ToaIntakeWithoutCurrentOrdersTest {
     }
 
     @Test
-    void Q_509_dangCoPhieuMo_vaoPhieuNhuTruoc() {
+    void Q_517_dangCoPhieuMo_vaoPhieuNhuTruoc() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.of(mock(MedicationReconciliation.class)));
         when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of());

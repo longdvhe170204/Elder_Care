@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Hướng dẫn dùng thuốc khi cần theo lời gia đình (Q-504): người đại diện xem, xác nhận hoặc báo sai trên cổng; viện xem ý
+ * Hướng dẫn dùng thuốc khi cần theo lời gia đình (Q-512): người đại diện xem, xác nhận hoặc báo sai trên cổng; viện xem ý
  * kiến ở lịch sử dùng. Không chặn việc dùng thuốc.
  */
 @Service

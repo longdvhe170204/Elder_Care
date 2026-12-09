@@ -189,12 +189,12 @@ public class FamilyMedicationService {
         boolean notExpired =
                 saved.getExpiryDate() == null || !saved.getExpiryDate().isBefore(businessTime.today());
 
-        // Thuốc gửi thêm cho đơn đang dùng (PRN, hoặc định kỳ theo Q-505): cùng thuốc, cùng hàm lượng thì gắn ngay
+        // Thuốc gửi thêm cho đơn đang dùng (PRN, hoặc định kỳ theo Q-513): cùng thuốc, cùng hàm lượng thì gắn ngay
         if (checksPassed && notExpired && saved.getMedicationId() != null) {
             autoBoundIds = autoBindToExistingActivePrescriptions(saved, now);
         }
 
-        // Q-504: thuốc dùng khi cần chưa có đơn thì lập luôn đơn theo hướng dẫn gia đình rồi gắn lô (một lần thao tác)
+        // Q-512: thuốc dùng khi cần chưa có đơn thì lập luôn đơn theo hướng dẫn gia đình rồi gắn lô (một lần thao tác)
         if (!saved.isHasPrescription()
                 && autoBoundIds.isEmpty()
                 && checksPassed

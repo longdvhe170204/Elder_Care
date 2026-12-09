@@ -38,10 +38,10 @@ public final class PrnBodies {
 
             Instant effectivenessRecordedAt,
 
-            @Schema(description = "Chỉ số đo trước khi dùng (Q-504)")
+            @Schema(description = "Chỉ số đo trước khi dùng (Q-512)")
             List<com.eldercare.backend.medication.api.dto.DoseMeasurement> measurements,
 
-            @Schema(description = "Tài khoản Bác sĩ đã đồng ý cho lần dùng (Q-504)")
+            @Schema(description = "Tài khoản Bác sĩ đã đồng ý cho lần dùng (Q-512)")
             Long agreedDoctorId,
 
             @Schema(description = "Họ tên Bác sĩ đã đồng ý") String agreedDoctor,
@@ -84,7 +84,7 @@ public final class PrnBodies {
         }
     }
 
-    /** Một đơn dùng khi cần trong danh sách cả tầng (Q-504). */
+    /** Một đơn dùng khi cần trong danh sách cả tầng (Q-512). */
     public record PrnOrderSummaryBody(
             Long prescriptionId,
             Long residentId,
@@ -104,7 +104,7 @@ public final class PrnBodies {
             @Schema(description = "Số lần dùng trong 24 giờ chưa ghi hiệu quả")
             int awaitingEffectiveness) {}
 
-    /** Bác sĩ chọn được khi ghi "Bác sĩ đồng ý" (Q-504). */
+    /** Bác sĩ chọn được khi ghi "Bác sĩ đồng ý" (Q-512). */
     public record PrnDoctorBody(Long accountId, String fullName) {}
 
     public record PrnHistoryBody(
@@ -116,10 +116,10 @@ public final class PrnBodies {
             @Schema(description = "Chỉ định dùng của đơn PRN")
             String indication,
 
-            @Schema(description = "Còn lô thuốc dùng được cho đơn (Q-504, FR-044)")
+            @Schema(description = "Còn lô thuốc dùng được cho đơn (Q-512, FR-044)")
             boolean medicationAvailable,
 
-            @Schema(description = "Ý kiến người đại diện về hướng dẫn: AGREE, DISPUTE; trống khi chưa có (Q-504)")
+            @Schema(description = "Ý kiến người đại diện về hướng dẫn: AGREE, DISPUTE; trống khi chưa có (Q-512)")
             String guidanceDecision,
 
             Instant guidanceDecidedAt,

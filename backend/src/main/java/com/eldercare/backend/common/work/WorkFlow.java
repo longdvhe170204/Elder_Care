@@ -16,6 +16,6 @@ public enum WorkFlow {
     INVENTORY_CHECK,
     /** BF-02 bước 1: ca sắp tới còn người cao tuổi chưa có người chăm sóc phụ trách (Trưởng tầng) */
     SHIFT_ASSIGNMENT,
-    /** Phiếu đối chiếu thuốc chờ Bác sĩ xác nhận, bị trả lại (Q-507) */
+    /** Phiếu đối chiếu thuốc chờ Bác sĩ xác nhận, bị trả lại (Q-515) */
     MEDICATION_RECONCILIATION
 }

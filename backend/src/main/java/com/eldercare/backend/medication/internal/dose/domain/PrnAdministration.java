@@ -77,11 +77,11 @@ public class PrnAdministration {
     @Column(name = "offline_flag", nullable = false)
     private boolean offlineFlag;
 
-    // Q-504: chỉ số đo trước khi dùng (cùng cột với liều định kỳ, BR-M07-26)
+    // Q-512: chỉ số đo trước khi dùng (cùng cột với liều định kỳ, BR-M07-26)
     @Column(name = "pre_dose_measurements", columnDefinition = "json")
     private String preDoseMeasurements;
 
-    // Q-504: Bác sĩ đã đồng ý cho lần dùng và lý do cần đồng ý (ORDER_REQUIRES | CONDITION_NOT_MET | BOTH)
+    // Q-512: Bác sĩ đã đồng ý cho lần dùng và lý do cần đồng ý (ORDER_REQUIRES | CONDITION_NOT_MET | BOTH)
     @Column(name = "agreed_doctor_id")
     private Long agreedDoctorId;
 

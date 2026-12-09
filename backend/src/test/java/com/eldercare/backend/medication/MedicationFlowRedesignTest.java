@@ -288,7 +288,7 @@ class MedicationFlowRedesignTest {
     }
 
     @Test
-    void REDESIGN_04_Q504_noInternalPrn_familyGuidancePrnByDoctorOrNurseAutoBindsWaitingBatch() {
+    void REDESIGN_04_Q512_noInternalPrn_familyGuidancePrnByDoctorOrNurseAutoBindsWaitingBatch() {
         PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);
         PrescriptionIssueRepository issueRepo = mock(PrescriptionIssueRepository.class);
         PrescriptionBasisRepository basisRepo = mock(PrescriptionBasisRepository.class);
@@ -381,7 +381,7 @@ class MedicationFlowRedesignTest {
         pb.setType("INTERNAL");
         body.setPrescriber(pb);
 
-        // Viện không kê đơn (Q-461, Q-504): cả Bác sĩ lẫn Điều dưỡng đều không tạo được đơn nội bộ
+        // Viện không kê đơn (Q-461, Q-512): cả Bác sĩ lẫn Điều dưỡng đều không tạo được đơn nội bộ
         assertThatThrownBy(() -> svc.create(PrescriptionService.target(9L), 9L, body, 4L, false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "INTERNAL_PRESCRIBING_DISABLED");
@@ -783,7 +783,7 @@ class MedicationFlowRedesignTest {
     }
 
     @Test
-    void REDESIGN_16_Q505_refillOfActivePeriodicOrderBindsWithoutReconciliation() {
+    void REDESIGN_16_Q513_refillOfActivePeriodicOrderBindsWithoutReconciliation() {
         FamilyMedicationBatchRepository batchRepo = mock(FamilyMedicationBatchRepository.class);
         FamilyMedicationPrescriptionRepository linkRepo = mock(FamilyMedicationPrescriptionRepository.class);
         PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);
@@ -836,7 +836,7 @@ class MedicationFlowRedesignTest {
     }
 
     @Test
-    void REDESIGN_17_Q504_intakeWithPrnOrderCreatesFamilyGuidanceOrderAndBindsBatch() {
+    void REDESIGN_17_Q512_intakeWithPrnOrderCreatesFamilyGuidanceOrderAndBindsBatch() {
         FamilyMedicationBatchRepository batchRepo = mock(FamilyMedicationBatchRepository.class);
         FamilyMedicationPrescriptionRepository linkRepo = mock(FamilyMedicationPrescriptionRepository.class);
         PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);

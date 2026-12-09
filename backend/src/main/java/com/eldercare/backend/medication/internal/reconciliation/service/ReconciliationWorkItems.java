@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Q-507 (000 FR-075b, BF-07): phiếu đối chiếu thuốc Chờ xác nhận là việc của Bác sĩ xem được người cao tuổi đó; phiếu bị
+ * Q-515 (000 FR-075b, BF-07): phiếu đối chiếu thuốc Chờ xác nhận là việc của Bác sĩ xem được người cao tuổi đó; phiếu bị
  * trả lại về Mở là việc của người đã gửi. Chỉ đọc, không thêm thông báo.
  */
 @Component

@@ -151,7 +151,7 @@ public class Prescription {
     @Column(name = "chronic_disease", nullable = false)
     private boolean chronicDisease;
 
-    // Q-504: mỗi lần dùng khi cần phải có Bác sĩ đồng ý (sửa được như chỉ định)
+    // Q-512: mỗi lần dùng khi cần phải có Bác sĩ đồng ý (sửa được như chỉ định)
     @Column(name = "requires_doctor_agreement", nullable = false)
     private boolean requiresDoctorAgreement;
 

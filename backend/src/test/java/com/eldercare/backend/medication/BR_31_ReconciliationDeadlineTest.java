@@ -174,7 +174,7 @@ class BR_31_ReconciliationDeadlineTest {
     }
 
     @Test
-    void Q_510_admissionWithoutConfirmedTicketStillSetsDeadline_evenWithoutOrders() {
+    void Q_518_admissionWithoutConfirmedTicketStillSetsDeadline_evenWithoutOrders() {
         ParameterValue window = mock(ParameterValue.class);
         when(window.asDuration()).thenReturn(Duration.ofHours(24));
         when(parameters.read(ParameterCode.CFG_M07_05)).thenReturn(window);
@@ -188,7 +188,7 @@ class BR_31_ReconciliationDeadlineTest {
     }
 
     @Test
-    void Q_509_hospitalReturnWithoutAnyOrder_setsNoDeadlineAndNoReminder() {
+    void Q_517_hospitalReturnWithoutAnyOrder_setsNoDeadlineAndNoReminder() {
         when(prescriptions.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection()))
                 .thenReturn(List.of());
         when(tickets.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection())).thenReturn(List.of());

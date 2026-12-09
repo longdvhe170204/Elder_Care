@@ -160,7 +160,7 @@ public class ReceiveBatchBody {
         return labelOk;
     }
 
-    /** Q-504: đơn dùng khi cần theo hướng dẫn gia đình lập cùng lệnh tiếp nhận. */
+    /** Q-512: đơn dùng khi cần theo hướng dẫn gia đình lập cùng lệnh tiếp nhận. */
     private com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody prnOrder;
 
     public com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody getPrnOrder() {

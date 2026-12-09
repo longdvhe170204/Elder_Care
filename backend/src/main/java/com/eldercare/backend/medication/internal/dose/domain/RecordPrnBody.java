@@ -34,7 +34,7 @@ public class RecordPrnBody {
 
     private java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> measurements;
 
-    /** Q-504: tài khoản Bác sĩ đã đồng ý cho lần dùng (tại chỗ hoặc qua điện thoại). */
+    /** Q-512: tài khoản Bác sĩ đã đồng ý cho lần dùng (tại chỗ hoặc qua điện thoại). */
     private Long agreedDoctorId;
 
     public Long getAgreedDoctorId() {

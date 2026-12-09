@@ -27,8 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
-/** Q-504: người đại diện xác nhận hoặc báo sai hướng dẫn dùng thuốc khi cần; báo sai thì báo viện, không chặn dùng. */
-class Q504_PrnGuidanceDecisionTest {
+/** Q-512: người đại diện xác nhận hoặc báo sai hướng dẫn dùng thuốc khi cần; báo sai thì báo viện, không chặn dùng. */
+class Q512_PrnGuidanceDecisionTest {
 
     private static final Instant NOW = Instant.parse("2026-12-08T03:00:00Z");
 

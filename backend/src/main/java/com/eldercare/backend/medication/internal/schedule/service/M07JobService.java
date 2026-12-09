@@ -141,7 +141,7 @@ public class M07JobService {
         // BR-M07-04: nhắc ghi hiệu quả thuốc khi cần
         if (prnEffectiveness != null) {
             prnEffectiveness.remind(now);
-            // Q-504: dùng thuốc khi cần nhiều ngày liền thì đề nghị đi khám
+            // Q-512: dùng thuốc khi cần nhiều ngày liền thì đề nghị đi khám
             prnEffectiveness.warnProlongedUse(now);
         }
     }

@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Cổng người thân: hướng dẫn dùng thuốc khi cần theo lời gia đình (006 Q-504; api-012 tag {@code family-portal}). Người
+ * Cổng người thân: hướng dẫn dùng thuốc khi cần theo lời gia đình (006 Q-512; api-012 tag {@code family-portal}). Người
  * đại diện xem và xác nhận hoặc báo sai; không chặn việc dùng thuốc.
  */
 @RestController

@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Báo người thân sau mỗi lần dùng thuốc khi cần theo hướng dẫn của gia đình (Q-504): mức Nhẹ, gồm thuốc, giờ, lý do và
+ * Báo người thân sau mỗi lần dùng thuốc khi cần theo hướng dẫn của gia đình (Q-512): mức Nhẹ, gồm thuốc, giờ, lý do và
  * chỉ số đo; gửi người liên hệ chính và người đại diện như thông báo thuốc gửi sắp hết.
  */
 public record PrnAdministeredForFamily(
