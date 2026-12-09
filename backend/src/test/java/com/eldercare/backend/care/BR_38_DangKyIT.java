@@ -214,6 +214,10 @@ class BR_38_DangKyIT extends MySqlIntegrationTestBase {
                 .andExpect(jsonPath("$.errorCode").value("WARNING_ACKNOWLEDGEMENT_REQUIRED"))
                 .andExpect(jsonPath("$.unmetConditions[0].code").value("OPEN_ALERT_OR_INCIDENT"));
         register(s, r, true).andExpect(status().isCreated());
+        // DEF-011: đọc chi tiết buổi (màn điểm danh) chạy trong giao dịch chỉ đọc, không được khóa dòng.
+        mvc.perform(get("/api/v1/activity-sessions/" + s))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registrations[0].residentId").value(r));
         assertThat(jdbc.queryForObject(
                         "SELECT acknowledged_warnings FROM activity_registration WHERE session_id=? AND resident_id=?",
                         String.class,
