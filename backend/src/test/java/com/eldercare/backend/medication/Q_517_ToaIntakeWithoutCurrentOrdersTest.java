@@ -132,6 +132,25 @@ class Q_517_ToaIntakeWithoutCurrentOrdersTest {
     }
 
     @Test
+    void Q_517_ngayBatDauTruocLucLap_donBatDauTuLucTiepNhan_ngayTuongLaiGiuNguyen() {
+        when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
+        when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of());
+        created(702L);
+
+        // Áp dụng từ 00:00 hôm nay: liều đã qua trong ngày không thành Trễ, Bỏ lỡ vì thuốc mới vào viện
+        var today = order();
+        today.getNewPrescription().setStartedAt(Instant.parse("2026-12-08T17:00:00Z"));
+        svc.attachReceivedBatchToReconciliation(9L, batch, today, 5L);
+        assertThat(today.getNewPrescription().getStartedAt()).isEqualTo(NOW);
+
+        var later = order();
+        Instant tomorrow = Instant.parse("2026-12-09T17:00:00Z");
+        later.getNewPrescription().setStartedAt(tomorrow);
+        svc.attachReceivedBatchToReconciliation(9L, batch, later, 5L);
+        assertThat(later.getNewPrescription().getStartedAt()).isEqualTo(tomorrow);
+    }
+
+    @Test
     void Q_517_thuocThuHaiCungToa_vanLapDonNgay() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());

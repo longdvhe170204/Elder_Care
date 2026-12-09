@@ -1024,6 +1024,12 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             return null;
         }
         fillToaOrder(np, batch, order);
+        // Q-517: thuốc mới vào viện lúc tiếp nhận nên đơn không bắt đầu trước lúc này; liều đã qua trong ngày không
+        // thành Trễ,
+        // Bỏ lỡ. Ngày bắt đầu ở tương lai giữ nguyên
+        if (np.getStartedAt() == null || np.getStartedAt().isBefore(now)) {
+            np.setStartedAt(now);
+        }
         PrescriptionResponse created = prescriptionService.createFromIntakeToa(residentId, np, nurseAccountId);
         if (familyBatchRepo != null && familyBatchPrescriptionRepo != null) {
             batch.markInUse(created.medicationId(), now);
