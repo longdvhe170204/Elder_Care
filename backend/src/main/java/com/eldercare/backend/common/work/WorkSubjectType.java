@@ -12,5 +12,6 @@ public enum WorkSubjectType {
     FAMILY_STAY,
     FEEDBACK,
     INVENTORY_CHECK,
+    SHIFT,
     MEDICATION_RECONCILIATION
 }
