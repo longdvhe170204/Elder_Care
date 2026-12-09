@@ -221,8 +221,11 @@ public class FamilyMedicationService {
                 && notExpired
                 && body.getReconciliationOrder() != null
                 && periodicIntakeReconciliationPort != null) {
-            periodicIntakeReconciliationPort.attachReceivedBatchToReconciliation(
+            Long directOrderId = periodicIntakeReconciliationPort.attachReceivedBatchToReconciliation(
                     residentId, saved, body.getReconciliationOrder(), receiverId);
+            if (directOrderId != null) {
+                autoBoundIds = List.of(directOrderId);
+            }
         }
 
         return toResponse(saved, autoBoundIds);

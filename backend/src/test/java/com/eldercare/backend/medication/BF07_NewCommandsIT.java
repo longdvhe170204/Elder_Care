@@ -642,8 +642,46 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         reconOrder.setNewPrescription(rx1);
         intake.setReconciliationOrder(reconOrder);
 
-        FamilyMedicationBatchResponse batch1 =
+        // Q-509: cụ chưa có đơn nào đang dùng -> không lập phiếu, lệnh tiếp nhận lập đơn theo toa, lô dùng được ngay
+        FamilyMedicationBatchResponse first =
                 familyMedication.receiveBatch(resId, intake, nurse.user().accountId());
+        assertThat(first.getStatus()).isEqualTo("IN_USE");
+        assertThat(first.getBoundPrescriptionIds()).hasSize(1);
+        long firstOrderId = first.getBoundPrescriptionIds().getFirst();
+        assertThat(reconciliationService.listByResident(resId)).isEmpty();
+
+        // Đã có đơn đang dùng: thuốc của toa khác vào phiếu đối chiếu gửi Bác sĩ như trước
+        ReceiveBatchBody intake2 = batch(true, LocalDate.now().plusMonths(10));
+        intake2.setCustomName(drug1 + "-T2");
+        intake2.setHasPrescription(true);
+        CreatePrescriptionBody rx1b = new CreatePrescriptionBody();
+        rx1b.setCustomMedicationName(drug1 + "-T2");
+        rx1b.setCustomConcentration("500 mg");
+        rx1b.setCustomUsageUnit("viên");
+        rx1b.setDosage(new BigDecimal("1"));
+        rx1b.setRoute("Uống");
+        rx1b.setPrescriptionType("PERIODIC");
+        rx1b.setFrequency(freq);
+        rx1b.setStartedAt(now);
+        rx1b.setMedicationSource("FAMILY_SENT");
+        PrescriberBody otherToa = new PrescriberBody();
+        otherToa.setType("EXTERNAL");
+        otherToa.setFacilityName("Phòng khám Tim mạch");
+        otherToa.setPrescriberName("BS. Hòa");
+        otherToa.setPrescribedAt(LocalDate.now());
+        rx1b.setPrescriber(otherToa);
+        ReceiveBatchBody.ReconciliationOrderBody reconOrder2 = new ReceiveBatchBody.ReconciliationOrderBody();
+        reconOrder2.setReason("PROFESSIONAL_REQUEST");
+        reconOrder2.setReasonDetail("Thuốc định kỳ gia đình gửi kèm toa");
+        reconOrder2.setFacilityName("Phòng khám Tim mạch");
+        reconOrder2.setPrescriberName("BS. Hòa");
+        reconOrder2.setPrescribedAt(LocalDate.now());
+        reconOrder2.setNewPrescription(rx1b);
+        intake2.setReconciliationOrder(reconOrder2);
+        rx1 = rx1b;
+
+        FamilyMedicationBatchResponse batch1 =
+                familyMedication.receiveBatch(resId, intake2, nurse.user().accountId());
         assertThat(batch1.getStatus()).isEqualTo("PENDING_RECONCILIATION");
 
         List<ReconciliationResponse> tickets = reconciliationService.listByResident(resId);
@@ -664,10 +702,15 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         decisionLine.setDecision("ADD_NEW");
         decisionLine.setNewPrescription(rx1);
         decisionLine.setBatchId(batch1.getId());
+        ReconciliationItemBody keepFirst = new ReconciliationItemBody();
+        keepFirst.setSource("CURRENT_PRESCRIPTION");
+        keepFirst.setPrescriptionId(firstOrderId);
+        keepFirst.setMedicationDescription(drug1);
+        keepFirst.setDecision("CONTINUE");
         reconciliationService.updateItems(
                 pendingTicket.getId(),
                 String.valueOf(pendingTicket.getVersion()),
-                List.of(decisionLine),
+                List.of(keepFirst, decisionLine),
                 doctor.user().accountId());
 
         ReconciliationResponse confirmed1 = reconciliationService.confirm(
@@ -683,7 +726,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
 
         // Hướng 2: Bác sĩ đối chiếu trực tiếp thêm thuốc mới kèm số lượng & hạn dùng -> tự sinh cả đơn + lô IN_USE
         CreateReconciliationBody openB2 = new CreateReconciliationBody();
-        openB2.setReason("PROFESSIONAL_REQUEST");
+        openB2.setReason("NEW_PRESCRIPTION");
         openB2.setReasonDetail("Rà soát lại thuốc");
         openB2.setFacilityName("Phòng khám Lão khoa");
         openB2.setPrescriberName("BS. Lan");
@@ -709,6 +752,11 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         existingKeep.setPrescriptionId(confirmedLine1.getCreatedPrescriptionId());
         existingKeep.setMedicationDescription(drug1);
         existingKeep.setDecision("CONTINUE");
+        ReconciliationItemBody keepFirstAgain = new ReconciliationItemBody();
+        keepFirstAgain.setSource("CURRENT_PRESCRIPTION");
+        keepFirstAgain.setPrescriptionId(firstOrderId);
+        keepFirstAgain.setMedicationDescription(drug1);
+        keepFirstAgain.setDecision("CONTINUE");
 
         ReconciliationItemBody newDrugLine = new ReconciliationItemBody();
         newDrugLine.setSource("DISCHARGE_PRESCRIPTION");
@@ -726,7 +774,7 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         reconciliationService.updateItems(
                 ticket2.getId(),
                 String.valueOf(ticket2.getVersion()),
-                List.of(existingKeep, newDrugLine),
+                List.of(keepFirstAgain, existingKeep, newDrugLine),
                 doctor.user().accountId());
         reconciliationService.saveDraft(ticket2.getId(), doctor.user().accountId(), true);
         ReconciliationResponse confirmed2 =

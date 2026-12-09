@@ -50,7 +50,6 @@ public final class ReconciliationBodies {
             String nurseFinding,
 
             String comparisonSummary,
-            Instant lastHospitalDoseAt,
             String reason,
             NewPrescriptionRequest newPrescription,
             Boolean discontinuedOutsideTicket,
@@ -79,7 +78,6 @@ public final class ReconciliationBodies {
                     i.getDecision(),
                     i.getNurseFinding(),
                     i.getComparisonSummary(),
-                    i.getLastHospitalDoseAt(),
                     i.getReason(),
                     ReconciliationBodies.newPrescription(i.getNewPrescription()),
                     i.getDiscontinuedOutsideTicket(),
@@ -102,7 +100,7 @@ public final class ReconciliationBodies {
             Long id,
             Long residentId,
 
-            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST"})
+            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST", "NEW_PRESCRIPTION"})
             String reason,
 
             String reasonDetail,
@@ -189,7 +187,7 @@ public final class ReconciliationBodies {
             @Schema(allowableValues = {"OPEN", "PENDING_CONFIRMATION"})
             String status,
 
-            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST"})
+            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST", "NEW_PRESCRIPTION"})
             String reason,
 
             Instant deadlineAt,

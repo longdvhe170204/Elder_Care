@@ -167,6 +167,30 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         ReconciliationReason reason = parseReason(body.getReason());
         Instant deadlineAt = null;
 
+        // Q-510: trở về từ bệnh viện và rà soát chuyên môn gộp thành Đối chiếu toa mới; không lập mới hai loại cũ
+        if (reason == ReconciliationReason.HOSPITAL_RETURN || reason == ReconciliationReason.PROFESSIONAL_REQUEST) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "REASON_MERGED",
+                    "Loại phiếu đã gộp thành Đối chiếu toa mới (Q-510)");
+        }
+        // Q-510: phiếu "Mới tiếp nhận" chỉ Bác sĩ lập (và tự xác nhận); Điều dưỡng chỉ tiếp nhận thuốc, lô theo toa tự
+        // vào
+        // phiếu gửi Bác sĩ
+        if (reason == ReconciliationReason.ADMISSION && !isDoctor) {
+            throw new com.eldercare.backend.common.error.PermissionDeniedException(
+                    "Phiếu đối chiếu thuốc khi tiếp nhận do Bác sĩ lập (Q-510)");
+        }
+        if (reason == ReconciliationReason.NEW_PRESCRIPTION
+                && (blank(body.getFacilityName())
+                        || blank(body.getPrescriberName())
+                        || body.getPrescribedAt() == null)) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "INVALID_VALUE",
+                    "Đối chiếu toa mới bắt buộc ghi cơ sở kê, người kê và ngày kê của toa (BR-M07-05, Q-510)");
+        }
+
         if (reason == ReconciliationReason.PROFESSIONAL_REQUEST) {
             // Professional request: reason detail is required (FR-034b)
             if (body.getReasonDetail() == null || body.getReasonDetail().isBlank()) {
@@ -333,7 +357,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
                         businessTime.now());
                 item.setNurseFinding(b.getNurseFinding());
                 item.setComparisonSummary(b.getComparisonSummary());
-                item.setLastHospitalDoseAt(b.getLastHospitalDoseAt());
                 item.setBatchId(b.getBatchId());
                 item.setReceivedQuantity(b.getReceivedQuantity());
                 item.setReceivedUnit(b.getReceivedUnit());
@@ -806,10 +829,15 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
 
     @Override
     @Transactional
-    public void attachReceivedBatchToReconciliation(
+    public Long attachReceivedBatchToReconciliation(
             long residentId, FamilyMedicationBatch batch, ReconciliationOrderBody order, long nurseAccountId) {
         residentMedicationLock.lock(residentId);
         Instant now = businessTime.now();
+
+        Long direct = createDirectWhenNoCurrentOrders(residentId, batch, order, nurseAccountId, now);
+        if (direct != null) {
+            return direct;
+        }
 
         MedicationReconciliation ticket =
                 reconciliationRepo.findOpenOrPendingByResidentId(residentId).orElse(null);
@@ -817,15 +845,10 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         boolean newTicket = ticket == null;
         List<ReconciliationItem> items;
         if (ticket == null) {
-            ReconciliationReason reason = resolveIntakeReason(residentId, order.getReason());
+            // Q-510: loại phiếu theo hồ sơ, không theo lựa chọn ở form tiếp nhận thuốc
+            ReconciliationReason reason = resolveIntakeReason(residentId);
             String reasonDetail = order.getReasonDetail();
-            if (reason == ReconciliationReason.PROFESSIONAL_REQUEST
-                    && (reasonDetail == null || reasonDetail.isBlank())) {
-                reasonDetail = "Tiếp nhận thuốc định kỳ / theo toa gửi bác sĩ đối chiếu";
-            }
-            Instant deadlineAt = reason == ReconciliationReason.PROFESSIONAL_REQUEST
-                    ? null
-                    : deadlines.currentDeadline(residentId).orElse(null);
+            Instant deadlineAt = deadlines.currentDeadline(residentId).orElse(null);
             ticket = new MedicationReconciliation(
                     residentId, reason, reasonDetail, deadlineAt, nurseAccountId, now, now);
             ticket.updateMetadata(
@@ -892,20 +915,8 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
 
         // Thêm dòng thuốc mới tiếp nhận kèm lô & đơn thuốc dự kiến
         CreatePrescriptionBody np = order.getNewPrescription();
-        if (np != null && np.getMedicationId() == null) {
-            np.setMedicationId(batch.getMedicationId());
-        }
-        if (np != null && (np.getDosageUnit() == null || np.getDosageUnit().isBlank())) {
-            np.setDosageUnit(batch.getUnit());
-        }
-        if (np != null && np.getPrescriber() == null) {
-            var pb = new com.eldercare.backend.medication.internal.prescription.domain.PrescriberBody();
-            pb.setType("EXTERNAL");
-            pb.setFacilityName(order.getFacilityName());
-            pb.setPrescriberName(order.getPrescriberName());
-            pb.setPrescribedAt(order.getPrescribedAt() != null ? order.getPrescribedAt() : businessTime.today());
-            pb.setPrescriptionFileId(order.getAttachmentFileId());
-            np.setPrescriber(pb);
+        if (np != null) {
+            fillToaOrder(np, batch, order);
         }
         String newPrescriptionJson = null;
         if (np != null) {
@@ -950,30 +961,94 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             ticket.submit(nurseAccountId, now);
             reconciliationRepo.save(ticket);
         }
+        return null;
     }
 
-    private ReconciliationReason resolveIntakeReason(long residentId, String requestedReason) {
-        if (requestedReason != null && !requestedReason.isBlank()) {
-            ReconciliationReason parsed = parseReason(requestedReason);
-            if (parsed == ReconciliationReason.ADMISSION
-                    && !reconciliationRepo.findByResidentId(residentId).stream()
-                            .filter(t -> t.getReason() == ReconciliationReason.ADMISSION
-                                    && t.getStatus() != ReconciliationStatus.CANCELLED)
-                            .findAny()
-                            .isEmpty()) {
-                return ReconciliationReason.PROFESSIONAL_REQUEST;
-            }
-            return parsed;
+    /** Đơn theo toa kèm lô: thuốc, đơn vị theo lô; căn cứ là toa của cơ sở bên ngoài ghi ở lệnh tiếp nhận (BR-M07-05). */
+    private void fillToaOrder(CreatePrescriptionBody np, FamilyMedicationBatch batch, ReconciliationOrderBody order) {
+        if (np.getMedicationId() == null) {
+            np.setMedicationId(batch.getMedicationId());
         }
-        boolean hasAdmission =
-                residents != null && residents.status(residentId) == ResidentStatus.ADMISSION_IN_PROGRESS;
+        if (np.getDosageUnit() == null || np.getDosageUnit().isBlank()) {
+            np.setDosageUnit(batch.getUnit());
+        }
+        if (np.getPrescriber() == null) {
+            var pb = new com.eldercare.backend.medication.internal.prescription.domain.PrescriberBody();
+            pb.setType("EXTERNAL");
+            pb.setFacilityName(order.getFacilityName());
+            pb.setPrescriberName(order.getPrescriberName());
+            pb.setPrescribedAt(toaDate(order));
+            pb.setPrescriptionFileId(order.getAttachmentFileId());
+            np.setPrescriber(pb);
+        }
+    }
+
+    private java.time.LocalDate toaDate(ReconciliationOrderBody order) {
+        return order.getPrescribedAt() != null ? order.getPrescribedAt() : businessTime.today();
+    }
+
+    /**
+     * Q-509: người cao tuổi chưa có đơn nào đang dùng (ngoài các đơn của cùng toa lập ở lần tiếp nhận trước) và không có
+     * phiếu Mở, Chờ xác nhận thì không có gì để đối chiếu: lập đơn theo toa ngay rồi gắn lô Được sử dụng, không lập phiếu.
+     * Hồ sơ còn Đang tiếp nhận thì đơn chờ, có hiệu lực tại lệnh Hoàn tất tiếp nhận (Q-57). Còn đơn khác thì null: lô vào
+     * phiếu như trước.
+     */
+    private Long createDirectWhenNoCurrentOrders(
+            long residentId,
+            FamilyMedicationBatch batch,
+            ReconciliationOrderBody order,
+            long nurseAccountId,
+            Instant now) {
+        CreatePrescriptionBody np = order.getNewPrescription();
+        // Q-510: hồ sơ Đang tiếp nhận thì thuốc theo toa vào phiếu "Mới tiếp nhận" (BF-01 bước 12), không lập đơn ngay
+        if (np == null
+                || reconciliationRepo.findOpenOrPendingByResidentId(residentId).isPresent()
+                || residents.status(residentId) == ResidentStatus.ADMISSION_IN_PROGRESS) {
+            return null;
+        }
+        java.time.LocalDate toaDate = toaDate(order);
+        boolean onlySameToa = prescriptionRepo
+                .findByResidentIdAndStatusIn(
+                        residentId,
+                        List.of(
+                                PrescriptionStatus.ACTIVE,
+                                PrescriptionStatus.SUSPENDED,
+                                PrescriptionStatus.PENDING_EFFECTIVE))
+                .stream()
+                .allMatch(p -> p.getStatus() != PrescriptionStatus.SUSPENDED
+                        && p.getPrescriberType() == PrescriberType.EXTERNAL
+                        && Objects.equals(p.getFacilityName(), order.getFacilityName())
+                        && Objects.equals(p.getPrescriberName(), order.getPrescriberName())
+                        && Objects.equals(p.getPrescribedAt(), toaDate));
+        if (!onlySameToa) {
+            return null;
+        }
+        fillToaOrder(np, batch, order);
+        PrescriptionResponse created = prescriptionService.createFromIntakeToa(residentId, np, nurseAccountId);
+        if (familyBatchRepo != null && familyBatchPrescriptionRepo != null) {
+            batch.markInUse(created.medicationId(), now);
+            familyBatchRepo.save(batch);
+            linkBatchIfAbsent(batch.getId(), created.id(), now);
+        }
+        return created.id();
+    }
+
+    /**
+     * Loại phiếu cho lô theo toa vừa tiếp nhận (Q-510): hồ sơ Đang tiếp nhận và chưa có phiếu "tiếp nhận" thì phiếu "Mới
+     * tiếp nhận" (BF-01 bước 12); còn lại là Đối chiếu toa mới.
+     */
+    private ReconciliationReason resolveIntakeReason(long residentId) {
+        boolean admitting = residents != null && residents.status(residentId) == ResidentStatus.ADMISSION_IN_PROGRESS;
         boolean alreadyHasAdmissionTicket = reconciliationRepo.findByResidentId(residentId).stream()
                 .anyMatch(t -> t.getReason() == ReconciliationReason.ADMISSION
                         && t.getStatus() != ReconciliationStatus.CANCELLED);
-        if (hasAdmission && !alreadyHasAdmissionTicket) {
-            return ReconciliationReason.ADMISSION;
-        }
-        return ReconciliationReason.PROFESSIONAL_REQUEST;
+        return admitting && !alreadyHasAdmissionTicket
+                ? ReconciliationReason.ADMISSION
+                : ReconciliationReason.NEW_PRESCRIPTION;
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 
     private static String firstNonBlank(String a, String b) {
@@ -1022,6 +1097,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             case "TIEP_NHAN", "ADMISSION" -> ReconciliationReason.ADMISSION;
             case "TRO_VE_BENH_VIEN", "HOSPITAL_RETURN" -> ReconciliationReason.HOSPITAL_RETURN;
             case "THEO_YEU_CAU_CHUYEN_MON", "PROFESSIONAL_REQUEST" -> ReconciliationReason.PROFESSIONAL_REQUEST;
+            case "DOI_CHIEU_TOA_MOI", "NEW_PRESCRIPTION" -> ReconciliationReason.NEW_PRESCRIPTION;
             default ->
                 throw new BusinessException(
                         HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_VALUE", "Lý do không hợp lệ: " + reasonStr);
@@ -1124,7 +1200,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
                 ir.setDecision(item.getDecision() != null ? item.getDecision().name() : null);
                 ir.setNurseFinding(item.getNurseFinding());
                 ir.setComparisonSummary(item.getComparisonSummary());
-                ir.setLastHospitalDoseAt(item.getLastHospitalDoseAt());
                 ir.setReason(item.getReason());
                 ir.setDiscontinuedOutsideTicket(item.isDiscontinuedOutsideTicket());
                 ir.setCreatedPrescriptionId(item.getCreatedPrescriptionId());

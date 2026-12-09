@@ -165,11 +165,14 @@ class MedicationReconciliationTest {
 
     @Test
     @DisplayName(
-            "T060: Lập phiếu theo yêu cầu chuyên môn thành công -> Mở, không tạm dừng đơn, không đặt hạn (FR-034b, BR-M07-25)")
-    void testCreate_ProfessionalRequest_Success_NoDeadline_NoPrescriptionsSuspended() {
+            "T060, Q-510: Lập phiếu đối chiếu toa mới ngoài lệnh trở về -> Mở, không tạm dừng đơn, không đặt hạn (BR-M07-25)")
+    void testCreate_NewPrescription_Success_NoDeadline_NoPrescriptionsSuspended() {
         CreateReconciliationBody body = new CreateReconciliationBody();
-        body.setReason("THEO_YEU_CAU_CHUYEN_MON");
+        body.setReason("DOI_CHIEU_TOA_MOI");
         body.setReasonDetail("Bác sĩ yêu cầu đánh giá lại tương tác thuốc");
+        body.setFacilityName("Phòng khám Tim mạch");
+        body.setPrescriberName("BS Hòa");
+        body.setPrescribedAt(java.time.LocalDate.of(2026, 11, 18));
 
         when(reconciliationRepo.findOpenOrPendingByResidentId(100L)).thenReturn(Optional.empty());
         when(reconciliationRepo.save(any(MedicationReconciliation.class))).thenAnswer(inv -> {
@@ -202,25 +205,52 @@ class MedicationReconciliationTest {
         CreateReconciliationBody body = new CreateReconciliationBody();
         body.setReason("ADMISSION");
 
-        ReconciliationResponse response = reconciliationService.create(100L, body, 1L, false);
+        ReconciliationResponse response = reconciliationService.create(100L, body, 1L, true);
 
         assertThat(response.getDeadlineAt()).isNull();
         verify(prescriptionRepo, never()).save(any());
     }
 
     @Test
-    @DisplayName("FR-034, FR-035: phiếu lập sau lệnh trở về lấy hạn từ lệnh, không tạm dừng đơn lần nữa")
-    void createHospitalReturnAfterCommandTakesDeadlineFromCommand() {
+    @DisplayName(
+            "FR-034, FR-035, Q-510: phiếu đối chiếu toa mới lập sau lệnh trở về lấy hạn từ lệnh, không tạm dừng đơn lần nữa")
+    void createNewPrescriptionAfterReturnCommandTakesDeadlineFromCommand() {
         stubSave();
         Instant due = Instant.parse("2026-11-18T08:00:00Z");
         when(deadlines.currentDeadline(100L)).thenReturn(Optional.of(due));
         CreateReconciliationBody body = new CreateReconciliationBody();
-        body.setReason("HOSPITAL_RETURN");
+        body.setReason("NEW_PRESCRIPTION");
+        body.setFacilityName("BV Bạch Mai");
+        body.setPrescriberName("BS An");
+        body.setPrescribedAt(java.time.LocalDate.of(2026, 11, 18));
 
         ReconciliationResponse response = reconciliationService.create(100L, body, 1L, false);
 
         assertThat(response.getDeadlineAt()).isEqualTo(due);
         verify(prescriptionRepo, never()).save(any());
+    }
+
+    @Test
+    @DisplayName(
+            "Q-510: không lập mới phiếu trở về từ bệnh viện, rà soát chuyên môn; đối chiếu toa mới bắt buộc căn cứ toa")
+    void mergedReasonsAreRejectedAndNewPrescriptionNeedsToaBasis() {
+        for (String old : List.of("HOSPITAL_RETURN", "PROFESSIONAL_REQUEST")) {
+            CreateReconciliationBody body = new CreateReconciliationBody();
+            body.setReason(old);
+            body.setReasonDetail("Rà soát");
+            assertThatThrownBy(() -> reconciliationService.create(100L, body, 1L, false))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("Q-510");
+        }
+        CreateReconciliationBody nurseAdmission = new CreateReconciliationBody();
+        nurseAdmission.setReason("ADMISSION");
+        assertThatThrownBy(() -> reconciliationService.create(100L, nurseAdmission, 1L, false))
+                .isInstanceOf(com.eldercare.backend.common.error.PermissionDeniedException.class);
+        CreateReconciliationBody noBasis = new CreateReconciliationBody();
+        noBasis.setReason("NEW_PRESCRIPTION");
+        assertThatThrownBy(() -> reconciliationService.create(100L, noBasis, 1L, false))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("cơ sở kê");
     }
 
     @Test

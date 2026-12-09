@@ -13,7 +13,8 @@ public final class ReconciliationRequests {
     public enum ReconciliationReason {
         ADMISSION,
         HOSPITAL_RETURN,
-        PROFESSIONAL_REQUEST
+        PROFESSIONAL_REQUEST,
+        NEW_PRESCRIPTION
     }
 
     public enum ItemSource {
@@ -80,7 +81,6 @@ public final class ReconciliationRequests {
             Decision decision,
             NurseFinding nurseFinding,
             String comparisonSummary,
-            java.time.Instant lastHospitalDoseAt,
             String reason,
             @Valid NewPrescriptionRequest newPrescription,
             Long batchId,
@@ -99,7 +99,6 @@ public final class ReconciliationRequests {
                 Decision decision,
                 NurseFinding nurseFinding,
                 String comparisonSummary,
-                java.time.Instant lastHospitalDoseAt,
                 String reason,
                 NewPrescriptionRequest newPrescription) {
             this(
@@ -111,7 +110,6 @@ public final class ReconciliationRequests {
                     decision,
                     nurseFinding,
                     comparisonSummary,
-                    lastHospitalDoseAt,
                     reason,
                     newPrescription,
                     null,
@@ -137,7 +135,6 @@ public final class ReconciliationRequests {
                     admissionMedicationItemId,
                     medicationDescription,
                     decision,
-                    null,
                     null,
                     null,
                     reason,

@@ -71,7 +71,10 @@ public class ReconciliationDeadlines {
         this.time = time;
     }
 
-    /** Hoàn tất tiếp nhận (FR-034a): đã có phiếu "tiếp nhận" Đã xác nhận thì chỉ cho đơn chờ tiếp nhận Hiệu lực. */
+    /**
+     * Hoàn tất tiếp nhận (FR-034a): đã có phiếu "tiếp nhận" Đã xác nhận thì chỉ cho đơn chờ tiếp nhận Hiệu lực; chưa có thì
+     * đặt hạn đối chiếu như trở về từ bệnh viện (BF-01 bước 12, Q-510 giữ phiếu "tiếp nhận").
+     */
     public void completeAdmission(long residentId, Instant at) {
         boolean confirmed = tickets.findByResidentId(residentId).stream()
                 .anyMatch(t -> t.getReason() == ReconciliationReason.ADMISSION
@@ -90,8 +93,17 @@ public class ReconciliationDeadlines {
 
     /** Tạm dừng đơn chờ đối chiếu, đặt hạn, báo người lập phiếu (FR-034). */
     public void begin(long residentId, ReconciliationReason reason, Instant at) {
+        List<Prescription> unended = prescriptions.findByResidentIdAndStatusIn(residentId, UNENDED);
+        // Q-509: trở về từ bệnh viện mà không còn đơn nào đang dùng thì không có gì để đối chiếu: không đặt hạn, không
+        // cảnh
+        // báo, không báo lập phiếu. Người mới tiếp nhận vẫn cần phiếu "tiếp nhận" (BF-01 bước 12, Q-510)
+        boolean working =
+                tickets.findByResidentIdAndStatusIn(residentId, OPEN).iterator().hasNext();
+        if (reason == ReconciliationReason.HOSPITAL_RETURN && unended.isEmpty() && !working) {
+            return;
+        }
         Instant dueAt = at.plus(parameters.read(ParameterCode.CFG_M07_05).asDuration());
-        for (Prescription p : prescriptions.findByResidentIdAndStatusIn(residentId, UNENDED)) {
+        for (Prescription p : unended) {
             p.suspend(SuspensionReason.RECONCILIATION_PENDING);
             prescriptions.save(p);
             for (MedicationDose dose : doses.findByPrescriptionIdAndStatusIn(p.getId(), List.of(DoseStatus.UPCOMING))) {

@@ -25,8 +25,6 @@ public class ReconciliationItemBody {
 
     private String comparisonSummary;
 
-    private java.time.Instant lastHospitalDoseAt;
-
     private String reason;
 
     private CreatePrescriptionBody newPrescription;
@@ -117,14 +115,6 @@ public class ReconciliationItemBody {
 
     public void setComparisonSummary(String comparisonSummary) {
         this.comparisonSummary = comparisonSummary;
-    }
-
-    public java.time.Instant getLastHospitalDoseAt() {
-        return lastHospitalDoseAt;
-    }
-
-    public void setLastHospitalDoseAt(java.time.Instant lastHospitalDoseAt) {
-        this.lastHospitalDoseAt = lastHospitalDoseAt;
     }
 
     public Long getBatchId() {

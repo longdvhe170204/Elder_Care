@@ -725,6 +725,19 @@ public class PrescriptionService
                 .id();
     }
 
+    /**
+     * Q-509: đơn theo toa ghi cùng lệnh tiếp nhận thuốc khi người cao tuổi chưa có đơn nào đang dùng (không cần phiếu đối
+     * chiếu); vẫn kiểm trùng hoạt chất, dị ứng (BR-M07-06) và cơ sở kê, người kê, ngày kê (BR-M07-05). Quyền do lệnh tiếp
+     * nhận kiểm.
+     */
+    @Transactional
+    public PrescriptionResponse createFromIntakeToa(long residentId, CreatePrescriptionBody order, long recorderId) {
+        resolveMedicationOnBody(order);
+        return withDoctorAgreement(
+                create(residentId, toCommand(order, recorderId), false, null, false),
+                order.getRequiresDoctorAgreement());
+    }
+
     // Q-504: báo người đại diện xác nhận hướng dẫn vừa ghi
     private PrnGuidanceService guidance;
 

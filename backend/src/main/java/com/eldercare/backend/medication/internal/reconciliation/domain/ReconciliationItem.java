@@ -1,12 +1,15 @@
 package com.eldercare.backend.medication.internal.reconciliation.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.time.Instant;
 import java.util.Objects;
 
 /**
  * Medication reconciliation item line entity (FR-036). Dòng lưu trong cột JSON `lines` của phiếu: so sánh theo giá trị
  * để Hibernate không coi phiếu là bẩn mỗi lần đọc (phiếu Đã xác nhận bị trigger chặn UPDATE; FR-034a).
+ * Bỏ qua khóa không còn dùng trong JSON của phiếu cũ (lastHospitalDoseAt, bỏ theo Q-508).
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ReconciliationItem {
 
     private Long id;
@@ -28,8 +31,6 @@ public class ReconciliationItem {
     private String nurseFinding;
 
     private String comparisonSummary;
-
-    private Instant lastHospitalDoseAt;
 
     private String reason;
 
@@ -186,7 +187,6 @@ public class ReconciliationItem {
                 && decision == that.decision
                 && Objects.equals(nurseFinding, that.nurseFinding)
                 && Objects.equals(comparisonSummary, that.comparisonSummary)
-                && Objects.equals(lastHospitalDoseAt, that.lastHospitalDoseAt)
                 && Objects.equals(reason, that.reason)
                 && Objects.equals(newPrescriptionJson, that.newPrescriptionJson)
                 && Objects.equals(createdById, that.createdById)
@@ -217,7 +217,6 @@ public class ReconciliationItem {
                 decision,
                 nurseFinding,
                 comparisonSummary,
-                lastHospitalDoseAt,
                 reason,
                 newPrescriptionJson,
                 createdById,
@@ -318,13 +317,5 @@ public class ReconciliationItem {
 
     public void setComparisonSummary(String comparisonSummary) {
         this.comparisonSummary = comparisonSummary;
-    }
-
-    public Instant getLastHospitalDoseAt() {
-        return lastHospitalDoseAt;
-    }
-
-    public void setLastHospitalDoseAt(Instant lastHospitalDoseAt) {
-        this.lastHospitalDoseAt = lastHospitalDoseAt;
     }
 }

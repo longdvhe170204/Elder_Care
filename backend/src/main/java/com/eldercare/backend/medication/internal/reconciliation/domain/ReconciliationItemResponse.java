@@ -17,7 +17,6 @@ public class ReconciliationItemResponse {
     private String decision;
     private String nurseFinding;
     private String comparisonSummary;
-    private java.time.Instant lastHospitalDoseAt;
     private String reason;
     private CreatePrescriptionBody newPrescription;
     private Boolean discontinuedOutsideTicket;
@@ -131,14 +130,6 @@ public class ReconciliationItemResponse {
 
     public void setComparisonSummary(String comparisonSummary) {
         this.comparisonSummary = comparisonSummary;
-    }
-
-    public java.time.Instant getLastHospitalDoseAt() {
-        return lastHospitalDoseAt;
-    }
-
-    public void setLastHospitalDoseAt(java.time.Instant lastHospitalDoseAt) {
-        this.lastHospitalDoseAt = lastHospitalDoseAt;
     }
 
     public Long getBatchId() {

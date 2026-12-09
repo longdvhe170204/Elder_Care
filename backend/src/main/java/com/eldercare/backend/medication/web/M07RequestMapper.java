@@ -135,7 +135,6 @@ final class M07RequestMapper {
         b.setDecision(r.decision() == null ? null : r.decision().name());
         b.setNurseFinding(r.nurseFinding() == null ? null : r.nurseFinding().name());
         b.setComparisonSummary(r.comparisonSummary());
-        b.setLastHospitalDoseAt(r.lastHospitalDoseAt());
         b.setReason(r.reason());
         b.setNewPrescription(r.newPrescription() == null ? null : prescription(r.newPrescription()));
         b.setBatchId(r.batchId());

@@ -490,7 +490,7 @@ paths:
       x-fr: [FR-034, FR-034a, FR-034b, FR-035]
       x-br: [BR-M07-09, BR-M07-25]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }, reasonDetail: { type: string, description: 'Bắt buộc khi reason = PROFESSIONAL_REQUEST (FR-034b): không tạm dừng đơn, không có hạn' }, facilityName: { type: string }, prescriberName: { type: string }, prescribedAt: { type: string, format: date }, comparisonSource: { type: string }, attachmentFileId: { type: integer, format: int64 }, attachmentName: { type: string }, nurseNote: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-510: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }, reasonDetail: { type: string, description: 'Bắt buộc khi reason = PROFESSIONAL_REQUEST (FR-034b): không tạm dừng đơn, không có hạn' }, facilityName: { type: string }, prescriberName: { type: string }, prescribedAt: { type: string, format: date }, comparisonSource: { type: string }, attachmentFileId: { type: integer, format: int64 }, attachmentName: { type: string }, nurseNote: { type: string } } } } } }
       responses: { '201': { description: Mở, headers: { ETag: { $ref: '#/components/headers/ETag' } } }, '409': { $ref: '#/components/responses/Blocked' }, '422': { $ref: '#/components/responses/Problem' } }
   /medication-reconciliations/{id}/notes:
     patch:
@@ -1020,7 +1020,6 @@ components:
         decision: { type: string, enum: [CONTINUE, DISCONTINUE, CHANGE_DOSE, ADD_NEW] }
         nurseFinding: { type: string, enum: [NO_CHANGE, CONTINUE, DISCONTINUE, DOSE_CHANGED, NEW_MEDICATION, NOT_FOUND_IN_NEW, UNCLEAR_INDICATION] }
         comparisonSummary: { type: string }
-        lastHospitalDoseAt: { type: string, format: date-time }
         reason: { type: string }
         newPrescription: { $ref: '#/components/schemas/NewPrescription' }
         batchId: { type: integer, format: int64 }
@@ -1153,7 +1152,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         residentId: { type: integer, format: int64 }
-        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }
+        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-510: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }
         reasonDetail: { type: string }
         facilityName: { type: string }
         prescriberName: { type: string }
@@ -1183,7 +1182,7 @@ components:
         residentId: { type: integer, format: int64 }
         reconciliationId: { type: integer, format: int64 }
         status: { type: string, enum: [OPEN, PENDING_CONFIRMATION] }
-        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }
+        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-510: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }
         deadlineAt: { type: string, format: date-time }
         overdue: { type: boolean }
         awaitingPrescriptionCount: { type: integer }
@@ -1212,7 +1211,7 @@ components:
           writeOnly: true
           description: 'Thông tin toa thuốc gửi đối chiếu Bác sĩ ngay khi tiếp nhận thuốc định kỳ/theo toa'
           properties:
-            reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }
+            reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-510: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }
             reasonDetail: { type: string }
             facilityName: { type: string }
             prescriberName: { type: string }
