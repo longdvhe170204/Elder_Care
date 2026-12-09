@@ -21,6 +21,35 @@ public class PrnAdministrationResponse {
     private String note;
     private boolean recordedAfterDisconnect;
 
+    private Long agreedDoctorId;
+    private String doctorAgreementReason;
+
+    public Long getAgreedDoctorId() {
+        return agreedDoctorId;
+    }
+
+    public void setAgreedDoctorId(Long agreedDoctorId) {
+        this.agreedDoctorId = agreedDoctorId;
+    }
+
+    public String getDoctorAgreementReason() {
+        return doctorAgreementReason;
+    }
+
+    public void setDoctorAgreementReason(String doctorAgreementReason) {
+        this.doctorAgreementReason = doctorAgreementReason;
+    }
+
+    private java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> measurements = java.util.List.of();
+
+    public java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> getMeasurements() {
+        return measurements;
+    }
+
+    public void setMeasurements(java.util.List<com.eldercare.backend.medication.api.dto.DoseMeasurement> measurements) {
+        this.measurements = measurements != null ? measurements : java.util.List.of();
+    }
+
     public Long getId() {
         return id;
     }

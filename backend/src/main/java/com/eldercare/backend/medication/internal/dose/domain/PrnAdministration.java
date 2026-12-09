@@ -77,6 +77,17 @@ public class PrnAdministration {
     @Column(name = "offline_flag", nullable = false)
     private boolean offlineFlag;
 
+    // Q-512: chỉ số đo trước khi dùng (cùng cột với liều định kỳ, BR-M07-26)
+    @Column(name = "pre_dose_measurements", columnDefinition = "json")
+    private String preDoseMeasurements;
+
+    // Q-512: Bác sĩ đã đồng ý cho lần dùng và lý do cần đồng ý (ORDER_REQUIRES | CONDITION_NOT_MET | BOTH)
+    @Column(name = "agreed_doctor_id")
+    private Long agreedDoctorId;
+
+    @Column(name = "doctor_agreement_reason", length = 30)
+    private String doctorAgreementReason;
+
     @Column(name = "recorded_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -211,5 +222,26 @@ public class PrnAdministration {
 
     public boolean isRecordedAfterDisconnect() {
         return recordedAfterDisconnect;
+    }
+
+    public String getPreDoseMeasurements() {
+        return preDoseMeasurements;
+    }
+
+    public void recordPreDoseMeasurements(String json) {
+        this.preDoseMeasurements = json;
+    }
+
+    public Long getAgreedDoctorId() {
+        return agreedDoctorId;
+    }
+
+    public String getDoctorAgreementReason() {
+        return doctorAgreementReason;
+    }
+
+    public void recordDoctorAgreement(Long doctorId, String reason) {
+        this.agreedDoctorId = doctorId;
+        this.doctorAgreementReason = reason;
     }
 }

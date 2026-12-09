@@ -187,7 +187,8 @@ public class MedicationService {
                 m.isAllowInternalPrescribe(),
                 m.isActive(),
                 missingPricing,
-                m.getVersion());
+                m.getVersion(),
+                m.getActiveIngredientText());
     }
 
     public record CreateMedicationCommand(
@@ -274,7 +275,41 @@ public class MedicationService {
             boolean allowInternalPrescribe,
             boolean active,
             boolean missingPricingItem,
-            int version) {
+            int version,
+            String activeIngredientText) {
+        public MedicationDetailView(
+                Long id,
+                String name,
+                String concentration,
+                String dosageForm,
+                String defaultRoute,
+                String usageUnit,
+                List<Long> allergenIds,
+                Integer beforeWindowMinutes,
+                Integer afterWindowMinutes,
+                boolean specialControl,
+                boolean allowInternalPrescribe,
+                boolean active,
+                boolean missingPricingItem,
+                int version) {
+            this(
+                    id,
+                    name,
+                    concentration,
+                    dosageForm,
+                    defaultRoute,
+                    usageUnit,
+                    allergenIds,
+                    beforeWindowMinutes,
+                    afterWindowMinutes,
+                    specialControl,
+                    allowInternalPrescribe,
+                    active,
+                    missingPricingItem,
+                    version,
+                    null);
+        }
+
         public MedicationDetailView(
                 Long id,
                 String name,
@@ -303,7 +338,8 @@ public class MedicationService {
                     true,
                     active,
                     missingPricingItem,
-                    version);
+                    version,
+                    null);
         }
     }
 }

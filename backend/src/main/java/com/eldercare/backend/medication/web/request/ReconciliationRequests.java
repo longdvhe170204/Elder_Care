@@ -3,10 +3,7 @@ package com.eldercare.backend.medication.web.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import java.util.Map;
 
 /** Thân lệnh đối chiếu thuốc của api-006 (FR-034 → FR-039). */
 public final class ReconciliationRequests {
@@ -16,7 +13,8 @@ public final class ReconciliationRequests {
     public enum ReconciliationReason {
         ADMISSION,
         HOSPITAL_RETURN,
-        PROFESSIONAL_REQUEST
+        PROFESSIONAL_REQUEST,
+        NEW_PRESCRIPTION
     }
 
     public enum ItemSource {
@@ -83,9 +81,44 @@ public final class ReconciliationRequests {
             Decision decision,
             NurseFinding nurseFinding,
             String comparisonSummary,
-            java.time.Instant lastHospitalDoseAt,
             String reason,
-            @Valid NewPrescriptionRequest newPrescription) {
+            @Valid NewPrescriptionRequest newPrescription,
+            Long batchId,
+            java.math.BigDecimal receivedQuantity,
+            String receivedUnit,
+            java.time.LocalDate expiryDate,
+
+            @Schema(description = "Kiểm tra tiếp nhận lô thuốc ghi trên dòng tạo đơn (BR-M07-30, Q-511)") @Valid
+            FamilyMedicationRequests.IntakeChecks intakeChecks) {
+        public ReconciliationItemRequest(
+                Long id,
+                ItemSource source,
+                Long prescriptionId,
+                Long admissionMedicationItemId,
+                String medicationDescription,
+                Decision decision,
+                NurseFinding nurseFinding,
+                String comparisonSummary,
+                String reason,
+                NewPrescriptionRequest newPrescription) {
+            this(
+                    id,
+                    source,
+                    prescriptionId,
+                    admissionMedicationItemId,
+                    medicationDescription,
+                    decision,
+                    nurseFinding,
+                    comparisonSummary,
+                    reason,
+                    newPrescription,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
+        }
+
         public ReconciliationItemRequest(
                 Long id,
                 ItemSource source,
@@ -104,17 +137,13 @@ public final class ReconciliationRequests {
                     decision,
                     null,
                     null,
-                    null,
                     reason,
-                    newPrescription);
+                    newPrescription,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
         }
     }
-
-    /** Đề nghị đính chính phiếu Đã xác nhận (FR-039, BR-M07-17). */
-    public record ProposeCorrectionRequest(
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
-            Map<String, Object> correctedContent,
-
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotBlank @Size(max = 2000)
-            String reason) {}
 }

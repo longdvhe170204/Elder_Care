@@ -1,6 +1,7 @@
 package com.eldercare.backend.medication.internal.family.domain;
 
 import java.time.Instant;
+import java.util.Objects;
 
 public class FamilyMedicationPrescription {
 
@@ -50,5 +51,21 @@ public class FamilyMedicationPrescription {
 
     public Instant getBoundTo() {
         return boundTo;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof FamilyMedicationPrescription that)) return false;
+        return Objects.equals(id, that.id)
+                && Objects.equals(batchId, that.batchId)
+                && Objects.equals(prescriptionId, that.prescriptionId)
+                && Objects.equals(boundFrom, that.boundFrom)
+                && Objects.equals(boundTo, that.boundTo);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, batchId, prescriptionId, boundFrom, boundTo);
     }
 }

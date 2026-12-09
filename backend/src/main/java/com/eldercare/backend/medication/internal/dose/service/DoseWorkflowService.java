@@ -6,6 +6,8 @@ import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.ConditionNotMetException;
 import com.eldercare.backend.common.error.UnmetCondition;
+import com.eldercare.backend.medication.api.dto.AdministerDoseRequest;
+import com.eldercare.backend.medication.api.dto.DoseMeasurement;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
 import com.eldercare.backend.medication.internal.dose.domain.DoseStatus;
 import com.eldercare.backend.medication.internal.dose.domain.MedicationAuditActions;
@@ -124,6 +126,92 @@ public class DoseWorkflowService {
                 .before(before)
                 .reason(why)
                 .build());
+        return administration.getDoseDetail(doseKey, now);
+    }
+
+    public enum HandoffOutcome {
+        LOST_OR_DAMAGED,
+        TAKE_OVER,
+        ALREADY_ADMINISTERED
+    }
+
+    /** Xử lý liều thuốc đã có Điều dưỡng khác Nhận thuốc khi người đó gặp sự cố không tiếp tục ca. */
+    @Transactional
+    public DoseDetailView handoffReceipt(
+            String doseKey,
+            HandoffOutcome outcome,
+            String reason,
+            Instant administeredAt,
+            List<DoseMeasurement> measurements,
+            Long accountId,
+            Instant now) {
+        Reason why = new Reason(reason == null ? null : reason.trim());
+        MedicationDose dose = lockedOpenDose(doseKey, now);
+        if (!dose.isReceived()) {
+            throw DoseAdministrationService.notReceived();
+        }
+        if (dose.isReceivedBy(accountId)) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "ALREADY_RECEIVED_BY_YOU",
+                    "Chính bạn đang giữ lượt nhận thuốc này; hãy dùng Trả lại thuốc hoặc Xác nhận liều.");
+        }
+        assigneeResolver.requireAuthorizedNurse(dose.getResidentId(), dose.getFloorAreaId(), accountId, now);
+        Map<String, Object> before = Map.of(
+                "receivedBy",
+                dose.getReceivedById(),
+                "receivedAt",
+                dose.getReceivedAt().toString(),
+                "outcome",
+                outcome.name());
+        dose.returnReceipt(now);
+        switch (outcome) {
+            case LOST_OR_DAMAGED -> {
+                doses.save(dose);
+                auditLog.write(AuditLogEntry.builder()
+                        .action(MedicationAuditActions.DOSE_RECEIPT_RETURNED)
+                        .entity(MedicationAuditActions.DOSE_ENTITY, dose.getId())
+                        .resident(dose.getResidentId())
+                        .before(before)
+                        .after(Map.of("outcome", outcome.name(), "handledBy", accountId))
+                        .reason(why)
+                        .build());
+                return administration.getDoseDetail(doseKey, now);
+            }
+            case TAKE_OVER -> {
+                dose.receive(accountId, now);
+                doses.save(dose);
+                auditLog.write(AuditLogEntry.builder()
+                        .action(MedicationAuditActions.DOSE_RECEIVED)
+                        .entity(MedicationAuditActions.DOSE_ENTITY, dose.getId())
+                        .resident(dose.getResidentId())
+                        .before(before)
+                        .after(Map.of("receivedBy", accountId, "receivedAt", now.toString(), "outcome", outcome.name()))
+                        .reason(why)
+                        .build());
+                return administration.getDoseDetail(doseKey, now);
+            }
+            case ALREADY_ADMINISTERED -> {
+                dose.receive(accountId, now);
+                doses.save(dose);
+                auditLog.write(AuditLogEntry.builder()
+                        .action(MedicationAuditActions.DOSE_RECEIVED)
+                        .entity(MedicationAuditActions.DOSE_ENTITY, dose.getId())
+                        .resident(dose.getResidentId())
+                        .before(before)
+                        .after(Map.of("receivedBy", accountId, "receivedAt", now.toString(), "outcome", outcome.name()))
+                        .reason(why)
+                        .build());
+                Instant at = administeredAt != null ? administeredAt : now;
+                return administration.administerDose(
+                        doseKey,
+                        new AdministerDoseRequest(
+                                at, null, null, null, null, null, null, why.value(), false, null, measurements),
+                        accountId,
+                        null,
+                        now);
+            }
+        }
         return administration.getDoseDetail(doseKey, now);
     }
 

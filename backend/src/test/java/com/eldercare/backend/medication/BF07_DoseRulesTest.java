@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.eldercare.backend.common.error.BusinessException;
-import com.eldercare.backend.common.error.ConditionNotMetException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.dto.AdministerDoseRequest;
 import com.eldercare.backend.medication.api.dto.DoseMeasurement;
@@ -205,17 +204,18 @@ class BF07_DoseRulesTest {
     }
 
     @Test
-    void BR_M07_26_requiredMeasurement_blocksAdministerUntilGiven() {
-        MedicationDose dose = lateDose(NOW.minusSeconds(300));
-        DoseAdministrationService service =
-                administration(dose, prescription(TimeCriticality.NORMAL, "[\"HEART_RATE\"]"));
+    void Q514_measurementOptional_savesWithoutIt_andKeepsGivenValues() {
+        // Q-514: đơn ghi chỉ số cần đo để nhắc; không đo vẫn ghi được liều
+        DoseAdministrationService withoutMeasurement = administration(
+                lateDose(NOW.minusSeconds(300)), prescription(TimeCriticality.NORMAL, "[\"HEART_RATE\"]"));
+        withoutMeasurement.administerDose(doseKey, request(null, false), 88L, null, NOW);
+        ArgumentCaptor<DoseResult> first = ArgumentCaptor.forClass(DoseResult.class);
+        verify(resultRepository).save(first.capture());
+        assertThat(first.getValue().getPreDoseMeasurements()).isNull();
+        org.mockito.Mockito.clearInvocations(resultRepository);
 
-        ConditionNotMetException error = catchThrowableOfType(
-                ConditionNotMetException.class,
-                () -> service.administerDose(doseKey, request(null, false), 88L, null, NOW));
-        assertThat(error).isNotNull();
-        verify(resultRepository, never()).save(any());
-
+        DoseAdministrationService service = administration(
+                lateDose(NOW.minusSeconds(300)), prescription(TimeCriticality.NORMAL, "[\"HEART_RATE\"]"));
         service.administerDose(
                 doseKey,
                 request(List.of(new DoseMeasurement("HEART_RATE", new BigDecimal("72"))), false),

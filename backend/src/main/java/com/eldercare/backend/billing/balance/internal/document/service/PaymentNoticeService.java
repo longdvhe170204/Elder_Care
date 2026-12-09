@@ -194,6 +194,11 @@ public class PaymentNoticeService {
                 .build());
         events.publishEvent(new BalanceNotice(List.of(notice(residentId, row.id(), costStatementId, data, now))));
         events.publishEvent(new BalanceDocumentIssued(residentId, BalanceDocumentType.PAYMENT_NOTICE, row.id()));
+        events.publishEvent(new com.eldercare.backend.common.notification.NotificationSourceHandled(
+                "M11.COST_STATEMENT",
+                String.valueOf(costStatementId),
+                java.util.Set.of("COST_STATEMENT_FINALIZED_FOR_ACCOUNTANT"),
+                now));
         return view(row);
     }
 

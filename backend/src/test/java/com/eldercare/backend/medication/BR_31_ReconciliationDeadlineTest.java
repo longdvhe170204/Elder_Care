@@ -1,10 +1,12 @@
 package com.eldercare.backend.medication;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -154,12 +156,13 @@ class BR_31_ReconciliationDeadlineTest {
     }
 
     @Test
-    void FR_034a_noConfirmedAdmissionTicketBehavesLikeAHospitalReturn() {
+    void FR_034a_admissionTicketStillWorkingAtCompleteAdmissionBehavesLikeAHospitalReturn() {
         when(time.now()).thenReturn(AT);
         ParameterValue window = mock(ParameterValue.class);
         when(window.asDuration()).thenReturn(Duration.ofHours(24));
         when(parameters.read(ParameterCode.CFG_M07_05)).thenReturn(window);
-        when(tickets.findByResidentId(RESIDENT)).thenReturn(List.of());
+        MedicationReconciliation open = ticket(ReconciliationReason.ADMISSION, ReconciliationStatus.OPEN);
+        when(tickets.findByResidentId(RESIDENT)).thenReturn(List.of(open));
         Prescription waiting = prescription(2L, PrescriptionStatus.PENDING_EFFECTIVE, true);
         when(prescriptions.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection()))
                 .thenReturn(List.of(waiting));
@@ -168,6 +171,32 @@ class BR_31_ReconciliationDeadlineTest {
 
         assertThat(waiting.getStatus()).isEqualTo(PrescriptionStatus.SUSPENDED);
         verify(due).start(RESIDENT, AT.plus(24, ChronoUnit.HOURS), ReconciliationReason.ADMISSION.name());
+    }
+
+    @Test
+    void Q_518_admissionWithoutConfirmedTicketStillSetsDeadline_evenWithoutOrders() {
+        ParameterValue window = mock(ParameterValue.class);
+        when(window.asDuration()).thenReturn(Duration.ofHours(24));
+        when(parameters.read(ParameterCode.CFG_M07_05)).thenReturn(window);
+        when(tickets.findByResidentId(RESIDENT)).thenReturn(List.of());
+        when(prescriptions.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection()))
+                .thenReturn(List.of());
+
+        deadlines.completeAdmission(RESIDENT, AT);
+
+        verify(due).start(RESIDENT, AT.plus(24, ChronoUnit.HOURS), ReconciliationReason.ADMISSION.name());
+    }
+
+    @Test
+    void Q_517_hospitalReturnWithoutAnyOrder_setsNoDeadlineAndNoReminder() {
+        when(prescriptions.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection()))
+                .thenReturn(List.of());
+        when(tickets.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection())).thenReturn(List.of());
+
+        deadlines.begin(RESIDENT, ReconciliationReason.HOSPITAL_RETURN, AT);
+
+        verify(due, never()).start(any(Long.class), any(), any());
+        verify(events, never()).publishEvent(any(Object.class));
     }
 
     @Test

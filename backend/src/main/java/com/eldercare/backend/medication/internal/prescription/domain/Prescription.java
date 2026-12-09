@@ -151,6 +151,10 @@ public class Prescription {
     @Column(name = "chronic_disease", nullable = false)
     private boolean chronicDisease;
 
+    // Q-512: mỗi lần dùng khi cần phải có Bác sĩ đồng ý (sửa được như chỉ định)
+    @Column(name = "requires_doctor_agreement", nullable = false)
+    private boolean requiresDoctorAgreement;
+
     @Column(name = "measurement_conditions", columnDefinition = "json")
     private String measurementConditions;
 
@@ -463,6 +467,14 @@ public class Prescription {
 
     public Set<Long> getAllergenIds() {
         return Collections.unmodifiableSet(allergenIds);
+    }
+
+    public boolean isRequiresDoctorAgreement() {
+        return requiresDoctorAgreement;
+    }
+
+    public void changeRequiresDoctorAgreement(boolean requiresDoctorAgreement) {
+        this.requiresDoctorAgreement = requiresDoctorAgreement;
     }
 
     public boolean isChronicDisease() {

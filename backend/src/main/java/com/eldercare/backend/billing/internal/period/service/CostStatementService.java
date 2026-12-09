@@ -293,6 +293,19 @@ public class CostStatementService {
                 at,
                 List.of(request)));
         events.publishEvent(new CostItemChanged(s.residentId(), s.periodId()));
+        notifications.staff(
+                "COST_STATEMENT_FINALIZED_FOR_ACCOUNTANT",
+                id,
+                s.residentId(),
+                "M11:FINALIZED_ACCOUNTANT:" + id,
+                "Bảng chi phí tháng "
+                        + "%02d/%d"
+                                .formatted(s.month().getMonthValue(), s.month().getYear()) + " của "
+                        + residentName(s.residentId()) + " đã chốt (" + vnd(total)
+                        + "), sẵn sàng xuất file kế toán và phát hành phiếu báo phí.",
+                Role.ACCOUNTANT,
+                at,
+                access.user().accountId());
         tellAccountantWhenEndingCostsFinalized(s, at);
     }
 

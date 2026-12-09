@@ -126,6 +126,8 @@ public enum ParameterCode {
     CFG_M07_11,
     /** Báo trước giờ thuốc khi người cao tuổi chưa được phân công Điều dưỡng (mặc định: 30 phút) */
     CFG_M07_12,
+    /** Số ngày liên tiếp dùng cùng một đơn thuốc khi cần thì báo Bác sĩ, người thân đề nghị đi khám (mặc định: 3 ngày; Q-512) */
+    CFG_M07_13,
     /** Mốc Nhân viên bếp được chốt suất ăn (mặc định: 2 giờ trước bữa) */
     CFG_M08_01,
     /** Giờ bữa dự kiến / ngưỡng giao trễ (mặc định: Theo cơ sở / 30 phút) */

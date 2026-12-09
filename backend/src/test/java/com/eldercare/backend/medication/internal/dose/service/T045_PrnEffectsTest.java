@@ -72,8 +72,12 @@ class T045_PrnEffectsTest {
         service.recordPrn(31L, body(), 71L);
 
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
-        verify(events).publishEvent(event.capture());
-        assertThat(event.getValue())
+        // Q-512: kèm thông báo người thân sau lần dùng; sự kiện tính phí vẫn phát đúng một lần
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(event.capture());
+        assertThat(event.getAllValues().stream()
+                        .filter(MedicationBilledEvent.class::isInstance)
+                        .toList())
+                .singleElement()
                 .isEqualTo(new MedicationBilledEvent(
                         BilledSource.PRN_ADMINISTRATION,
                         81L,

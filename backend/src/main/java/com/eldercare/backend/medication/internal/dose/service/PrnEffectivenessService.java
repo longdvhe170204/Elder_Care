@@ -96,6 +96,53 @@ public class PrnEffectivenessService {
                 .orElse(null);
     }
 
+    private static final String PROLONGED_JOB = "PRN_PROLONGED_USE";
+    private static final java.time.ZoneId ZONE_VN = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+
+    /**
+     * Việc theo phút (Q-512, CFG-M07-13): đơn dùng khi cần Hiệu lực có lần dùng ở mỗi ngày trong CFG-M07-13 ngày gần nhất
+     * (tính cả hôm nay, theo giờ Việt Nam) thì báo Bác sĩ trực và người thân đề nghị đi khám; mỗi đơn một lần mỗi ngày.
+     */
+    @Transactional
+    public void warnProlongedUse(Instant now) {
+        long days = Math.max(
+                1, parameters.read(ParameterCode.CFG_M07_13).asDuration().toDays());
+        java.time.LocalDate today = java.time.LocalDate.ofInstant(now, ZONE_VN);
+        java.time.LocalDate first = today.minusDays(days - 1);
+        Instant since = first.atStartOfDay(ZONE_VN).toInstant();
+        for (Prescription p : prescriptions.findByStatus(
+                com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus.ACTIVE)) {
+            if (p.getPrescriptionType()
+                    != com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType.PRN) {
+                continue;
+            }
+            String checkpoint = p.getId() + ":" + today;
+            if (jobRuns.isCompleted(PROLONGED_JOB, checkpoint)) {
+                continue;
+            }
+            java.util.Set<java.time.LocalDate> usedDays = new java.util.HashSet<>();
+            for (PrnAdministration a : prn.findInWindow(java.util.Set.of(p.getId()), since)) {
+                usedDays.add(java.time.LocalDate.ofInstant(a.getAdministeredAt(), ZONE_VN));
+            }
+            boolean everyDay = true;
+            for (java.time.LocalDate d = first; !d.isAfter(today); d = d.plusDays(1)) {
+                everyDay &= usedDays.contains(d);
+            }
+            if (!everyDay) {
+                continue;
+            }
+            events.publishEvent(new com.eldercare.backend.medication.api.events.PrnProlongedUse(
+                    p.getId(),
+                    p.getResidentId(),
+                    "thuốc dùng khi cần",
+                    "CONSECUTIVE_DAYS",
+                    days,
+                    today.toString(),
+                    now));
+            jobRuns.recordCompletion(PROLONGED_JOB, checkpoint, "COMPLETED");
+        }
+    }
+
     /** Việc theo phút (BR-M07-04): nhắc một lần mỗi lần dùng đã quá CFG-M07-11 mà chưa ghi hiệu quả. */
     @Transactional
     public void remind(Instant now) {

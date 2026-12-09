@@ -129,7 +129,8 @@ public final class PrescriptionBodies {
             Boolean chronicDisease,
             String indication,
             Instant tempResumedAt,
-            String tempResumeBasis) {
+            String tempResumeBasis,
+            boolean requiresDoctorAgreement) {
 
         public record MeasurementConditionBody(
                 @Schema(requiredMode = RequiredMode.REQUIRED)
@@ -192,7 +193,8 @@ public final class PrescriptionBodies {
                     p.chronicDisease(),
                     p.indication(),
                     p.tempResumedAt(),
-                    p.tempResumeBasis());
+                    p.tempResumeBasis(),
+                    p.requiresDoctorAgreement());
         }
     }
 

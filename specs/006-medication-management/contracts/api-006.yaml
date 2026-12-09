@@ -89,7 +89,7 @@ paths:
       summary: Nhập đơn (nội bộ hoặc bên ngoài)
       description: |
         Đơn nội bộ: Bác sĩ có quyền (PRESCRIPTION, PROFESSIONAL), thiếu thì 403 LEGAL_CONDITION_NOT_MET (BR-M07-05).
-        Đơn bên ngoài: Bác sĩ, Điều dưỡng, bắt buộc prescriber. Có phiếu đối chiếu Mở/Chờ xác nhận thì 409 RECONCILIATION_IN_PROGRESS (FR-037).
+        Đơn bên ngoài: Bác sĩ, Điều dưỡng, bắt buộc prescriber. Phiếu đối chiếu đang mở không chặn lập đơn (Q-514).
         Kiểm trùng hoạt chất và dị ứng (FR-007): còn vấn đề chưa có lý do thì 409 ISSUES_REQUIRE_CONFIRMATION kèm issues[]; gửi lại với issueConfirmations[].
         Mục dị ứng loại "khác" trả trong reviewItems[] và không chặn (FR-008).
       x-fr: [FR-004, FR-005, FR-006, FR-007, FR-008, FR-010, FR-011, FR-037]
@@ -152,7 +152,7 @@ paths:
       description: 'Người có quyền nhập đơn đó; lưu trước/sau ở nhật ký. Thuốc, liều, tần suất bị chặn (FR-014, DBR-14). Mức quan trọng, chỉ số cần đo, chỉ định không đổi việc dùng thuốc nên sửa được như ghi chú (BR-M07-26, 27; sửa BF-07 2026-11-22).'
       x-fr: [FR-014]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { instructionNote: { type: string, maxLength: 2000 }, timeCriticality: { type: string, enum: [NORMAL, CRITICAL] }, requiredMeasurements: { type: array, items: { type: string } }, indication: { type: string, maxLength: 500 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { instructionNote: { type: string, maxLength: 2000 }, timeCriticality: { type: string, enum: [NORMAL, CRITICAL] }, requiredMeasurements: { type: array, items: { type: string } }, indication: { type: string, maxLength: 500 }, requiresDoctorAgreement: { type: boolean, description: 'Q-512' } } } } } }
       responses: { '200': { description: OK }, '412': { $ref: '#/components/responses/Problem' } }
   /prescriptions/{id}/suspend:
     post:
@@ -335,6 +335,18 @@ paths:
         '200': { description: Đã trả lại thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /medication-doses/{doseKey}/handoff-receipt:
+    post:
+      tags: [dose]
+      summary: Xử lý liều thuốc khi Điều dưỡng trong ca gặp sự cố (Q-490 mở rộng)
+      description: 'Điều dưỡng thay thế hoặc phụ trách xử lý liều đã có người khác Nhận thuốc (mất/hỏng, nhận bàn giao tiếp, hoặc xác nhận đã uống hộ); reason bắt buộc (422 REASON_REQUIRED).'
+      parameters: [ { $ref: '#/components/parameters/DoseKey' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HandoffDoseReceiptRequest' } } } }
+      responses:
+        '200': { description: Đã xử lý liều thuốc, content: { application/json: { schema: { $ref: '#/components/schemas/Dose' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /floors/{floorAreaId}/temporary-nurses:
     get:
       tags: [dose]
@@ -405,6 +417,62 @@ paths:
         '201': { description: Đã ghi hiệu quả }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /prescriptions/{id}/prn-administrations/{prnId}/doctor-confirmation:
+    post:
+      tags: [prn]
+      summary: Bác sĩ xác nhận lại lần dùng thuốc khi cần mà mình đã đồng ý (Q-512)
+      description: 'Bác sĩ xác nhận lần dùng phù hợp hướng dẫn của gia đình, không thấy chống chỉ định; không phải kê đơn. Chỉ Bác sĩ được ghi tên đồng ý (403 NOT_AGREED_DOCTOR, người không phải Bác sĩ 403 PERMISSION_DENIED); mỗi lần dùng một lần (409 DOCTOR_CONFIRMATION_ALREADY_RECORDED).'
+      x-br: [BR-M07-04, BR-M07-33]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { name: prnId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { note: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        '201': { description: Bác sĩ đã xác nhận }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /prn-administrations/awaiting-doctor-confirmation:
+    get:
+      tags: [prn]
+      summary: Lần dùng thuốc khi cần Bác sĩ đang đăng nhập đã đồng ý mà chưa xác nhận lại (Q-512, 7 ngày gần nhất)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrnAdministration' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /prn-orders:
+    get:
+      tags: [prn]
+      summary: Đơn dùng khi cần Hiệu lực của cả viện hoặc một tầng (theo vị trí hiện tại), để xem một lượt (Q-512)
+      parameters: [ { name: floorAreaId, in: query, required: false, schema: { type: integer, format: int64 } } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    prescriptionId: { type: integer, format: int64 }
+                    residentId: { type: integer, format: int64 }
+                    floorAreaId: { type: integer, format: int64 }
+                    medicationId: { type: integer, format: int64 }
+                    dosage: { type: number }
+                    dosageUnit: { type: string }
+                    indication: { type: string }
+                    usesIn24h: { type: integer, format: int32 }
+                    maxDosesPer24h: { type: integer, format: int32 }
+                    lastAdministeredAt: { type: string, format: date-time }
+                    canAdministerNow: { type: boolean }
+                    earliestNextAllowedTime: { type: string, format: date-time }
+                    medicationAvailable: { type: boolean }
+                    requiresDoctorAgreement: { type: boolean }
+                    awaitingEffectiveness: { type: integer, format: int32, description: 'Số lần dùng trong 24 giờ chưa ghi hiệu quả' }
+  /prn-doctors:
+    get:
+      tags: [prn]
+      summary: Bác sĩ đang hoạt động để Điều dưỡng chọn người đã đồng ý cho lần dùng thuốc khi cần (Q-512)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { accountId: { type: integer, format: int64 }, fullName: { type: string } } } } } } }
 
   # ---------------- Đối chiếu thuốc ----------------
   /residents/{residentId}/medication-reconciliations:
@@ -422,7 +490,7 @@ paths:
       x-fr: [FR-034, FR-034a, FR-034b, FR-035]
       x-br: [BR-M07-09, BR-M07-25]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }, reasonDetail: { type: string, description: 'Bắt buộc khi reason = PROFESSIONAL_REQUEST (FR-034b): không tạm dừng đơn, không có hạn' }, facilityName: { type: string }, prescriberName: { type: string }, prescribedAt: { type: string, format: date }, comparisonSource: { type: string }, attachmentFileId: { type: integer, format: int64 }, attachmentName: { type: string }, nurseNote: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-518: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }, reasonDetail: { type: string, description: 'Bắt buộc khi reason = PROFESSIONAL_REQUEST (FR-034b): không tạm dừng đơn, không có hạn' }, facilityName: { type: string }, prescriberName: { type: string }, prescribedAt: { type: string, format: date }, comparisonSource: { type: string }, attachmentFileId: { type: integer, format: int64 }, attachmentName: { type: string }, nurseNote: { type: string } } } } } }
       responses: { '201': { description: Mở, headers: { ETag: { $ref: '#/components/headers/ETag' } } }, '409': { $ref: '#/components/responses/Blocked' }, '422': { $ref: '#/components/responses/Problem' } }
   /medication-reconciliations/{id}/notes:
     patch:
@@ -533,32 +601,6 @@ paths:
       x-br: [BR-M07-09]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: Đã xác nhận }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Blocked' } }
-  /medication-reconciliations/{id}/propose-correction:
-    post:
-      tags: [reconciliation]
-      summary: Lập đề nghị đính chính phiếu Đã xác nhận (người thực hiện hoặc người xác nhận của phiếu)
-      description: 'Có hiệu lực khi một Bác sĩ hoặc Điều dưỡng khác người lập xác nhận; chỉ sửa nội dung ghi trên phiếu, không đổi đơn thuốc (FR-039, BR-M07-17).'
-      x-fr: [FR-039]
-      x-br: [BR-M07-17]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [correctedContent, reason], properties: { correctedContent: { type: object, additionalProperties: true }, reason: { $ref: '#/components/schemas/Reason' } } } } } }
-      responses: { '201': { description: 'Chờ xác nhận; trả đề nghị vừa lập (bổ sung 2026-11-19, 006 T076)', content: { application/json: { schema: { $ref: '#/components/schemas/ReconciliationCorrection' } } } }, '403': { $ref: '#/components/responses/Problem' } }
-  /reconciliation-corrections/{id}/confirm:
-    post:
-      tags: [reconciliation]
-      summary: Xác nhận đề nghị đính chính phiếu (tạo bản đính chính của 000 trong cùng lệnh)
-      x-fr: [FR-039]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' } }
-  /reconciliation-corrections/{id}/return:
-    post:
-      tags: [reconciliation]
-      summary: Trả lại đề nghị đính chính phiếu
-      x-fr: [FR-039]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { $ref: '#/components/requestBodies/Reason' }
-      responses: { '200': { description: OK } }
-
   # ---------------- Thuốc gia đình gửi ----------------
   /residents/{residentId}/family-medications:
     get:
@@ -762,6 +804,7 @@ components:
         afterWindowMinutes: { type: integer }
         specialControl: { type: boolean }
         allowInternalPrescribe: { type: boolean, nullable: true }
+        activeIngredientText: { type: string, nullable: true, readOnly: true }
         active: { type: boolean }
         missingPricingItem: { type: boolean, readOnly: true }
     Frequency:
@@ -814,9 +857,14 @@ components:
         lineNumber: { type: integer, description: 'Số dòng khi kiểm trên phiếu đối chiếu' }
     NewPrescription:
       type: object
-      required: [medicationId, dosage, route, prescriptionType, startedAt, medicationSource, prescriber]
+      required: [dosage, route, prescriptionType, startedAt, medicationSource, prescriber]
       properties:
         medicationId: { type: integer, format: int64 }
+        customMedicationName: { type: string, writeOnly: true }
+        customConcentration: { type: string, writeOnly: true }
+        customDosageForm: { type: string, writeOnly: true }
+        customUsageUnit: { type: string, writeOnly: true }
+        customActiveIngredient: { type: string, writeOnly: true }
         dosage: { type: number, exclusiveMinimum: 0 }
         route: { type: string }
         prescriptionType: { type: string, enum: [PERIODIC, PRN] }
@@ -842,12 +890,15 @@ components:
               maxValue: { type: number, nullable: true }
               holdInstruction: { type: string, maxLength: 500 }
         chronicDisease: { type: boolean }
+        requiresDoctorAgreement: { type: boolean, description: 'Q-512: đơn dùng khi cần mà mỗi lần dùng phải có Bác sĩ đồng ý (agreedDoctorId); mặc định false' }
         indication: { type: string, maxLength: 500, description: 'Chỉ định dùng thuốc khi cần (PRN) hoặc chẩn đoán đơn nội bộ' }
     Prescription:
       allOf:
         - $ref: '#/components/schemas/NewPrescription'
         - type: object
+          required: [medicationId]
           properties:
+            medicationId: { type: integer, format: int64 }
             id: { type: integer, format: int64 }
             residentId: { type: integer, format: int64 }
             prescriptionGroupId: { type: string, nullable: true }
@@ -897,7 +948,32 @@ components:
         receivedAt: { type: string, format: date-time }
         timeCriticality: { type: string, enum: [NORMAL, CRITICAL] }
         requiredMeasurements: { type: array, items: { type: string }, description: 'Mã chỉ số phải đo trước khi dùng (BR-M07-26)' }
+        measurementConditions:
+          type: array
+          description: 'Q-512: ngưỡng chỉ số và hướng dẫn tạm giữ của đơn, để hiện cạnh ô nhập chỉ số'
+          items:
+            type: object
+            properties:
+              metric: { type: string }
+              minValue: { type: number, nullable: true }
+              maxValue: { type: number, nullable: true }
+              holdInstruction: { type: string, maxLength: 500 }
         hiddenFields: { type: array, items: { type: string } }
+    HandoffDoseReceiptRequest:
+      type: object
+      required: [outcome, reason]
+      properties:
+        outcome: { type: string, enum: [LOST_OR_DAMAGED, TAKE_OVER, ALREADY_ADMINISTERED] }
+        reason: { $ref: '#/components/schemas/Reason' }
+        administeredAt: { type: string, format: date-time }
+        measurements:
+          type: array
+          items:
+            type: object
+            required: [code, value]
+            properties:
+              code: { type: string }
+              value: { type: number }
     DoseResult:
       type: object
       properties:
@@ -910,7 +986,7 @@ components:
         recordedAfterDisconnect: { type: boolean, description: 'Chỉ cho thuốc kiểm soát đặc biệt ghi trực tuyến sau khi mất kết nối (FR-029)' }
         late: { type: boolean, readOnly: true, description: 'Đã dùng muộn: dùng khi liều đã Trễ hoặc Bỏ lỡ, administeredAt là giờ thực tế (BR-M07-26)' }
         id: { type: integer, format: int64, readOnly: true, description: 'Mã kết quả liều, dùng để đính chính qua POST /corrections/M07.DOSE_RESULT/{id} (api-000)' }
-        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Chỉ số đo trước khi dùng; bắt buộc đủ mã của requiredMeasurements khi Đã dùng' }
+        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Chỉ số đo trước khi dùng nếu có; không bắt buộc đủ mã của requiredMeasurements (Q-514)' }
     NewPrnAdministration:
       type: object
       required: [administeredAt, dosage, reason]
@@ -923,6 +999,8 @@ components:
         basis: { type: string, enum: [REGULAR, LEAVE_MEDICATION, REPORTED_BY_OTHERS] }
         reportedBy: { $ref: '#/components/schemas/ExternalPerson' }
         recordedAfterDisconnect: { type: boolean }
+        measurements: { type: array, items: { type: object, required: [code, value], properties: { code: { type: string }, value: { type: number } } }, description: 'Q-512: chỉ số đo trước khi dùng nếu có; không bắt buộc đủ mã của requiredMeasurements (Q-514)' }
+        agreedDoctorId: { type: integer, format: int64, description: 'Q-512: Bác sĩ đã đồng ý (tại chỗ hoặc qua điện thoại). Không bắt buộc (Q-514): đơn requiresDoctorAgreement hoặc chỉ số ngoài measurementConditions mà không ghi thì vẫn lưu, hệ thống báo Bác sĩ trực xem lại; không phải Bác sĩ thì 422 INVALID_VALUE. Có ghi thì hệ thống báo Bác sĩ đó xác nhận lại' }
     ExternalPerson:
       type: object
       properties:
@@ -942,12 +1020,17 @@ components:
         decision: { type: string, enum: [CONTINUE, DISCONTINUE, CHANGE_DOSE, ADD_NEW] }
         nurseFinding: { type: string, enum: [NO_CHANGE, CONTINUE, DISCONTINUE, DOSE_CHANGED, NEW_MEDICATION, NOT_FOUND_IN_NEW, UNCLEAR_INDICATION] }
         comparisonSummary: { type: string }
-        lastHospitalDoseAt: { type: string, format: date-time }
         reason: { type: string }
         newPrescription: { $ref: '#/components/schemas/NewPrescription' }
+        batchId: { type: integer, format: int64 }
+        receivedQuantity: { type: number }
+        receivedUnit: { type: string }
+        expiryDate: { type: string, format: date }
         discontinuedOutsideTicket: { type: boolean, readOnly: true }
         medicationRemovedFromProfile: { type: boolean, readOnly: true, description: 'Tính lúc đọc (BR-M07-22)' }
         createdPrescriptionId: { type: integer, format: int64, readOnly: true }
+        createdBatchId: { type: integer, format: int64, readOnly: true }
+        intakeChecks: { type: object, required: [labelOk, expiryOk, packagingOk, nameOk], description: 'Kiểm tra tiếp nhận lô thuốc ghi trên dòng tạo đơn (Q-511, BR-M07-30). Dòng Thêm mới thuốc gia đình gửi chưa kèm lô bắt buộc có (422 INTAKE_CHECKS_REQUIRED khi xác nhận); xác nhận phiếu sinh lô Được sử dụng gắn đơn mới, có mục Không đạt thì lô Chỉ giữ hộ', properties: { labelOk: { type: boolean }, expiryOk: { type: boolean }, packagingOk: { type: boolean }, nameOk: { type: boolean } } }
     NewSuppliedMedicationIntake:
       type: object
       required: [requestLineId, concentration, dosageForm, receivedQuantity, unit, expiryDate, condition, result, delivererName]
@@ -1004,6 +1087,12 @@ components:
         effectiveness: { type: string, description: 'Hiệu quả sau khi dùng (BR-M07-04); trống khi chưa ghi' }
         effectivenessRecordedAt: { type: string, format: date-time }
         recordedAfterDisconnect: { type: boolean }
+        measurements: { type: array, items: { type: object, properties: { code: { type: string }, value: { type: number } } }, description: 'Chỉ số đo trước khi dùng đã ghi (Q-512)' }
+        agreedDoctorId: { type: integer, format: int64, description: 'Tài khoản Bác sĩ đã đồng ý cho lần dùng (Q-512)' }
+        agreedDoctor: { type: string, description: 'Họ tên Bác sĩ đã đồng ý' }
+        doctorAgreementReason: { type: string, description: 'Vì sao cần Bác sĩ đồng ý: ORDER_REQUIRES, CONDITION_NOT_MET, BOTH' }
+        doctorConfirmedAt: { type: string, format: date-time, description: 'Lúc Bác sĩ xác nhận lại; trống khi chưa xác nhận' }
+        doctorConfirmationNote: { type: string }
     PrnHistory:
       type: object
       description: 'Các lần dùng của chuỗi đơn PRN và thời điểm sớm nhất được dùng tiếp (bổ sung khi sửa operation, chủ dự án duyệt 2026-10-26)'
@@ -1013,6 +1102,10 @@ components:
         earliestNextAllowedTime: { type: string, format: date-time }
         canAdministerNow: { type: boolean }
         indication: { type: string, description: 'Chỉ định dùng của đơn PRN' }
+        guidanceDecision: { type: string, description: 'Q-512: ý kiến người đại diện về hướng dẫn: AGREE, DISPUTE; trống khi chưa có' }
+        guidanceDecidedAt: { type: string, format: date-time }
+        guidanceDecisionNote: { type: string }
+        medicationAvailable: { type: boolean, description: 'Q-512: còn lô thuốc gia đình gửi Được sử dụng, chưa hết hạn cho đơn (FR-044); false thì màn không cho ghi lần dùng, ghi thì 409 NO_MEDICATION_AVAILABLE' }
     TemporaryNurse:
       type: object
       description: 'Điều dưỡng tầng khác phụ trách tạm khi tầng không có Điều dưỡng (BR-M07-31)'
@@ -1059,7 +1152,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         residentId: { type: integer, format: int64 }
-        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }
+        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-518: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }
         reasonDetail: { type: string }
         facilityName: { type: string }
         prescriberName: { type: string }
@@ -1077,24 +1170,11 @@ components:
         createdBy: { type: string }
         submittedBy: { type: string }
         confirmedBy: { type: string }
+        createdByName: { type: string, description: 'Họ tên người lập (người xem không tra được nhân viên ngoài phạm vi)' }
+        submittedByName: { type: string }
+        confirmedByName: { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/ReconciliationItem' } }
         allowedCommands: { type: array, items: { type: string } }
-        corrections: { type: array, readOnly: true, items: { $ref: '#/components/schemas/ReconciliationCorrection' }, description: 'Đề nghị đính chính của phiếu, mọi trạng thái, mới nhất trước (FR-039; bổ sung 2026-11-19, 006 T076)' }
-    ReconciliationCorrection:
-      type: object
-      description: 'Đề nghị đính chính phiếu Đã xác nhận (FR-039, BR-M07-17; bổ sung 2026-11-19, 006 T076). allowedCommands theo người xem: CONFIRM, RETURN khi Chờ xác nhận và người xem khác người lập.'
-      properties:
-        id: { type: integer, format: int64 }
-        reconciliationId: { type: integer, format: int64 }
-        correctedContent: { type: object, additionalProperties: true }
-        reason: { type: string }
-        status: { type: string, enum: [PENDING_CONFIRMATION, CONFIRMED, REJECTED] }
-        createdBy: { type: string }
-        createdAt: { type: string, format: date-time }
-        confirmedBy: { type: string }
-        confirmedAt: { type: string, format: date-time }
-        returnReason: { type: string }
-        allowedCommands: { type: array, items: { type: string, enum: [CONFIRM, RETURN] } }
     ReconciliationWorklistEntry:
       type: object
       description: 'Một dòng danh sách "Cần đối chiếu" (bổ sung 2026-11-19, 006 T075, T076); reconciliationId, status, reason rỗng khi chưa lập phiếu.'
@@ -1102,7 +1182,7 @@ components:
         residentId: { type: integer, format: int64 }
         reconciliationId: { type: integer, format: int64 }
         status: { type: string, enum: [OPEN, PENDING_CONFIRMATION] }
-        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST] }
+        reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-518: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }
         deadlineAt: { type: string, format: date-time }
         overdue: { type: boolean }
         awaitingPrescriptionCount: { type: integer }
@@ -1114,6 +1194,8 @@ components:
         customName: { type: string }
         customActiveIngredient: { type: string }
         concentration: { type: string }
+        dosageForm: { type: string }
+        route: { type: string }
         quantity: { type: number, exclusiveMinimum: 0 }
         unit: { type: string }
         expiryDate: { type: string, format: date }
@@ -1124,6 +1206,26 @@ components:
         purchaseAssistanceId: { type: integer, format: int64 }
         receivedAt: { type: string, format: date-time }
         intakeChecks: { type: object, required: [labelOk, expiryOk, packagingOk, nameOk], description: 'Kiểm tra khi tiếp nhận, mỗi mục Đạt (true) hoặc Không đạt (false); có mục Không đạt thì không chọn được Được sử dụng (422 INTAKE_CHECK_FAILED; BR-M07-30)', properties: { labelOk: { type: boolean }, expiryOk: { type: boolean }, packagingOk: { type: boolean }, nameOk: { type: boolean } } }
+        reconciliationOrder:
+          type: object
+          writeOnly: true
+          description: 'Thông tin toa thuốc gửi đối chiếu Bác sĩ ngay khi tiếp nhận thuốc định kỳ/theo toa'
+          properties:
+            reason: { type: string, enum: [ADMISSION, HOSPITAL_RETURN, PROFESSIONAL_REQUEST, NEW_PRESCRIPTION], description: 'Q-518: lập mới chỉ ADMISSION, NEW_PRESCRIPTION (đối chiếu toa mới); HOSPITAL_RETURN, PROFESSIONAL_REQUEST chỉ còn ở phiếu cũ, lập mới trả 422 REASON_MERGED' }
+            reasonDetail: { type: string }
+            facilityName: { type: string }
+            prescriberName: { type: string }
+            prescribedAt: { type: string, format: date }
+            comparisonSource: { type: string }
+            attachmentFileId: { type: integer, format: int64 }
+            attachmentName: { type: string }
+            nurseNote: { type: string }
+            newPrescription: { $ref: '#/components/schemas/NewPrescription' }
+        prnOrder:
+          allOf:
+            - $ref: '#/components/schemas/NewPrescription'
+          writeOnly: true
+          description: 'Q-512: thuốc dùng khi cần (hasPrescription=false) chưa có đơn thì lập luôn đơn theo hướng dẫn của gia đình (prescriber.type=FAMILY) trong cùng lệnh tiếp nhận; lô đạt kiểm tra gắn ngay vào đơn, Được sử dụng. Thuốc lấy theo lô, loại đơn PRN, nguồn gia đình gửi. Trùng hoạt chất, dị ứng chưa có lý do trả 409 ISSUES_REQUIRE_CONFIRMATION, không lưu gì (BR-M07-06, BR-M07-33)'
     FamilyMedicationBatch:
       allOf:
         - $ref: '#/components/schemas/ReceiveFamilyMedication'

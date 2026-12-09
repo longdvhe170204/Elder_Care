@@ -18,6 +18,7 @@ public record MedicationBody(
         Integer afterWindowMinutes,
         Boolean specialControl,
         Boolean allowInternalPrescribe,
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY) String activeIngredientText,
         Boolean active,
         Boolean missingPricingItem) {
 
@@ -35,6 +36,7 @@ public record MedicationBody(
                 r.afterWindowMinutes(),
                 r.specialControl(),
                 r.allowInternalPrescribe(),
+                r.activeIngredientText(),
                 r.active(),
                 r.missingPricingItem());
     }

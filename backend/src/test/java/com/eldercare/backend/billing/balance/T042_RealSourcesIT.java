@@ -1,6 +1,7 @@
 package com.eldercare.backend.billing.balance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -176,6 +177,19 @@ class T042_RealSourcesIT extends MySqlIntegrationTestBase {
 
         // US9: phiếu báo phí lập từ bảng Đã chốt thật của 010, số dư trước/sau theo giao dịch thanh toán bảng.
         user.set(accountant.user());
+        // Lệnh chốt gửi hai thông báo bất đồng bộ sau commit cho cùng bảng (người thân, Kế toán); lập phiếu báo phí
+        // đánh
+        // dấu thông báo của bảng đã xử lý. Chờ cả hai vào hệ thống xong để hai transaction không khóa chéo (deadlock
+        // CI).
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> jdbc.queryForObject(
+                                "SELECT COUNT(DISTINCT event_type) FROM notification_request"
+                                        + " WHERE source_record_type = 'M11.COST_STATEMENT' AND source_record_id = ?"
+                                        + " AND event_type IN ('COST_STATEMENT_FINALIZED',"
+                                        + " 'COST_STATEMENT_FINALIZED_FOR_ACCOUNTANT')",
+                                Long.class,
+                                String.valueOf(statement))
+                        == 2);
         // pendingIssue() quét mọi phiếu chưa lập của schema (dữ liệu test khác), nên chỉ lập phiếu của bảng này.
         var notice = notices.issue(statement);
         assertThat(notice.total()).isEqualTo(1_200_000);

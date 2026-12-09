@@ -133,17 +133,29 @@ public class InboxStore {
                 instant(rs, "handled_at"));
     }
 
-    /** Đánh dấu đã xử lý các thông báo cùng nguồn thuộc các loại sự kiện; trả số dòng đổi. */
+    /**
+     * Đánh dấu đã xử lý các thông báo cùng nguồn thuộc các loại sự kiện; trả số dòng đổi. Đọc id bằng đọc không khóa rồi
+     * sửa theo khóa chính: UPDATE ... JOIN notification_request khóa cả dải chỉ mục nguồn, khóa chéo với transaction
+     * đang nhận thông báo khác (deadlock T042_RealSourcesIT trên CI, PR #291).
+     */
     public int markHandled(String sourceType, String sourceId, java.util.Set<String> eventTypes, Instant at) {
         if (eventTypes.isEmpty()) return 0;
         String marks = String.join(",", java.util.Collections.nCopies(eventTypes.size(), "?"));
-        List<Object> args = new ArrayList<>(List.of(utc(at), sourceType, sourceId));
+        List<Object> args = new ArrayList<>(List.of(sourceType, sourceId));
         args.addAll(eventTypes);
-        return jdbc.update(
-                "UPDATE notification n JOIN notification_request r ON r.id = n.request_id SET n.handled_at = ?"
+        List<Long> ids = jdbc.queryForList(
+                "SELECT n.id FROM notification n JOIN notification_request r ON r.id = n.request_id"
                         + " WHERE r.source_record_type = ? AND r.source_record_id = ? AND n.handled_at IS NULL"
                         + " AND r.event_type IN (" + marks + ")",
+                Long.class,
                 args.toArray());
+        if (ids.isEmpty()) return 0;
+        List<Object> update = new ArrayList<>(List.of(utc(at)));
+        update.addAll(ids);
+        return jdbc.update(
+                "UPDATE notification SET handled_at = ? WHERE handled_at IS NULL AND id IN ("
+                        + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ")",
+                update.toArray());
     }
 
     private static Set<InformationType> parts(String set) {

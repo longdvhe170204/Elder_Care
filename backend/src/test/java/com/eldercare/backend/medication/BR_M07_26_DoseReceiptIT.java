@@ -420,4 +420,50 @@ class BR_M07_26_DoseReceiptIT extends M07IntegrationTestBase {
         assertThat(e).isNotNull();
         assertThat(dose(key).getStatus()).isEqualTo(DoseStatus.DUE);
     }
+
+    @Test
+    void handoffReceipt_handlesLostTakeOverAndAlreadyAdministered() {
+        long other = TestUsers.nextId();
+
+        String key1 = dueDoseKey();
+        workflow.receive(key1, other, now);
+        workflow.handoffReceipt(
+                key1,
+                com.eldercare.backend.medication.internal.dose.service.DoseWorkflowService.HandoffOutcome
+                        .LOST_OR_DAMAGED,
+                "Điều dưỡng A ngất làm rơi vỡ liều",
+                null,
+                null,
+                me,
+                now);
+        assertThat(dose(key1).isReceived()).isFalse();
+
+        workflow.receive(key1, me, now);
+        assertThat(dose(key1).isReceivedBy(me)).isTrue();
+
+        String key2 = dueDoseKey();
+        workflow.receive(key2, other, now);
+        workflow.handoffReceipt(
+                key2,
+                com.eldercare.backend.medication.internal.dose.service.DoseWorkflowService.HandoffOutcome.TAKE_OVER,
+                "Điều dưỡng A ngất, liều vẫn nguyên tại giường",
+                null,
+                null,
+                me,
+                now);
+        assertThat(dose(key2).isReceivedBy(me)).isTrue();
+
+        String key3 = dueDoseKey();
+        workflow.receive(key3, other, now);
+        workflow.handoffReceipt(
+                key3,
+                com.eldercare.backend.medication.internal.dose.service.DoseWorkflowService.HandoffOutcome
+                        .ALREADY_ADMINISTERED,
+                "Cụ đã uống trước khi A ngất",
+                now,
+                null,
+                me,
+                now);
+        assertThat(dose(key3).getStatus()).isEqualTo(DoseStatus.ADMINISTERED);
+    }
 }
