@@ -36,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AlertService {
+    /** Nút cố định bấm lại trong khoảng này thì gộp vào cảnh báo đang mở; quá khoảng này là cảnh báo mới. */
+    private static final java.time.Duration FIXED_BUTTON_MERGE_WINDOW = java.time.Duration.ofMinutes(10);
+
 
     private final AlertStore alertStore;
     private final ApplicationEventPublisher eventPublisher;
@@ -116,7 +119,11 @@ public class AlertService {
         if (cmd.residentId() == null
                 && cmd.requesterId() == null
                 && cmd.typeLock().startsWith("FIXED_BUTTON:")) {
-            var openAlert = alertStore.findOpenByTypeLock(cmd.typeLock());
+            // Chỉ gộp các lần bấm liền nhau: lần bấm sau lâu (có thể là cụ khác) phải thành cảnh báo mới
+            var openAlert = alertStore
+                    .findOpenByTypeLock(cmd.typeLock())
+                    .filter(a -> a.latestAt() == null
+                            || a.latestAt().isAfter(now.minus(FIXED_BUTTON_MERGE_WINDOW)));
             if (openAlert.isPresent()) {
                 return Optional.of(mergeAlert(openAlert.get(), cmd, now));
             }

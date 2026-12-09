@@ -127,6 +127,25 @@ class BR_47_FixedButtonIT extends AssistTestBase {
     }
 
     @Test
+    void BR_47_convertWithoutLocationTakesPlaceOfTheButton() throws Exception {
+        pressButton(key, UUID.randomUUID().toString()).andExpect(status().isCreated());
+        long alert = alertOfButton();
+        post(doctor, "/api/v1/alerts/{id}/receive", alert, "{}").andExpect(status().isOk());
+        post(doctor, "/api/v1/alerts/{id}/start-handling", alert, "{}").andExpect(status().isOk());
+
+        post(
+                        doctor,
+                        "/api/v1/alerts/{id}/convert-to-incident",
+                        alert,
+                        "{\"incidentTypeId\":" + typeId("FALL") + ",\"residentId\":" + resident + "}")
+                .andExpect(status().is2xxSuccessful());
+
+        long incident = jdbc.queryForObject("SELECT incident_id FROM alert WHERE id = ?", Long.class, alert);
+        assertThat(jdbc.queryForObject("SELECT location FROM incident WHERE id = ?", String.class, incident))
+                .isEqualTo("Nhà vệ sinh tầng thử");
+    }
+
+    @Test
     void BR_47_wrongKeyIsRejected() throws Exception {
         pressButton("khoa-sai", UUID.randomUUID().toString()).andExpect(status().isUnauthorized());
 
