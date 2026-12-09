@@ -30,7 +30,19 @@ class EndingConditionsIT extends EndingTestBase {
 
         var failure = endResidencyFailure(ready.residentId(), ready.endingId(), effectiveAt);
         assertThat(failure)
-                .as("Điều kiện kết thúc chưa đạt: %s", failure == null ? null : failure.properties())
+                .as(
+                        "Điều kiện kết thúc chưa đạt: %s; cảnh báo: %s; sự cố: %s",
+                        failure == null ? null : failure.properties(),
+                        failure == null
+                                ? null
+                                : jdbc.queryForList(
+                                        "SELECT id, type, level, status, first_at FROM alert WHERE resident_id = ?",
+                                        ready.residentId()),
+                        failure == null
+                                ? null
+                                : jdbc.queryForList(
+                                        "SELECT id, type_code, level, status, discovered_at FROM incident WHERE resident_id = ?",
+                                        ready.residentId()))
                 .isNull();
 
         Map<String, Object> row =
