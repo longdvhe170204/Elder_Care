@@ -126,7 +126,7 @@ public class EndingRequestService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "RESIDENCY_ENDING_ALREADY_OPEN",
-                    "Viện đã lập hồ sơ kết thúc lưu trú cho người cao tuổi này");
+                    "Hành chính của viện đang tạo kết thúc lưu trú cho người cao tuổi này, chưa gửi được yêu cầu");
         }
         if (!records.listByResident(EndingRequestContent.KIND, residentId, Set.of(EndingRequestContent.PENDING))
                 .isEmpty()) {
