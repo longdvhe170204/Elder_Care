@@ -119,12 +119,11 @@ public class PrescriptionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody NewPrescriptionBatchRequest body) {
         List<PrescriptionBody> created = prescriptionService
-                .createBatch(
+                .createBatchBodies(
                         PrescriptionService.target(residentId),
                         residentId,
                         body.items().stream()
-                                .map(item -> prescriptionService.toCommand(
-                                        M07RequestMapper.prescription(item), currentUser.accountId()))
+                                .map(M07RequestMapper::prescription)
                                 .toList(),
                         currentUser.accountId(),
                         isDoctor())
@@ -168,7 +167,8 @@ public class PrescriptionController {
                 body.instructionNote(),
                 body.timeCriticality() == null ? null : body.timeCriticality().name(),
                 body.requiredMeasurements(),
-                body.indication());
+                body.indication(),
+                body.requiresDoctorAgreement());
         return ResponseEntity.ok().eTag(VersionEtag.of(updated.version())).build();
     }
 

@@ -63,4 +63,21 @@ public final class DoseRequests {
             ReviewResult result,
 
             String note) {}
+
+    public enum HandoffOutcome {
+        LOST_OR_DAMAGED,
+        TAKE_OVER,
+        ALREADY_ADMINISTERED
+    }
+
+    /** Xử lý liều đã có người khác Nhận thuốc khi người nhận gặp sự cố không tiếp tục ca được. */
+    public record HandoffDoseReceiptRequest(
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
+            HandoffOutcome outcome,
+
+            @Schema(requiredMode = RequiredMode.REQUIRED) @Size(min = 1, max = 2000)
+            String reason,
+
+            java.time.Instant administeredAt,
+            java.util.List<@Valid MeasurementInput> measurements) {}
 }

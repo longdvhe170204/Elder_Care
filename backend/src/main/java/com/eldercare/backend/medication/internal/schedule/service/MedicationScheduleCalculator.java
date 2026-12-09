@@ -122,6 +122,15 @@ public class MedicationScheduleCalculator {
         return result;
     }
 
+    /**
+     * Liều còn mở cửa sổ khi đơn đã có trong hệ thống. Đơn lập giữa ngày (ngày bắt đầu tính từ 00:00) không sinh liều
+     * Trễ ảo cho các mốc đã qua trước khi đơn được tạo.
+     */
+    public static boolean openAfterCreation(Prescription prescription, CalculatedDoseSlot slot) {
+        Instant createdAt = prescription.getCreatedAt();
+        return createdAt == null || !slot.windowTo().isBefore(createdAt);
+    }
+
     /** Trạng thái dự kiến của một liều và lý do hủy nếu có. */
     private record ProjectedStatus(DoseStatus status, DoseCancellationReason cancellationReason) {}
 

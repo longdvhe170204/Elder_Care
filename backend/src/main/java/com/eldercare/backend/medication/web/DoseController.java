@@ -18,6 +18,7 @@ import com.eldercare.backend.medication.internal.dose.service.DoseWorkflowServic
 import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.web.request.DoseRequests.DoseResultRequest;
 import com.eldercare.backend.medication.web.request.DoseRequests.DoseReviewResultRequest;
+import com.eldercare.backend.medication.web.request.DoseRequests.HandoffDoseReceiptRequest;
 import com.eldercare.backend.medication.web.request.DoseRequests.ReviewResult;
 import com.eldercare.backend.medication.web.response.DoseBodies.DoseBody;
 import com.eldercare.backend.medication.web.response.DoseBodies.DoseReviewBody;
@@ -230,6 +231,39 @@ public class DoseController {
             @Valid @RequestBody DoseResultRequest body) {
         doseCommands.require(currentUser);
         return view(doseWorkflow.returnReceipt(doseKey, body.reason(), currentUser.accountId(), businessTime.now()));
+    }
+
+    @PostMapping("/api/v1/medication-doses/{doseKey}/handoff-receipt")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Đã xử lý liều thuốc khi Điều dưỡng trong ca gặp sự cố"),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "422",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public DoseBody handoffReceipt(
+            @PathVariable("doseKey") String doseKey,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody HandoffDoseReceiptRequest body) {
+        doseCommands.require(currentUser);
+        List<DoseMeasurement> measurements = body.measurements() == null
+                ? null
+                : body.measurements().stream()
+                        .map(m -> new DoseMeasurement(m.code(), m.value()))
+                        .toList();
+        return view(doseWorkflow.handoffReceipt(
+                doseKey,
+                DoseWorkflowService.HandoffOutcome.valueOf(body.outcome().name()),
+                body.reason(),
+                body.administeredAt(),
+                measurements,
+                currentUser.accountId(),
+                businessTime.now()));
     }
 
     @PostMapping("/api/v1/medication-doses/{doseKey}/hold")

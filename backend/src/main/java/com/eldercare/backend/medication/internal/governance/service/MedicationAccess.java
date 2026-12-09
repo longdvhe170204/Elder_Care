@@ -7,6 +7,7 @@ import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.api.dto.Target;
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
 import java.util.HashMap;
@@ -82,9 +83,11 @@ public class MedicationAccess {
     public List<DoseDetailView> visibleInRound(List<DoseDetailView> round) {
         CurrentUser user = currentUser.getObject();
         var granted = permissions.getObject().permissions(user);
+        // Bác sĩ theo vai trò: Điều dưỡng cũng có PRESCRIPTION:PROFESSIONAL (chú thích 4, đơn theo hướng dẫn người
+        // nhà).
         boolean nurseOnly =
                 granted.contains(new PermissionKey(Function.MEDICATION_ADMINISTRATION, Operation.PROFESSIONAL))
-                        && !granted.contains(new PermissionKey(Function.PRESCRIPTION, Operation.PROFESSIONAL));
+                        && !user.roles().contains(Role.DOCTOR);
         Map<Long, Boolean> inScope = new HashMap<>();
         return round.stream()
                 .filter(dose -> {

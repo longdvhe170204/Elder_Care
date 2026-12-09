@@ -1,12 +1,15 @@
 package com.eldercare.backend.medication.internal.reconciliation.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.time.Instant;
 import java.util.Objects;
 
 /**
  * Medication reconciliation item line entity (FR-036). Dòng lưu trong cột JSON `lines` của phiếu: so sánh theo giá trị
  * để Hibernate không coi phiếu là bẩn mỗi lần đọc (phiếu Đã xác nhận bị trigger chặn UPDATE; FR-034a).
+ * Bỏ qua khóa không còn dùng trong JSON của phiếu cũ (lastHospitalDoseAt, bỏ theo Q-516).
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ReconciliationItem {
 
     private Long id;
@@ -29,8 +32,6 @@ public class ReconciliationItem {
 
     private String comparisonSummary;
 
-    private Instant lastHospitalDoseAt;
-
     private String reason;
 
     private String newPrescriptionJson;
@@ -42,6 +43,25 @@ public class ReconciliationItem {
     private boolean discontinuedOutsideTicket = false;
 
     private Long createdPrescriptionId;
+
+    private Long batchId;
+
+    private java.math.BigDecimal receivedQuantity;
+
+    private String receivedUnit;
+
+    private java.time.LocalDate expiryDate;
+
+    private Long createdBatchId;
+
+    /** Kiểm tra tiếp nhận lô thuốc ghi trên dòng (4 nhóm của 8 tiêu chí, BR-M07-30, Q-511). */
+    private Boolean labelOk;
+
+    private Boolean expiryOk;
+
+    private Boolean packagingOk;
+
+    private Boolean nameOk;
 
     protected ReconciliationItem() {}
 
@@ -79,6 +99,10 @@ public class ReconciliationItem {
 
     public void recordCreatedPrescription(Long createdPrescriptionId) {
         this.createdPrescriptionId = createdPrescriptionId;
+    }
+
+    public void recordCreatedBatch(Long createdBatchId) {
+        this.createdBatchId = createdBatchId;
     }
 
     public void assignId(Long id) {
@@ -163,13 +187,21 @@ public class ReconciliationItem {
                 && decision == that.decision
                 && Objects.equals(nurseFinding, that.nurseFinding)
                 && Objects.equals(comparisonSummary, that.comparisonSummary)
-                && Objects.equals(lastHospitalDoseAt, that.lastHospitalDoseAt)
                 && Objects.equals(reason, that.reason)
                 && Objects.equals(newPrescriptionJson, that.newPrescriptionJson)
                 && Objects.equals(createdById, that.createdById)
                 && Objects.equals(createdAt, that.createdAt)
                 && discontinuedOutsideTicket == that.discontinuedOutsideTicket
-                && Objects.equals(createdPrescriptionId, that.createdPrescriptionId);
+                && Objects.equals(createdPrescriptionId, that.createdPrescriptionId)
+                && Objects.equals(batchId, that.batchId)
+                && Objects.equals(receivedQuantity, that.receivedQuantity)
+                && Objects.equals(receivedUnit, that.receivedUnit)
+                && Objects.equals(expiryDate, that.expiryDate)
+                && Objects.equals(createdBatchId, that.createdBatchId)
+                && Objects.equals(labelOk, that.labelOk)
+                && Objects.equals(expiryOk, that.expiryOk)
+                && Objects.equals(packagingOk, that.packagingOk)
+                && Objects.equals(nameOk, that.nameOk);
     }
 
     @Override
@@ -185,13 +217,90 @@ public class ReconciliationItem {
                 decision,
                 nurseFinding,
                 comparisonSummary,
-                lastHospitalDoseAt,
                 reason,
                 newPrescriptionJson,
                 createdById,
                 createdAt,
                 discontinuedOutsideTicket,
-                createdPrescriptionId);
+                createdPrescriptionId,
+                batchId,
+                receivedQuantity,
+                receivedUnit,
+                expiryDate,
+                createdBatchId,
+                labelOk,
+                expiryOk,
+                packagingOk,
+                nameOk);
+    }
+
+    public Boolean getLabelOk() {
+        return labelOk;
+    }
+
+    public Boolean getExpiryOk() {
+        return expiryOk;
+    }
+
+    public Boolean getPackagingOk() {
+        return packagingOk;
+    }
+
+    public Boolean getNameOk() {
+        return nameOk;
+    }
+
+    /** Ghi kết quả kiểm tra tiếp nhận; null cả bốn là chưa kiểm. */
+    public void recordIntakeChecks(Boolean labelOk, Boolean expiryOk, Boolean packagingOk, Boolean nameOk) {
+        this.labelOk = labelOk;
+        this.expiryOk = expiryOk;
+        this.packagingOk = packagingOk;
+        this.nameOk = nameOk;
+    }
+
+    /** Đã ghi đủ bốn nhóm kiểm tra tiếp nhận. */
+    public boolean hasIntakeChecks() {
+        return labelOk != null && expiryOk != null && packagingOk != null && nameOk != null;
+    }
+
+    public boolean intakeChecksPassed() {
+        return hasIntakeChecks() && labelOk && expiryOk && packagingOk && nameOk;
+    }
+
+    public Long getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(Long batchId) {
+        this.batchId = batchId;
+    }
+
+    public java.math.BigDecimal getReceivedQuantity() {
+        return receivedQuantity;
+    }
+
+    public void setReceivedQuantity(java.math.BigDecimal receivedQuantity) {
+        this.receivedQuantity = receivedQuantity;
+    }
+
+    public String getReceivedUnit() {
+        return receivedUnit;
+    }
+
+    public void setReceivedUnit(String receivedUnit) {
+        this.receivedUnit = receivedUnit;
+    }
+
+    public java.time.LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public void setExpiryDate(java.time.LocalDate expiryDate) {
+        this.expiryDate = expiryDate;
+    }
+
+    public Long getCreatedBatchId() {
+        return createdBatchId;
     }
 
     public String getNurseFinding() {
@@ -208,13 +317,5 @@ public class ReconciliationItem {
 
     public void setComparisonSummary(String comparisonSummary) {
         this.comparisonSummary = comparisonSummary;
-    }
-
-    public Instant getLastHospitalDoseAt() {
-        return lastHospitalDoseAt;
-    }
-
-    public void setLastHospitalDoseAt(Instant lastHospitalDoseAt) {
-        this.lastHospitalDoseAt = lastHospitalDoseAt;
     }
 }

@@ -171,4 +171,38 @@ class DoseCommandPermissionTest {
         verify(prnService).recordPrn(eq(99L), any(), eq(7L));
         verify(prnEffectiveness).record(99L, 12L, "Hạ sốt sau 30 phút", 7L);
     }
+
+    @Test
+    void FR_049_prnOverviewChecksViewPermissionAndListsOnlyResidentsInScope() {
+        var access = mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class);
+        var scoped = new PrnMedicationController(
+                prnService, prnEffectiveness, mock(ActorNames.class), user, doseCommands, access);
+        when(prnService.activeOrders(null)).thenReturn(List.of(prnOrder(1L, 9105L), prnOrder(2L, 9106L)));
+        when(access.seesDoses(9106L)).thenReturn(true);
+
+        var rows = scoped.activeOrders(null);
+
+        verify(access).requireDoseViewer();
+        assertThat(rows).extracting(r -> r.residentId()).containsExactly(9106L);
+    }
+
+    private static com.eldercare.backend.medication.internal.dose.domain.PrnOrderSummary prnOrder(
+            long prescriptionId, long residentId) {
+        return new com.eldercare.backend.medication.internal.dose.domain.PrnOrderSummary(
+                prescriptionId,
+                residentId,
+                1L,
+                1L,
+                BigDecimal.ONE,
+                "viên",
+                "Sốt",
+                0,
+                3,
+                null,
+                true,
+                null,
+                true,
+                false,
+                List.of());
+    }
 }

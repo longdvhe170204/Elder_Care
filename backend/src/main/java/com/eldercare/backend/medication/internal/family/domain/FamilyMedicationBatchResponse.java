@@ -20,6 +20,8 @@ public class FamilyMedicationBatchResponse {
     private String customName;
     private String customActiveIngredient;
     private String customConcentration;
+    private String dosageForm;
+    private String route;
     private BigDecimal initialQuantity;
     private String unit;
     private LocalDate expiryDate;
@@ -267,5 +269,21 @@ public class FamilyMedicationBatchResponse {
 
     public void setClosedAt(Instant closedAt) {
         this.closedAt = closedAt;
+    }
+
+    public String getDosageForm() {
+        return dosageForm;
+    }
+
+    public void setDosageForm(String dosageForm) {
+        this.dosageForm = dosageForm;
+    }
+
+    public String getRoute() {
+        return route;
+    }
+
+    public void setRoute(String route) {
+        this.route = route;
     }
 }

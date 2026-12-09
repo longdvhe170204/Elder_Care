@@ -237,4 +237,138 @@ class BR_29_PrnLimitTest {
 
         verify(resolver, times(3)).requireAuthorizedNurse(100L, 9L, 88L, now);
     }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            Field f = target.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            f.set(target, value);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Test
+    void Q514_prnMeasurementsOptional_savesGivenOnesAndAlertsOnAdverseReaction() {
+        Prescription p = createPrnPrescription(301L, 100L, 240, 4);
+        p.changePreDoseMeasurements("[\"NHIET_DO\"]");
+        when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
+        when(prnRepo.findInWindow(any(), any())).thenReturn(java.util.List.of());
+        when(prnRepo.save(any(PrnAdministration.class))).thenAnswer(inv -> {
+            PrnAdministration a = inv.getArgument(0);
+            setId(a, 9001L);
+            return a;
+        });
+        ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        PrnMedicationService svc = new PrnMedicationService(
+                prnRepo,
+                prescriptionRepo,
+                residentMedicationLock,
+                new BusinessTime(Clock.systemUTC()),
+                mock(FamilyMedicationService.class),
+                events,
+                mock(ResidentLocationApi.class));
+
+        RecordPrnBody body = new RecordPrnBody();
+        body.setDosage(new BigDecimal("500.0"));
+        body.setReason("Sốt");
+        // Q-514: không đo chỉ số đơn ghi vẫn lưu được lần dùng
+        assertThat(svc.recordPrn(301L, body, 1L).getMeasurements()).isEmpty();
+
+        body.setMeasurements(java.util.List.of(
+                new com.eldercare.backend.medication.api.dto.DoseMeasurement("NHIET_DO", new BigDecimal("38.9"))));
+        body.setAdverseReaction("Nổi mẩn");
+        var res = svc.recordPrn(301L, body, 1L);
+        assertThat(res.getMeasurements()).extracting(m -> m.code()).containsExactly("NHIET_DO");
+        org.mockito.ArgumentCaptor<Object> evt = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(evt.capture());
+        assertThat(evt.getAllValues())
+                .anySatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.MedicationAlertRequestedEvent.class));
+    }
+
+    @Test
+    void Q512_historyTellsWhenNoUsableFamilyBatch() {
+        Prescription p = createPrnPrescription(301L, 100L, 240, 4);
+        setField(p, "medicationSource", MedicationSource.FAMILY_SENT);
+        when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
+        when(prnRepo.findByPrescriptionIdInOrderByAdministeredAtDesc(any())).thenReturn(java.util.List.of());
+        FamilyMedicationService family = mock(FamilyMedicationService.class);
+        when(family.hasUsableBatch(100L, 301L)).thenReturn(false);
+        PrnMedicationService svc = new PrnMedicationService(
+                prnRepo,
+                prescriptionRepo,
+                residentMedicationLock,
+                new BusinessTime(Clock.systemUTC()),
+                family,
+                mock(ApplicationEventPublisher.class),
+                mock(ResidentLocationApi.class));
+        assertThat(svc.getPrnHistory(301L).isMedicationAvailable()).isFalse();
+    }
+
+    @Test
+    void Q514_outsideGuidanceWithoutDoctorIsSavedAndAlertsOnDutyDoctor_withDoctorNotifiesThatDoctor() {
+        Prescription p = createPrnPrescription(301L, 100L, 240, 4);
+        p.changePreDoseMeasurements("[\"BODY_TEMPERATURE\"]");
+        p.assignClinicalMetadata(false, "[{\"metric\":\"BODY_TEMPERATURE\",\"minValue\":38.5}]", null);
+        when(prescriptionRepo.findById(301L)).thenReturn(Optional.of(p));
+        when(prnRepo.findInWindow(any(), any())).thenReturn(java.util.List.of());
+        when(prnRepo.save(any(PrnAdministration.class))).thenAnswer(inv -> {
+            PrnAdministration a = inv.getArgument(0);
+            setId(a, 9002L);
+            return a;
+        });
+        ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        var accounts = mock(com.eldercare.backend.administration.account.api.AccountApi.class);
+        when(accounts.hasRole(77L, com.eldercare.backend.common.Role.DOCTOR)).thenReturn(true);
+        when(accounts.byId(77L))
+                .thenReturn(Optional.of(new com.eldercare.backend.administration.account.api.dto.AccountView(
+                        77L, null, null, Set.of(com.eldercare.backend.common.Role.DOCTOR), 707L)));
+        PrnMedicationService svc = new PrnMedicationService(
+                prnRepo,
+                prescriptionRepo,
+                residentMedicationLock,
+                new BusinessTime(Clock.systemUTC()),
+                mock(FamilyMedicationService.class),
+                events,
+                mock(ResidentLocationApi.class));
+        svc.setAccounts(accounts);
+
+        RecordPrnBody body = new RecordPrnBody();
+        body.setDosage(new BigDecimal("500.0"));
+        body.setReason("Đau đầu");
+        // 37.8 dưới ngưỡng 38.5 của đơn, chưa ghi Bác sĩ đồng ý: vẫn lưu, báo Bác sĩ trực xem lại (Q-514)
+        body.setMeasurements(java.util.List.of(new com.eldercare.backend.medication.api.dto.DoseMeasurement(
+                "BODY_TEMPERATURE", new BigDecimal("37.8"))));
+        var withoutDoctor = svc.recordPrn(301L, body, 1L);
+        assertThat(withoutDoctor.getAgreedDoctorId()).isNull();
+        assertThat(withoutDoctor.getDoctorAgreementReason()).isEqualTo("CONDITION_NOT_MET");
+        org.mockito.ArgumentCaptor<Object> first = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(first.capture());
+        assertThat(first.getAllValues())
+                .anySatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnOutsideGuidance.class));
+        org.mockito.Mockito.clearInvocations(events);
+
+        body.setAgreedDoctorId(77L);
+        var res = svc.recordPrn(301L, body, 1L);
+        assertThat(res.getAgreedDoctorId()).isEqualTo(77L);
+        assertThat(res.getDoctorAgreementReason()).isEqualTo("CONDITION_NOT_MET");
+        org.mockito.ArgumentCaptor<Object> evt = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(evt.capture());
+        assertThat(evt.getAllValues())
+                .anySatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnDoctorAgreementRecorded.class))
+                .anySatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnAdministeredForFamily.class))
+                .noneSatisfy(e -> assertThat(e)
+                        .isInstanceOf(com.eldercare.backend.medication.api.events.PrnOutsideGuidance.class));
+
+        // Đơn có dấu Cần Bác sĩ đồng ý: người được chọn phải là Bác sĩ
+        p.changeRequiresDoctorAgreement(true);
+        body.setMeasurements(java.util.List.of(new com.eldercare.backend.medication.api.dto.DoseMeasurement(
+                "BODY_TEMPERATURE", new BigDecimal("39.0"))));
+        body.setAgreedDoctorId(55L);
+        assertThatThrownBy(() -> svc.recordPrn(301L, body, 1L)).isInstanceOf(BusinessException.class);
+    }
 }

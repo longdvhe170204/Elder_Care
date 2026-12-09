@@ -532,6 +532,26 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
     }
 
+    @Test
+    void BF09_finalizeRegularStatement_notifiesAccountantWithCostStatementSource() {
+        long id = item("EVENT_BASED", 300L, "");
+        items.check(selection(id));
+        statements.submit(statement);
+        managerFinalizes(statement);
+
+        var request = events.stream(com.eldercare.backend.common.notification.HasNotificationRequests.class)
+                .flatMap(e -> e.notificationRequests().stream())
+                .filter(r -> r.eventType().equals("COST_STATEMENT_FINALIZED_FOR_ACCOUNTANT"))
+                .filter(r -> r.sourceRecord().id().equals(Long.toString(statement)))
+                .findFirst()
+                .orElseThrow();
+        assertThat(request.recipientGroups())
+                .containsExactly(
+                        new com.eldercare.backend.common.notification.RecipientGroup.FacilityRole(Role.ACCOUNTANT));
+        assertThat(request.sourceRecord().type()).isEqualTo("M11.COST_STATEMENT");
+        assertThat(request.sourceRecord().id()).isEqualTo(Long.toString(statement));
+    }
+
     // Q-486: gửi chốt nhiều bảng một lệnh, bảng còn khoản nháp bị bỏ qua kèm lý do, không chặn bảng khác
     @Test
     void batchSubmit_submitsEligibleStatementsAndSkipsTheOthersWithReason() {
