@@ -12,6 +12,7 @@ import com.eldercare.backend.care.internal.careplan.service.CarePlanQueries;
 import com.eldercare.backend.care.internal.catalog.domain.CareCatalogKinds;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged;
+import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineKinds;
 import com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource;
 import com.eldercare.backend.care.internal.task.domain.CareTask;
 import com.eldercare.backend.care.internal.task.domain.CareTaskDraft;
@@ -90,6 +91,11 @@ public class DailyRoutineTaskSync {
 
     @EventListener
     public void on(DailyRoutineChanged event) {
+        var routine = catalogs.require(DailyRoutineKinds.DAILY_ROUTINES, event.routineId());
+        // Mốc chỉ hiện trên lịch chung không tác động công việc. Khi bỏ loại công việc, vẫn xử lý việc đã lập,
+        // kể cả khi phiên bản có loại công việc đã bị thay bởi lần sửa khác trong cùng ngày.
+        if (routine.attributes().versions().stream().noneMatch(v -> v.taskTypeId() != null)
+                && tasks.forSource(SourceType.DAILY_ROUTINE, event.routineId()).isEmpty()) return;
         var now = time.now();
         var start = time.startOfDay(event.from());
         var from = start.isAfter(now) ? start : now;
