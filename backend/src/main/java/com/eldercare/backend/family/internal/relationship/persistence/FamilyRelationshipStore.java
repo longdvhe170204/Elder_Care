@@ -11,8 +11,12 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +37,19 @@ public class FamilyRelationshipStore {
 
     FamilyRelationshipStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public Map<Long, String> memberNames(Collection<Long> ids) {
+        Map<Long, String> names = new HashMap<>();
+        if (ids.isEmpty()) return names;
+        jdbc.query(
+                MEMBER_SELECT + " WHERE id IN (" + String.join(",", Collections.nCopies(ids.size(), "?")) + ")",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    FamilyMember member = member(rs, 0);
+                    names.put(member.id(), member.fullName());
+                },
+                ids.toArray());
+        return names;
     }
 
     public Optional<FamilyMember> familyMember(long id) {

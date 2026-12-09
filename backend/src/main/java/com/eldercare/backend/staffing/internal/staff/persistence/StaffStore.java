@@ -5,6 +5,9 @@ import com.eldercare.backend.staffing.internal.staff.domain.StaffProfile;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -30,6 +33,17 @@ public class StaffStore {
 
     public Optional<StaffProfile> find(long id) {
         return jdbc.query(SELECT + " WHERE s.id=?", this::map, id).stream().findFirst();
+    }
+
+    public Map<Long, String> fullNames(Collection<Long> ids) {
+        Map<Long, String> names = new HashMap<>();
+        if (ids.isEmpty()) return names;
+        jdbc.query(
+                "SELECT id, full_name FROM staff_profile WHERE id IN ("
+                        + String.join(",", Collections.nCopies(ids.size(), "?")) + ")",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> names.put(rs.getLong(1), rs.getString(2)),
+                ids.toArray());
+        return names;
     }
 
     public StaffProfile lock(long id) {

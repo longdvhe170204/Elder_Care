@@ -11,5 +11,6 @@ public enum WorkSubjectType {
     FAMILY_RIGHT_REQUEST,
     FAMILY_STAY,
     FEEDBACK,
-    INVENTORY_CHECK
+    INVENTORY_CHECK,
+    SHIFT
 }

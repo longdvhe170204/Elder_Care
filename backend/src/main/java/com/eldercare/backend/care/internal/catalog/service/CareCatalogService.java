@@ -13,9 +13,12 @@ import com.eldercare.backend.care.internal.catalog.domain.*;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.data.BusinessCommand;
+import com.eldercare.backend.common.data.CatalogStatus;
+import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.web.VersionEtag;
 import java.util.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -112,6 +115,29 @@ public class CareCatalogService {
     @Transactional
     public void deactivateResultValue(long id, Reason reason) {
         deactivate(RESULT_VALUES, id, reason);
+    }
+
+    @RequiresPermission(function = Function.CARE_TASK_CATALOG, operation = Operation.UPDATE)
+    @BusinessCommand
+    @Transactional
+    public void reactivateTaskType(long id, Reason reason) {
+        reactivate(TASK_TYPES, id, reason);
+    }
+
+    @RequiresPermission(function = Function.CARE_TASK_CATALOG, operation = Operation.UPDATE)
+    @BusinessCommand
+    @Transactional
+    public void reactivateResultValue(long id, Reason reason) {
+        reactivate(RESULT_VALUES, id, reason);
+    }
+
+    /** BR-M15-06, Q-271: mục đã ngừng được bật lại; trùng tên mục đang hiệu lực thì 409 DUPLICATE_NAME. */
+    private <T> void reactivate(SharedKind<T> kind, long id, Reason reason) {
+        var before = store.require(kind, id);
+        if (before.status() != CatalogStatus.INACTIVE)
+            throw new BusinessException(HttpStatus.CONFLICT, "CATALOG_ITEM_ACTIVE", "Mục danh mục đang hiệu lực");
+        var row = store.reactivate(kind, before);
+        log(kind, "REACTIVATED", before, row, reason);
     }
 
     private <T> CatalogItem<T> create(SharedKind<T> kind, String name, T attributes) {

@@ -160,6 +160,14 @@ public class ShiftScheduleService {
         return target(s.scopeType(), s.scopeId());
     }
 
+    /** Import lịch ca: lịch còn Nháp và người dùng sửa được lịch trên phạm vi của lịch (như {@link #addShift}). */
+    public ShiftSchedule requireDraftUpdate(long id) {
+        var schedule = store.schedule(id, false);
+        require(Operation.UPDATE, target(schedule.scopeType(), schedule.scopeId()));
+        draft(schedule);
+        return schedule;
+    }
+
     public Target targetOfShift(long id) {
         var s = store.shift(id, false);
         return target(s.scopeType(), s.scopeId());
@@ -573,8 +581,32 @@ public class ShiftScheduleService {
     private void require(Operation operation, Target target) {
         if (!allowed(operation, target))
             throw new PermissionDeniedException("Bạn không có quyền trên lịch của phạm vi này");
-        if (target.floorAreaId() == null && !users.getObject().roles().contains(Role.NURSING_HOME_MANAGER))
+        var roles = users.getObject().roles();
+        if (target.floorAreaId() == null && !roles.contains(Role.NURSING_HOME_MANAGER))
             throw new PermissionDeniedException("Lịch toàn viện chỉ do Quản lý viện quản lý");
+        // Quyết định 2026-12-08: lịch tầng, khu vực chỉ Trưởng tầng được giao lập, sửa, công bố; Quản lý viện xem
+        if (target.floorAreaId() != null && operation != Operation.VIEW && !roles.contains(Role.FLOOR_MANAGER))
+            throw new PermissionDeniedException("Lịch của tầng, khu vực do Trưởng tầng được giao lập và công bố");
+    }
+
+    /** Người dùng làm được thao tác trên lịch của phạm vi này (quyền theo ma trận và luật vai trò của {@link #require}). */
+    public boolean permits(Operation operation, Target target) {
+        try {
+            require(operation, target);
+            return true;
+        } catch (PermissionDeniedException denied) {
+            return false;
+        }
+    }
+
+    /** Lệnh trên cả lịch cho web: {@code edit} (thêm ca, import), {@code publish}; chỉ khi lịch còn Nháp. */
+    public List<String> scheduleCommands(ShiftSchedule schedule) {
+        if (!"DRAFT".equals(schedule.status())) return List.of();
+        var target = target(schedule.scopeType(), schedule.scopeId());
+        var commands = new ArrayList<String>();
+        if (permits(Operation.UPDATE, target)) commands.add("edit");
+        if (permits(Operation.APPROVE, target)) commands.add("publish");
+        return List.copyOf(commands);
     }
 
     private static Target target(String scope, Long id) {

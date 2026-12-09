@@ -489,6 +489,16 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
       responses: { '200': { description: OK } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /task-types/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại loại công việc đã ngừng; 409 DUPLICATE_NAME khi trùng tên mục đang hiệu lực
+      x-fr: [FR-038]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' } }
   # Bổ sung 2026-11-22 (Q-440, FR-056): mốc sinh hoạt cố định của toàn viện; quyền như danh mục công việc chăm sóc.
   /daily-routines:
     get:
@@ -522,6 +532,15 @@ paths:
       x-fr: [FR-056]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { '200': { description: OK }, '412': { $ref: '#/components/responses/CareCatalogProblem' } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /daily-routines/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại mốc sinh hoạt đã ngừng; áp dụng từ ngày hôm sau
+      x-fr: [FR-056]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' }, '412': { $ref: '#/components/responses/CareCatalogProblem' } }
   /non-performance-reason-types:
     get:
       x-implementation-phase: 2
@@ -551,6 +570,16 @@ paths:
       x-implementation-phase: 2
       tags: [danh-muc]
       summary: Ngừng hiệu lực loại lý do; loại cố định 409 REASON_TYPE_FIXED
+      x-fr: [FR-028a]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /non-performance-reason-types/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại loại lý do đã ngừng; 409 DUPLICATE_NAME khi trùng tên mục đang hiệu lực
       x-fr: [FR-028a]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
@@ -590,6 +619,16 @@ paths:
       parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
       responses: { '200': { description: OK } }
+  # Bổ sung 2026-12-07 (BR-M15-06, Q-271): bật lại mục đã Ngừng hiệu lực; 409 khi trùng tên mục đang Hiệu lực.
+  /result-values/{id}/reactivate:
+    post:
+      x-implementation-phase: 2
+      tags: [danh-muc]
+      summary: Bật lại giá trị kết quả đã ngừng; 409 DUPLICATE_NAME khi trùng tên mục đang hiệu lực
+      x-fr: [FR-034, FR-038]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { $ref: '#/components/requestBodies/CatalogReason' }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/CareCatalogProblem' } }
 
   # ---------------- Thời khóa biểu ----------------
   # Dịch 2026-11-05 (chủ dự án duyệt): /nguoi-cao-tuoi/{nctId}/thoi-khoa-bieu?ngay=, schema MucThoiKhoaBieu → TimetableItem.
@@ -1268,6 +1307,7 @@ components:
         effectiveFrom: { type: string, format: date }
         version: { type: integer, format: int32 }
         taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-497: loại công việc; có thì mốc thành mục mặc định của kế hoạch đầu tiên' }
+        careLevels: { type: array, items: { type: string, enum: [BASIC, REGULAR, SPECIAL] }, description: 'Q-506 (bổ sung 2026-12-06): mức chăm sóc được việc mặc định của mốc; rỗng là mọi mức' }
     CarePlanLinkedSchedule:
       type: object
       properties:
@@ -1285,6 +1325,7 @@ components:
         name: { type: string, maxLength: 200 }
         time: { type: string, pattern: '^[0-9]{2}:[0-9]{2}$' }
         taskTypeId: { type: [integer, 'null'], format: int64, description: 'Q-497: không bắt buộc; loại công việc hiệu lực, không thuộc nhóm uống thuốc' }
+        careLevels: { type: [array, 'null'], items: { type: string, enum: [BASIC, REGULAR, SPECIAL] }, description: 'Q-506 (bổ sung 2026-12-06): không bắt buộc, chỉ với mốc có loại công việc; rỗng hoặc đủ ba mức là mọi mức' }
     TaskType:
       type: object
       properties:
@@ -1477,6 +1518,10 @@ components:
           type: boolean
           readOnly: true
           description: 'Q-497: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc")'
+        title:
+          type: [string, 'null']
+          readOnly: true
+          description: 'Tên mốc sinh hoạt của việc (cùng loại công việc, cùng giờ), hiện làm tên chính ở checklist ca; null khi việc không theo mốc nào. Chủ dự án duyệt 2026-12-08.'
     CareTaskDetail:
       allOf:
         - $ref: "#/components/schemas/CareTask"
@@ -1626,6 +1671,11 @@ components:
                       format: date-time
                     description:
                       type: string
+                    taskTypeId:
+                      type: [integer, "null"]
+                      format: int64
+                      readOnly: true
+                      description: Mốc sinh hoạt (DAILY_ROUTINE) thì là loại công việc của mốc vào giờ đó (Q-475); nguồn khác để trống
     CareTaskBasisType:
       type: string
       enum:

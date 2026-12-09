@@ -105,7 +105,8 @@ class StaffingRatioIT extends MySqlIntegrationTestBase {
         clockBase = Instant.parse("2026-10-24T00:00:00Z").plusSeconds(60L * CASES.incrementAndGet());
         clock.setTo(clockBase);
         users = new TestUsers(jdbc, time);
-        manager = user(Role.NURSING_HOME_MANAGER);
+        // lịch tầng do Trưởng tầng được giao lập (quyết định 2026-12-08); tham số CFG cần Quản lý viện
+        manager = user(Role.NURSING_HOME_MANAGER, Role.FLOOR_MANAGER);
         current.set(manager.user());
         jdbc.update(
                 "INSERT INTO staff_profile(id,full_name,position,account_id) VALUES (?,'[Quản lý kiểm thử tỷ lệ]','Quản lý viện',?)",

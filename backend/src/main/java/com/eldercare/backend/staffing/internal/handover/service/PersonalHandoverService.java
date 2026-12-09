@@ -350,6 +350,16 @@ public class PersonalHandoverService {
         events.publishEvent(new PersonalHandoverChanged(key, "APPROVED", now, notices));
     }
 
+    /** Đơn chờ người dùng hiện tại duyệt (Trưởng tầng được giao của tầng, đơn chưa duyệt), kèm tên người giao. */
+    public List<Map.Entry<PersonalHandoverGiven, String>> awaitingMyApproval() {
+        var user = users.getObject();
+        if (!user.roles().contains(Role.FLOOR_MANAGER)) return List.of();
+        return store.pending(Instant.EPOCH).stream()
+                .filter(g -> manager(g, user) && store.approval(g).isEmpty())
+                .map(g -> Map.entry(g, name(g.staffId())))
+                .toList();
+    }
+
     private boolean manager(PersonalHandoverGiven g, CurrentUser u) {
         return u.roles().contains(Role.FLOOR_MANAGER)
                 && u.staffId().isPresent()

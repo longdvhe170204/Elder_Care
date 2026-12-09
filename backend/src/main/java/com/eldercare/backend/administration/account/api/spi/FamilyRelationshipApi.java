@@ -2,7 +2,10 @@ package com.eldercare.backend.administration.account.api.spi;
 
 import com.eldercare.backend.common.notification.FamilyRight;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -42,4 +45,11 @@ public interface FamilyRelationshipApi {
 
     /** Họ tên trên hồ sơ người thân, cho {@code AccountApi.fullName} (002 T032a). */
     Optional<String> familyMemberName(long familyMemberId);
+
+    /** Như {@link #familyMemberName} cho nhiều người thân, dùng cho danh sách (NFR-03). */
+    default Map<Long, String> familyMemberNames(Collection<Long> familyMemberIds) {
+        Map<Long, String> names = new HashMap<>();
+        familyMemberIds.forEach(id -> familyMemberName(id).ifPresent(name -> names.put(id, name)));
+        return names;
+    }
 }

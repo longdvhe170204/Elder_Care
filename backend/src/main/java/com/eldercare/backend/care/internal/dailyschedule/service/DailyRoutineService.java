@@ -19,6 +19,7 @@ import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.web.VersionEtag;
+import com.eldercare.backend.resident.api.dto.CareLevel;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -38,11 +39,23 @@ public class DailyRoutineService {
     private final CareCatalogStore store;
     private final AuditLogApi audit;
     private final BusinessTime time;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    public DailyRoutineService(CareCatalogStore store, AuditLogApi audit, BusinessTime time) {
+    public DailyRoutineService(
+            CareCatalogStore store,
+            AuditLogApi audit,
+            BusinessTime time,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.store = store;
         this.audit = audit;
         this.time = time;
+        this.events = events;
+    }
+
+    /** Chủ dự án 2026-12-08: ca đã gửi việc tự cập nhật theo mốc từ ngày áp dụng (DailyRoutineChanged). */
+    private void changed(long id) {
+        events.publishEvent(
+                new com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged(id, tomorrow()));
     }
 
     public record Routine(
@@ -52,7 +65,8 @@ public class DailyRoutineService {
             boolean active,
             LocalDate effectiveFrom,
             int version,
-            Long taskTypeId) {}
+            Long taskTypeId,
+            List<CareLevel> careLevels) {}
 
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.VIEW)
     @Transactional(readOnly = true)
@@ -66,23 +80,40 @@ public class DailyRoutineService {
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.CREATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public CatalogItem<DailyRoutineAttributes> create(String name, String at, Long taskTypeId) {
-        var version = new Version(tomorrow(), validName(name), validTime(at), true, validTaskType(taskTypeId));
+    public CatalogItem<DailyRoutineAttributes> create(
+            String name, String at, Long taskTypeId, List<CareLevel> careLevels) {
+        var version = new Version(
+                tomorrow(),
+                validName(name),
+                validTime(at),
+                true,
+                validTaskType(taskTypeId),
+                levels(taskTypeId, careLevels));
         var row = store.create(DAILY_ROUTINES, version.name(), new DailyRoutineAttributes(List.of(version)));
         log("CREATED", null, row);
+        changed(row.id());
         return row;
     }
 
     @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public CatalogItem<DailyRoutineAttributes> update(long id, String etag, String name, String at, Long taskTypeId) {
+    public CatalogItem<DailyRoutineAttributes> update(
+            long id, String etag, String name, String at, Long taskTypeId, List<CareLevel> careLevels) {
         var before = matched(id, etag);
-        requireActive(before);
-        var version = new Version(tomorrow(), validName(name), validTime(at), true, validTaskType(taskTypeId));
+        // Mốc đã ngừng vẫn sửa được (đổi tên trước khi bật lại khi trùng tên mốc đang hiệu lực, BR-M15-06) và vẫn ngừng
+        boolean active = before.status() == CatalogStatus.ACTIVE;
+        var version = new Version(
+                tomorrow(),
+                validName(name),
+                validTime(at),
+                active,
+                validTaskType(taskTypeId),
+                levels(taskTypeId, careLevels));
         var row = store.update(
                 DAILY_ROUTINES, before, version.name(), before.attributes().with(version));
         log("UPDATED", before, row);
+        changed(row.id());
         return row;
     }
 
@@ -97,15 +128,65 @@ public class DailyRoutineService {
                 DAILY_ROUTINES,
                 before,
                 before.name(),
-                before.attributes().with(new Version(tomorrow(), last.name(), last.time(), false, last.taskTypeId())));
+                before.attributes()
+                        .with(new Version(
+                                tomorrow(), last.name(), last.time(), false, last.taskTypeId(), last.careLevels())));
         var row = store.deactivate(DAILY_ROUTINES, changed);
         log("DEACTIVATED", before, row);
+        changed(row.id());
+    }
+
+    /**
+     * BR-M15-06, Q-271: bật lại mốc đã ngừng, áp dụng từ ngày hôm sau như mọi thay đổi của mốc (FR-056); trùng tên mốc
+     * đang hiệu lực thì 409 DUPLICATE_NAME; loại công việc của mốc đã ngừng thì phải sửa mốc sau khi bật lại.
+     */
+    @RequiresPermission(function = Function.DAILY_ROUTINE, operation = Operation.UPDATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional
+    public void reactivate(long id, String etag) {
+        var before = matched(id, etag);
+        if (before.status() != CatalogStatus.INACTIVE)
+            throw new BusinessException(HttpStatus.CONFLICT, "CATALOG_ITEM_ACTIVE", "Mốc sinh hoạt đang hiệu lực");
+        var last = before.attributes().latest().orElseThrow();
+        // BR-M15-06: nêu rõ mốc đang hiệu lực trùng tên để người cấu hình biết đổi tên mốc nào
+        list().stream()
+                .filter(r -> r.active() && r.id() != id && r.name().equalsIgnoreCase(before.name()))
+                .findFirst()
+                .ifPresent(other -> {
+                    throw new BusinessException(
+                            HttpStatus.CONFLICT,
+                            "DUPLICATE_NAME",
+                            "Đã có mốc \"" + other.name() + "\" lúc " + other.time()
+                                    + " đang hiệu lực. Đổi tên một trong hai mốc trước khi bật lại.");
+                });
+        var active = store.reactivate(DAILY_ROUTINES, before);
+        var row = store.update(
+                DAILY_ROUTINES,
+                active,
+                active.name(),
+                active.attributes()
+                        .with(new Version(
+                                tomorrow(),
+                                last.name(),
+                                last.time(),
+                                true,
+                                validTaskType(last.taskTypeId()),
+                                last.careLevels())));
+        log("REACTIVATED", before, row);
+        changed(row.id());
     }
 
     static Routine view(CatalogItem<DailyRoutineAttributes> row) {
         var last = row.attributes().latest().orElseThrow();
         return new Routine(
-                row.id(), last.name(), last.time(), last.active(), last.from(), row.version(), last.taskTypeId());
+                row.id(),
+                last.name(),
+                last.time(),
+                last.active(),
+                last.from(),
+                row.version(),
+                last.taskTypeId(),
+                last.careLevels());
     }
 
     private LocalDate tomorrow() {
@@ -131,6 +212,11 @@ public class DailyRoutineService {
                 || "MEDICATION".equals(type.attributes().group()))
             throw new InvalidValueException("Loại công việc phải hiệu lực và không thuộc nhóm uống thuốc");
         return taskTypeId;
+    }
+
+    /** Q-506: mức áp dụng chỉ có nghĩa với mốc có loại công việc; mốc chỉ hiện trên lịch chung áp dụng cho mọi người. */
+    private static List<CareLevel> levels(Long taskTypeId, List<CareLevel> careLevels) {
+        return taskTypeId == null ? null : careLevels;
     }
 
     static String validName(String name) {

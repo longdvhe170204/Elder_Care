@@ -27,6 +27,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
@@ -213,13 +214,16 @@ public class AuditLogQueryService {
         boolean more = rows.size() > PAGE_SIZE;
         List<AuditLogRow> shown = more ? rows.subList(0, PAGE_SIZE) : rows;
         Map<String, Map<String, InfoGroup>> groups = classificationsByType();
-        List<Entry> items = shown.stream().map(r -> mask(user, r, groups)).toList();
+        Map<Long, String> names = fullNames(shown);
+        List<Entry> items =
+                shown.stream().map(r -> mask(user, r, groups, names)).toList();
         String next =
                 more ? new Cursor(shown.getLast().occurredAt(), shown.getLast().id()).format() : null;
         return new Page(items, next);
     }
 
-    private Entry mask(CurrentUser user, AuditLogRow row, Map<String, Map<String, InfoGroup>> groups) {
+    private Entry mask(
+            CurrentUser user, AuditLogRow row, Map<String, Map<String, InfoGroup>> groups, Map<Long, String> names) {
         Map<String, InfoGroup> fields = groups.getOrDefault(row.entityType(), Map.of());
         Target target = new Target(row.entityType(), row.entityId(), row.residentId(), null);
         Map<InfoGroup, Boolean> visible = new EnumMap<>(InfoGroup.class);
@@ -233,7 +237,11 @@ public class AuditLogQueryService {
                 String.valueOf(row.id()),
                 row.occurredAt().toInstant(ZoneOffset.UTC),
                 row.deviceTime() == null ? null : row.deviceTime().toInstant(ZoneOffset.UTC),
-                new Actor(actorType(row.actorType()), row.actorId(), fullName(row.actorId()), row.role()),
+                new Actor(
+                        actorType(row.actorType()),
+                        row.actorId(),
+                        row.actorId() == null ? null : names.get(row.actorId()),
+                        row.role()),
                 row.action(),
                 new EntityRef(row.entityType(), row.entityId()),
                 before,
@@ -253,11 +261,14 @@ public class AuditLogQueryService {
         return masked;
     }
 
-    /** Họ tên người thực hiện theo hồ sơ tài khoản (002 T032a); không có thì {@code null}. */
-    private String fullName(Long accountId) {
-        return accountId == null
-                ? null
-                : accounts.getObject().fullName(accountId).orElse(null);
+    /** Họ tên người thực hiện theo hồ sơ tài khoản (002 T032a), đọc một lần cho cả trang (NFR-03). */
+    private Map<Long, String> fullNames(List<AuditLogRow> rows) {
+        List<Long> ids = rows.stream()
+                .map(AuditLogRow::actorId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return ids.isEmpty() ? Map.of() : accounts.getObject().fullNames(ids);
     }
 
     private static ActorType actorType(String stored) {

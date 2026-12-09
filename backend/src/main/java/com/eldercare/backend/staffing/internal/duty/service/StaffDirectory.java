@@ -13,6 +13,8 @@ import com.eldercare.backend.staffing.internal.staff.domain.StaffPositions;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.Collection;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -43,6 +45,11 @@ class StaffDirectory implements StaffProfileApi {
 
     public Optional<String> fullName(long staffId) {
         return staff.find(staffId).map(s -> s.fullName());
+    }
+
+    @Override
+    public Map<Long, String> fullNames(Collection<Long> staffIds) {
+        return staff.fullNames(staffIds);
     }
 
     public Optional<String> phoneNumber(long staffId) {

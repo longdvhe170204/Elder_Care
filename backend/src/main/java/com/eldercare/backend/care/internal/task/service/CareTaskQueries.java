@@ -6,6 +6,7 @@ import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
 import com.eldercare.backend.care.api.*;
 import com.eldercare.backend.care.api.dto.CarePlanItemView;
 import com.eldercare.backend.care.api.dto.CarePlanView;
+import com.eldercare.backend.care.api.spi.ShiftStaffPort;
 import com.eldercare.backend.care.api.spi.TaskSourcePort;
 import com.eldercare.backend.care.internal.careplan.domain.CarePlanItemSequence;
 import com.eldercare.backend.care.internal.careplan.service.CarePlanQueries;
@@ -30,6 +31,7 @@ public class CareTaskQueries {
     private final List<TaskSourcePort> sources;
     private final PermissionApi permissions;
     private final CurrentUser user;
+    private final BusinessTime time;
 
     public CareTaskQueries(
             CareTaskStore tasks,
@@ -39,7 +41,8 @@ public class CareTaskQueries {
             CarePlanQueries plans,
             List<TaskSourcePort> sources,
             PermissionApi permissions,
-            CurrentUser user) {
+            CurrentUser user,
+            BusinessTime time) {
         this.tasks = tasks;
         this.commands = commands;
         this.residents = residents;
@@ -48,6 +51,7 @@ public class CareTaskQueries {
         this.sources = List.copyOf(sources);
         this.permissions = permissions;
         this.user = user;
+        this.time = time;
     }
 
     @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.VIEW)
@@ -78,9 +82,7 @@ public class CareTaskQueries {
                 ResidentStatus.HOSPITALIZED,
                 ResidentStatus.OFF_SITE_ACTIVITY))) {
             var assigned = staff.assignments(resident, id);
-            boolean inFloor = beds.openAt(resident, s.startsAt())
-                    .map(b -> b.floorAreaId() == s.floorAreaId())
-                    .orElse(false);
+            boolean inFloor = inFloorDuring(resident, s);
             if (!inFloor && assigned.isEmpty()) continue;
             if (!permissions
                     .hasPermission(
@@ -115,5 +117,16 @@ public class CareTaskQueries {
                     other));
         }
         return new CareShiftSources(s, List.copyOf(staff.members(id)), List.copyOf(rows));
+    }
+
+    /**
+     * Người cao tuổi có giường ở tầng của ca tại giờ bắt đầu ca; ca đang diễn ra thì xét cả tại bây giờ (BF-02 bước 1:
+     * người tiếp nhận giữa ca có công việc từ lúc nhận giường).
+     */
+    private boolean inFloorDuring(long resident, ShiftStaffPort.ShiftView s) {
+        var bed = beds.openAt(resident, s.startsAt());
+        var now = time.now();
+        if (bed.isEmpty() && now.isAfter(s.startsAt()) && now.isBefore(s.endsAt())) bed = beds.openAt(resident, now);
+        return bed.map(b -> b.floorAreaId() == s.floorAreaId()).orElse(false);
     }
 }

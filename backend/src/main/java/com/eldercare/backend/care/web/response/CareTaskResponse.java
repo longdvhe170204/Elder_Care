@@ -34,7 +34,9 @@ public record CareTaskResponse(
         int reminderCount,
         Set<String> allowedCommands,
         /** Q-475: việc của Nhân viên chăm sóc mà Điều dưỡng đang xem làm thay được (nhãn "Việc của NV chăm sóc"). */
-        @Schema(accessMode = Schema.AccessMode.READ_ONLY) boolean onBehalf) {
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY) boolean onBehalf,
+        /** Tên mốc sinh hoạt của việc (vd. "Luyện tập xoa bóp buổi sáng"); null khi việc không theo mốc nào. */
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY) String title) {
     @Schema(name = "CareTaskBasis")
     public record Basis(SourceType type, Long id) {}
 
@@ -86,6 +88,34 @@ public record CareTaskResponse(
                 t.awaitingRemeasurement(),
                 reminderCount,
                 commands,
-                onBehalf);
+                onBehalf,
+                null);
+    }
+
+    public CareTaskResponse withTitle(String value) {
+        return new CareTaskResponse(
+                id,
+                residentId,
+                residentCard,
+                location,
+                taskType,
+                taskTypeId,
+                resultType,
+                content,
+                basis,
+                plannedAt,
+                windowFrom,
+                windowTo,
+                importance,
+                performer,
+                shared,
+                shiftId,
+                carryover,
+                status,
+                awaitingRemeasurementConfirmation,
+                reminderCount,
+                allowedCommands,
+                onBehalf,
+                value);
     }
 }

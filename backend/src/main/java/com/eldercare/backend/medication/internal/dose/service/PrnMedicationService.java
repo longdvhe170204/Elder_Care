@@ -242,6 +242,15 @@ public class PrnMedicationService {
         return toResponse(saved);
     }
 
+    /** Người cao tuổi của đơn, để kiểm quyền trước khi trả lần dùng (FR-049); không có đơn thì 404. */
+    @Transactional(readOnly = true)
+    public long residentOf(Long prescriptionId) {
+        return prescriptionRepo
+                .findById(prescriptionId)
+                .orElseThrow(NotFoundException::new)
+                .getResidentId();
+    }
+
     @Transactional(readOnly = true)
     public PrnHistoryResponse getPrnHistory(Long prescriptionId) {
         Prescription prescription = prescriptionRepo.findById(prescriptionId).orElseThrow(NotFoundException::new);

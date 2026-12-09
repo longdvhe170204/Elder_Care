@@ -268,6 +268,36 @@ paths:
       x-fr: [FR-012, FR-025]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' } ]
       responses: { '204': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' } }
+  /shift-schedules/{id}/import/template:
+    get:
+      tags: [shift-schedules]
+      summary: Tải file mẫu import lịch ca (.xlsx) của một lịch Nháp; nhân viên đủ điều kiện xếp ca, ô điền sẵn ca đang có (bổ sung 2026-12-08)
+      description: 'Trang LichCa: cột Mã NV, Họ tên, mỗi ngày của tháng một cột; ô ghi tên mẫu ca, thêm * là người phụ trách ca, # là Bác sĩ trực. Trang MauCa liệt kê mẫu ca đang dùng của loại phạm vi lịch.'
+      x-fr: [FR-012]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: File mẫu, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' } }
+  /shift-schedules/{id}/import/preview:
+    post:
+      tags: [shift-schedules]
+      summary: Tải file lịch ca lên, kiểm tra từng ô như lệnh thêm, sửa ca của lịch Nháp; trả xem trước, không ghi dữ liệu
+      description: 'Sai mẫu, sai loại file → 422 INVALID_IMPORT_TEMPLATE; quá CFG-M09-13 dòng → 422 IMPORT_ROW_LIMIT_EXCEEDED; lịch đã công bố → 409 STATE_CHANGED. Ca đã có (cùng ngày, cùng mẫu ca) được thêm nhân viên, không xóa người đang có.'
+      x-fr: [FR-012, FR-013, FR-014, FR-015]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShiftImportPreview' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' }, '422': { $ref: '#/components/responses/Problem' } }
+  /shift-schedules/{id}/import/confirm:
+    post:
+      tags: [shift-schedules]
+      summary: Gửi lại cùng file để thêm mọi ca trong một lần; còn lỗi, hoặc có cảnh báo mà chưa xác nhận kèm lý do, thì không lưu gì
+      description: 'Hệ thống không lưu file gốc nên xác nhận đọc và kiểm tra lại file; bị từ chối → 409 kèm bảng xem trước. Cảnh báo tỷ lệ phục vụ không cần xác nhận (xem ở bước công bố).'
+      x-fr: [FR-012, FR-013, FR-014, FR-015]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, confirmWarnings: { type: boolean }, reason: { type: string } } } } } }
+      responses:
+        '201': { description: Đã lưu, content: { application/json: { schema: { $ref: '#/components/schemas/ShiftImportResult' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: Còn lỗi hoặc cảnh báo chưa xác nhận, content: { application/json: { schema: { $ref: '#/components/schemas/ShiftImportPreview' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
   /shift-schedules/{id}/publication-preview:
     get:
       tags: [shift-schedules]
@@ -940,6 +970,38 @@ components:
         staffIds: { type: array, items: { type: integer, format: int64 } }
         accounts: { type: array, description: 'Bổ sung 2026-11-29 (Q-473): mật khẩu tạm chỉ ở phản hồi này, không lưu', items: { $ref: '#/components/schemas/StaffImportAccount' } }
         accountsFile: { type: string, format: byte, description: 'Bổ sung 2026-12-06 (Q-473, Q-474): file .xlsx (base64) của accounts để tải về ngay; null khi không tạo tài khoản nào; không lưu' }
+    ShiftImportCellError:
+      type: object
+      properties:
+        rowNumber: { type: integer }
+        column: { type: string, description: 'Mã NV hoặc tiêu đề cột ngày như trong file' }
+        reason: { type: string }
+    ShiftImportWarning:
+      type: object
+      properties:
+        code: { type: string }
+        description: { type: string }
+        date: { type: string, format: date }
+        staffId: { type: [integer, 'null'], format: int64 }
+    ShiftImportPreview:
+      type: object
+      description: Bổ sung 2026-12-08 (import lịch ca)
+      properties:
+        fileName: { type: string }
+        rowCount: { type: integer }
+        assignmentCount: { type: integer }
+        newShiftCount: { type: integer }
+        updatedShiftCount: { type: integer }
+        errors: { type: array, items: { $ref: '#/components/schemas/ShiftImportCellError' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/ShiftImportWarning' } }
+        canConfirm: { type: boolean }
+    ShiftImportResult:
+      type: object
+      properties:
+        assignmentCount: { type: integer }
+        newShiftCount: { type: integer }
+        updatedShiftCount: { type: integer }
+        shiftIds: { type: array, items: { type: integer, format: int64 } }
     StaffImportAccount:
       type: object
       properties:
@@ -983,7 +1045,7 @@ components:
       properties: { id: { type: integer, format: int64 }, name: { type: string }, startTime: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }, endTime: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }, scopeType: { type: string, enum: [FLOOR, AREA, FACILITY] }, handoverRequired: { type: boolean }, active: { type: boolean }, version: { type: integer, format: int64, readOnly: true } }
     ShiftSchedule:
       type: object
-      properties: { id: { type: integer, format: int64 }, month: { type: string }, scopeType: { type: string }, scopeId: { type: integer, format: int64 }, status: { type: string, enum: [DRAFT, PUBLISHED] }, shifts: { type: array, items: { $ref: '#/components/schemas/Shift' } }, version: { type: integer, format: int64, readOnly: true } }
+      properties: { id: { type: integer, format: int64 }, month: { type: string }, scopeType: { type: string }, scopeId: { type: integer, format: int64 }, status: { type: string, enum: [DRAFT, PUBLISHED] }, shifts: { type: array, items: { $ref: '#/components/schemas/Shift' } }, version: { type: integer, format: int64, readOnly: true }, allowedCommands: { type: array, items: { type: string } } }
     NewShift:
       type: object
       required: [shiftTemplateId, date]

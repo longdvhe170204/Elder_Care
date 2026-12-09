@@ -102,6 +102,9 @@ class AssignmentIT extends MySqlIntegrationTestBase {
     @Autowired
     org.springframework.transaction.PlatformTransactionManager transactions;
 
+    @Autowired
+    com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore shifts;
+
     private long floor, room, resident, worker, shift, schedule;
     private Instant from, to;
 
@@ -109,7 +112,10 @@ class AssignmentIT extends MySqlIntegrationTestBase {
     void setup() {
         // Đặt đồng hồ trước khi tạo người dùng: quyền của Quản lý viện phải có hiệu lực từ trước mốc đồng hồ của test
         clock.setTo(Instant.parse("2026-11-01T01:00:00Z"));
-        current.set(new TestUsers(jdbc, time).staff(Role.NURSING_HOME_MANAGER).user());
+        // phân công trên ca tầng do Trưởng tầng làm (quyết định 2026-12-08); quyền ma trận cấp viện giữ như trước
+        current.set(new TestUsers(jdbc, time)
+                .staff(Role.NURSING_HOME_MANAGER, Role.FLOOR_MANAGER)
+                .user());
         floor = TestUsers.nextId();
         room = TestUsers.nextId();
         resident = TestUsers.nextId();
@@ -195,6 +201,15 @@ class AssignmentIT extends MySqlIntegrationTestBase {
                 person,
                 expires.minusDays(30),
                 expires);
+    }
+
+    @Test
+    void managerOnly_cannotAssignOnFloorShift_andGetsNoCommands() {
+        current.set(new TestUsers(jdbc, time).staff(Role.NURSING_HOME_MANAGER).user());
+        assertThatThrownBy(() -> create(usual()))
+                .isInstanceOf(com.eldercare.backend.common.error.PermissionDeniedException.class);
+        assertThat(service.allowedCommands(shifts.shift(shift, false))).isEmpty();
+        assertThat(service.list(shift)).isEmpty();
     }
 
     @Test
