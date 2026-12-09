@@ -100,6 +100,8 @@ public enum ParameterCode {
     CFG_M05_09,
     /** Thời gian cụ được tự hủy SOS sau lần bấm đầu, khi chưa ai tiếp nhận (mặc định: 30 giây) */
     CFG_M05_10,
+    /** Nút khẩn cấp cố định bấm lại trong khoảng này thì gộp vào cảnh báo đang mở, quá khoảng này là cảnh báo mới (mặc định: 10 phút) */
+    CFG_M05_11,
     /** Nhắc thiết lập ngưỡng cá nhân (mặc định: 7 ngày sau khi lưu trú) */
     CFG_M06_01,
     /** Cảnh báo trước khi giấy phép cơ sở/người hành nghề hết hạn (mọi giấy phép hành nghề) (mặc định: 60 ngày) */
