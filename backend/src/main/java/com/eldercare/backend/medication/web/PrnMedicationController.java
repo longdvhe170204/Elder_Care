@@ -41,13 +41,24 @@ public class PrnMedicationController {
 
     private final MedicationAccess access;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public PrnMedicationController(
             PrnMedicationService prnService,
             com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService effectiveness,
             ActorNames names,
             CurrentUser currentUser,
             DoseCommandPermission doseCommands,
-            MedicationAccess access) {
+            MedicationAccess access,
+            @org.springframework.context.annotation.Lazy
+                    com.eldercare.backend.medication.internal.prescription.service.PrnGuidanceService guidance,
+            @org.springframework.context.annotation.Lazy
+                    com.eldercare.backend.medication.internal.dose.service.PrnDoctorConfirmationService
+                            doctorConfirmations,
+            @org.springframework.context.annotation.Lazy
+                    com.eldercare.backend.administration.account.api.AccountApi accounts) {
+        this.guidance = guidance;
+        this.doctorConfirmations = doctorConfirmations;
+        this.accounts = accounts;
         this.prnService = prnService;
         this.effectiveness = effectiveness;
         this.names = names;
@@ -56,24 +67,32 @@ public class PrnMedicationController {
         this.access = access;
     }
 
+    /** Constructor cho test đơn vị: phụ thuộc tùy chọn gán qua setter. */
+    public PrnMedicationController(
+            PrnMedicationService prnService,
+            com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService effectiveness,
+            ActorNames names,
+            CurrentUser currentUser,
+            DoseCommandPermission doseCommands,
+            MedicationAccess access) {
+        this(prnService, effectiveness, names, currentUser, doseCommands, access, null, null, null);
+    }
+
     // Q-512: Bác sĩ xác nhận lại lần dùng đã đồng ý; danh sách Bác sĩ để Điều dưỡng chọn
     private com.eldercare.backend.medication.internal.dose.service.PrnDoctorConfirmationService doctorConfirmations;
     private com.eldercare.backend.administration.account.api.AccountApi accounts;
     private com.eldercare.backend.medication.internal.prescription.service.PrnGuidanceService guidance;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setGuidance(
             com.eldercare.backend.medication.internal.prescription.service.PrnGuidanceService guidance) {
         this.guidance = guidance;
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setDoctorConfirmations(
             com.eldercare.backend.medication.internal.dose.service.PrnDoctorConfirmationService doctorConfirmations) {
         this.doctorConfirmations = doctorConfirmations;
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAccounts(com.eldercare.backend.administration.account.api.AccountApi accounts) {
         this.accounts = accounts;
     }

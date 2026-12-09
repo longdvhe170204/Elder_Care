@@ -24,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PrnDoctorConfirmationService {
 
-    private static final Duration AWAITING_WINDOW = Duration.ofDays(7);
+    // Phạm vi danh sách theo hợp đồng api-006 GET /prn-administrations/awaiting-doctor-confirmation ("7 ngày gần nhất",
+    // Q-512), không phải mốc
+    // nghiệp vụ có tham số CFG
+    private final Duration awaitingWindow = Duration.ofDays(7);
 
     private final PrnAdministrationRepository administrations;
     private final PrnDoctorConfirmationRepository confirmations;
@@ -63,7 +66,7 @@ public class PrnDoctorConfirmationService {
     @Transactional(readOnly = true)
     public List<PrnAdministration> awaiting(Long doctorId) {
         return administrations.findAwaitingDoctorConfirmation(
-                doctorId, businessTime.now().minus(AWAITING_WINDOW));
+                doctorId, businessTime.now().minus(awaitingWindow));
     }
 
     @Transactional(readOnly = true)

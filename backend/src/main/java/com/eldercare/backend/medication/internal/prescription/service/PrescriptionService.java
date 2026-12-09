@@ -111,7 +111,9 @@ public class PrescriptionService
             PrescribingAuthority prescribingAuthority,
             @Autowired(required = false) MedicationAutoResolver medicationAutoResolver,
             @Autowired(required = false) FamilyMedicationBatchRepository familyBatchRepository,
-            @Autowired(required = false) FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository) {
+            @Autowired(required = false) FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository,
+            @org.springframework.context.annotation.Lazy PrnGuidanceService guidance) {
+        this.guidance = guidance;
         this.prescribingAuthority = prescribingAuthority;
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionIssueRepository = prescriptionIssueRepository;
@@ -127,6 +129,42 @@ public class PrescriptionService
         this.medicationAutoResolver = medicationAutoResolver;
         this.familyBatchRepository = familyBatchRepository;
         this.familyBatchPrescriptionRepository = familyBatchPrescriptionRepository;
+    }
+
+    /** Constructor cho test đơn vị: phụ thuộc tùy chọn gán qua setter. */
+    public PrescriptionService(
+            PrescriptionRepository prescriptionRepository,
+            PrescriptionIssueRepository prescriptionIssueRepository,
+            PrescriptionBasisRepository prescriptionBasisRepository,
+            MedicationRepository medicationRepository,
+            MedicationDoseRepository doseRepository,
+            ResidentMedicationLock residentMedicationLock,
+            PrescriptionValidator prescriptionValidator,
+            HealthAllergyPort healthAllergyPort,
+            ReconciliationCheckPort reconciliationCheckPort,
+            BusinessTime businessTime,
+            ParameterApi parameters,
+            PrescribingAuthority prescribingAuthority,
+            MedicationAutoResolver medicationAutoResolver,
+            FamilyMedicationBatchRepository familyBatchRepository,
+            FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository) {
+        this(
+                prescriptionRepository,
+                prescriptionIssueRepository,
+                prescriptionBasisRepository,
+                medicationRepository,
+                doseRepository,
+                residentMedicationLock,
+                prescriptionValidator,
+                healthAllergyPort,
+                reconciliationCheckPort,
+                businessTime,
+                parameters,
+                prescribingAuthority,
+                medicationAutoResolver,
+                familyBatchRepository,
+                familyBatchPrescriptionRepository,
+                null);
     }
 
     public PrescriptionService(
@@ -741,7 +779,6 @@ public class PrescriptionService
     // Q-512: báo người đại diện xác nhận hướng dẫn vừa ghi
     private PrnGuidanceService guidance;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setGuidance(PrnGuidanceService guidance) {
         this.guidance = guidance;
     }

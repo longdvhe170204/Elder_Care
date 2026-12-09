@@ -63,7 +63,9 @@ public class FamilyMedicationService {
             ApplicationEventPublisher events,
             BusinessTime businessTime,
             @Autowired(required = false) MedicationAutoResolver medicationAutoResolver,
-            @Lazy @Autowired(required = false) PeriodicIntakeReconciliationPort periodicIntakeReconciliationPort) {
+            @Lazy @Autowired(required = false) PeriodicIntakeReconciliationPort periodicIntakeReconciliationPort,
+            @org.springframework.context.annotation.Lazy PrnGuidanceOrderPort prnGuidanceOrderPort) {
+        this.prnGuidanceOrderPort = prnGuidanceOrderPort;
         this.batchRepo = batchRepo;
         this.batchPrescriptionRepo = batchPrescriptionRepo;
         this.prescriptionRepo = prescriptionRepo;
@@ -74,6 +76,30 @@ public class FamilyMedicationService {
         this.businessTime = businessTime;
         this.medicationAutoResolver = medicationAutoResolver;
         this.periodicIntakeReconciliationPort = periodicIntakeReconciliationPort;
+    }
+
+    /** Constructor cho test đơn vị: phụ thuộc tùy chọn gán qua setter. */
+    public FamilyMedicationService(
+            FamilyMedicationBatchRepository batchRepo,
+            FamilyMedicationPrescriptionRepository batchPrescriptionRepo,
+            PrescriptionRepository prescriptionRepo,
+            MedicationRepository medicationRepo,
+            ResidentMedicationLock residentMedicationLock,
+            ApplicationEventPublisher events,
+            BusinessTime businessTime,
+            MedicationAutoResolver medicationAutoResolver,
+            PeriodicIntakeReconciliationPort periodicIntakeReconciliationPort) {
+        this(
+                batchRepo,
+                batchPrescriptionRepo,
+                prescriptionRepo,
+                medicationRepo,
+                residentMedicationLock,
+                events,
+                businessTime,
+                medicationAutoResolver,
+                periodicIntakeReconciliationPort,
+                null);
     }
 
     public FamilyMedicationService(
@@ -96,7 +122,6 @@ public class FamilyMedicationService {
                 null);
     }
 
-    @Autowired(required = false)
     public void setPrnGuidanceOrderPort(@Lazy PrnGuidanceOrderPort prnGuidanceOrderPort) {
         this.prnGuidanceOrderPort = prnGuidanceOrderPort;
     }

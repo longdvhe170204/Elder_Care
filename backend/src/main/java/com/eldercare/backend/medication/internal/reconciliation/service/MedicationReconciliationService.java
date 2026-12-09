@@ -97,7 +97,9 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             ResidentApi residents,
             @Autowired(required = false) FamilyMedicationBatchRepository familyBatchRepo,
             @Autowired(required = false) FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepo,
-            @Autowired(required = false) MedicationRepository medicationRepo) {
+            @Autowired(required = false) MedicationRepository medicationRepo,
+            @org.springframework.context.annotation.Lazy ActorNames actorNames) {
+        this.actorNames = actorNames;
         this.residents = residents;
         this.deadlines = deadlines;
         this.prescribingAuthority = prescribingAuthority;
@@ -112,6 +114,40 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
         this.familyBatchRepo = familyBatchRepo;
         this.familyBatchPrescriptionRepo = familyBatchPrescriptionRepo;
         this.medicationRepo = medicationRepo;
+    }
+
+    /** Constructor cho test đơn vị: phụ thuộc tùy chọn gán qua setter. */
+    public MedicationReconciliationService(
+            MedicationReconciliationRepository reconciliationRepo,
+            ReconciliationItemRepository itemRepo,
+            PrescriptionRepository prescriptionRepo,
+            MedicationDoseRepository doseRepo,
+            PrescriptionService prescriptionService,
+            ResidentMedicationLock residentMedicationLock,
+            ObjectMapper objectMapper,
+            BusinessTime businessTime,
+            ReconciliationDeadlines deadlines,
+            PrescribingAuthority prescribingAuthority,
+            ResidentApi residents,
+            FamilyMedicationBatchRepository familyBatchRepo,
+            FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepo,
+            MedicationRepository medicationRepo) {
+        this(
+                reconciliationRepo,
+                itemRepo,
+                prescriptionRepo,
+                doseRepo,
+                prescriptionService,
+                residentMedicationLock,
+                objectMapper,
+                businessTime,
+                deadlines,
+                prescribingAuthority,
+                residents,
+                familyBatchRepo,
+                familyBatchPrescriptionRepo,
+                medicationRepo,
+                null);
     }
 
     public MedicationReconciliationService(
@@ -260,7 +296,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
     }
 
     @Transactional(readOnly = true)
-    @Autowired(required = false)
     public void setActorNames(ActorNames actorNames) {
         this.actorNames = actorNames;
     }

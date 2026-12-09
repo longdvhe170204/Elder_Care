@@ -65,7 +65,7 @@ public class PrnMedicationService {
                 null);
     }
 
-    @Autowired
+    /** Constructor cho test đơn vị: phụ thuộc tùy chọn gán qua setter. */
     public PrnMedicationService(
             PrnAdministrationRepository prnRepo,
             PrescriptionRepository prescriptionRepo,
@@ -75,6 +75,35 @@ public class PrnMedicationService {
             ApplicationEventPublisher events,
             ResidentLocationApi locations,
             DoseAssigneeResolver assigneeResolver) {
+        this(
+                prnRepo,
+                prescriptionRepo,
+                residentMedicationLock,
+                businessTime,
+                familyMedication,
+                events,
+                locations,
+                assigneeResolver,
+                null,
+                null);
+    }
+
+    @Autowired
+    public PrnMedicationService(
+            PrnAdministrationRepository prnRepo,
+            PrescriptionRepository prescriptionRepo,
+            ResidentMedicationLock residentMedicationLock,
+            BusinessTime businessTime,
+            FamilyMedicationService familyMedication,
+            ApplicationEventPublisher events,
+            ResidentLocationApi locations,
+            DoseAssigneeResolver assigneeResolver,
+            @org.springframework.context.annotation.Lazy
+                    com.eldercare.backend.administration.account.api.AccountApi accounts,
+            @org.springframework.context.annotation.Lazy
+                    com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository medications) {
+        this.accounts = accounts;
+        this.medications = medications;
         this.prnRepo = prnRepo;
         this.prescriptionRepo = prescriptionRepo;
         this.residentMedicationLock = residentMedicationLock;
@@ -89,12 +118,10 @@ public class PrnMedicationService {
     private com.eldercare.backend.administration.account.api.AccountApi accounts;
     private com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository medications;
 
-    @Autowired(required = false)
     public void setAccounts(com.eldercare.backend.administration.account.api.AccountApi accounts) {
         this.accounts = accounts;
     }
 
-    @Autowired(required = false)
     public void setMedications(
             com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository medications) {
         this.medications = medications;
