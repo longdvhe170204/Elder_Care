@@ -35,7 +35,9 @@ public record CareShiftSourceResponse(Shift shift, List<Member> members, List<Re
             Instant at,
             String description,
 
-            @Schema(description = "Mốc sinh hoạt: loại công việc của mốc vào giờ đó (Q-475)")
+            @Schema(
+                    description =
+                            "Mốc sinh hoạt: loại công việc của mốc vào giờ đó (Q-475); phụ phí chăm sóc: mã căn cứ (Q-508)")
             Long taskTypeId) {}
 
     public static CareShiftSourceResponse of(
@@ -67,7 +69,12 @@ public record CareShiftSourceResponse(Shift shift, List<Member> members, List<Re
                                                         ? routineTaskType
                                                                 .apply(v.id(), v.at())
                                                                 .orElse(null)
-                                                        : null))
+                                                        : v.type()
+                                                                        == com.eldercare.backend.care.api.spi
+                                                                                .TaskSourcePort.SourceType
+                                                                                .CARE_SUPPLEMENT
+                                                                ? Long.valueOf(v.id())
+                                                                : null))
                                         .toList()))
                         .toList());
     }

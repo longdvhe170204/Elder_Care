@@ -27,6 +27,10 @@ public record TaskTypeWrite(
         String vitalSignType,
         Set<String> certificates,
         Integer estimatedMinutes,
+
+        @Schema(description = "Q-508: giờ làm mỗi ngày (HH:mm) của việc thuộc phụ phí chăm sóc")
+        java.util.List<String> serviceTimes,
+
         CatalogStatus status) {
     public TaskTypeAttributes attributes() {
         return new TaskTypeAttributes(
@@ -43,6 +47,7 @@ public record TaskTypeWrite(
                 vitalSignType,
                 certificates,
                 estimatedMinutes,
+                serviceTimes,
                 null);
     }
 }
