@@ -95,7 +95,10 @@ public class PrnMedicationController {
     public java.util.List<com.eldercare.backend.medication.web.response.PrnBodies.PrnOrderSummaryBody> activeOrders(
             @org.springframework.web.bind.annotation.RequestParam(value = "floorAreaId", required = false)
                     Long floorAreaId) {
+        // FR-049: danh sách không gắn một người cao tuổi; chỉ trả người trong phạm vi xem liều của người gọi
+        access.requireDoseViewer();
         return prnService.activeOrders(floorAreaId).stream()
+                .filter(s -> access.seesDoses(s.residentId()))
                 .map(s -> {
                     var recorded = effectiveness.byAdministration(s.administrationIdsIn24h());
                     int awaiting = (int) s.administrationIdsIn24h().stream()
