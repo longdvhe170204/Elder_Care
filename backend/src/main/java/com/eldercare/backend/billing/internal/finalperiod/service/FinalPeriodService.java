@@ -42,6 +42,8 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
     private final CostNotifications notifications;
     private final AuditLogApi audit;
     private final com.eldercare.backend.common.data.ReminderMarkers markers;
+    // Q-505: đọc trường hợp kết thúc khi 004 gọi lập, tính lại kỳ cuối; lười để không vòng phụ thuộc với 004
+    private final org.springframework.beans.factory.ObjectProvider<ResidencyEndingReadApi> endings;
 
     public FinalPeriodService(
             CostLock locks,
@@ -58,7 +60,8 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
             CostNotifications notifications,
             AuditLogApi audit,
             com.eldercare.backend.billing.internal.period.persistence.CostPeriodStore periods,
-            com.eldercare.backend.common.data.ReminderMarkers markers) {
+            com.eldercare.backend.common.data.ReminderMarkers markers,
+            org.springframework.beans.factory.ObjectProvider<ResidencyEndingReadApi> endings) {
         this.locks = locks;
         this.states = states;
         this.destination = destination;
@@ -74,6 +77,7 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
         this.audit = audit;
         this.periods = periods;
         this.markers = markers;
+        this.endings = endings;
     }
 
     @Override
@@ -126,7 +130,8 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                 target.id(),
                 end,
                 death == null ? old.deathAt() : death,
-                old.revision() + 1);
+                old.revision() + 1,
+                fullLastMonth(resident, old, death));
         states.save(BillingResidentState.KIND, resident, next);
         String cause = death == null ? "END_DATE_CHANGED" : "RECORD_DEATH";
         cancelFutureDays(resident, end, cause, next.revision());
@@ -140,6 +145,18 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                 .after(Map.of("finalPeriod", next))
                 .build());
         return target.id();
+    }
+
+    /**
+     * Q-505: chấm dứt hợp đồng trước hạn thì tháng cuối thu đủ (phạt vi phạm); hết hạn hợp đồng và qua đời tính theo số
+     * ngày tới mốc dừng (Q-472). Không còn hồ sơ Đang chuẩn bị thì giữ giá trị cũ.
+     */
+    private Boolean fullLastMonth(long resident, BillingResidentState old, Instant death) {
+        if (death != null) return false;
+        return endings.getObject()
+                .preparing(resident)
+                .map(e -> e.endCase() == EndCase.CONTRACT_TERMINATION)
+                .orElse(old.fullLastMonth());
     }
 
     private void cancelFutureDays(long resident, LocalDate end, String cause, long revision) {
@@ -187,8 +204,8 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
         statements.lockPeriod(s.periodId());
         statements.lockedStatement(s.id());
         store.mark(s.id(), null);
-        var next =
-                new BillingResidentState(old.finalCostCompletedFrom(), null, null, old.deathAt(), old.revision() + 1);
+        var next = new BillingResidentState(
+                old.finalCostCompletedFrom(), null, null, old.deathAt(), old.revision() + 1, null);
         states.save(BillingResidentState.KIND, resident, next);
         recalculateStopMonths(resident, "END_DATE_CHANGED", old.throughDate());
         notice(resident, s.id(), next.revision(), "Đã bỏ mốc dừng kỳ cuối; cần tra cứu nguồn để lập chi phí");
@@ -222,15 +239,31 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                         : s.month().atDay(1);
         for (var d : days.daysBetween(resident, from, through)) if (!d.bedReleased()) required.add(d.date());
         var stopMonth = YearMonth.from(state.throughDate());
+        // Chạy thử BF-10 (2026-12-01): buổi bán trú đã điểm danh (có hệ số) cũng phải có khoản thuộc bảng đã chốt, tính
+        // từ
+        // tháng sau bảng thường đã chốt gần nhất (chưa có thì từ tháng trước tháng kỳ cuối), tối đa 3 tháng trước mốc
+        var regular = statements.list(null, resident, null).stream()
+                .filter(o -> o.statementType().equals("REGULAR"))
+                .toList();
+        var sessionsFrom = regular.stream()
+                .filter(o -> o.status().equals("FINALIZED") && !o.finalPeriod())
+                .map(o -> o.month().plusMonths(1).atDay(1))
+                .max(LocalDate::compareTo)
+                .orElse(YearMonth.from(from).minusMonths(1).atDay(1));
+        if (sessionsFrom.isBefore(through.minusMonths(3))) sessionsFrom = through.minusMonths(3);
+        var requiredSessions = new HashSet<LocalDate>();
+        for (var session : days.dayCareSessions(resident, sessionsFrom, through))
+            if (session.coefficientPercent() != null && !session.closureDay()) requiredSessions.add(session.date());
         var reasons = FinalPeriodCondition.reasons(
                 s.status().equals("FINALIZED"),
                 required,
                 store.covered(resident),
+                requiredSessions,
+                store.coveredDayCareSessions(resident),
                 store.pendingAdjustment(resident),
                 // Góp ý demo BF-10 (2026-11-29): bảng thường chưa chốt của các tháng tới mốc dừng
-                statements.list(null, resident, null).stream()
-                        .filter(o -> o.statementType().equals("REGULAR")
-                                && !o.finalPeriod()
+                regular.stream()
+                        .filter(o -> !o.finalPeriod()
                                 && !o.status().equals("FINALIZED")
                                 && !o.month().isAfter(stopMonth))
                         .map(CostStatementRecord::month)
@@ -262,7 +295,12 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                 BillingResidentState.KIND,
                 resident,
                 new BillingResidentState(
-                        time.now(), state.finalStatementId(), state.throughDate(), state.deathAt(), state.revision()));
+                        time.now(),
+                        state.finalStatementId(),
+                        state.throughDate(),
+                        state.deathAt(),
+                        state.revision(),
+                        state.fullLastMonth()));
         return completed();
     }
 

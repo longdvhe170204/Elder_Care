@@ -13,6 +13,7 @@ import com.eldercare.backend.medication.internal.family.domain.DisposeBatchBody;
 import com.eldercare.backend.medication.internal.family.domain.ReceiveBatchBody;
 import com.eldercare.backend.medication.internal.family.domain.ReturnBatchBody;
 import com.eldercare.backend.medication.internal.family.service.FamilyMedicationService;
+import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.web.request.DoseRequests.PersonType;
 import com.eldercare.backend.medication.web.request.FamilyMedicationRequests.ConfirmUseRequest;
 import com.eldercare.backend.medication.web.request.FamilyMedicationRequests.DisposeRequest;
@@ -50,12 +51,18 @@ public class FamilyMedicationController {
     private final CurrentUser currentUser;
     private final PermissionApi permissions;
 
+    private final MedicationAccess access;
+
     @Autowired
     public FamilyMedicationController(
-            FamilyMedicationService familyMedicationService, CurrentUser currentUser, PermissionApi permissions) {
+            FamilyMedicationService familyMedicationService,
+            CurrentUser currentUser,
+            PermissionApi permissions,
+            MedicationAccess access) {
         this.familyMedicationService = familyMedicationService;
         this.currentUser = currentUser;
         this.permissions = permissions;
+        this.access = access;
     }
 
     /** Tiếp nhận, báo sắp hết, dùng hết, hoàn trả, hủy thuộc thao tác kho/vật lý của Điều dưỡng (mục 11.4). */
@@ -83,6 +90,7 @@ public class FamilyMedicationController {
     @GetMapping("/api/v1/residents/{residentId}/family-medications")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<FamilyMedicationBatchBody> listBatches(@PathVariable("residentId") Long residentId) {
+        access.requireFamilyMedications(MedicationAccess.resident(residentId));
         return familyMedicationService.listBatches(residentId).stream()
                 .map(FamilyMedicationBatchBody::of)
                 .toList();
@@ -157,7 +165,9 @@ public class FamilyMedicationController {
     @GetMapping("/api/v1/family-medications/{id}")
     @ApiResponse(responseCode = "200", description = "OK")
     public FamilyMedicationBatchBody getBatch(@PathVariable("id") Long id) {
-        return FamilyMedicationBatchBody.of(familyMedicationService.getBatch(id));
+        var batch = familyMedicationService.getBatch(id);
+        access.requireFamilyMedications(MedicationAccess.resident(batch.getResidentId()));
+        return FamilyMedicationBatchBody.of(batch);
     }
 
     @PostMapping("/api/v1/family-medications/{id}/confirm-use")

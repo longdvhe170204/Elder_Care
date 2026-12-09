@@ -508,6 +508,39 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q499_templateOnlyHasRoutinesForResidentCareLevel() throws Exception {
+        long hygiene = taskType("PERSONAL_HYGIENE");
+        user.set(new TestUsers(jdbc, time).staff(Role.NURSING_HOME_MANAGER).user());
+        String special = "Xoay trở kiểm thử " + hygiene;
+        String all = "Tắm kiểm thử " + hygiene;
+        routine("{\"name\":\"" + special + "\",\"time\":\"07:00\",\"taskTypeId\":" + hygiene
+                        + ",\"careLevels\":[\"SPECIAL\"]}")
+                .andExpect(status().isCreated());
+        // Đủ ba mức là mọi mức
+        routine("{\"name\":\"" + all + "\",\"time\":\"08:00\",\"taskTypeId\":" + hygiene
+                        + ",\"careLevels\":[\"BASIC\",\"REGULAR\",\"SPECIAL\"]}")
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/daily-routines"))
+                .andExpect(jsonPath("$[?(@.name=='" + special + "')].careLevels[0]")
+                        .value(org.hamcrest.Matchers.contains("SPECIAL")))
+                .andExpect(jsonPath("$[?(@.name=='" + all + "')].careLevels[0]").isEmpty());
+        ResidentHistoryRows.insertCareLevel(
+                jdbc,
+                residentId,
+                "REGULAR",
+                time.startOfDay(time.today().minusDays(1)),
+                "ASSESSMENT",
+                TestUsers.nextId(),
+                author.staffId());
+
+        user.set(author.user());
+        mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-template"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.content=='" + all + "')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.content=='" + special + "')]").isEmpty());
+    }
+
+    @Test
     void Q450_revisionWithoutOpenReviewsNeedsNoReason() throws Exception {
         long revision = save(effectivePlan());
 

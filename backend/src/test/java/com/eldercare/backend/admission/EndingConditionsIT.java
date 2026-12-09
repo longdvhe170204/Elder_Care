@@ -28,7 +28,10 @@ class EndingConditionsIT extends EndingTestBase {
                 "SELECT id FROM contract WHERE resident_id = ? AND status = 'ACTIVE'", Long.class, ready.residentId());
         Instant effectiveAt = at(d0.plusDays(1), 12, 0);
 
-        endResidency(ready.residentId(), ready.endingId(), effectiveAt);
+        var failure = endResidencyFailure(ready.residentId(), ready.endingId(), effectiveAt);
+        assertThat(failure)
+                .as("Điều kiện kết thúc chưa đạt: %s", failure == null ? null : failure.properties())
+                .isNull();
 
         Map<String, Object> row =
                 jdbc.queryForMap("SELECT * FROM residency_ending WHERE kind = 'ENDING' AND id = ?", ready.endingId());

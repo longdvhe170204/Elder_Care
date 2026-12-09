@@ -4,12 +4,16 @@ import com.eldercare.backend.care.api.dto.MedicationChecklistItem;
 import com.eldercare.backend.care.api.spi.MedicationChecklistPort;
 import com.eldercare.backend.medication.api.MedicationScheduleApi;
 import com.eldercare.backend.medication.api.dto.DoseDisplayView;
+import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
+import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
@@ -18,10 +22,24 @@ import org.springframework.stereotype.Component;
 @Component
 public class MedicationChecklistPortAdapter implements MedicationChecklistPort {
 
-    private final MedicationScheduleApi medicationScheduleApi;
+    private static final List<PrescriptionStatus> UNENDED =
+            List.of(PrescriptionStatus.ACTIVE, PrescriptionStatus.SUSPENDED, PrescriptionStatus.PENDING_EFFECTIVE);
 
-    public MedicationChecklistPortAdapter(MedicationScheduleApi medicationScheduleApi) {
+    private final MedicationScheduleApi medicationScheduleApi;
+    private final PrescriptionRepository prescriptions;
+
+    public MedicationChecklistPortAdapter(
+            MedicationScheduleApi medicationScheduleApi, PrescriptionRepository prescriptions) {
         this.medicationScheduleApi = medicationScheduleApi;
+        this.prescriptions = prescriptions;
+    }
+
+    @Override
+    public Set<Long> withMedication(Collection<Long> residentIds) {
+        var result = new HashSet<Long>();
+        for (long residentId : residentIds)
+            if (!prescriptions.findByResidentIdAndStatusIn(residentId, UNENDED).isEmpty()) result.add(residentId);
+        return result;
     }
 
     public List<MedicationChecklistItem> byShift(Collection<Long> residentIds, Instant from, Instant to) {

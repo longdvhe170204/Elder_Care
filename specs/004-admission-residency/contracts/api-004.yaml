@@ -700,7 +700,7 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ResidencyEnding' } } } } } }
     post:
       tags: [residency-ending]
-      summary: Lập hồ sơ kết thúc lưu trú (Hành chính; Bác sĩ với Xuất viện, Chuyển cơ sở vì lý do y tế)
+      summary: Lập hồ sơ kết thúc lưu trú (chỉ Hành chính; bỏ đường Bác sĩ 2026-12-02)
       description: |
         Người cao tuổi Đang lưu trú, Tạm vắng hoặc Điều trị tại bệnh viện; tối đa một hồ sơ chưa ở trạng thái cuối (FR-062).
         Chuyển cơ sở thiếu nơi chuyển đến: 422. Trong cùng một lần tạo bảng kỳ cuối nháp ở 010 tới ngày kết thúc dự kiến (FR-066).
@@ -786,25 +786,6 @@ paths:
                 handoverStaffId: { type: integer, format: int64, description: 'Bỏ trống thì nhân viên bàn giao là chính người ghi (BF-10 bước 6; Hành chính không xem được hồ sơ nhân viên, Phụ lục 27; sửa 2026-11-24, phương án A)' }
                 pickupRecordId: { type: integer, format: int64, description: 'Bản ghi đón của 012 (chỉ khi recipientType = FAMILY_MEMBER); hợp lệ thì được dùng một lần, không hợp lệ thì 422 (A duyệt 2026-11-05, 004-2)' }
       responses: { '201': { description: Đã ghi }, '422': { $ref: '#/components/responses/Problem' } }
-  /residency-endings/{id}/request-exception:
-    post:
-      tags: [residency-ending]
-      summary: Lập yêu cầu ngoại lệ cho một điều kiện (a)–(d), (h)
-      description: 'Yêu cầu M02.ENDING_EXCEPTION; Kế toán chỉ với END_H_SETTLEMENT; END_E_HANDOVER và END_H_SETTLEMENT_CONFIRMATION (bổ sung 2026-10-22) không có ngoại lệ (FR-064).'
-      x-fr: [FR-064]
-      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [conditionCode, reason]
-              properties:
-                conditionCode: { type: string, enum: [END_A_COSTS, END_B_BELONGINGS, END_C_STORED_MEDICATION, END_D_ALERTS_INCIDENTS, END_H_SETTLEMENT] }
-                reason: { $ref: '#/components/schemas/Reason' }
-      responses: { '201': { description: Đã lập yêu cầu, content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalRequestRef' } } } }, '403': { $ref: '#/components/responses/Problem' } }
-
   # ---------------- Qua đời ----------------
   /residents/{residentId}/death-record:
     get:

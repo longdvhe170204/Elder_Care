@@ -213,8 +213,8 @@ public class PortionClosingService {
         requireMealTime(meal);
         Instant now = time.now();
         if (now.isBefore(meal.closingOpensAt(dailyMeals.closingLead()).orElseThrow())) {
-            throw new ConditionNotMetException(List.of(new UnmetCondition(
-                    "BEFORE_CLOSING_TIME", "Chưa tới mốc chốt suất (giờ bữa − CFG-M08-01, FR-033)")));
+            throw new ConditionNotMetException(
+                    List.of(new UnmetCondition("BEFORE_CLOSING_TIME", "Chưa tới mốc chốt suất")));
         }
         PortionCounter.Count count = counter.count(meal, Optional.empty());
         Set<String> flags = flags(meal, count, now);

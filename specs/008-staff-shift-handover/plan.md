@@ -15,6 +15,8 @@ Feature 008 là module M09 (mục 13.1 → 13.5; UC-49, UC-50 phần lập và c
 6. Bàn giao ca do người phụ trách ca lập, danh sách bản ghi nguồn để tham khảo, hoàn tất, ý kiến, xác nhận nguyên tử với chuyển công việc và cảnh báo (mục E).
 7. Nhiệm vụ và dữ liệu ca theo thời điểm cho 002, 003, 005, 006, 007, 009, 011, 013, 016 (mục F).
 8. *(Bổ sung 2026-10-22, Q-382)* Import danh sách nhân viên bằng Excel: xem trước, hoặc toàn bộ hoặc không (FR-001b, FR-001c; UC-102).
+9. *(Bổ sung 2026-12-08, người dùng yêu cầu)* Import lịch ca Nháp bằng Excel (`ShiftImportService`, `/shift-schedules/{id}/import/*`): trang LichCa mỗi dòng một nhân viên (cột Mã NV), mỗi cột một ngày, ô ghi tên mẫu ca, `*` người phụ trách, `#` Bác sĩ trực; xem trước chạy đúng lệnh thêm, sửa ca rồi hoàn tác, xác nhận hoặc lưu toàn bộ hoặc không; chỉ thêm (ca cùng ngày, cùng mẫu được thêm người, không xóa ai); cảnh báo cần xác nhận kèm lý do như lệnh thêm ca, trừ cảnh báo tỷ lệ phục vụ. Không thêm bảng; kiểm tra file .xlsx dùng chung với import nhân viên (`common.document.XlsxUpload`).
+10. *(Bổ sung 2026-12-08, người dùng quyết định)* Lịch ca của tầng, khu vực chỉ Trưởng tầng được giao tầng đó lập, thêm, sửa, xóa ca, import và công bố; Quản lý viện chỉ xem lịch tầng, vẫn lập và công bố lịch toàn viện (`ShiftScheduleService.require`). Lịch trả `allowedCommands` (`edit`, `publish`) để web ẩn nút. Phân công trên ca tầng (FR-025, sao chép, sửa, xóa, hủy, kết thúc sớm) cũng chỉ Trưởng tầng (`AssignmentService.allowed`); lệnh sau công bố của ca (`PostPublicationService`) giữ quyền cũ. Phụ lục 27 của nghiep-vu.md còn ghi Quản lý viện, chưa sửa.
 
 Hướng kỹ thuật:
 - Gói `staffing` với bảy gói con; 015 (cùng M09) dùng port nội bộ, không qua API công khai (research N-01, N-07).
@@ -49,6 +51,12 @@ Plan tuân theo FR-010a của 000 (Q-306, Q-307):
 - **Gửi sau khi lưu**: `StaffService.create` bỏ `@Transactional`, ghi hồ sơ và tài khoản trong `TransactionTemplate`, commit xong mới gửi; import gửi sau khi `tx.execute` trả về. Lệnh lỗi thì không có tin nào đi.
 - **002** thêm `AccountApi.sendStaffCredentials(accountId, temporaryPassword)`: tra hồ sơ nhân viên của tài khoản, số điện thoại qua `StaffProfileApi.phoneNumber`, gửi qua `PasswordResetSmsPort` (009 cài, không ghi nội dung); ghi nhật ký `ACCOUNT_CREDENTIALS_SENT` kèm `accepted`, không có mật khẩu; trả `true` khi nhà cung cấp nhận tin. Kênh chưa cấu hình, không có số thì trả `false`, không ném lỗi.
 - **Web**: ô "Gửi tài khoản qua tin nhắn" (bật sẵn) chỉ hiện khi `GET /auth/password-reset/availability` báo kênh đã cấu hình; form thêm nhân viên mở trong `Dialog` giữa màn (lệch mẫu, ghi ở DESIGN.md mục 0, chờ chủ dự án duyệt); chức danh là ô chọn (8 chức danh dùng hệ thống, Bảo vệ, Lái xe, Nhân viên vệ sinh, "Khác" để gõ tay).
+
+### Cập nhật 2026-12-06 (spec mục "Cập nhật 2026-12-06": file tài khoản sau import)
+
+- `StaffImportResult.accountsFile` (base64, .xlsx) do `StaffImportAccountsFile` dựng bằng `ExcelDocument` sau bước gửi tin; không tạo tài khoản nào thì không có. Thay file CSV dựng ở trình duyệt: Excel mở CSV làm tên đăng nhập là số điện thoại mất số 0 đầu. Đi cùng phản hồi xác nhận (`SecretResponse`) vì mật khẩu không lưu nên không có endpoint tải lại.
+- **Web**: tự tải `tai-khoan-nhan-vien.xlsx` khi xác nhận xong, nút "Tải lại file tài khoản"; màn Nhân sự đọc lại danh sách không gỡ khung import (trước đó mất bảng mật khẩu).
+- **Gắn tài khoản có sẵn** (Q-462): `AccountApi.createStaffAccount` trả `temporaryPassword` null; `StaffService`, `StaffImportService` không gọi `sendStaffCredentials`; file và màn ghi "Tài khoản có sẵn, dùng mật khẩu đang có".
 
 ## Technical Context
 

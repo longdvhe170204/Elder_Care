@@ -223,6 +223,15 @@ public class ShiftStore {
                 sql(from));
     }
 
+    /** Ca đã công bố của tầng, khu vực chưa kết thúc tại {@code from} và bắt đầu trước {@code to} (Việc của tôi, BF-02). */
+    public List<WorkShift> floorShiftsBetween(Instant from, Instant to) {
+        return jdbc.query(
+                "SELECT * FROM work_shift WHERE scope_type IN ('FLOOR','AREA') AND status NOT IN ('DRAFT','CANCELLED','CLOSED') AND starts_at<? AND ends_at>? ORDER BY starts_at,id",
+                shifts(),
+                sql(to),
+                sql(from));
+    }
+
     public List<WorkShift> at(Instant at, boolean facilityOnly) {
         return jdbc.query(
                 "SELECT * FROM work_shift WHERE status NOT IN ('DRAFT','CANCELLED') AND starts_at<=? AND ends_at>?"

@@ -9,7 +9,6 @@ import com.eldercare.backend.billing.balance.internal.settlement.domain.Settleme
 import com.eldercare.backend.billing.balance.internal.settlement.service.SettlementStatementDocument;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.Ledger;
 import com.eldercare.backend.billing.balance.internal.transaction.domain.TransactionType;
-import com.eldercare.backend.common.document.FacilityInfo;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,9 +16,6 @@ import org.junit.jupiter.api.Test;
 
 /** 017 T032 phần dựng file (FR-034, BR-M11-22; quickstart Q17 → Q21): bảng quyết toán PDF. */
 class SettlementStatementDocumentTest {
-
-    private static final FacilityInfo FACILITY = new FacilityInfo(
-            "Viện dưỡng lão Bình An", "12 đường Hoà Bình, Hà Nội", "0101234567", "024 3999 8888", null);
 
     private static SettlementStatementData data(boolean exception, long remaining) {
         return new SettlementStatementData(
@@ -48,10 +44,9 @@ class SettlementStatementDocumentTest {
 
     @Test
     void BR_63_pdfCarriesPartiesAmountsVersionAndNotAnInvoiceLine() {
-        String pdf = pdfText(SettlementStatementDocument.pdf(FACILITY, null, data(false, 0)));
+        String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
 
         assertThat(pdf)
-                .contains("Viện dưỡng lão Bình An")
                 .contains("BẢNG QUYẾT TOÁN")
                 .contains("Nguyễn Thị Ánh")
                 .contains("Nguyễn Văn Con")
@@ -71,9 +66,17 @@ class SettlementStatementDocumentTest {
                 .contains("Chứng từ này không thay thế hóa đơn");
     }
 
+    /** Góp ý demo BF-10 (2026-12-01, E): bảng quyết toán không in tên, địa chỉ, mã số thuế, điện thoại của viện. */
+    @Test
+    void pdfHasNoFacilityHeader() {
+        String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
+
+        assertThat(pdf).doesNotContain("Địa chỉ:").doesNotContain("Mã số thuế:").doesNotContain("Điện thoại:");
+    }
+
     @Test
     void FR_034_transactionTypesArePrintedInVietnamese() {
-        String pdf = pdfText(SettlementStatementDocument.pdf(FACILITY, null, data(false, 0)));
+        String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
 
         assertThat(pdf).contains("Nộp tiền mặt").contains("Hoàn tiền cọc");
         assertThat(pdf).doesNotContain("CASH_PAYMENT").doesNotContain("DEPOSIT_REFUND");
@@ -81,9 +84,9 @@ class SettlementStatementDocumentTest {
 
     @Test
     void BR_63_remainingAndExceptionAreShownOnlyWhenPresent() {
-        String clean = pdfText(SettlementStatementDocument.pdf(FACILITY, null, data(false, 0)));
-        String debt = pdfText(SettlementStatementDocument.pdf(FACILITY, null, data(true, -1_500_000)));
-        String refund = pdfText(SettlementStatementDocument.pdf(FACILITY, null, data(true, 800_000)));
+        String clean = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
+        String debt = pdfText(SettlementStatementDocument.pdf(data(true, -1_500_000)));
+        String refund = pdfText(SettlementStatementDocument.pdf(data(true, 800_000)));
 
         assertThat(clean).doesNotContain("ngoại lệ").doesNotContain("Còn nợ").doesNotContain("Còn phải hoàn");
         assertThat(debt).contains("ngoại lệ").contains("Còn nợ").contains("1.500.000");

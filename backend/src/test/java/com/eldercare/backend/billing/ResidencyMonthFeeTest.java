@@ -188,6 +188,44 @@ class ResidencyMonthFeeTest {
                 });
     }
 
+    /**
+     * Chạy thử BF-10 (2026-12-07): qua đời trước ngày hết hạn hợp đồng cùng tháng, các ngày sau ngày hết hạn không còn nội
+     * dung hợp đồng; khoản tháng vẫn giữ một khoản, không hủy để lập lại theo ngày.
+     */
+    @Test
+    void Q_472_deathBeforeContractEndInSameMonth_daysWithoutContract_keepOneMonthItem() {
+        var nov = new java.util.ArrayList<>(days(MONTH, 1, 13, 7));
+        for (int d = 14; d <= 30; d++) {
+            var c = day(MONTH, d, "OUTSIDE_BILLING_PERIOD");
+            nov.add(new CostSourceCandidate(
+                    c.residentId(),
+                    c.sourceType(),
+                    c.sourceId(),
+                    c.billingUnit(),
+                    c.date(),
+                    c.occurredAt(),
+                    null,
+                    c.costType(),
+                    c.unit(),
+                    c.description(),
+                    c.quantity(),
+                    c.factor(),
+                    c.flags(),
+                    null,
+                    c.blockedCode(),
+                    c.blockedReason(),
+                    Map.of()));
+        }
+
+        assertThat(ResidencyMonthFee.select(MONTH, nov, nov, 9L, MONTH.atDay(7)))
+                .singleElement()
+                .satisfies(c -> {
+                    assertThat(c.existingItemId()).isEqualTo(9L);
+                    assertThat(c.blockedCode()).isNull();
+                    assertThat(c.facts()).containsEntry("chargedDays", 7);
+                });
+    }
+
     @Test
     void Q_472_stopOnLastDayOfMonth_afterMidMonthStart_stillByDays() {
         var nov = days(MONTH, 15, 30, 30);

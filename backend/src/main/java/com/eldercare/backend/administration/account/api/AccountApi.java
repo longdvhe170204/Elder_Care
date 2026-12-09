@@ -5,6 +5,7 @@ import com.eldercare.backend.administration.account.api.dto.StaffAccountCredenti
 import com.eldercare.backend.administration.auditlog.api.dto.Basis;
 import com.eldercare.backend.common.Role;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,6 +63,13 @@ public interface AccountApi {
      * có (002 T032a). Dùng cho {@code Actor.fullName} của 000 và {@code UserInfo.fullName}.
      */
     Optional<String> fullName(long accountId);
+
+    /** Như {@link #fullName} cho nhiều tài khoản, dùng cho danh sách (NFR-03); không có tên thì không có khóa. */
+    default Map<Long, String> fullNames(Collection<Long> accountIds) {
+        Map<Long, String> names = new HashMap<>();
+        accountIds.forEach(id -> fullName(id).ifPresent(name -> names.put(id, name)));
+        return names;
+    }
 
     /**
      * Tạo tài khoản nhân viên kèm lệnh tạo hồ sơ, import của 008 (Q-473; 002 module-interfaces mục 1.6): chính lệnh tạo

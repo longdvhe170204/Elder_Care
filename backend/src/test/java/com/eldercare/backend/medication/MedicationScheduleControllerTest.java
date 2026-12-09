@@ -53,7 +53,8 @@ class MedicationScheduleControllerTest {
                 doseViews,
                 mock(com.eldercare.backend.medication.internal.dose.service.DoseExtrasService.class),
                 new BusinessTime(Clock.fixed(now, ZoneOffset.UTC)),
-                calculator);
+                calculator,
+                mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class));
 
         assertThat(controller.getMedicationRound(null, null, null)).isEmpty();
 

@@ -43,6 +43,7 @@ import com.eldercare.backend.incident.internal.alert.domain.AlertNoticeRequested
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
+import com.eldercare.backend.incident.internal.alert.domain.TypeLock;
 import com.eldercare.backend.incident.internal.alert.persistence.AlertStore;
 import com.eldercare.backend.incident.internal.critical.persistence.CriticalCareStore;
 import com.eldercare.backend.incident.internal.governance.domain.ResidentItemClosed;
@@ -71,7 +72,7 @@ public class AlertHandlingService {
             Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED, AlertStatus.IN_PROGRESS);
     private static final PermissionKey HANDLING = new PermissionKey(Function.ALERT_HANDLING, Operation.UPDATE);
     /** Khóa loại của cảnh báo công việc Bắt buộc quá hạn (research S-08): đóng phải có lý do (BR-M04-06). */
-    private static final String OVERDUE_TASK_PREFIX = "QUA_HAN:";
+    private static final String OVERDUE_TASK_PREFIX = TypeLock.OVERDUE_TASK_PREFIX;
     /**
      * Q-442, sửa theo chốt BF-06 (2026-11-25): Điều dưỡng, Trưởng tầng (trong phạm vi tầng) và Bác sĩ đóng cảnh báo; Quản lý
      * viện không đóng (chỉ giao người). Nhân viên chăm sóc đóng riêng cảnh báo nhắc việc chăm sóc mức Nhẹ ({@link #isCareReminder}).

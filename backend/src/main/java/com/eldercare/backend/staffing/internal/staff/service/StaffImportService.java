@@ -15,8 +15,6 @@ import com.eldercare.backend.staffing.internal.staff.persistence.StaffImportStor
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import java.io.*;
 import java.util.*;
-import org.apache.commons.compress.archivers.zip.ZipFile;
-import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.dhatim.fastexcel.reader.ReadableWorkbook;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -28,7 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** T047: file chỉ ở bộ nhớ; xác nhận kiểm lại và chèn toàn bộ cùng nhật ký trong một transaction. */
 @Service
 public class StaffImportService {
-    public static final String MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    public static final String MIME = XlsxUpload.MIME;
     public static final List<String> HEADERS =
             List.of("Họ tên", "Chức danh", "Số điện thoại", "Ngày bắt đầu làm việc", "Chuyên môn", "Email", "Bộ phận");
     private final StaffImportStore store;
@@ -91,11 +89,15 @@ public class StaffImportService {
     @RequiresPermission(function = Function.STAFF_PROFILE, operation = Operation.CREATE)
     public StaffImportData.Result confirm(String name, String mime, byte[] file, boolean sendSms) {
         var saved = save(name, read(name, mime, file));
-        if (!sendSms) return saved;
         // Q-474 (FR-001e): lần import đã commit mới gửi tin; gửi không được không làm hỏng kết quả
-        return saved.withAccounts(saved.accounts().stream()
-                .map(a -> a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
-                .toList());
+        var created = !sendSms
+                ? saved.accounts()
+                : saved.accounts().stream()
+                        .map(a -> a.temporaryPassword() == null // Q-462: tài khoản có sẵn, không có gì để gửi
+                                ? a
+                                : a.withSmsSent(accounts.sendStaffCredentials(a.accountId(), a.temporaryPassword())))
+                        .toList();
+        return saved.withAccounts(created, StaffImportAccountsFile.of(created, sendSms));
     }
 
     private StaffImportData.Result save(String name, List<ExcelRow> rows) {
@@ -122,6 +124,7 @@ public class StaffImportService {
                                     id,
                                     account.accountId(),
                                     r.fullName(),
+                                    r.position(),
                                     account.username(),
                                     account.temporaryPassword(),
                                     false));
@@ -140,7 +143,7 @@ public class StaffImportService {
                                     "accountCount",
                                     created.size()))
                             .build());
-                    return new StaffImportData.Result(batch, ids.size(), ids, List.copyOf(created));
+                    return new StaffImportData.Result(batch, ids.size(), ids, List.copyOf(created), null);
                 });
             } catch (PessimisticLockingFailureException ex) {
                 if (attempt >= 2) throw ex;
@@ -217,65 +220,10 @@ public class StaffImportService {
     }
 
     private List<ExcelRow> read(String name, String mime, byte[] bytes) {
-        requireUploadShape(name, mime, bytes);
+        XlsxUpload.requireSafe(name, mime, bytes);
         int limit = parameters.read(ParameterCode.CFG_M09_13).asInt();
-        checkArchive(bytes);
         checkSheet(bytes, limit);
         return ExcelDocument.read(bytes, HEADERS, limit);
-    }
-
-    /** Tên đuôi .xlsx, kiểu nội dung đúng, kích thước từ 1 byte tới 5 MB. */
-    private static void requireUploadShape(String name, String mime, byte[] bytes) {
-        if (name == null
-                || name.length() > 255
-                || !name.toLowerCase(Locale.ROOT).endsWith(".xlsx")
-                || !MIME.equals(mime)
-                || bytes == null
-                || bytes.length == 0
-                || bytes.length > 5 * 1024 * 1024) throw invalid();
-    }
-
-    /**
-     * Giới hạn kỹ thuật giải nén/ô, không phải giá trị nghiệp vụ; chặn file nén phình trước khi đọc workbook: tối đa 1024
-     * mục, tổng giải nén 64 MB, không macro, có {@code [Content_Types].xml}.
-     */
-    private static void checkArchive(byte[] bytes) {
-        try (var zip = ZipFile.builder()
-                .setSeekableByteChannel(new SeekableInMemoryByteChannel(bytes))
-                .get()) {
-            long total = 0;
-            int entries = 0;
-            boolean content = false;
-            byte[] buffer = new byte[8192];
-            var iterator = zip.getEntries();
-            while (iterator.hasMoreElements()) {
-                var entry = iterator.nextElement();
-                if (++entries > 1024 || entry.getName().contains("vbaProject") || !zip.canReadEntryData(entry))
-                    throw invalid();
-                if (entry.getName().equals("[Content_Types].xml")) content = true;
-                total += uncompressedSize(zip, entry, buffer, total);
-            }
-            if (!content) throw invalid();
-        } catch (IOException ex) {
-            var failure = invalid();
-            failure.initCause(ex);
-            throw failure;
-        }
-    }
-
-    /** Đọc hết một mục để đếm số byte giải nén; vượt 64 MB tính cả các mục trước ({@code before}) thì từ chối. */
-    private static long uncompressedSize(
-            ZipFile zip, org.apache.commons.compress.archivers.zip.ZipArchiveEntry entry, byte[] buffer, long before)
-            throws IOException {
-        long size = 0;
-        try (var stream = zip.getInputStream(entry)) {
-            int n;
-            while ((n = stream.read(buffer)) != -1) {
-                size += n;
-                if (before + size > 64L * 1024 * 1024) throw invalid();
-            }
-        }
-        return size;
     }
 
     /**
@@ -307,10 +255,7 @@ public class StaffImportService {
     }
 
     private static BusinessException invalid() {
-        return new BusinessException(
-                HttpStatus.UNPROCESSABLE_ENTITY,
-                "INVALID_IMPORT_TEMPLATE",
-                "File cần đúng mẫu .xlsx, tối đa 5 MB và giữ nguyên các cột");
+        return XlsxUpload.invalid();
     }
 
     private static BusinessException rowLimit() {

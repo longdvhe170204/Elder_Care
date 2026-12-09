@@ -77,9 +77,15 @@ class DoseCommandPermissionTest {
             workflow,
             user,
             time,
-            doseCommands);
-    private final PrnMedicationController prnController =
-            new PrnMedicationController(prnService, prnEffectiveness, mock(ActorNames.class), user, doseCommands);
+            doseCommands,
+            mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class));
+    private final PrnMedicationController prnController = new PrnMedicationController(
+            prnService,
+            prnEffectiveness,
+            mock(ActorNames.class),
+            user,
+            doseCommands,
+            mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class));
 
     private List<Executable> commands() {
         return List.of(

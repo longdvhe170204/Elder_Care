@@ -143,42 +143,6 @@ abstract class EndingTestBase extends AbsenceTestBase {
         return postAs(who, "/api/v1/residency-endings/" + endingId + "/cancel", "{\"reason\":\"" + reason + "\"}");
     }
 
-    protected ResultActions requestExceptionRaw(TestUser who, long endingId, String conditionCode) throws Exception {
-        return postAs(
-                who,
-                "/api/v1/residency-endings/" + endingId + "/request-exception",
-                "{\"conditionCode\":\"" + conditionCode + "\",\"reason\":\"Đã xử lý ngoài hệ thống\"}");
-    }
-
-    /** Quản lý viện duyệt yêu cầu; ngoại lệ có ngày hiệu lực là ngày duyệt nên áp dụng ngay. */
-    protected void approve(long requestId) throws Exception {
-        user.set(manager.user());
-        String etag = mvc.perform(get("/api/v1/approval-requests/" + requestId))
-                .andReturn()
-                .getResponse()
-                .getHeader("ETag");
-        mvc.perform(post("/api/v1/approval-requests/" + requestId + "/approve")
-                        .with(csrf())
-                        .header("If-Match", etag)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"comment\":\"Đồng ý ngoại lệ\"}"))
-                .andExpect(status().isOk());
-        user.set(office.user());
-    }
-
-    /** Lập ngoại lệ bằng Hành chính rồi Quản lý viện duyệt; trả mã yêu cầu. */
-    protected long approvedException(long endingId, String conditionCode) throws Exception {
-        long requestId = JSON.readTree(requestExceptionRaw(office, endingId, conditionCode)
-                        .andExpect(status().isCreated())
-                        .andReturn()
-                        .getResponse()
-                        .getContentAsString())
-                .get("approvalRequestId")
-                .asLong();
-        approve(requestId);
-        return requestId;
-    }
-
     // ---- Bản giả các module khác
     // -------------------------------------------------------------------------------------
 

@@ -85,6 +85,11 @@ class T037_SourceModulesEndToEndIT extends M13IntegrationTestBase {
     @Test
     void T037_oneRealEventPerFeature001To008_reachesIntake_urgentIncidentPushedWithin10Seconds() {
         TestUsers users = new TestUsers(jdbc, time);
+        // Quản lý viện do test khác để lại cũng nhận thông báo, làm chậm lần gửi đang đo: cho hết vai trò trước
+        jdbc.update(
+                "UPDATE permission_assignment SET effective_to = effective_from + INTERVAL 1 SECOND"
+                        + " WHERE kind = 'ROLE_ASSIGNMENT' AND role = ? AND reason = 'Test' AND effective_to IS NULL",
+                Role.NURSING_HOME_MANAGER.code());
         TestUser manager = users.staff(Role.NURSING_HOME_MANAGER);
         String token = "t037-" + UUID.randomUUID();
         jdbc.update(

@@ -60,6 +60,23 @@ class ResidencyEndingIT extends EndingTestBase {
                 .isEqualTo(office.staffId());
     }
 
+    /**
+     * BF-10 (E chốt 2026-11-28, làm 2026-12-02): luồng kết thúc chỉ do Hành chính; Bác sĩ không lập (kể cả Xuất viện vì
+     * lý do y tế), không ghi bàn giao, không hủy hồ sơ. Bác sĩ vẫn ghi nhận qua đời ở luồng riêng (FR-070).
+     */
+    @Test
+    void FR_062_doctorCannotCreateHandoverOrCancelEnding() throws Exception {
+        long residentId = inResidence();
+        var body = endingBody(residentId, "DISCHARGE", d0.plusDays(10));
+        body.put("medicalReason", true);
+        createEndingRaw(doctor, body).andExpect(status().isForbidden());
+
+        long id = createEnding(residentId, d0.plusDays(10));
+        handoverRaw(doctor, id, handoverBody()).andExpect(status().isForbidden());
+        cancelRaw(doctor, id, "Bác sĩ hủy").andExpect(status().isForbidden());
+        assertThat(ending(id).path("status").asText()).isEqualTo("PREPARING");
+    }
+
     @Autowired
     EndingHandovers handovers;
 }

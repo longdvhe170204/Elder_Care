@@ -8,7 +8,9 @@ import com.eldercare.backend.common.notification.FamilyRight;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyMember;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyRelationship;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -62,5 +64,10 @@ class FamilyRelationshipLookup implements FamilyRelationshipApi {
     @Override
     public Optional<String> familyMemberName(long familyMemberId) {
         return queries.familyMember(familyMemberId).map(FamilyMember::fullName);
+    }
+
+    @Override
+    public Map<Long, String> familyMemberNames(Collection<Long> familyMemberIds) {
+        return queries.familyMemberNames(familyMemberIds);
     }
 }

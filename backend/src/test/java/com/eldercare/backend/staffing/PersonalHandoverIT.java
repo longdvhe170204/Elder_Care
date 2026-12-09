@@ -51,6 +51,9 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     @Autowired
     FakeHeld held;
 
+    @Autowired
+    List<com.eldercare.backend.common.work.WorkItemSource> workSources;
+
     private CurrentUser giver, mate, carer, nextNurse, otherFloorNurse, manager;
     private long floor, shift, next, t1, t2, incident;
     private Instant starts, ends;
@@ -128,6 +131,29 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         approve(caregiverRequest.key(), mate);
         service.receive(caregiverRequest.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(mate));
+    }
+
+    /** Kiểm thử 2026-12-08: đơn chờ duyệt vào "Việc của tôi" của Trưởng tầng được giao, duyệt xong thì hết. */
+    @Test
+    void donChoDuyet_vaoViecCuaToiCuaTruongTang() {
+        var given = service.give(shift);
+        current.set(mate);
+        assertThat(handoverWork()).isEmpty();
+        current.set(manager);
+        assertThat(handoverWork()).singleElement().satisfies(item -> {
+            assertThat(item.title()).endsWith("bàn giao 3 việc còn lại, chờ duyệt");
+            assertThat(item.steps()).containsExactly(com.eldercare.backend.common.work.WorkStep.APPROVE);
+        });
+        approve(given.key(), mate);
+        current.set(manager);
+        assertThat(handoverWork()).isEmpty();
+    }
+
+    private List<com.eldercare.backend.common.work.WorkItem> handoverWork() {
+        return workSources.stream()
+                .flatMap(source -> source.items().stream())
+                .filter(item -> item.flow() == com.eldercare.backend.common.work.WorkFlow.HANDOVER)
+                .toList();
     }
 
     @Test

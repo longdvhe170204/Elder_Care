@@ -11,6 +11,7 @@ import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
 import com.eldercare.backend.medication.internal.dose.service.DoseAdministrationService;
 import com.eldercare.backend.medication.internal.dose.service.DoseViewService;
+import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.internal.schedule.service.MedicationScheduleCalculator;
 import com.eldercare.backend.medication.internal.schedule.service.MedicationScheduleService;
 import com.eldercare.backend.medication.web.response.DoseBodies.DoseBody;
@@ -22,10 +23,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -44,28 +41,8 @@ public class MedicationScheduleController {
     private final com.eldercare.backend.medication.internal.dose.service.DoseExtrasService doseExtras;
     private final BusinessTime businessTime;
     private final MedicationScheduleCalculator scheduleCalculator;
-    private final ObjectProvider<CurrentUser> currentUsers;
-    private final ObjectProvider<PermissionApi> permissionApis;
+    private final MedicationAccess access;
 
-    public MedicationScheduleController(
-            MedicationScheduleService scheduleService,
-            DoseAdministrationService doseAdministrationService,
-            DoseViewService doseViews,
-            com.eldercare.backend.medication.internal.dose.service.DoseExtrasService doseExtras,
-            BusinessTime businessTime,
-            MedicationScheduleCalculator scheduleCalculator) {
-        this(
-                scheduleService,
-                doseAdministrationService,
-                doseViews,
-                doseExtras,
-                businessTime,
-                scheduleCalculator,
-                null,
-                null);
-    }
-
-    @Autowired
     public MedicationScheduleController(
             MedicationScheduleService scheduleService,
             DoseAdministrationService doseAdministrationService,
@@ -73,16 +50,14 @@ public class MedicationScheduleController {
             com.eldercare.backend.medication.internal.dose.service.DoseExtrasService doseExtras,
             BusinessTime businessTime,
             MedicationScheduleCalculator scheduleCalculator,
-            ObjectProvider<CurrentUser> currentUsers,
-            ObjectProvider<PermissionApi> permissionApis) {
+            MedicationAccess access) {
         this.scheduleService = scheduleService;
         this.doseAdministrationService = doseAdministrationService;
         this.doseViews = doseViews;
         this.doseExtras = doseExtras;
         this.businessTime = businessTime;
         this.scheduleCalculator = scheduleCalculator;
-        this.currentUsers = currentUsers;
-        this.permissionApis = permissionApis;
+        this.access = access;
     }
 
     /**
@@ -95,6 +70,7 @@ public class MedicationScheduleController {
             @RequestParam(name = "from") Instant from,
             @RequestParam(name = "to") Instant to) {
 
+        access.requireDoses(MedicationAccess.resident(residentId));
         // Lịch tính theo ngày (research D-06); trả các liều có thời điểm dự kiến trong [from, to)
         LocalDate fromDate = from.atZone(MedicationScheduleCalculator.ZONE_VN).toLocalDate();
         LocalDate toDate = to.atZone(MedicationScheduleCalculator.ZONE_VN).toLocalDate();
@@ -113,6 +89,7 @@ public class MedicationScheduleController {
             @RequestParam(name = "fromDate") LocalDate fromDate,
             @RequestParam(name = "toDate") LocalDate toDate,
             @RequestParam(name = "status", required = false) String status) {
+        access.requireDoses(MedicationAccess.resident(residentId));
         Instant now = businessTime.now();
         return scheduleService.getResidentSchedule(residentId, fromDate, toDate, now).stream()
                 .map(slot -> {
@@ -139,13 +116,14 @@ public class MedicationScheduleController {
             @RequestParam(name = "from", required = false) Instant fromTime,
             @RequestParam(name = "to", required = false) Instant toTime) {
 
+        access.requireDoseViewer();
         Instant now = businessTime.now();
         int defaultWindowMinutes = scheduleCalculator.defaultWindowMinutes();
         Instant effectiveFrom = fromTime != null ? fromTime : now.minusSeconds(defaultWindowMinutes * 60L);
         Instant effectiveTo = toTime != null ? toTime : now.plusSeconds(defaultWindowMinutes * 60L);
 
         List<DoseDetailView> round =
-                filterForCurrentUser(scheduleService.getMedicationRound(floorAreaId, effectiveFrom, effectiveTo, now));
+                access.visibleInRound(scheduleService.getMedicationRound(floorAreaId, effectiveFrom, effectiveTo, now));
         return doseViews.views(round).stream()
                 .map(v -> DoseBody.of(v, doseExtras.of(v)))
                 .toList();
@@ -190,6 +168,9 @@ public class MedicationScheduleController {
     })
     public DoseBody getDoseDetail(@PathVariable("doseKey") String doseKey) {
         var view = doseViews.view(doseAdministrationService.getDoseDetail(doseKey, businessTime.now()));
+        if (!access.isAssignedNurse(view.dose())) {
+            access.requireDoses(MedicationAccess.resident(view.dose().residentId()));
+        }
         return DoseBody.of(view, doseExtras.of(view));
     }
 }

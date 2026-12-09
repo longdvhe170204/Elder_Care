@@ -167,6 +167,61 @@ class StaffImportIT extends MySqlIntegrationTestBase {
                 .isZero();
     }
 
+    /** Góp ý 2026-12-06: file mật khẩu là .xlsx, ô chữ nên tên đăng nhập là số điện thoại giữ số 0 đầu. */
+    @Test
+    void Q_473_confirmReturnsAccountsFileWithTextCells() throws Exception {
+        sms.reset();
+        String doctor = nextPhone(), driver = nextPhone();
+        var result = confirm(file(List.of(line("Bác sĩ", doctor, "Y tế"), line("Lái xe", driver, null))), true);
+        var account = ((List<Map<String, Object>>) result.get("accounts")).getFirst();
+        var rows = accountsFile(
+                result, List.of("Dòng", "Họ tên", "Chức danh", "Tên đăng nhập", "Mật khẩu tạm", "Tin nhắn"));
+        assertThat(rows).hasSize(1);
+        var row = rows.getFirst();
+        assertThat(row.text("Họ tên")).isEqualTo("[Nhân viên import Q-473]");
+        assertThat(row.text("Chức danh")).isEqualTo("Bác sĩ");
+        assertThat(row.text("Tên đăng nhập")).isEqualTo(doctor).startsWith("0");
+        assertThat(row.text("Mật khẩu tạm")).isEqualTo(account.get("temporaryPassword"));
+        assertThat(row.text("Tin nhắn")).isEqualTo("Đã gửi");
+    }
+
+    /** Người thân đã có tài khoản, cùng số với nhân viên sắp thêm (Q-462). */
+    private long familyAccount(String phone) {
+        long member = AssignmentFixtures.insert(
+                jdbc,
+                "INSERT INTO family_member(full_name,phone_number,created_by,created_at)"
+                        + " VALUES ('[Người thân trùng số]',?,1,UTC_TIMESTAMP(6))",
+                phone);
+        return new TestUsers(jdbc, time).family(member).accountId();
+    }
+
+    @Test
+    void Q_462_linkedFamilyAccountSendsNothingOthersStillSent() throws Exception {
+        sms.reset();
+        String linked = nextPhone(), fresh = nextPhone();
+        long familyAccount = familyAccount(linked);
+        var result = confirm(file(List.of(line("Bác sĩ", linked, "Y tế"), line("Bác sĩ", fresh, "Y tế"))), true);
+        var accounts = (List<Map<String, Object>>) result.get("accounts");
+        assertThat(((Number) accounts.getFirst().get("accountId")).longValue()).isEqualTo(familyAccount);
+        assertThat(accounts.getFirst().get("temporaryPassword")).isNull();
+        assertThat(accounts.getFirst().get("smsSent")).isEqualTo(false);
+        assertThat(accounts.getLast().get("smsSent")).isEqualTo(true);
+        assertThat(sms.sent()).extracting(FakeSmsProvider.SentSms::phoneNumber).containsExactly(fresh);
+    }
+
+    @Test
+    void Q_473_noAccountCreatedHasNoAccountsFile() throws Exception {
+        assertThat(confirm(file(List.of(line("Lái xe", nextPhone(), null))), false)
+                        .get("accountsFile"))
+                .isNull();
+    }
+
+    private static List<com.eldercare.backend.common.document.ExcelRow> accountsFile(
+            Map<?, ?> result, List<String> headers) {
+        assertThat(result.get("accountsFile")).isNotNull();
+        return ExcelDocument.read((byte[]) result.get("accountsFile"), headers, 500);
+    }
+
     @Test
     void Q_473_previewReportsDepartmentErrorsAndCreatesNothing() throws Exception {
         var rows = List.of(

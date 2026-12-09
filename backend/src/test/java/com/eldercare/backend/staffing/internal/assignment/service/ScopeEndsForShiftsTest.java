@@ -36,7 +36,12 @@ class ScopeEndsForShiftsTest {
                         ParameterCode.CFG_M15_07,
                         ParameterKind.DURATION,
                         JsonMapper.builder().build().readTree("{\"value\":2,\"unit\":\"HOURS\"}")));
-        queries = new AssignmentQueries(store, shifts, mock(AssignmentSources.class), parameters);
+        queries = new AssignmentQueries(
+                store,
+                shifts,
+                mock(AssignmentSources.class),
+                parameters,
+                mock(com.eldercare.backend.common.time.BusinessTime.class));
         for (var s : List.of(early, late, free))
             when(shifts.shift(s.id(), false)).thenReturn(s);
         // Phụ trách ca sớm đến giờ thứ 4 (kết thúc sớm), phụ trách cả ca muộn; ca cuối không có phân công

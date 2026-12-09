@@ -130,7 +130,8 @@ class ShiftController {
                                             members.getOrDefault(shift.id(), List.of()),
                                             Optional.ofNullable(latestRatios.get(shift.id()))))
                                     .toList(),
-                            s.version());
+                            s.version(),
+                            schedules.scheduleCommands(s));
                 })
                 .toList();
     }
@@ -313,7 +314,11 @@ class ShiftController {
             List<ShiftMember> shiftMembers,
             Optional<com.eldercare.backend.staffing.internal.ratio.domain.StaffingRatioCalculation> latestRatio) {
         List<String> commands = List.of();
-        if ("DRAFT".equals(shift.status()))
+        // sửa, xóa ca Nháp theo luật vai trò của lịch (lịch tầng chỉ Trưởng tầng được giao, quyết định 2026-12-08)
+        if ("DRAFT".equals(shift.status())
+                && schedules.permits(
+                        com.eldercare.backend.administration.account.api.dto.Operation.UPDATE,
+                        schedules.targetOfShift(shift.id())))
             commands = permissions
                     .allowedCommands(
                             users.getObject(),

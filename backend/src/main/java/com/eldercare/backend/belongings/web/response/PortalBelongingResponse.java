@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * Đồ gửi trên cổng người thân (api-013 {@code GET /family-portal/residents/{residentId}/belongings}, K-12): không có vị
- * trí lưu giữ, người giữ chỉ là loại ({@code STAFF}, {@code RESIDENT}), lịch sử không có tên nhân viên.
+ * trí lưu giữ, người giữ chỉ là loại ({@code STAFF}, {@code RESIDENT}), lịch sử không có tên nhân viên. {@code unit} bổ sung
+ * 2026-12-04 (FR-033 (c), Q-503).
  */
 public record PortalBelongingResponse(
         long id,
@@ -23,6 +24,7 @@ public record PortalBelongingResponse(
                 format = "int64")
         BigDecimal cashAmount,
 
+        String unit,
         BelongingStatus status,
         String holder,
         List<Entry> history,
@@ -66,6 +68,7 @@ public record PortalBelongingResponse(
                 b.description(),
                 b.quantity(),
                 b.cashAmount(),
+                b.unit(),
                 b.status(),
                 b.holderType() == null ? null : b.holderType().name(),
                 item.history().stream().map(Entry::of).toList(),

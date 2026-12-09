@@ -148,6 +148,12 @@ E chốt Q-474 ngày 2026-11-29, chờ chủ dự án duyệt khi review PR (doc
 
 Chủ dự án chốt Q-493 ngày 2026-12-01 (docs/business/nghiep-vu.md 24.2, sửa Q-473; spec 002 FR-001a). Thêm nhân viên: ô tên đăng nhập thay bằng lựa chọn "Tạo tài khoản" (`createAccount`); import: mẫu bỏ cột Tên đăng nhập (bảy cột), bỏ ba lỗi `USERNAME_NOT_ALLOWED`, `USERNAME_TAKEN`, `DUPLICATE_FILE_USERNAME`, xem trước không có tên đăng nhập. Tên đăng nhập là số điện thoại trong hồ sơ, không có số thì `nv-<id>`, trùng thì thêm `-2`; kết quả tạo vẫn trả tên đăng nhập và mật khẩu tạm một lần. Kịch bản 15 → 18 của User Story 4 đọc "tên đăng nhập" là tên hệ thống sinh; các nhánh lỗi về tên đăng nhập không còn.
 
+### Cập nhật 2026-12-06 (file tài khoản sau import, góp ý của E)
+
+Không đổi nghiệp vụ (Q-473, Q-474, BR-M09-18). Danh sách mật khẩu tạm của lần import (FR-001b) là file Excel (.xlsx) gồm dòng, họ tên, chức danh, tên đăng nhập, mật khẩu tạm và kết quả gửi tin khi có chọn gửi; màn tự tải file ngay khi xác nhận xong, tải lại được khi chưa rời màn. File chỉ có trong phản hồi xác nhận, hệ thống không lưu.
+
+Nhân viên trùng số với tài khoản người thân có sẵn (Q-462 của 002): hồ sơ gắn vào tài khoản đó nên không có mật khẩu tạm. Thêm từng người và import đều báo dùng mật khẩu đang có, không gửi tin nhắn (FR-001d, FR-001e).
+
 ## Phạm vi
 
 **Trong phạm vi** (Module 09 mục 13.1 → 13.6; BR-M09-01 → 08, BR-M09-12 → 17; UC-49, UC-50 phần lập và công bố lịch ca, UC-51, UC-52, UC-53; DBR-20, DBR-21):
@@ -403,8 +409,8 @@ Mọi yêu cầu dưới đây kế thừa feature 000: nhóm dữ liệu (mục
 
 | Từ | Sự kiện / lệnh | Đến | Người thực hiện | Điều kiện | Tác động |
 | --- | --- | --- | --- | --- | --- |
-| (chưa có) | Tạo ca trong lịch Nháp | Nháp | Trưởng tầng, Quản lý viện | Lịch ở Nháp | — |
-| Nháp | Công bố lịch | Đã công bố | Trưởng tầng, Quản lý viện | FR-016 | Thông báo nhân viên |
+| (chưa có) | Tạo ca trong lịch Nháp | Nháp | Lịch tầng, khu vực: Trưởng tầng được giao tầng đó; lịch toàn viện: Quản lý viện (sửa 2026-12-08, người dùng quyết định; Quản lý viện chỉ xem lịch tầng) | Lịch ở Nháp | — |
+| Nháp | Công bố lịch | Đã công bố | Lịch tầng, khu vực: Trưởng tầng được giao tầng đó; lịch toàn viện: Quản lý viện (sửa 2026-12-08) | FR-016 | Thông báo nhân viên |
 | Đã công bố | Tới giờ bắt đầu | Đang diễn ra | Hệ thống | — | Phạm vi dữ liệu theo ca (feature 002 FR-032) |
 | Đã công bố | Hủy ca | Đã hủy | Quản lý viện | Chưa tới giờ bắt đầu; lý do | Hủy phân công; thông báo |
 | Đang diễn ra | Tới giờ kết thúc | Đã đóng | Hệ thống | Mẫu ca không yêu cầu bàn giao; bàn giao không bắt buộc (FR-061, Q-441); hoặc bàn giao đã ở Đã lập / Đã xác nhận | — |
@@ -424,11 +430,11 @@ Mọi yêu cầu dưới đây kế thừa feature 000: nhóm dữ liệu (mục
 
 | Từ | Sự kiện / lệnh | Đến | Người thực hiện | Điều kiện | Tác động |
 | --- | --- | --- | --- | --- | --- |
-| (chưa có) | Lập phân công trên ca của lịch Nháp | Nháp | Trưởng tầng, Quản lý viện (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Không có tác động ngoài lịch Nháp |
+| (chưa có) | Lập phân công trên ca của lịch Nháp | Nháp | Ca tầng, khu vực: Trưởng tầng được giao tầng đó; ca toàn viện: Quản lý viện (sửa 2026-12-08) (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Không có tác động ngoài lịch Nháp |
 | Nháp | Công bố lịch | Tương lai hoặc Hiệu lực | Trưởng tầng, Quản lý viện | Kiểm tra lại FR-028, FR-030 đạt (FR-016) | Cập nhật người thực hiện của công việc, liều (feature 005, 006); phạm vi dữ liệu (feature 002) |
-| (chưa có) | Lập phân công trên ca đã công bố | Tương lai hoặc Hiệu lực | Trưởng tầng, Quản lý viện (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Cập nhật người thực hiện của công việc, liều (feature 005, 006) |
+| (chưa có) | Lập phân công trên ca đã công bố | Tương lai hoặc Hiệu lực | Ca tầng, khu vực: Trưởng tầng được giao tầng đó; ca toàn viện: Quản lý viện (sửa 2026-12-08) (kể cả lệnh sao chép, FR-032) | FR-025, FR-028, FR-030 | Cập nhật người thực hiện của công việc, liều (feature 005, 006) |
 | Tương lai | Tới thời điểm bắt đầu | Hiệu lực | Hệ thống | — | Phạm vi dữ liệu (feature 002) |
-| Tương lai | Hủy phân công | Đã hủy | Trưởng tầng, Quản lý viện, Hệ thống (FR-004, FR-009, FR-021, và FR-020 khi Trưởng tầng hoặc Người phụ trách ca ghi nhận vắng ca trước giờ bắt đầu ca; spec 015 FR-024, FR-029 khi áp dụng đổi ca, nghỉ đột xuất) | Lý do | — |
+| Tương lai | Hủy phân công | Đã hủy | Trưởng tầng (ca tầng), Quản lý viện (ca toàn viện; sửa 2026-12-08), Hệ thống (FR-004, FR-009, FR-021, và FR-020 khi Trưởng tầng hoặc Người phụ trách ca ghi nhận vắng ca trước giờ bắt đầu ca; spec 015 FR-024, FR-029 khi áp dụng đổi ca, nghỉ đột xuất) | Lý do | — |
 | Hiệu lực | Kết thúc phân công | Đã kết thúc | Trưởng tầng, Người phụ trách ca (trong ca), Quản lý viện, Hệ thống (FR-004, FR-009, FR-020) | Lý do | Công việc, liều chưa đóng được gán lại theo phân công còn lại hoặc thành chung (feature 005, 006) |
 | Hiệu lực | Tới thời điểm kết thúc | Đã kết thúc | Hệ thống | — | — |
 
