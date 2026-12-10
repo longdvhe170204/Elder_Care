@@ -61,7 +61,8 @@ class PersonalHandoverApprovalTest {
                 time,
                 mock(ParameterApi.class),
                 duties,
-                audit);
+                audit,
+                mock(com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore.class));
         given = new PersonalHandoverGiven(
                 30, 40, 1, now, new Details("CAREGIVER", 50, 40, List.of(new Item("CARE_TASK", 60))));
         when(store.open(30, 40, 1)).thenReturn(Optional.of(given));

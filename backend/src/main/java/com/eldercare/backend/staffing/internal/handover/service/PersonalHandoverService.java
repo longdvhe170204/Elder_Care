@@ -15,7 +15,10 @@ import com.eldercare.backend.common.error.*;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.AlertHandoverApi;
 import com.eldercare.backend.incident.api.AlertHandoverApi.SourceRef;
+import com.eldercare.backend.staffing.api.events.AssignmentChanged;
 import com.eldercare.backend.staffing.api.events.PersonalHandoverChanged;
+import com.eldercare.backend.staffing.internal.assignment.domain.StaffAssignment;
+import com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore;
 import com.eldercare.backend.staffing.internal.handover.domain.PersonalHandoverGiven;
 import com.eldercare.backend.staffing.internal.handover.domain.PersonalHandoverGiven.Details;
 import com.eldercare.backend.staffing.internal.handover.domain.PersonalHandoverGiven.Item;
@@ -40,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PersonalHandoverService {
     public static final String TASK = "CARE_TASK";
     private static final Set<Role> CARE_ROLES = Set.of(Role.NURSING_STAFF, Role.CAREGIVER);
+    private static final Set<String> OPEN_TASK = Set.of("NOT_YET_DUE", "DUE", "OVERDUE");
 
     private final PersonalHandoverStore store;
     private final ShiftStore shifts;
@@ -55,6 +59,7 @@ public class PersonalHandoverService {
     private final ParameterApi parameters;
     private final DutyApi duties;
     private final AuditLogApi audit;
+    private final AssignmentStore assignments;
 
     public PersonalHandoverService(
             PersonalHandoverStore store,
@@ -70,7 +75,9 @@ public class PersonalHandoverService {
             BusinessTime time,
             ParameterApi parameters,
             DutyApi duties,
-            AuditLogApi audit) {
+            AuditLogApi audit,
+            AssignmentStore assignments) {
+        this.assignments = assignments;
         this.duties = duties;
         this.audit = audit;
         this.parameters = parameters;
@@ -177,7 +184,8 @@ public class PersonalHandoverService {
         if (approval.assignedStaffId() != me)
             throw new PermissionDeniedException("Chỉ người được Trưởng tầng chỉ định mới được nhận");
         validateRecipient(given, me, user.roles());
-        if (!access.permitted(Operation.CONFIRM, receivingShift(given, user, me).orElseThrow(), true, user))
+        var receiving = receivingShift(given, user, me).orElseThrow();
+        if (!access.permitted(Operation.CONFIRM, receiving, true, user))
             throw new PermissionDeniedException("Không có quyền nhận bàn giao");
         var taskIds = given.details().items().stream()
                 .filter(i -> TASK.equals(i.type()))
@@ -194,11 +202,8 @@ public class PersonalHandoverService {
             throw new ConditionNotMetException(
                     problems.stream().map(p -> new UnmetCondition("Q-476", p)).toList());
         String note = "Nhận bàn giao từ " + name(given.staffId());
-        tasks.transfer(
-                taskIds,
-                given.staffId(),
-                me,
-                receivingShift(given, user, me).orElseThrow().id());
+        tasks.transfer(taskIds, given.staffId(), me, receiving.id());
+        assignResidents(taskIds, receiving, me, careRole(user), given);
         long fromAccount = accounts.byStaff(given.staffId())
                 .orElseThrow(() -> blocked("Người giao chưa có tài khoản"))
                 .accountId();
@@ -218,6 +223,56 @@ public class PersonalHandoverService {
                         now,
                         name(me) + " đã nhận các việc bạn bàn giao",
                         given.staffId())));
+    }
+
+    /**
+     * Q-514: phạm vi xem, ghi công việc của nhân viên theo phân công người cao tuổi, nên người nhận được giao thêm
+     * (Hỗ trợ) các người cao tuổi của việc nhận trong ca nhận, từ lúc nhận (người ca sau: từ đầu ca sau) tới hết ca;
+     * đã có phân công người đó trong ca thì thôi. Việc gắn vị trí, không gắn người cao tuổi thì không cần.
+     */
+    private void assignResidents(
+            Collection<Long> taskIds, WorkShift shift, long me, Role role, PersonalHandoverGiven given) {
+        if (taskIds.isEmpty()) return;
+        var now = time.now();
+        var from = later(now, shift.startsAt());
+        if (!shift.endsAt().isAfter(from)) return;
+        var residents = new TreeSet<Long>();
+        for (var t : tasks.currentStatus(taskIds).values())
+            if (t.residentId() != null && OPEN_TASK.contains(t.status())) residents.add(t.residentId());
+        var existing = new HashSet<Long>();
+        for (var a : assignments.history(me, from, shift.endsAt()))
+            if (a.shiftId() == shift.id()
+                    && "RESIDENT".equals(a.targetType())
+                    && a.effectiveEnd().isAfter(from)) existing.add(a.targetId());
+        for (long resident : residents) {
+            if (existing.contains(resident)) continue;
+            long id = assignments.insert(
+                    new StaffAssignment(
+                            0,
+                            shift.id(),
+                            me,
+                            "RESIDENT",
+                            resident,
+                            null,
+                            role,
+                            "SUPPORT",
+                            false,
+                            from,
+                            shift.endsAt(),
+                            from.isAfter(now) ? "SCHEDULED" : "ACTIVE",
+                            null,
+                            "MANUAL",
+                            0),
+                    me,
+                    now);
+            audit.write(AuditLogEntry.builder()
+                    .action(new AuditAction("ASSIGNMENT_ADDED_BY_HANDOVER", false))
+                    .entity("M09.ASSIGNMENT", id)
+                    .after(Map.of("staffId", me, "residentId", resident, "shiftId", shift.id()))
+                    .basis(new Basis("Q-514", null, given.shiftId(), null))
+                    .build());
+        }
+        if (!residents.isEmpty()) events.publishEvent(new AssignmentChanged(shift.id(), me, now));
     }
 
     /** Cùng vai trò, cùng tầng; có mặt trong ca của gói hoặc có tên trong ca sau của tầng. */

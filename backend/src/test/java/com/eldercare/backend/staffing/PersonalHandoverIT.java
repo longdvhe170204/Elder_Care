@@ -122,6 +122,9 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         assertThat(held.holder(incident)).isEqualTo(mate.accountId());
         assertThat(held.note(incident)).startsWith("Nhận bàn giao từ ");
         assertThat(service.visible()).extracting(PersonalHandoverView::key).doesNotContain(given.key());
+        // Q-514: người nhận được giao thêm (Hỗ trợ) các người cao tuổi của việc nhận, trong ca nhận, để thấy và ghi
+        // việc.
+        assertThat(support(staff(mate), shift)).containsExactlyInAnyOrder(t1, t2);
         // Q-476: Điều dưỡng cũng được Trưởng tầng chỉ định nhận việc của Nhân viên chăm sóc.
         tasks.reset();
         held.reset();
@@ -131,6 +134,8 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         approve(caregiverRequest.key(), mate);
         service.receive(caregiverRequest.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(mate));
+        // Đã có phân công người đó trong ca thì không thêm dòng trùng.
+        assertThat(support(staff(mate), shift)).containsExactlyInAnyOrder(t1, t2);
     }
 
     /** Kiểm thử 2026-12-08: đơn chờ duyệt vào "Việc của tôi" của Trưởng tầng được giao, duyệt xong thì hết. */
@@ -211,6 +216,23 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         assertThat(service.visible()).extracting(PersonalHandoverView::key).contains(given.key());
         service.receive(given.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(nextNurse));
+        // Q-514: người ca sau nhận trước giờ: phân công ở ca sau, bắt đầu từ đầu ca sau.
+        assertThat(support(staff(nextNurse), next)).containsExactlyInAnyOrder(t1, t2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM staff_assignment WHERE staff_id=? AND shift_id=? AND status='SCHEDULED' AND starts_at=?",
+                        Integer.class,
+                        staff(nextNurse),
+                        next,
+                        ShiftStore.sql(ends)))
+                .isEqualTo(2);
+    }
+
+    private List<Long> support(long staffId, long shiftId) {
+        return jdbc.queryForList(
+                "SELECT target_id FROM staff_assignment WHERE kind='CARE' AND assignment_kind='SUPPORT' AND target_type='RESIDENT' AND staff_id=? AND shift_id=? AND status IN ('SCHEDULED','ACTIVE')",
+                Long.class,
+                staffId,
+                shiftId);
     }
 
     @Test
@@ -327,7 +349,7 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
                             id,
                             new TaskHandoverView(
                                     id,
-                                    1L,
+                                    id, // Q-514: mỗi việc của một người cao tuổi riêng (mã người = mã việc)
                                     null,
                                     "Việc #" + id,
                                     Instant.EPOCH,
