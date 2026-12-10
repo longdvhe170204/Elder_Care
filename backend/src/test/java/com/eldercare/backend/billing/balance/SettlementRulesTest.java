@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * 017 T029, T030 nhánh từ chối và hàm thuần (FR-023, FR-024, FR-034; BR-M11-22; Q-224, Q-387): điều kiện lệnh Xác nhận
+ * 017 T029, T030 nhánh từ chối và hàm thuần (FR-023, FR-024, FR-034; BR-M11-22; Q-224, Q-519): điều kiện lệnh Xác nhận
  * quyết toán, mục quyết toán của danh sách việc sau qua đời, nhắc sau trạng thái cuối, số liệu bảng quyết toán từ sổ.
  */
 class SettlementRulesTest {
@@ -30,34 +30,32 @@ class SettlementRulesTest {
         return SettlementConditions.evaluate(new Input(true, balance, 0, pending, confirmed, false));
     }
 
-    private record ConfirmCase(Basis basis, long balance, int pending, boolean exception, List<String> codes) {}
+    private record ConfirmCase(Basis basis, long balance, int pending, List<String> codes) {}
 
     @Test
-    void FR_034_confirmation_needsABasis_moneyOrAnException_andNoPendingTransaction() {
+    void FR_034_confirmation_needsABasis_settledMoney_andNoPendingTransaction() {
         TableRows.each(
                 Stream.of(
-                        new ConfirmCase(Basis.RESIDENCY_ENDING, 0, 0, false, List.of()),
-                        new ConfirmCase(null, 0, 0, false, List.of("NOT_FINAL_STATUS")),
+                        new ConfirmCase(Basis.RESIDENCY_ENDING, 0, 0, List.of()),
+                        new ConfirmCase(null, 0, 0, List.of("NOT_FINAL_STATUS")),
                         new ConfirmCase(
-                                Basis.RESIDENCY_ENDING, -3_000_000, 0, false, List.of("SETTLEMENT_CONDITIONS_NOT_MET")),
-                        // Q-387: ngoại lệ thay ba ý tiền, cả với danh sách việc sau qua đời
-                        new ConfirmCase(Basis.POST_DEATH, -3_000_000, 0, true, List.of()),
+                                Basis.RESIDENCY_ENDING, -3_000_000, 0, List.of("SETTLEMENT_CONDITIONS_NOT_MET")),
+                        // Q-519: qua đời mà còn nợ cũng phải thanh toán đủ, không có ngoại lệ
+                        new ConfirmCase(Basis.POST_DEATH, -3_000_000, 0, List.of("SETTLEMENT_CONDITIONS_NOT_MET")),
                         // BR-M11-22: ý Chờ duyệt không miễn được
-                        new ConfirmCase(Basis.RESIDENCY_ENDING, 0, 1, true, List.of("PENDING_TRANSACTIONS_REMAIN")),
+                        new ConfirmCase(Basis.RESIDENCY_ENDING, 0, 1, List.of("PENDING_TRANSACTIONS_REMAIN")),
                         new ConfirmCase(
                                 Basis.AFTER_FINAL_STATUS,
                                 500_000,
                                 1,
-                                false,
                                 List.of("SETTLEMENT_CONDITIONS_NOT_MET", "PENDING_TRANSACTIONS_REMAIN"))),
                 c -> assertThat(
-                                SettlementRules.confirmationUnmet(
-                                                c.basis(), result(c.balance(), c.pending(), false), c.exception())
+                                SettlementRules.confirmationUnmet(c.basis(), result(c.balance(), c.pending(), false))
                                         .stream()
                                         .map(SettlementRules.Unmet::code)
                                         .toList())
                         .isEqualTo(c.codes()));
-        assertThat(SettlementRules.confirmationUnmet(Basis.RESIDENCY_ENDING, result(-1_500_000, 0, false), false))
+        assertThat(SettlementRules.confirmationUnmet(Basis.RESIDENCY_ENDING, result(-1_500_000, 0, false)))
                 .singleElement()
                 .satisfies(u -> assertThat(u.description()).contains("Số dư chưa bằng 0"));
     }

@@ -16,7 +16,6 @@ import com.eldercare.backend.admission.api.events.ResidencyEndingCreated;
 import com.eldercare.backend.admission.api.events.ResidencyEndingDateChanged;
 import com.eldercare.backend.admission.api.spi.FinalPeriodPort;
 import com.eldercare.backend.admission.api.spi.PickupRecordPort;
-import com.eldercare.backend.admission.internal.ending.domain.EndingConditionCode;
 import com.eldercare.backend.admission.internal.ending.domain.EndingStatus;
 import com.eldercare.backend.admission.internal.ending.domain.Handover;
 import com.eldercare.backend.admission.internal.ending.domain.NewEnding;
@@ -52,17 +51,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Hồ sơ kết thúc lưu trú (004 US7; FR-062 → FR-068, BR-M02-19; research T-09): lập (kèm bảng kỳ cuối nháp ở 010), đổi ngày
- * kết thúc dự kiến, hủy, ghi nhận bàn giao và lập yêu cầu ngoại lệ. Hoàn tất qua lệnh Kết thúc lưu trú của 001 ({@link
+ * kết thúc dự kiến, hủy và ghi nhận bàn giao. Hoàn tất qua lệnh Kết thúc lưu trú của 001 ({@link
  * EndingTransition}). Mọi lệnh chạy dưới khóa theo người của người cao tuổi, rồi khóa dòng hồ sơ.
  */
 @Service
 public class ResidencyEndingService {
 
     public static final String ENTITY_TYPE = "M02.RESIDENCY_ENDING";
-    /** Loại yêu cầu ngoại lệ điều kiện kết thúc; mục quyết toán sau qua đời dùng chung (FR-071a, Q-387). */
-    public static final String EXCEPTION_TYPE = EndingExceptionHandler.TYPE;
-    /** Giá trị {@code basis} trong nội dung yêu cầu khi căn cứ là danh sách việc sau qua đời. */
-    public static final String POST_DEATH_BASIS = "POST_DEATH";
 
     static final AuditAction CREATED = new AuditAction("M02_ENDING_CREATED", true);
     static final AuditAction DATE_CHANGED = new AuditAction("M02_ENDING_DATE_CHANGED", true);
@@ -155,11 +150,6 @@ public class ResidencyEndingService {
 
     public static Target targetForResident(long residentId) {
         return new Target(ENTITY_TYPE, null, residentId, null);
-    }
-
-    /** Đối tượng kiểm quyền của ngoại lệ ý tiền (h) sau qua đời; chú thích 39 cho Kế toán lập. */
-    public static Target settlementExceptionTarget(long residentId) {
-        return new Target(EndingExceptionHandler.SETTLEMENT_ENTITY, null, residentId, null);
     }
 
     /** Đối tượng kiểm quyền của một hồ sơ; không có thì 404. */
@@ -371,7 +361,7 @@ public class ResidencyEndingService {
 
     /**
      * Chỉ Hành chính quản lý hồ sơ kết thúc (BF-10, E chốt 2026-11-28: bỏ đường Bác sĩ; Bác sĩ vẫn ghi nhận qua đời ở luồng
-     * riêng); Kế toán chỉ xem và lập ngoại lệ ý tiền (Phụ lục 27 chú thích 39).
+     * riêng); Kế toán chỉ xem (Q-519: bỏ ngoại lệ ý tiền).
      */
     static void requireOffice(CurrentUser user) {
         if (!user.roles().contains(Role.OFFICE_STAFF)) {
@@ -439,19 +429,5 @@ public class ResidencyEndingService {
             map.put(k2, v2.toString());
         }
         return map;
-    }
-
-    /** Mã điều kiện hợp lệ cho ngoại lệ (FR-064); sai thì 422. */
-    static EndingConditionCode exceptionCode(String code) {
-        try {
-            EndingConditionCode parsed = EndingConditionCode.valueOf(code == null ? "" : code);
-            if (!parsed.waivable()) {
-                throw new InvalidValueException(
-                        "Điều kiện " + code + " không có ngoại lệ (FR-064: bàn giao và xác nhận quyết toán)");
-            }
-            return parsed;
-        } catch (IllegalArgumentException e) {
-            throw new InvalidValueException("conditionCode không hợp lệ: " + code);
-        }
     }
 }

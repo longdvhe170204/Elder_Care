@@ -8,12 +8,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Schema {@code Settlement} của api-017: hai mã điều kiện kèm lý do, có ngoại lệ đã duyệt của 004, các phiên bản bảng
- * quyết toán.
+ * Schema {@code Settlement} của api-017: hai mã điều kiện kèm lý do, các phiên bản bảng quyết toán.
  */
 @Schema(name = "Settlement")
-public record SettlementResponse(
-        List<Condition> conditions, boolean hasException, List<SettlementStatementResponse> versions) {
+public record SettlementResponse(List<Condition> conditions, List<SettlementStatementResponse> versions) {
 
     /** Schema {@code SettlementCondition}. */
     @Schema(name = "SettlementCondition")
@@ -31,7 +29,6 @@ public record SettlementResponse(
                                         .map(r -> SettlementRules.text(List.of(r)))
                                         .toList()))
                         .toList(),
-                view.evaluation().exceptionApproved(),
                 view.versions().stream().map(SettlementStatementResponse::of).toList());
     }
 }

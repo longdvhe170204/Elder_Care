@@ -225,17 +225,14 @@ class BillingRulesBranchTest {
         var moneyOpen = result(false, 10, 5, 0, true, false);
         var pending = result(true, 0, 0, 2, true, false);
 
-        assertThat(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, settled, false))
+        assertThat(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, settled))
                 .isEmpty();
-        assertThat(codesOf(SettlementRules.confirmationUnmet(null, settled, false)))
-                .containsExactly(SettlementRules.NO_BASIS);
-        assertThat(codesOf(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, moneyOpen, false)))
+        assertThat(codesOf(SettlementRules.confirmationUnmet(null, settled))).containsExactly(SettlementRules.NO_BASIS);
+        assertThat(codesOf(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, moneyOpen)))
                 .containsExactly(SettlementRules.MONEY_NOT_SETTLED);
-        assertThat(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, moneyOpen, true))
-                .isEmpty();
-        assertThat(codesOf(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, pending, true)))
+        assertThat(codesOf(SettlementRules.confirmationUnmet(SettlementRules.Basis.POST_DEATH, pending)))
                 .containsExactly(SettlementRules.PENDING_REMAIN);
-        assertThat(codesOf(SettlementRules.confirmationUnmet(null, result(false, 1, 0, 1, false, false), false)))
+        assertThat(codesOf(SettlementRules.confirmationUnmet(null, result(false, 1, 0, 1, false, false))))
                 .containsExactly(
                         SettlementRules.NO_BASIS, SettlementRules.MONEY_NOT_SETTLED, SettlementRules.PENDING_REMAIN);
     }
@@ -250,18 +247,16 @@ class BillingRulesBranchTest {
         var moneyOpen = result(false, 10, 0, 0, true, false);
         var notConfirmed = result(true, 0, 0, 0, false, false);
 
-        assertThat(SettlementRules.postDeathItem(false, settled, false).status())
+        assertThat(SettlementRules.postDeathItem(false, settled).status())
                 .isEqualTo(PostDeathItemStatus.NOT_APPLICABLE);
-        var done = SettlementRules.postDeathItem(true, settled, false);
+        var done = SettlementRules.postDeathItem(true, settled);
         assertThat(done.status()).isEqualTo(PostDeathItemStatus.COMPLETED);
         assertThat(done.basis()).isEqualTo("Đã xác nhận quyết toán");
-        var byException = SettlementRules.postDeathItem(true, moneyOpen, true);
-        assertThat(byException.status()).isEqualTo(PostDeathItemStatus.COMPLETED);
-        assertThat(byException.basis()).contains("ngoại lệ");
-        var open = SettlementRules.postDeathItem(true, moneyOpen, false);
+        // Q-519: còn nợ thì mục chưa xong dù đã xác nhận quyết toán trước đó
+        var open = SettlementRules.postDeathItem(true, moneyOpen);
         assertThat(open.status()).isEqualTo(PostDeathItemStatus.NOT_COMPLETED);
         assertThat(open.basis()).contains("Bảng kỳ cuối chưa chốt").contains("Số dư chưa bằng 0");
-        var needsConfirmation = SettlementRules.postDeathItem(true, notConfirmed, true);
+        var needsConfirmation = SettlementRules.postDeathItem(true, notConfirmed);
         assertThat(needsConfirmation.status()).isEqualTo(PostDeathItemStatus.NOT_COMPLETED);
         assertThat(needsConfirmation.basis()).isEqualTo("Chưa xác nhận quyết toán");
     }

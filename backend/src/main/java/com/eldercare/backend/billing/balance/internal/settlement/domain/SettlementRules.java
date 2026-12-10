@@ -31,11 +31,9 @@ public final class SettlementRules {
     private SettlementRules() {}
 
     /**
-     * FR-034: có căn cứ; ba ý tiền đạt hoặc có ngoại lệ đã duyệt (004 FR-064, FR-071a, Q-387); không còn giao dịch Chờ
-     * duyệt (không miễn được, BR-M11-22). Rỗng là đạt.
+     * FR-034: có căn cứ; ba ý tiền đạt (không có ngoại lệ, Q-519); không còn giao dịch Chờ duyệt (BR-M11-22). Rỗng là đạt.
      */
-    public static List<Unmet> confirmationUnmet(
-            Basis basis, SettlementConditions.Result result, boolean exceptionApproved) {
+    public static List<Unmet> confirmationUnmet(Basis basis, SettlementConditions.Result result) {
         List<Unmet> unmet = new ArrayList<>();
         if (basis == null) {
             unmet.add(new Unmet(
@@ -43,7 +41,7 @@ public final class SettlementRules {
                     "Chưa có hồ sơ kết thúc lưu trú Đang chuẩn bị, danh sách việc sau qua đời đang mở, hoặc giao dịch"
                             + " mới sau lần xác nhận trước khi hồ sơ đã ở trạng thái cuối"));
         }
-        if (result.settlement().status() == Status.NOT_MET && !exceptionApproved) {
+        if (result.settlement().status() == Status.NOT_MET) {
             unmet.add(new Unmet(MONEY_NOT_SETTLED, text(result.settlement().reasons())));
         }
         if (result.confirmation().reasons().contains(Reason.PENDING_TRANSACTIONS)) {
@@ -54,22 +52,19 @@ public final class SettlementRules {
 
     /**
      * FR-023: mục {@code SETTLEMENT} của danh sách việc sau qua đời. Không áp dụng khi hai sổ chưa từng có giao dịch khác 0
-     * đồng; Hoàn thành khi đã xác nhận quyết toán và ba ý tiền đạt hoặc có ngoại lệ đã duyệt (Q-387).
+     * đồng; Hoàn thành khi đã xác nhận quyết toán và ba ý tiền đạt: gia đình phải thanh toán đủ, không có ngoại lệ (Q-519).
      */
     public static PostDeathItemStatusView postDeathItem(
-            boolean hasNonZeroTransaction, SettlementConditions.Result result, boolean exceptionApproved) {
+            boolean hasNonZeroTransaction, SettlementConditions.Result result) {
         if (!hasNonZeroTransaction) {
             return new PostDeathItemStatusView(
                     PostDeathItemStatus.NOT_APPLICABLE, "Sổ số dư, sổ tiền cọc chưa từng có giao dịch khác 0 đồng");
         }
-        if (result.satisfied(exceptionApproved)) {
-            boolean byException = result.settlement().status() == Status.NOT_MET;
-            return new PostDeathItemStatusView(
-                    PostDeathItemStatus.COMPLETED,
-                    byException ? "Đã xác nhận quyết toán theo ngoại lệ đã duyệt" : "Đã xác nhận quyết toán");
+        if (result.satisfied()) {
+            return new PostDeathItemStatusView(PostDeathItemStatus.COMPLETED, "Đã xác nhận quyết toán");
         }
-        List<Reason> reasons = new ArrayList<>(result.confirmation().reasons());
-        if (!exceptionApproved) reasons.addAll(0, result.settlement().reasons());
+        List<Reason> reasons = new ArrayList<>(result.settlement().reasons());
+        reasons.addAll(result.confirmation().reasons());
         return new PostDeathItemStatusView(PostDeathItemStatus.NOT_COMPLETED, text(reasons));
     }
 

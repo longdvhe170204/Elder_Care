@@ -74,7 +74,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Quyết toán số dư và tiền cọc (017 T031, T032; FR-022 → FR-024, FR-034, FR-037; BR-M11-22, 23; DBR-38; research E-08,
  * E-09). Đánh giá hai mã điều kiện từ sổ, giao dịch Chờ duyệt, bảng quyết toán hiện hành, kỳ cuối của 010 ({@link
- * FinalPeriodCostApi}; thiếu bean thì chưa đạt) và ngoại lệ của 004. Lệnh Xác nhận quyết toán của Kế toán dựng bảng PDF
+ * FinalPeriodCostApi}; thiếu bean thì chưa đạt); không có ngoại lệ (Q-519). Lệnh Xác nhận quyết toán của Kế toán dựng bảng PDF
  * phiên bản mới (lưu tệp, dòng {@code record_event}), không tự tạo khi không có lệnh (Q-306).
  */
 @Service
@@ -88,7 +88,6 @@ public class SettlementService {
     /** Kết quả đánh giá tại lúc gọi; {@code statements} theo phiên bản tăng dần. */
     public record Evaluation(
             SettlementConditions.Result result,
-            boolean exceptionApproved,
             SettlementLedger ledger,
             long balance,
             long depositBalance,
@@ -194,9 +193,8 @@ public class SettlementService {
                 current.isPresent()
                         && facts.confirmedAfter(current.get().content().lastTransactionId())));
         ResidencyEndingReadApi ending = endings.getIfAvailable();
-        boolean exception = ending != null && ending.hasApprovedSettlementException(residentId);
         Optional<SettlementInfoView> info = ending == null ? Optional.empty() : ending.settlementInfo(residentId);
-        return new Evaluation(result, exception, facts, balance, deposit, statements, info);
+        return new Evaluation(result, facts, balance, deposit, statements, info);
     }
 
     /** {@code GET /residents/{id}/settlement}: Kế toán, Quản lý viện (Phụ lục 27 dòng "Bảng quyết toán"). */
@@ -221,7 +219,7 @@ public class SettlementService {
                 time.now()));
         Evaluation ev = evaluate(residentId);
         Basis basis = basis(ev, residentId);
-        List<Unmet> unmet = SettlementRules.confirmationUnmet(basis, ev.result(), ev.exceptionApproved());
+        List<Unmet> unmet = SettlementRules.confirmationUnmet(basis, ev.result());
         if (!unmet.isEmpty()) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,

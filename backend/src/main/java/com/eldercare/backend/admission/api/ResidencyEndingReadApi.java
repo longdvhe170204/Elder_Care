@@ -16,7 +16,4 @@ public interface ResidencyEndingReadApi {
      * hồ sơ đã ở trạng thái cuối.
      */
     Optional<SettlementInfoView> settlementInfo(long residentId);
-
-    /** Ngoại lệ đã duyệt cho ý tiền của điều kiện (h), căn cứ hồ sơ kết thúc Đang chuẩn bị hoặc danh sách việc sau qua đời (FR-071a). */
-    boolean hasApprovedSettlementException(long residentId);
 }
