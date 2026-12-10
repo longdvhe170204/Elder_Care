@@ -763,19 +763,6 @@ public class PrescriptionService
                 .id();
     }
 
-    /**
-     * Q-517: đơn theo toa ghi cùng lệnh tiếp nhận thuốc khi người cao tuổi chưa có đơn nào đang dùng (không cần phiếu đối
-     * chiếu); vẫn kiểm trùng hoạt chất, dị ứng (BR-M07-06) và cơ sở kê, người kê, ngày kê (BR-M07-05). Quyền do lệnh tiếp
-     * nhận kiểm.
-     */
-    @Transactional
-    public PrescriptionResponse createFromIntakeToa(long residentId, CreatePrescriptionBody order, long recorderId) {
-        resolveMedicationOnBody(order);
-        return withDoctorAgreement(
-                create(residentId, toCommand(order, recorderId), false, null, false),
-                order.getRequiresDoctorAgreement());
-    }
-
     // Q-512: báo người đại diện xác nhận hướng dẫn vừa ghi
     private PrnGuidanceService guidance;
 
@@ -815,6 +802,19 @@ public class PrescriptionService
         resolveMedicationOnBody(body);
         return withDoctorAgreement(
                 create(residentId, toCommand(body, currentUserId), false, null, true, body.getReplacesId()),
+                body.getRequiresDoctorAgreement());
+    }
+
+    /**
+     * Q-520: y lệnh lập từ lệnh Nhập đơn thuốc mới (chép đơn của nơi kê bên ngoài); quyền do lệnh đó kiểm (Bác sĩ hoặc
+     * Điều dưỡng có quyền nhận thuốc, nhập đơn).
+     */
+    @Transactional
+    public PrescriptionResponse createForNewPrescription(
+            long residentId, CreatePrescriptionBody body, long recorderId) {
+        resolveMedicationOnBody(body);
+        return withDoctorAgreement(
+                create(residentId, toCommand(body, recorderId), false, null, true, null),
                 body.getRequiresDoctorAgreement());
     }
 
@@ -1081,7 +1081,11 @@ public class PrescriptionService
         LocalDate today = businessTime.today();
         List<FamilyMedicationBatch> readyBatches = familyBatchRepository.findByResidentIdAndStatusIn(
                 saved.getResidentId(),
-                List.of(FamilyMedicationBatchStatus.PENDING_RECONCILIATION, FamilyMedicationBatchStatus.HOLD_ONLY));
+                // Kể cả lô dùng khi cần đang dùng cho đơn khác cùng thuốc: web cho chọn ở "Tủ thuốc khi cần" (Q-512)
+                List.of(
+                        FamilyMedicationBatchStatus.PENDING_RECONCILIATION,
+                        FamilyMedicationBatchStatus.HOLD_ONLY,
+                        FamilyMedicationBatchStatus.IN_USE));
         for (FamilyMedicationBatch batch : readyBatches) {
             if (batch.isHasPrescription() || batch.intakeChecksFailed()) {
                 continue;
@@ -1095,8 +1099,10 @@ public class PrescriptionService
             if (!concentrationMatches(batch.getCustomConcentration(), med.getConcentration())) {
                 continue;
             }
-            batch.markInUse(saved.getMedicationId(), now);
-            familyBatchRepository.save(batch);
+            if (batch.getStatus() != FamilyMedicationBatchStatus.IN_USE) {
+                batch.markInUse(saved.getMedicationId(), now);
+                familyBatchRepository.save(batch);
+            }
             boolean alreadyLinked =
                     familyBatchPrescriptionRepository.findByBatchIdAndBoundToIsNull(batch.getId()).stream()
                             .anyMatch(l -> Objects.equals(l.getPrescriptionId(), saved.getId()));

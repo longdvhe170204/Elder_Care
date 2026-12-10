@@ -76,17 +76,29 @@ public class ReconciliationDeadlines {
      * đặt hạn đối chiếu như trở về từ bệnh viện (BF-01 bước 12, Q-518 giữ phiếu "tiếp nhận").
      */
     public void completeAdmission(long residentId, Instant at) {
-        boolean confirmed = tickets.findByResidentId(residentId).stream()
-                .anyMatch(t -> t.getReason() == ReconciliationReason.ADMISSION
-                        && t.getStatus() == ReconciliationStatus.CONFIRMED);
-        if (!confirmed) {
-            begin(residentId, ReconciliationReason.ADMISSION, at);
-            return;
-        }
+        // Q-520: không còn phiếu đối chiếu, không đặt hạn; y lệnh nhập lúc Đang tiếp nhận có hiệu lực tại lệnh này
+        // (Q-57)
         for (Prescription p : prescriptions.findByResidentIdAndStatusIn(residentId, UNENDED)) {
             if (p.isPendingAdmission() && p.getStatus() == PrescriptionStatus.PENDING_EFFECTIVE) {
                 p.activateAtAdmission(at);
                 prescriptions.save(p);
+            }
+        }
+    }
+
+    /**
+     * Q-520: trở về từ bệnh viện thì mọi y lệnh Tạm dừng tới khi nhập giấy ra viện (lệnh Nhập đơn thuốc mới) hoặc Tiếp
+     * tục; không đặt hạn, không cảnh báo "chưa đối chiếu".
+     */
+    public void suspendForHospitalReturn(long residentId, Instant at) {
+        for (Prescription p : prescriptions.findByResidentIdAndStatusIn(residentId, UNENDED)) {
+            p.suspend(SuspensionReason.RECONCILIATION_PENDING);
+            prescriptions.save(p);
+            for (MedicationDose dose : doses.findByPrescriptionIdAndStatusIn(p.getId(), List.of(DoseStatus.UPCOMING))) {
+                if (!dose.getScheduledTime().isBefore(at)) {
+                    dose.suspend(time.now());
+                    doses.save(dose);
+                }
             }
         }
     }

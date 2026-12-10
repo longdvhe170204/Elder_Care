@@ -13,7 +13,6 @@ import com.eldercare.backend.medication.internal.family.persistence.FamilyMedica
 import com.eldercare.backend.medication.internal.handover.persistence.MedicationAbsenceIntervalRepository;
 import com.eldercare.backend.medication.internal.handover.persistence.MedicationHandoverRepository;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationReason;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.MedicationReconciliationRepository;
 import com.eldercare.backend.medication.internal.reconciliation.service.ReconciliationDeadlines;
 import com.eldercare.backend.medication.internal.status.service.MedicationStatusParticipant;
@@ -68,14 +67,15 @@ class BR_31_StatusParticipantDelegationTest {
     }
 
     @Test
-    void FR_034_returnFromHospitalStartsReconciliationButReturnFromLeaveDoesNot() {
+    void Q_520_returnFromHospitalSuspendsOrdersWithoutDeadline_returnFromLeaveDoesNot() {
         when(time.now()).thenReturn(AT);
 
         participant.applyEffects(result(StatusCommand.RECORD_RETURN, ResidentStatus.HOSPITALIZED));
-        verify(deadlines).begin(RESIDENT, ReconciliationReason.HOSPITAL_RETURN, AT);
+        verify(deadlines).suspendForHospitalReturn(RESIDENT, AT);
+        verify(deadlines, never()).begin(any(Long.class), any(), any());
 
         org.mockito.Mockito.clearInvocations(deadlines);
         participant.applyEffects(result(StatusCommand.RECORD_RETURN, ResidentStatus.TEMPORARILY_ABSENT));
-        verify(deadlines, never()).begin(any(Long.class), any(), any());
+        verify(deadlines, never()).suspendForHospitalReturn(any(Long.class), any());
     }
 }
