@@ -216,7 +216,8 @@ public class AlertController {
     @ApiResponses({
         @ApiResponse(
                 responseCode = "200",
-                description = "Người cao tuổi đang ở phòng đặt nút; rỗng nếu nút không gắn phòng")
+                description = "Người cao tuổi đang ở phòng đặt nút; rỗng nếu nút không gắn phòng"),
+        @ApiResponse(responseCode = "404", description = "Không xem được cảnh báo", content = @Content)
     })
     public java.util.List<IncidentResidentResponse> roomResidents(@PathVariable long id) {
         return roomResidents.forAlert(id, currentUser).stream()
