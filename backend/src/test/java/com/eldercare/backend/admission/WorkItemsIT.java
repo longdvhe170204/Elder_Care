@@ -125,6 +125,17 @@ class WorkItemsIT extends M02TestBase {
         assertThat(itemOf(workItems(doctor), residentId)).isEmpty();
     }
 
+    // kiểm thử BF-01 2026-12-10: hợp đồng đã ký nhưng chưa tới ngày bắt đầu thì không còn việc hợp đồng, chưa Hoàn tất
+    @Test
+    void T115_activeContractStartsLater_noContractStep_untilStartDate() throws Exception {
+        long residentId = admissionResident();
+        application(residentId);
+        confirmedAssessment(residentId, CareLevel.BASIC);
+        contracts.active(residentId, CareLevel.BASIC, today().plusDays(4));
+
+        assertThat(itemOf(workItems(office), residentId)).isEmpty();
+    }
+
     @Test
     void T115_sortedBySince_oldestFirst() throws Exception {
         long first = admissionResident();

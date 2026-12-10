@@ -115,7 +115,12 @@ class AdmissionWorkItems implements WorkItemSource {
                 && (can(user, ASSESS, onResident) || can(user, CONFIRM_ASSESSMENT, onResident)))
             steps.add(WorkStep.ASSESSMENT);
         if (unmet(lines, "ADM_D_BED", "M03") && can(user, BED, onResident)) steps.add(WorkStep.BED);
-        if ((unmet(lines, "ADM_B_CONTRACT", null) || unmet(lines, "ADM_E_CONTRACT_LEVEL", null))
+        // Hợp đồng Hiệu lực chưa tới ngày bắt đầu: (b) chưa đạt nhưng không còn gì để lập, sửa (hợp đồng đã ký bị
+        // khóa),
+        // chỉ chờ tới ngày rồi Hoàn tất tiếp nhận nên không hiện việc hợp đồng (kiểm thử BF-01 2026-12-10)
+        boolean contractMissing = unmet(lines, "ADM_B_CONTRACT", null)
+                && contracts.activeContract(residentId).isEmpty();
+        if ((contractMissing || unmet(lines, "ADM_E_CONTRACT_LEVEL", null))
                 && office
                 && (can(user, WRITE_CONTRACT, onApplication) || can(user, UPDATE_CONTRACT, onApplication)))
             steps.add(WorkStep.CONTRACT);
