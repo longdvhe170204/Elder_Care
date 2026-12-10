@@ -24,9 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class FixedButtonAdminService {
     private static final String ENTITY = "M05.FIXED_BUTTON";
 
-    public record AlertButtonFloor(long id, String name) {}
+    public record AlertButtonRoom(long id, String name) {}
 
-    public record AlertButtonItem(long id, long floorAreaId, String floorName, String locationLabel, boolean active) {}
+    public record AlertButtonFloor(long id, String name, List<AlertButtonRoom> rooms) {}
+
+    public record AlertButtonItem(
+            long id, long floorAreaId, String floorName, Long roomId, String locationLabel, boolean active) {}
 
     public record AlertButtonOverview(List<AlertButtonItem> buttons, List<AlertButtonFloor> floors) {}
 
@@ -53,6 +56,7 @@ public class FixedButtonAdminService {
                                 row.id(),
                                 row.floorAreaId(),
                                 floorName(row.floorAreaId()),
+                                row.roomId(),
                                 row.locationLabel(),
                                 row.active()))
                         .toList(),
@@ -60,20 +64,40 @@ public class FixedButtonAdminService {
     }
 
     @Transactional
-    public AlertButtonAdded add(CurrentUser user, long floorAreaId, String locationLabel) {
+    public AlertButtonAdded add(CurrentUser user, long floorAreaId, Long roomId, String locationLabel) {
         requireManager(user);
-        if (floors().stream().noneMatch(floor -> floor.id() == floorAreaId)) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_FLOOR", "Chọn một tầng đang hoạt động");
+        var floor = floors().stream()
+                .filter(candidate -> candidate.id() == floorAreaId)
+                .findFirst()
+                .orElseThrow(() ->
+                        new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_FLOOR", "Chọn một tầng đang hoạt động"));
+        // Phòng phải đang hoạt động và nằm đúng tầng đã chọn; không nhập nhãn thì lấy tên phòng và tầng làm nhãn
+        String roomName = null;
+        if (roomId != null) {
+            roomName = floor.rooms().stream()
+                    .filter(room -> room.id() == roomId)
+                    .map(AlertButtonRoom::name)
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessException(
+                            HttpStatus.BAD_REQUEST, "INVALID_ROOM", "Chọn một phòng đang hoạt động của tầng này"));
+        }
+        if ((locationLabel == null || locationLabel.isBlank()) && roomName == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_LABEL", "Chọn phòng hoặc nhập vị trí đặt nút");
         }
         var bytes = new byte[24];
         random.nextBytes(bytes);
         String key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        String label = locationLabel.strip();
-        long id = store.insert(FixedButtonService.sha256(key), floorAreaId, label);
+        String label = locationLabel == null || locationLabel.isBlank()
+                ? roomName + ", " + floor.name()
+                : locationLabel.strip();
+        long id = store.insert(FixedButtonService.sha256(key), floorAreaId, roomId, label);
         audit.write(AuditLogEntry.builder()
                 .action(AlertActions.BUTTON_ADDED)
                 .entity(ENTITY, id)
-                .after(Map.of("floorAreaId", floorAreaId, "locationLabel", label))
+                .after(
+                        roomId == null
+                                ? Map.of("floorAreaId", floorAreaId, "locationLabel", label)
+                                : Map.of("floorAreaId", floorAreaId, "roomId", roomId, "locationLabel", label))
                 .build());
         return new AlertButtonAdded(id, key);
     }
@@ -100,7 +124,12 @@ public class FixedButtonAdminService {
     private List<AlertButtonFloor> floors() {
         return structure
                 .map(api -> api.activeFloors().stream()
-                        .map(floor -> new AlertButtonFloor(floor.id(), floor.name() + ", " + floor.buildingName()))
+                        .map(floor -> new AlertButtonFloor(
+                                floor.id(),
+                                floor.name() + ", " + floor.buildingName(),
+                                api.activeRooms(floor.id()).stream()
+                                        .map(room -> new AlertButtonRoom(room.id(), room.name()))
+                                        .toList()))
                         .toList())
                 .orElse(List.of());
     }

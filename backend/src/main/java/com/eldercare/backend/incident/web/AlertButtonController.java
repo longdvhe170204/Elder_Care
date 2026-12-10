@@ -5,7 +5,6 @@ import com.eldercare.backend.incident.internal.alert.service.FixedButtonAdminSer
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -27,7 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class AlertButtonController {
     public record NewAlertButton(
             @NotNull Long floorAreaId,
-            @NotBlank @Size(max = 200) String locationLabel) {}
+            Long roomId,
+            @Size(max = 200) String locationLabel) {}
 
     public record AlertButtonState(@NotNull Boolean active) {}
 
@@ -51,7 +51,7 @@ public class AlertButtonController {
     @ApiResponse(responseCode = "403", description = "Không phải Quản lý viện", content = @Content)
     public ResponseEntity<FixedButtonAdminService.AlertButtonAdded> add(@Valid @RequestBody NewAlertButton body) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(buttons.add(currentUser, body.floorAreaId(), body.locationLabel()));
+                .body(buttons.add(currentUser, body.floorAreaId(), body.roomId(), body.locationLabel()));
     }
 
     @PutMapping("/{id}")

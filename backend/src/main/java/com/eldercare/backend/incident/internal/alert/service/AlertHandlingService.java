@@ -350,7 +350,14 @@ public class AlertHandlingService {
             throw blocked("FR-029", "Chỉ gắn người cao tuổi vào cảnh báo nút bấm đang mở và chưa gắn ai");
         }
         events.publishEvent(new AlertResidentAttaching(alertId, residentId));
-        alerts.attachResident(alertId, residentId);
+        try {
+            alerts.attachResident(alertId, residentId);
+        } catch (org.springframework.dao.DuplicateKeyException sameOpenAlert) {
+            // Khóa cảnh báo mở (người + nguồn): người này đã có cảnh báo cùng nút đang mở, không gắn thêm được
+            throw blocked(
+                    "FR-029",
+                    "Người này đang có một cảnh báo khác của cùng nút bấm chưa đóng. Xử lý hoặc đóng cảnh báo đó trước, rồi gắn lại.");
+        }
         if (alert.floorAreaId() != null) alerts.setExtraFloor(alertId, alert.floorAreaId());
         write(RESIDENT_ATTACHED, alert, Map.of("residentId", residentId), null);
     }

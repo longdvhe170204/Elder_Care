@@ -153,6 +153,18 @@ public class CareTaskController {
                                 .toList());
     }
 
+    /** Người nhận được việc tiếp theo của sự cố: người được phân công cho cụ trong ca chứa giờ đã chọn. */
+    @GetMapping("/care-tasks/ad-hoc/performers")
+    public java.util.Map<String, java.util.List<Long>> adHocPerformers(
+            @RequestParam long residentId, @RequestParam java.time.Instant plannedAt) {
+        Long floor =
+                beds.openAt(residentId, plannedAt).map(b -> b.floorAreaId()).orElse(null);
+        if (floor == null) return java.util.Map.of("staffIds", java.util.List.of());
+        return java.util.Map.of(
+                "staffIds",
+                commands.followUpPerformers(new Target("M04.TASK", "0", residentId, floor), residentId, plannedAt));
+    }
+
     @PostMapping("/care-tasks/ad-hoc")
     @ApiResponse(
             responseCode = "409",
@@ -171,7 +183,11 @@ public class CareTaskController {
                         .orElse(null);
         if (floor == null) throw new InvalidValueException("Chưa xác định được tầng/khu vực của công việc");
         return ResponseEntity.status(201)
-                .body(response(commands.adHoc(new Target("M04.TASK", "0", row.residentId(), floor), row)));
+                .body(response(
+                        user.roles().contains(Role.DOCTOR)
+                                ? commands.doctorIncidentFollowUp(
+                                        new Target("M04.TASK", "0", row.residentId(), floor), row)
+                                : commands.adHoc(new Target("M04.TASK", "0", row.residentId(), floor), row)));
     }
 
     @PostMapping("/care-tasks/{id}/rework")

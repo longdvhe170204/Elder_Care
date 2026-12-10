@@ -307,17 +307,24 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [residentId], properties: { residentId: { type: integer, format: int64 } } } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Blocked' } }
+  /alerts/{id}/room-residents:
+    get:
+      tags: [alerts]
+      summary: Gợi ý người cao tuổi đang ở phòng đặt nút khi gắn người vào cảnh báo nút bấm chưa gắn ai; rỗng nếu nút không gắn phòng. Đề xuất 2026-12-11, Đức Anh yêu cầu
+      x-fr: [FR-029]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/IncidentResident' } } } } }, '404': { description: Không xem được cảnh báo } }
   /alert-buttons:
     get:
       tags: [alerts]
-      summary: Danh sách nút khẩn cấp cố định và tầng đang hoạt động (chỉ Quản lý viện). Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08
+      summary: Danh sách nút khẩn cấp cố định, tầng và phòng đang hoạt động (chỉ Quản lý viện). Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08; thêm phòng của nút (roomId) và danh sách phòng của tầng 2026-12-11, Đức Anh yêu cầu
       x-fr: [FR-026]
-      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { buttons: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, floorAreaId: { type: integer, format: int64 }, floorName: { type: string }, locationLabel: { type: string }, active: { type: boolean } } } }, floors: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string } } } } } } } } }, '403': { description: Không phải Quản lý viện } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { buttons: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, floorAreaId: { type: integer, format: int64 }, floorName: { type: string }, roomId: { type: [integer, 'null'], format: int64 }, locationLabel: { type: string }, active: { type: boolean } } } }, floors: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string }, rooms: { type: array, items: { type: object, properties: { id: { type: integer, format: int64 }, name: { type: string } } } } } } } } } } } } }, '403': { description: Không phải Quản lý viện } }
     post:
       tags: [alerts]
-      summary: Thêm nút; khóa nút chỉ trả một lần. Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08
+      summary: Thêm nút; khóa nút chỉ trả một lần. Đề xuất 2026-12-08, Đức Anh duyệt 2026-12-08; có thể gắn nút với một phòng của tầng (roomId), không nhập locationLabel thì lấy tên phòng và tầng, 2026-12-11, Đức Anh yêu cầu
       x-fr: [FR-026]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [floorAreaId, locationLabel], properties: { floorAreaId: { type: integer, format: int64 }, locationLabel: { type: string, minLength: 1, maxLength: 200 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [floorAreaId], properties: { floorAreaId: { type: integer, format: int64 }, roomId: { type: [integer, 'null'], format: int64, description: 'Phòng đang hoạt động của tầng; sai thì 400 INVALID_ROOM' }, locationLabel: { type: string, maxLength: 200, description: 'Bắt buộc khi không chọn phòng (400 INVALID_LABEL)' } } } } } }
       responses: { '201': { description: Đã thêm, content: { application/json: { schema: { type: object, properties: { id: { type: integer, format: int64 }, key: { type: string } } } } } }, '403': { description: Không phải Quản lý viện } }
   /alert-buttons/{id}:
     put:
