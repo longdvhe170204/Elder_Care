@@ -805,6 +805,9 @@ public class PrescriptionService
                 body.getRequiresDoctorAgreement());
     }
 
+    /** Q-520: loại chủ sở hữu của ảnh/PDF đơn thuốc nơi kê bên ngoài (gắn vào y lệnh đầu tiên của đơn). */
+    public static final String DOCUMENT_OWNER_TYPE = "M07.PRESCRIPTION_DOCUMENT";
+
     /**
      * Q-520: y lệnh lập từ lệnh Nhập đơn thuốc mới (chép đơn của nơi kê bên ngoài); quyền do lệnh đó kiểm (Bác sĩ hoặc
      * Điều dưỡng có quyền nhận thuốc, nhập đơn).
