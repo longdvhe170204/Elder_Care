@@ -236,5 +236,7 @@ class BF07_DoseRulesTest {
         assertThat(dose.getStatus()).isEqualTo(DoseStatus.SUSPENDED);
         assertThat(dose.getPostponedReason()).isEqualTo("Huyết áp tăng cao 170/100");
         assertThat(dose.getClosedAt()).isEqualTo(NOW);
+        // Cột closed_by_type chỉ nhận EMPLOYEE, SYSTEM (V006_03); trước đây ghi STAFF làm lệnh tạm giữ lỗi 500
+        assertThat(dose.getClosedByType()).isEqualTo("EMPLOYEE");
     }
 }
