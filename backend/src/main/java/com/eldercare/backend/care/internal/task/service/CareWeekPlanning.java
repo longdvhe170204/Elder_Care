@@ -239,6 +239,33 @@ public class CareWeekPlanning {
                     if (insert(draft, shift, now, asDraft)) created++;
                     else skipped++;
                 }
+            // Q-508: việc của phụ phí chăm sóc trong hợp đồng (sonde, thay băng, oxy…) lập theo giờ làm của loại công
+            // việc, cả khi người cao tuổi đã có kế hoạch; giao theo vai trò mặc định của loại (thường là Điều dưỡng).
+            for (var source : resident.otherSources()) {
+                if (source.type() != SourceType.CARE_SUPPLEMENT
+                        || source.at().isBefore(from)
+                        || !source.at().isBefore(to)
+                        || source.at().isBefore(now)) continue;
+                var type = catalogs.require(CareCatalogKinds.TASK_TYPES, source.id());
+                var performer =
+                        performer(resident.assignments(), type.attributes().defaultRole());
+                var draft = new CareTaskDraft(
+                        resident.residentId(),
+                        null,
+                        null,
+                        type.id(),
+                        SourceType.CARE_SUPPLEMENT,
+                        source.id(),
+                        null,
+                        source.at(),
+                        null,
+                        null,
+                        Importance.valueOf(type.attributes().defaultImportance()),
+                        performer.orElse(null),
+                        performer.isEmpty());
+                if (insert(draft, shift, now, asDraft)) created++;
+                else skipped++;
+            }
             // Bữa của người cao tuổi thành việc "Hỗ trợ ăn" (Q-475); mục kế hoạch đã có việc hỗ trợ ăn trong ca
             // (vd. mốc sinh hoạt "Ăn sáng") thì không lập thêm để một bữa không có hai việc.
             if (eating.isEmpty() || hasEatingItemInShift(resident, items)) continue;

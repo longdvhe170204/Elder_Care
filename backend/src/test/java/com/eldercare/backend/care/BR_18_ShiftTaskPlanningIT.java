@@ -549,6 +549,17 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q403_dayCareResidentWithoutBedBelongsToShiftOfRestAreaFloor() throws Exception {
+        // Người bán trú không có giường: thuộc ca của tầng khu nghỉ bán trú, kể cả khi chưa có phân công
+        beds.release(residentId).dayCare(residentId, floor);
+        shifts.assignments(residentId, shiftId, List.of());
+        mvc.perform(get("/api/v1/shifts/" + shiftId + "/source-data"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.residents.length()").value(1))
+                .andExpect(jsonPath("$.residents[0].residentId").value(residentId));
+    }
+
+    @Test
     void BF02_residentAdmittedMidShiftGetsTasksForTheRestOfTheShift() throws Exception {
         // Ca bắt đầu lúc 07:00; người cao tuổi nhận giường lúc 07:50, Trưởng tầng bấm Gửi lúc 08:00
         beds.allocateFrom(

@@ -189,11 +189,11 @@ public class DailyRoutineTaskSync {
     }
 
     private boolean inFloor(long resident, ShiftStaffPort.ShiftView shift) {
-        var bed = beds.openAt(resident, shift.startsAt());
+        var floor = BedAllocationApi.floorAt(beds, resident, shift.startsAt());
         var now = time.now();
-        if (bed.isEmpty() && now.isAfter(shift.startsAt()) && now.isBefore(shift.endsAt()))
-            bed = beds.openAt(resident, now);
-        return bed.map(b -> b.floorAreaId() == shift.floorAreaId()).orElse(false);
+        if (floor.isEmpty() && now.isAfter(shift.startsAt()) && now.isBefore(shift.endsAt()))
+            floor = BedAllocationApi.floorAt(beds, resident, now);
+        return floor.map(f -> f == shift.floorAreaId()).orElse(false);
     }
 
     private void cancel(CareTask candidate) {

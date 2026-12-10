@@ -62,10 +62,14 @@ class Q_464_CareFeesIT extends ChangeTestBase {
 
     @Test
     void Q_464_shortTermContract_careAndSupplement_billedPerDayWithResidencyDay() throws Exception {
-        long residentId = residentWithRepresentative();
+        // Q-509: phụ phí chăm sóc chỉ đi với mức Chăm sóc đặc biệt
+        long residentId = residentWithRepresentative(com.eldercare.backend.resident.api.dto.CareLevel.SPECIAL);
+        long specialCare = service("CARE", "Chăm sóc đặc biệt", "SPECIAL", 5_000_000);
         long sonde = service("CARE_SUPPLEMENT", "Nuôi ăn qua sonde", null, 1_000_000);
         LocalDate start = today().minusDays(3);
         ObjectNode body = body(residentId);
+        body.put("careLevel", "SPECIAL");
+        ((ArrayNode) body.get("services")).set(0, line(specialCare));
         body.put("residenceType", "SHORT_TERM_RESIDENTIAL");
         body.put("startDate", start.toString());
         body.put("endDate", start.plusDays(20).toString());
@@ -80,7 +84,7 @@ class Q_464_CareFeesIT extends ChangeTestBase {
         var units = sources(residentId, day).stream()
                 .map(s -> s.get("billingUnit").asString())
                 .toList();
-        assertThat(units).contains("DAY:" + basicCare, "DAY:" + sonde);
+        assertThat(units).contains("DAY:" + specialCare, "DAY:" + sonde);
         assertThat(sources(residentId, day).stream()
                         .filter(s -> s.get("billingUnit").asString().equals("DAY:" + sonde))
                         .findFirst()
@@ -97,7 +101,7 @@ class Q_464_CareFeesIT extends ChangeTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(
                                 "{\"residentId\":%d,\"sourceType\":\"RESIDENCY_DAY\",\"sourceUnits\":[{\"sourceId\":\"%d:%s\",\"billingUnit\":\"DAY:%d\"}]}"
-                                        .formatted(residentId, residentId, day, basicCare)))
+                                        .formatted(residentId, residentId, day, specialCare)))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -110,6 +114,22 @@ class Q_464_CareFeesIT extends ChangeTestBase {
         assertThat(amount)
                 .isEqualByComparingTo(BigDecimal.valueOf(5_000_000)
                         .divide(BigDecimal.valueOf(day.lengthOfMonth()), 0, java.math.RoundingMode.HALF_UP));
+    }
+
+    /** Q-509: hợp đồng nháp mức khác Chăm sóc đặc biệt không đăng ký được phụ phí chăm sóc. */
+    @Test
+    void Q_509_supplementOnBasicContract_rejected() throws Exception {
+        long residentId = residentWithRepresentative();
+        long sonde = service("CARE_SUPPLEMENT", "Nuôi ăn qua sonde", null, 1_000_000);
+        ObjectNode body = body(residentId);
+        ((ArrayNode) body.get("services")).add(line(sonde));
+        user.set(office.user());
+        assertThat(createRaw(body)
+                        .andExpect(status().is(422))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .contains("CARE_SUPPLEMENT_REQUIRES_SPECIAL");
     }
 
     @org.springframework.beans.factory.annotation.Autowired

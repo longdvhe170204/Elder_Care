@@ -9,6 +9,8 @@ import com.eldercare.backend.administration.auditlog.api.*;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.shared.api.dto.*;
+import com.eldercare.backend.admission.api.UnitPriceApi;
+import com.eldercare.backend.admission.api.dto.ServiceType;
 import com.eldercare.backend.care.internal.catalog.domain.*;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.common.Reason;
@@ -27,10 +29,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class CareCatalogService {
     private final CareCatalogStore store;
     private final AuditLogApi audit;
+    private final UnitPriceApi services;
 
-    public CareCatalogService(CareCatalogStore store, AuditLogApi audit) {
+    public CareCatalogService(CareCatalogStore store, AuditLogApi audit, UnitPriceApi services) {
         this.store = store;
         this.audit = audit;
+        this.services = services;
     }
 
     @RequiresPermission(function = Function.CARE_TASK_CATALOG, operation = Operation.VIEW)
@@ -49,6 +53,7 @@ public class CareCatalogService {
     @BusinessCommand(requiresReason = false)
     @Transactional
     public CatalogItem<TaskTypeAttributes> createTaskType(String name, TaskTypeAttributes attributes) {
+        validServiceTimes(attributes);
         return create(TASK_TYPES, name, attributes);
     }
 
@@ -65,6 +70,7 @@ public class CareCatalogService {
     public CatalogItem<TaskTypeAttributes> updateTaskType(
             long id, String etag, String name, TaskTypeAttributes attributes) {
         var before = matched(TASK_TYPES, id, etag);
+        validServiceTimes(attributes);
         return update(
                 TASK_TYPES,
                 before,
@@ -83,6 +89,7 @@ public class CareCatalogService {
                         attributes.vitalSignType(),
                         attributes.certificates(),
                         attributes.estimatedMinutes(),
+                        attributes.serviceTimes(),
                         before.attributes().legacy()));
     }
 
@@ -164,6 +171,20 @@ public class CareCatalogService {
         var before = store.require(kind, id);
         var row = store.deactivate(kind, before);
         log(kind, "DEACTIVATED", before, row, reason);
+    }
+
+    /**
+     * Q-508: giờ làm hằng ngày chỉ dùng cho việc của phụ phí chăm sóc: cần dịch vụ loại {@code CARE_SUPPLEMENT} và không
+     * tính phí theo lần (phụ phí đã thu theo tháng).
+     */
+    private void validServiceTimes(TaskTypeAttributes attributes) {
+        if (attributes.serviceTimes().isEmpty()) return;
+        if (attributes.billable()) throw new InvalidValueException("Việc của phụ phí chăm sóc không tính phí theo lần");
+        if (attributes.serviceId() == null
+                || services.service(attributes.serviceId())
+                        .filter(s -> s.type() == ServiceType.CARE_SUPPLEMENT)
+                        .isEmpty())
+            throw new InvalidValueException("Giờ làm hằng ngày cần chọn dịch vụ phụ phí chăm sóc");
     }
 
     private void validName(String name) {

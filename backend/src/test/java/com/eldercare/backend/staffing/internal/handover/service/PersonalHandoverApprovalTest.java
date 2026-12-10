@@ -61,7 +61,8 @@ class PersonalHandoverApprovalTest {
                 time,
                 mock(ParameterApi.class),
                 duties,
-                audit);
+                audit,
+                mock(com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore.class));
         given = new PersonalHandoverGiven(
                 30, 40, 1, now, new Details("CAREGIVER", 50, 40, List.of(new Item("CARE_TASK", 60))));
         when(store.open(30, 40, 1)).thenReturn(Optional.of(given));
@@ -71,6 +72,7 @@ class PersonalHandoverApprovalTest {
         when(store.approval(given)).thenReturn(Optional.empty());
         var shift = mock(WorkShift.class);
         when(shift.id()).thenReturn(40L);
+        when(shift.startsAt()).thenReturn(now.minusSeconds(3600));
         when(shift.endsAt()).thenReturn(now.plusSeconds(3600));
         when(shift.scopeId()).thenReturn(50L);
         when(shifts.shift(eq(40L), anyBoolean())).thenReturn(shift);

@@ -124,9 +124,10 @@ public class CareTaskQueries {
      * người tiếp nhận giữa ca có công việc từ lúc nhận giường).
      */
     private boolean inFloorDuring(long resident, ShiftStaffPort.ShiftView s) {
-        var bed = beds.openAt(resident, s.startsAt());
+        var floor = BedAllocationApi.floorAt(beds, resident, s.startsAt());
         var now = time.now();
-        if (bed.isEmpty() && now.isAfter(s.startsAt()) && now.isBefore(s.endsAt())) bed = beds.openAt(resident, now);
-        return bed.map(b -> b.floorAreaId() == s.floorAreaId()).orElse(false);
+        if (floor.isEmpty() && now.isAfter(s.startsAt()) && now.isBefore(s.endsAt()))
+            floor = BedAllocationApi.floorAt(beds, resident, now);
+        return floor.map(f -> f == s.floorAreaId()).orElse(false);
     }
 }

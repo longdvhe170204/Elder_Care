@@ -232,9 +232,9 @@ public class CareTaskService {
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
             if (row.residentId() != null) {
-                var allocation = beds.openAt(row.residentId(), row.plannedAt());
-                boolean belongsToShift = allocation.isPresent()
-                        ? allocation.get().floorAreaId() == s.floorAreaId()
+                var floor = BedAllocationApi.floorAt(beds, row.residentId(), row.plannedAt());
+                boolean belongsToShift = floor.isPresent()
+                        ? floor.get() == s.floorAreaId()
                         : !staff().assignments(row.residentId(), s.id()).isEmpty();
                 if (!belongsToShift)
                     throw new PermissionDeniedException("Người cao tuổi không thuộc phạm vi tầng/khu của ca");

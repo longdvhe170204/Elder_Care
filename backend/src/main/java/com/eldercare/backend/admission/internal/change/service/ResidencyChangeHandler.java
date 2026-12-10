@@ -41,6 +41,7 @@ import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDig
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
 import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
+import com.eldercare.backend.admission.internal.contract.domain.CareSupplementRule;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
@@ -68,6 +69,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -222,6 +224,13 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         List<UnmetCondition> careLevel = careLevelConditions(change);
         if (!careLevel.isEmpty()) {
             throw new ConditionNotMetException(careLevel);
+        }
+        List<UnmetCondition> supplements = supplementLevelConditions(change);
+        if (!supplements.isEmpty()) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    CareSupplementRule.CODE,
+                    supplements.getFirst().description());
         }
         List<UnmetCondition> roomType = roomTypeConditions(change);
         if (!roomType.isEmpty()) {
@@ -434,6 +443,56 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         return List.of();
     }
 
+    /**
+     * Q-509: sau thay đổi, hợp đồng còn phụ phí chăm sóc thì mức phải là Chăm sóc đặc biệt: thêm phụ phí khi mức không
+     * phải Đặc biệt, hoặc hạ mức khỏi Đặc biệt mà không bớt phụ phí trong cùng yêu cầu thì không đạt. Chỉ xét yêu cầu có loại
+     * Dịch vụ hoặc Mức chăm sóc.
+     */
+    List<UnmetCondition> supplementLevelConditions(ResidencyChangeContent change) {
+        if (!change.has(ChangeType.SERVICE) && !change.has(ChangeType.CARE_LEVEL)) {
+            return List.of();
+        }
+        Contract contract = contracts.find(change.contractId()).orElse(null);
+        Optional<ContractVersion> base = contract == null ? Optional.empty() : base(contract.id());
+        if (base.isEmpty()) {
+            return List.of();
+        }
+        CareLevel level = change.has(ChangeType.CARE_LEVEL) && change.careLevel() != null
+                ? change.careLevel()
+                : levelOf(base.get().content().path("careLevel").asString(""));
+        if (CareSupplementRule.allowed(level)) {
+            return List.of();
+        }
+        Set<Long> after = new HashSet<>();
+        for (var line : base.get().content().path("services")) {
+            after.add(line.path("serviceId").asLong());
+        }
+        if (change.has(ChangeType.SERVICE)) {
+            for (ServiceChange line : change.services()) {
+                if (line.action() == ServiceChange.Action.ADD) after.add(line.serviceId());
+                else after.remove(line.serviceId());
+            }
+        }
+        boolean hasSupplement = after.stream()
+                .anyMatch(id -> contracts
+                        .serviceKind(id)
+                        .filter(kind -> CareSupplementRule.TYPE.equals(kind.type()))
+                        .isPresent());
+        return hasSupplement
+                ? List.of(new UnmetCondition(
+                        CareSupplementRule.CODE,
+                        CareSupplementRule.MESSAGE + "; hạ mức thì bớt các phụ phí này trong cùng yêu cầu"))
+                : List.of();
+    }
+
+    private static CareLevel levelOf(String code) {
+        try {
+            return CareLevel.valueOf(code);
+        } catch (IllegalArgumentException unknown) {
+            return null;
+        }
+    }
+
     /** Lần đánh giá gần nhất đã xác nhận, để giao diện điền sẵn mức chăm sóc mới (FR-043j). */
     Optional<AssessmentSummary> assessedLevel(long residentId) {
         return assessments.getObject().latestConfirmed(residentId);
@@ -529,6 +588,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
         List<UnmetCondition> content = new ArrayList<>(serviceTypeConditions(change));
         content.addAll(careLevelConditions(change));
+        content.addAll(supplementLevelConditions(change));
         content.addAll(roomTypeConditions(change));
         content.addAll(residenceTypeConditions(change));
         content.addAll(billingPeriodConditions(change));

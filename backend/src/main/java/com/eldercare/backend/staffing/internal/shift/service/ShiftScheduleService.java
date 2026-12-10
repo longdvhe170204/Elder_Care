@@ -136,6 +136,9 @@ public class ShiftScheduleService {
     public ShiftSchedule createSchedule(YearMonth month, String scopeType, Long scopeId, Target target) {
         validateScope(scopeType, scopeId);
         if (month == null) throw invalid("Thiếu tháng của lịch");
+        // Q-511 (chủ dự án 2026-12-10): Trưởng tầng chỉ lập lịch của tầng mình đang được giao, không lập lịch khu vực
+        if ("AREA".equals(scopeType) && !users.getObject().roles().contains(Role.NURSING_HOME_MANAGER))
+            throw new PermissionDeniedException("Trưởng tầng chỉ lập lịch của tầng mình được giao");
         require(Operation.CREATE, target(scopeType, scopeId));
         try {
             return store.schedule(
@@ -166,6 +169,53 @@ public class ShiftScheduleService {
         require(Operation.UPDATE, target(schedule.scopeType(), schedule.scopeId()));
         draft(schedule);
         return schedule;
+    }
+
+    /**
+     * Q-513: lịch nhận import thay theo file: lịch Nháp, hoặc lịch đã công bố của tháng chưa bắt đầu; người dùng sửa được
+     * lịch trên phạm vi của lịch.
+     */
+    public ShiftSchedule requireImport(long id) {
+        var schedule = store.schedule(id, false);
+        require(Operation.UPDATE, target(schedule.scopeType(), schedule.scopeId()));
+        if (!importable(schedule))
+            throw conflict("STATE_CHANGED", "Chỉ import vào lịch Nháp hoặc lịch đã công bố của tháng chưa bắt đầu");
+        return schedule;
+    }
+
+    /** Lịch đã công bố của tháng chưa bắt đầu (ngày đầu tháng sau hôm nay). */
+    public boolean publishedFuture(ShiftSchedule schedule) {
+        return "PUBLISHED".equals(schedule.status())
+                && schedule.month().atDay(1).isAfter(time.today());
+    }
+
+    private boolean importable(ShiftSchedule schedule) {
+        return "DRAFT".equals(schedule.status()) || publishedFuture(schedule);
+    }
+
+    /** Q-513: xuất Excel lịch tháng để xem; người quản lý lịch xem được lịch trên phạm vi của lịch. */
+    public ShiftSchedule requireExport(long id) {
+        if (!calendarReader()) throw new PermissionDeniedException("Nhân viên xem lịch riêng qua Ca của tôi");
+        var schedule = store.schedule(id, false);
+        require(Operation.VIEW, target(schedule.scopeType(), schedule.scopeId()));
+        return schedule;
+    }
+
+    /**
+     * Q-513: ca mới của lịch đã công bố, thêm bằng import: kiểm nhân viên như lệnh thêm ca, ca ở trạng thái Đã công bố
+     * ngay. Người gọi đã kiểm quyền, trạng thái lịch và gom cảnh báo.
+     */
+    Mutation addPublishedShift(ShiftSchedule schedule, ShiftInput input) {
+        lockStaff(input.staff().stream().map(ShiftInput.Member::staffId).toList());
+        var template = store.template(input.shiftTemplateId(), false);
+        Instant[] interval = interval(schedule, template, input);
+        var warnings = validateStaff(schedule, input, null, interval[0], interval[1]);
+        long id = store.createShift(schedule, template, input, interval[0], interval[1]);
+        store.publishShift(
+                id, input.leadStaffId(), interval[0], users.getObject().accountId());
+        var all = new ArrayList<>(warnings);
+        all.addAll(ratios.recalculate(id, "PUBLISHED"));
+        return new Mutation(id, List.copyOf(all));
     }
 
     public Target targetOfShift(long id) {
@@ -599,12 +649,19 @@ public class ShiftScheduleService {
         }
     }
 
-    /** Lệnh trên cả lịch cho web: {@code edit} (thêm ca, import), {@code publish}; chỉ khi lịch còn Nháp. */
+    /**
+     * Lệnh trên cả lịch cho web: {@code edit} (thêm ca, import), {@code publish} khi lịch còn Nháp; {@code import} khi
+     * import được (Nháp, hoặc đã công bố của tháng chưa bắt đầu, Q-513).
+     */
     public List<String> scheduleCommands(ShiftSchedule schedule) {
-        if (!"DRAFT".equals(schedule.status())) return List.of();
         var target = target(schedule.scopeType(), schedule.scopeId());
+        if (!"DRAFT".equals(schedule.status()))
+            return publishedFuture(schedule) && permits(Operation.UPDATE, target) ? List.of("import") : List.of();
         var commands = new ArrayList<String>();
-        if (permits(Operation.UPDATE, target)) commands.add("edit");
+        if (permits(Operation.UPDATE, target)) {
+            commands.add("edit");
+            commands.add("import");
+        }
         if (permits(Operation.APPROVE, target)) commands.add("publish");
         return List.copyOf(commands);
     }

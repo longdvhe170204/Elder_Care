@@ -71,14 +71,36 @@ class FR_043k_RegistrableServiceTypeIT extends ChangeTestBase {
         Map<String, String> allowed = Map.of(
                 "REHABILITATION", "Phục hồi chức năng",
                 "ACTIVITY", "Hoạt động ngoài trời",
-                "MEDICAL_ESCORT", "Đưa đi khám",
-                "CARE_SUPPLEMENT", "Nuôi ăn qua sonde");
+                "MEDICAL_ESCORT", "Đưa đi khám");
         for (var entry : allowed.entrySet()) {
             long serviceId = service(entry.getKey(), entry.getValue(), null, 200_000);
             assertThat(createChange(addService(s.contractId(), serviceId)).get("approvalRequestId"))
                     .as(entry.getKey())
                     .isNotNull();
         }
+    }
+
+    /** Q-509: phụ phí chăm sóc chỉ thêm được khi hợp đồng ở mức Chăm sóc đặc biệt. */
+    @Test
+    void Q_509_addSupplement_onlyForSpecialCare() throws Exception {
+        long sonde = service("CARE_SUPPLEMENT", "Nuôi ăn qua sonde", null, 200_000);
+        Setup basic = activeSetup();
+        user.set(office.user());
+        assertThat(createRaw("/api/v1/residency-change-requests", addService(basic.contractId(), sonde))
+                        .andExpect(status().is(422))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .contains("CARE_SUPPLEMENT_REQUIRES_SPECIAL");
+
+        long residentId = residentWithRepresentative(com.eldercare.backend.resident.api.dto.CareLevel.SPECIAL);
+        long specialCare = service("CARE", "Chăm sóc đặc biệt", "SPECIAL", 9_000_000);
+        ObjectNode body = body(residentId);
+        body.put("careLevel", "SPECIAL");
+        ((ArrayNode) body.get("services")).set(0, line(specialCare));
+        long special = activeContract(residentId, body);
+        assertThat(createChange(addService(special, sonde)).get("approvalRequestId"))
+                .isNotNull();
     }
 
     @Test

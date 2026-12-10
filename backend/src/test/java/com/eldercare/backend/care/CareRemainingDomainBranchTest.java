@@ -203,6 +203,7 @@ class CareRemainingDomainBranchTest {
                 null,
                 certificates,
                 null,
+                null,
                 legacy);
     }
 
