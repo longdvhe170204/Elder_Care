@@ -139,6 +139,7 @@ class CareTaskValidatorBranchTest {
                 null,
                 Set.of(),
                 null,
+                null,
                 null);
         when(catalogs.require(CareCatalogKinds.TASK_TYPES, id))
                 .thenReturn(new CatalogItem<>(id, null, "Loại " + id, null, 0, status, attributes, null, null, 0));

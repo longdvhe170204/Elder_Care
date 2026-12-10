@@ -175,8 +175,13 @@ abstract class ContractTestBase extends M02TestBase {
      * đánh giá, mức của hợp đồng là mức hiện hành); trả mã người cao tuổi.
      */
     protected long residentWithRepresentative() {
+        return residentWithRepresentative(com.eldercare.backend.resident.api.dto.CareLevel.BASIC);
+    }
+
+    /** Như {@link #residentWithRepresentative()}, đánh giá đầu vào ra mức {@code level}. */
+    protected long residentWithRepresentative(com.eldercare.backend.resident.api.dto.CareLevel level) {
         long residentId = admissionResident();
-        confirmedAssessment(residentId, com.eldercare.backend.resident.api.dto.CareLevel.BASIC);
+        confirmedAssessment(residentId, level);
         long member = family().familyMember("Người đại diện " + residentId, "0903" + residentId % 1_000_000);
         family().relate(member, residentId, 1, true, true);
         representatives.put(residentId, member);

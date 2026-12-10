@@ -507,6 +507,12 @@ public class ShiftStore {
         }
     }
 
+    /** Q-513: ca thêm bằng import vào lịch đã công bố ở trạng thái Đã công bố ngay, ghi người phụ trách theo lịch. */
+    public void publishShift(long id, Long lead, Instant startsAt, long actor) {
+        jdbc.update("UPDATE work_shift SET status='PUBLISHED',version=version+1 WHERE id=?", id);
+        if (lead != null) histories.addShiftLead(id, lead, startsAt, "SCHEDULED", actor, null);
+    }
+
     public void savePublication(
             long scheduleId,
             Instant at,

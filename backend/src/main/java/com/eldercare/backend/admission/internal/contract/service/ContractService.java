@@ -20,6 +20,7 @@ import com.eldercare.backend.admission.api.events.ContractSigned;
 import com.eldercare.backend.admission.api.events.ContractStatusChanged;
 import com.eldercare.backend.admission.api.events.DepositAmountChanged;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
+import com.eldercare.backend.admission.internal.contract.domain.CareSupplementRule;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent.ArrivalLine;
@@ -504,6 +505,14 @@ public class ContractService {
         for (ServiceLine line : content.services()) {
             if (!store.serviceExists(line.serviceId())) {
                 throw new InvalidValueException("Dịch vụ " + line.serviceId() + " không tồn tại");
+            }
+            // Q-509: phụ phí chăm sóc chỉ đi với mức Chăm sóc đặc biệt
+            if (!CareSupplementRule.allowed(content.careLevel())
+                    && store.serviceKind(line.serviceId())
+                            .filter(kind -> CareSupplementRule.TYPE.equals(kind.type()))
+                            .isPresent()) {
+                throw new BusinessException(
+                        HttpStatus.UNPROCESSABLE_CONTENT, CareSupplementRule.CODE, CareSupplementRule.MESSAGE);
             }
         }
     }

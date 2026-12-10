@@ -166,8 +166,7 @@ public class CareTaskController {
         var row = body.draft();
         Long floor = row.residentId() == null
                 ? row.locationId()
-                : beds.openAt(row.residentId(), row.plannedAt())
-                        .map(b -> b.floorAreaId())
+                : BedAllocationApi.floorAt(beds, row.residentId(), row.plannedAt())
                         .orElse(null);
         if (floor == null) throw new InvalidValueException("Chưa xác định được tầng/khu vực của công việc");
         return ResponseEntity.status(201)

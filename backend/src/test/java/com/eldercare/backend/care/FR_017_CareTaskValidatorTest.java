@@ -69,6 +69,7 @@ class FR_017_CareTaskValidatorTest {
                 null,
                 Set.of(),
                 null,
+                null,
                 null);
         when(catalogs.require(CareCatalogKinds.TASK_TYPES, 9))
                 .thenReturn(new CatalogItem<>(

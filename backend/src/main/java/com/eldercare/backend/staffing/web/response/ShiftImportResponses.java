@@ -25,6 +25,9 @@ public final class ShiftImportResponses {
             int assignmentCount,
             int newShiftCount,
             int updatedShiftCount,
+            int removedStaffCount,
+            int removedShiftCount,
+            boolean reasonRequired,
             List<Error> errors,
             List<Warning> warnings,
             boolean canConfirm) {
@@ -35,6 +38,9 @@ public final class ShiftImportResponses {
                     p.assignmentCount(),
                     p.newShiftCount(),
                     p.updatedShiftCount(),
+                    p.removedStaffCount(),
+                    p.removedShiftCount(),
+                    p.reasonRequired(),
                     p.errors().stream()
                             .map(e -> new Error(e.rowNumber(), e.column(), e.reason()))
                             .toList(),
@@ -46,9 +52,21 @@ public final class ShiftImportResponses {
     }
 
     @Schema(name = "ShiftImportResult")
-    public record Result(int assignmentCount, int newShiftCount, int updatedShiftCount, List<Long> shiftIds) {
+    public record Result(
+            int assignmentCount,
+            int newShiftCount,
+            int updatedShiftCount,
+            int removedStaffCount,
+            int removedShiftCount,
+            List<Long> shiftIds) {
         public static Result of(ShiftImportService.Result r) {
-            return new Result(r.assignmentCount(), r.newShiftCount(), r.updatedShiftCount(), r.shiftIds());
+            return new Result(
+                    r.assignmentCount(),
+                    r.newShiftCount(),
+                    r.updatedShiftCount(),
+                    r.removedStaffCount(),
+                    r.removedShiftCount(),
+                    r.shiftIds());
         }
     }
 }

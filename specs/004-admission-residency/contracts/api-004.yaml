@@ -250,7 +250,7 @@ paths:
     post:
       tags: [contracts]
       summary: Lập hợp đồng Nháp (Hành chính)
-      description: 'Q-478 (sửa 2026-11-30): chưa có lần đánh giá Đã xác nhận thì 409 INITIAL_ASSESSMENT_REQUIRED; careLevel khác mức chăm sóc hiện hành thì 409 CARE_LEVEL_NOT_FROM_ASSESSMENT (FR-025). Khoản cần đặt cọc do hệ thống tính (Q-479, FR-030); noDepositRequired, depositAmount gửi lên bị bỏ qua. Không có người đại diện: 409 REPRESENTATIVE_REQUIRED.'
+      description: 'Q-478 (sửa 2026-11-30): chưa có lần đánh giá Đã xác nhận thì 409 INITIAL_ASSESSMENT_REQUIRED; careLevel khác mức chăm sóc hiện hành thì 409 CARE_LEVEL_NOT_FROM_ASSESSMENT (FR-025). Khoản cần đặt cọc do hệ thống tính (Q-479, FR-030); noDepositRequired, depositAmount gửi lên bị bỏ qua. Không có người đại diện: 409 REPRESENTATIVE_REQUIRED. Q-509 (2026-12-10): dòng phụ phí chăm sóc (CARE_SUPPLEMENT) khi careLevel khác SPECIAL thì 422 CARE_SUPPLEMENT_REQUIRES_SPECIAL.'
       x-fr: [FR-019, FR-025]
       x-br: [BR-M02-22]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -451,6 +451,7 @@ paths:
         Gửi duyệt, duyệt, từ chối, hủy qua api-000; khi duyệt, kiểm FR-041, FR-046 và tạo phụ lục (FR-042).
         Không còn thay đổi nhỏ (Q-492, 2026-12-01): chỉ Quản lý viện duyệt mọi yêu cầu, mọi yêu cầu cần người đại diện xác nhận và phụ lục phải ký; người đại diện không lập loại Dịch vụ qua cổng (403); bớt dịch vụ chăm sóc trong loại Dịch vụ: 422.
         Loại thay đổi Dịch vụ chỉ thêm được REHABILITATION, ACTIVITY, MEDICAL_ESCORT, CARE_SUPPLEMENT (FR-043k, Q-426, Q-464): thêm loại khác 422 SERVICE_TYPE_NOT_REGISTRABLE, mô tả chỉ đúng luồng cần dùng; bớt được mọi dòng đang có; gửi duyệt, duyệt kiểm lại (409 cùng mã).
+        Q-509 (2026-12-10): hợp đồng sau thay đổi còn phụ phí chăm sóc mà mức không phải SPECIAL (thêm phụ phí ở mức khác, hoặc hạ mức chưa bớt phụ phí trong cùng yêu cầu): 422 CARE_SUPPLEMENT_REQUIRES_SPECIAL khi lập, sửa; điều kiện chưa đạt khi gửi duyệt, duyệt.
         Loại thay đổi BED hiển thị là "Loại phòng" (FR-043l, Q-445): giường mới cùng loại phòng với hợp đồng hiện hành thì 422 BED_CHANGE_SAME_ROOM_TYPE (dùng Chuyển giường trực tiếp, api-003); không xét khi kèm bán trú sang nội trú hoặc sau chuyển giường gấp; gửi duyệt, duyệt kiểm lại (409 cùng mã).
       x-fr: [FR-037, FR-038, FR-039, FR-040, FR-043, FR-043k, FR-043l]
       x-br: [BR-M01-03, BR-M02-16]
