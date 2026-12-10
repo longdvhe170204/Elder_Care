@@ -2,7 +2,6 @@ package com.eldercare.backend.care.internal.task.service;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
-import com.eldercare.backend.administration.account.api.spi.BedAllocationView;
 import com.eldercare.backend.care.api.dto.CarePlanItemView;
 import com.eldercare.backend.care.api.dto.TaskStatus;
 import com.eldercare.backend.care.api.events.CarePlanChanged;
@@ -73,7 +72,7 @@ public class CarePlanTaskSync {
     @EventListener
     public void on(CarePlanChanged event) {
         var now = time.now();
-        var floor = beds.openAt(event.residentId(), now).map(BedAllocationView::floorAreaId);
+        var floor = BedAllocationApi.floorAt(beds, event.residentId(), now);
         if (floor.isEmpty()) return;
         // Job (không có người dùng) ghi người lập là Bác sĩ đã lưu kế hoạch
         long actor = user.isScheduler() ? plans.author(event.newVersionId()) : user.accountId();

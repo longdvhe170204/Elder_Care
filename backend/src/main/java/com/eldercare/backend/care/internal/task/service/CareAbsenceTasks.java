@@ -1,7 +1,6 @@
 package com.eldercare.backend.care.internal.task.service;
 
 import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
-import com.eldercare.backend.administration.account.api.spi.BedAllocationView;
 import com.eldercare.backend.care.api.AbsenceTaskApi;
 import com.eldercare.backend.care.api.dto.CareEventContext;
 import com.eldercare.backend.care.api.dto.CareTimeRange;
@@ -58,8 +57,7 @@ public class CareAbsenceTasks implements AbsenceTaskApi {
 
     /** FR-020, FR-017: báo Trưởng tầng của tầng, người duy nhất lập công việc của ca (Q-444). */
     public void planningNeeded(long residentId, String reason, Instant at, String milestone) {
-        beds.openAt(residentId, at)
-                .map(BedAllocationView::floorAreaId)
+        BedAllocationApi.floorAt(beds, residentId, at)
                 .ifPresent(floor -> planningNeeded(residentId, floor, reason, at, milestone));
     }
 

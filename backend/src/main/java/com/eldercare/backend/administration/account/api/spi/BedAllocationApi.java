@@ -24,4 +24,11 @@ public interface BedAllocationApi {
     default Optional<Long> dayCareFloorAt(long residentId, Instant at) {
         return Optional.empty();
     }
+
+    /** Tầng/khu vực của người cao tuổi tại thời điểm đã cho: tầng của giường, không có giường thì tầng khu nghỉ bán trú. */
+    static Optional<Long> floorAt(BedAllocationApi beds, long residentId, Instant at) {
+        return beds.openAt(residentId, at)
+                .map(BedAllocationView::floorAreaId)
+                .or(() -> beds.dayCareFloorAt(residentId, at));
+    }
 }
