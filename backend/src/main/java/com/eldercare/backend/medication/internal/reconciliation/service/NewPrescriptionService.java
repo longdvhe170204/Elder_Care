@@ -8,6 +8,7 @@ import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.common.file.FileApi;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
@@ -76,6 +77,7 @@ public class NewPrescriptionService {
     private final BusinessTime time;
     private final CurrentUser currentUser;
     private final PermissionApi permissions;
+    private final FileApi files;
 
     public NewPrescriptionService(
             PrescriptionService prescriptions,
@@ -89,7 +91,8 @@ public class NewPrescriptionService {
             ReconciliationDeadlines deadlines,
             BusinessTime time,
             CurrentUser currentUser,
-            PermissionApi permissions) {
+            PermissionApi permissions,
+            FileApi files) {
         this.prescriptions = prescriptions;
         this.prescriptionRepo = prescriptionRepo;
         this.doseRepo = doseRepo;
@@ -102,6 +105,7 @@ public class NewPrescriptionService {
         this.time = time;
         this.currentUser = currentUser;
         this.permissions = permissions;
+        this.files = files;
     }
 
     /** Bác sĩ hoặc Điều dưỡng có quyền nhận thuốc, nhập đơn (Function MEDICATION_RECONCILIATION). */
@@ -180,6 +184,7 @@ public class NewPrescriptionService {
             created.add(createLine(residentId, body, recorderId, i + 1));
         }
 
+        attachDocument(lines, created);
         moveOldBatches(stopped, created, now);
         for (int i = 0; i < lines.size(); i++) {
             receiveBatch(residentId, lines.get(i), created.get(i), recorderId, now);
@@ -308,6 +313,20 @@ public class NewPrescriptionService {
         if (!linked) {
             linkRepo.save(new FamilyMedicationPrescription(batchId, prescriptionId, now));
         }
+    }
+
+    /** Ảnh/PDF đơn gốc (prescriber.prescriptionFileId): gắn vào y lệnh đầu tiên để không bị dọn sau 24 giờ. */
+    private void attachDocument(List<Line> lines, List<PrescriptionResponse> created) {
+        lines.stream()
+                .map(l -> l.prescription().getPrescriber() == null
+                        ? null
+                        : l.prescription().getPrescriber().getPrescriptionFileId())
+                .filter(Objects::nonNull)
+                .distinct()
+                .forEach(fileId -> files.attach(
+                        fileId,
+                        PrescriptionService.DOCUMENT_OWNER_TYPE,
+                        created.get(0).id()));
     }
 
     private static BusinessException invalid(String code, String message) {
