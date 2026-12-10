@@ -72,6 +72,7 @@ class PersonalHandoverApprovalTest {
         when(store.approval(given)).thenReturn(Optional.empty());
         var shift = mock(WorkShift.class);
         when(shift.id()).thenReturn(40L);
+        when(shift.startsAt()).thenReturn(now.minusSeconds(3600));
         when(shift.endsAt()).thenReturn(now.plusSeconds(3600));
         when(shift.scopeId()).thenReturn(50L);
         when(shifts.shift(eq(40L), anyBoolean())).thenReturn(shift);
