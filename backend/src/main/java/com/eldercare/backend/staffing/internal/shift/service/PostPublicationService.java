@@ -362,6 +362,80 @@ public class PostPublicationService {
                 new StaffAbsent(id, person, now, notices.request("STAFF_ABSENT", s, List.of(person), now, false)));
     }
 
+    // ---- Q-513: import thay lịch đã công bố của tháng chưa bắt đầu. Người gọi (ShiftImportService) đã kiểm quyền sửa
+    // lịch và trạng thái; các lệnh dưới không báo từng ca, import báo gộp một lần cho mỗi nhân viên bị đổi ca. ----
+
+    /** Gỡ nhân viên khỏi ca chưa bắt đầu: rời ca theo căn cứ import, hủy phân công của người đó trong ca. */
+    void importLeave(long id, long person, Reason reason) {
+        var s = lock(id, List.of(person));
+        present(s, person);
+        store.leave(id, person, time.now(), "SCHEDULE_IMPORT", null);
+        endAssignments(s, person, time.now(), reason, true);
+        log(
+                "STAFF_LEFT_SHIFT",
+                "M09.SHIFT_STAFF",
+                store.memberId(id, person),
+                s,
+                reason,
+                Map.of("staffId", person, "departureBasis", "SCHEDULE_IMPORT"),
+                "ROLE");
+        ratios.recalculate(id, "SCHEDULE_IMPORT");
+    }
+
+    /** Thêm nhân viên vào ca chưa bắt đầu; trả cảnh báo xếp ca để import gom và hỏi xác nhận một lần. */
+    List<PublicationWarning> importAdd(long id, long person, boolean doctor, Reason reason) {
+        var s = lock(id, List.of(person));
+        if (shifts.members(id, true).stream().anyMatch(m -> m.staffId() == person))
+            throw conflict(
+                    "STAFF_ALREADY_IN_SHIFT",
+                    "Nhân viên đã từng có tên trong ca này rồi rời ca; thêm lại bằng lệnh Bổ sung nhân viên của ca");
+        var input = new ShiftInput(
+                s.shiftTemplateId(),
+                LocalDate.ofInstant(s.startsAt(), BusinessTime.ZONE),
+                s.startsAt(),
+                s.endsAt(),
+                List.of(new ShiftInput.Member(person, doctor)),
+                null,
+                true,
+                reason);
+        var warnings =
+                schedules.validateStaff(shifts.schedule(s.scheduleId(), false), input, id, s.startsAt(), s.endsAt());
+        store.add(id, person, time.now(), "ADDED", reason.value());
+        if (doctor) store.markDoctor(id, person);
+        log(
+                "STAFF_ADDED_TO_SHIFT",
+                "M09.SHIFT",
+                id,
+                s,
+                reason,
+                Map.of("staffId", person, "entryBasis", "SCHEDULE_IMPORT"),
+                "ROLE");
+        ratios.recalculate(id, "SCHEDULE_IMPORT");
+        return warnings;
+    }
+
+    /** Đổi Người phụ trách ca theo file; null khi người cũ bị gỡ và file chưa chọn người mới (import kiểm sau). */
+    void importLead(long id, Long person, Reason reason) {
+        var s = lock(id, person == null ? List.of() : List.of(person));
+        if (Objects.equals(s.leadStaffId(), person)) return;
+        if (person != null && !eligible(s, person))
+            throw conflict(
+                    "INVALID_SHIFT_LEAD",
+                    "Người phụ trách phải có mặt trong ca, vai trò Trưởng tầng hoặc Điều dưỡng và tài khoản chưa Đã khóa");
+        store.changeLead(id, person, time.now(), "CHANGED", users.getObject().accountId(), reason.value());
+        if (person != null) log("SHIFT_LEAD_CHANGED", "M09.SHIFT", id, s, reason, Map.of("newStaffId", person), "ROLE");
+    }
+
+    /** Hủy ca chưa bắt đầu không còn trong file. */
+    void importCancel(long id, Reason reason) {
+        var s = lock(id, List.of());
+        if (!"PUBLISHED".equals(s.status()) || !time.now().isBefore(s.startsAt()))
+            throw conflict("STATE_CHANGED", "Chỉ hủy ca đã công bố chưa bắt đầu");
+        endAssignments(s, null, time.now(), reason, true);
+        store.cancel(id, reason.value(), time.now());
+        log("SHIFT_CANCELLED", "M09.SHIFT", id, s, reason, Map.of(), "ROLE");
+    }
+
     private void endAssignments(WorkShift s, Long person, Instant at, Reason reason, boolean cancelAll) {
         for (var a : assignments.inShift(s.id(), true)) {
             if (person != null && a.staffId() != person

@@ -11,6 +11,7 @@ import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.common.error.ReasonRequiredException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.staffing.internal.shift.domain.TemplateInput;
@@ -217,11 +218,17 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void overlappingCellsOfSameStaff_reported() throws Exception {
+    void overlapWithShiftOfAnotherSchedule_reported() throws Exception {
         long carer = staff(Role.CAREGIVER);
-        // 07–15 và 14–22 cùng ngày chồng một giờ: hai mẫu khác nhau, cùng một dòng
-        byte[] first = file(List.of(List.of(carer, 5, morning)));
-        confirm("a.xlsx", first, false, null);
+        // lịch tầng khác đã có ca 07–15 ngày 5; lịch này xếp 14–22 cùng ngày: chồng một giờ
+        long otherFloor = TestUsers.nextId();
+        var otherManager = floorManagerOf(otherFloor);
+        current.set(otherManager.user());
+        var otherTarget = new Target("M09.SCHEDULE", null, null, otherFloor);
+        long other =
+                service.createSchedule(month, "FLOOR", otherFloor, otherTarget).id();
+        imports.confirm(other, "a.xlsx", MIME, file(List.of(List.of(carer, 5, morning))), false, null, otherTarget);
+        current.set(floorManager.user());
 
         var preview = preview("b.xlsx", file(List.of(List.of(carer, 5, evening))));
 
@@ -232,16 +239,19 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void existingShift_membersAddedNotRemoved_andTemplateRoundTripChangesNothing() throws Exception {
+    void Q_513_draft_replacedByFile_andTemplateRoundTripChangesNothing() throws Exception {
         long a = staff(Role.CAREGIVER), b = staff(Role.CAREGIVER);
-        confirm("a.xlsx", file(List.of(List.of(a, 7, morning))), false, null);
+        confirm("a.xlsx", file(List.of(List.of(a, 7, morning, 8, morning))), false, null);
 
-        var merged = confirm("b.xlsx", file(List.of(List.of(b, 7, morning))), false, null);
+        // file mới: b thay a ở ngày 7, ngày 8 không còn ai → ca ngày 8 bị xóa
+        var replaced = confirm("b.xlsx", file(List.of(List.of(b, 7, morning))), false, null);
 
-        assertThat(merged.newShiftCount()).isZero();
-        assertThat(merged.updatedShiftCount()).isEqualTo(1);
+        assertThat(replaced.newShiftCount()).isZero();
+        assertThat(replaced.updatedShiftCount()).isEqualTo(1);
+        assertThat(replaced.removedStaffCount()).isEqualTo(2);
+        assertThat(replaced.removedShiftCount()).isEqualTo(1);
         assertThat(shifts()).isEqualTo(1);
-        assertThat(members(7)).containsExactlyInAnyOrder(a, b);
+        assertThat(members(7)).containsExactly(b);
 
         byte[] template = imports.template(scheduleId, target);
         try (var wb = new ReadableWorkbook(new ByteArrayInputStream(template))) {
@@ -249,16 +259,16 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         }
         var again = preview("mau.xlsx", template);
         assertThat(again.errors()).isEmpty();
-        assertThat(again.newShiftCount() + again.updatedShiftCount()).isZero();
+        assertThat(again.newShiftCount() + again.updatedShiftCount() + again.removedStaffCount())
+                .isZero();
     }
 
     @Test
     void warnings_needConfirmationWithReason() throws Exception {
         long carer = staff(Role.CAREGIVER);
-        String late = template(LocalTime.of(15, 0), LocalTime.of(23, 30));
-        // 07–15 đã có, thêm 15–23:30 cùng ngày: chuỗi ca liên tục 16,5 giờ, vượt ngưỡng CFG-M09-02
-        confirm("b.xlsx", file(List.of(List.of(carer, 11, morning))), false, null);
-        byte[] lateSameDay = file(List.of(List.of(carer, 11, late)));
+        String night = template(LocalTime.of(22, 0), LocalTime.of(7, 0));
+        // đêm 22–07 ngày 10 nối ca 07–15 ngày 11: chuỗi ca liên tục 17 giờ, vượt ngưỡng CFG-M09-02
+        byte[] lateSameDay = file(List.of(List.of(carer, 10, night, 11, morning)));
 
         var preview = preview("c.xlsx", lateSameDay);
 
@@ -268,9 +278,9 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         assertThat(preview.canConfirm()).isTrue();
         assertThatThrownBy(() -> confirm("c.xlsx", lateSameDay, true, null))
                 .isInstanceOf(ShiftImportService.Rejected.class);
-        assertThat(shifts()).isEqualTo(1);
+        assertThat(shifts()).isZero();
         var saved = confirm("c.xlsx", lateSameDay, true, Reason.of("Thiếu người ca chiều"));
-        assertThat(saved.newShiftCount()).isEqualTo(1);
+        assertThat(saved.newShiftCount()).isEqualTo(2);
     }
 
     @Test
@@ -305,7 +315,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
 
         current.set(floorManager.user());
         assertThat(service.scheduleCommands(service.schedules(month, floor).getFirst()))
-                .containsExactly("edit", "publish");
+                .containsExactly("edit", "import", "publish");
         assertThat(confirm("lich.xlsx", bytes, false, null).newShiftCount()).isEqualTo(1);
     }
 
@@ -316,5 +326,119 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         assertThatThrownBy(() -> service.createSchedule(
                         month, "FLOOR", otherFloor, new Target("M09.SCHEDULE", null, null, otherFloor)))
                 .isInstanceOf(PermissionDeniedException.class);
+    }
+
+    // ---- Q-513: lịch đã công bố của tháng chưa bắt đầu import thay theo file; xuất Excel ----
+
+    private void publishDirectly() {
+        jdbc.update("UPDATE shift_schedule SET status='PUBLISHED' WHERE id=?", scheduleId);
+        jdbc.update("UPDATE work_shift SET status='PUBLISHED' WHERE schedule_id=?", scheduleId);
+    }
+
+    private List<Long> activeMembers(int day) {
+        return jdbc.queryForList(
+                "SELECT ss.staff_id FROM shift_staff ss JOIN work_shift w ON w.id=ss.shift_id"
+                        + " WHERE w.schedule_id=? AND w.status<>'CANCELLED' AND ss.left_at IS NULL"
+                        + " AND DAY(CONVERT_TZ(w.starts_at,'+00:00','+07:00'))=? ORDER BY ss.staff_id",
+                Long.class,
+                scheduleId,
+                day);
+    }
+
+    private Map<String, Object> shiftOf(int day) {
+        return jdbc.queryForMap(
+                "SELECT status, lead_staff_id FROM work_shift WHERE schedule_id=?"
+                        + " AND DAY(CONVERT_TZ(starts_at,'+00:00','+07:00'))=?",
+                scheduleId,
+                day);
+    }
+
+    @Test
+    void Q_513_publishedFutureMonth_replacedByFile_reasonRequired() throws Exception {
+        long nurse = staff(Role.NURSING_STAFF), nurse2 = staff(Role.NURSING_STAFF);
+        long carer = staff(Role.CAREGIVER), carer2 = staff(Role.CAREGIVER);
+        confirm(
+                "a.xlsx",
+                file(List.of(
+                        List.of(nurse, 3, morning + "*", 4, morning + "*"), List.of(carer, 3, morning, 4, morning))),
+                false,
+                null);
+        publishDirectly();
+        assertThat(service.scheduleCommands(service.schedules(month, floor).getFirst()))
+                .containsExactly("import");
+
+        // ngày 3: carer2 thay carer, nurse2 phụ trách thay nurse; ngày 4 bỏ hẳn; ngày 5 ca mới
+        byte[] bytes = file(List.of(
+                List.of(nurse, 3, morning),
+                List.of(nurse2, 3, morning + "*", 5, morning + "*"),
+                List.of(carer2, 3, morning, 5, morning)));
+
+        var preview = preview("b.xlsx", bytes);
+
+        assertThat(preview.errors()).isEmpty();
+        assertThat(preview.reasonRequired()).isTrue();
+        assertThat(preview.newShiftCount()).isEqualTo(1);
+        assertThat(preview.updatedShiftCount()).isEqualTo(1);
+        assertThat(preview.removedShiftCount()).isEqualTo(1);
+        assertThat(preview.removedStaffCount()).isEqualTo(3);
+        assertThat(activeMembers(3)).containsExactlyInAnyOrder(nurse, carer);
+        assertThatThrownBy(() -> confirm("b.xlsx", bytes, false, null)).isInstanceOf(ReasonRequiredException.class);
+
+        var result = confirm("b.xlsx", bytes, false, Reason.of("Đổi người theo đăng ký nghỉ"));
+
+        assertThat(result.newShiftCount()).isEqualTo(1);
+        assertThat(activeMembers(3)).containsExactlyInAnyOrder(nurse, nurse2, carer2);
+        assertThat(shiftOf(3)).containsEntry("lead_staff_id", nurse2).containsEntry("status", "PUBLISHED");
+        assertThat(shiftOf(4)).containsEntry("status", "CANCELLED");
+        assertThat(shiftOf(5)).containsEntry("lead_staff_id", nurse2).containsEntry("status", "PUBLISHED");
+        assertThat(activeMembers(5)).containsExactlyInAnyOrder(nurse2, carer2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM audit_log WHERE action='SHIFT_SCHEDULE_IMPORTED' AND entity_id=?"
+                                + " AND reason IS NOT NULL",
+                        Integer.class,
+                        scheduleId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void Q_513_publishedLeadRemovedWithoutNewLead_reportedAsError() throws Exception {
+        long nurse = staff(Role.NURSING_STAFF), carer = staff(Role.CAREGIVER);
+        confirm("a.xlsx", file(List.of(List.of(nurse, 3, morning + "*"), List.of(carer, 3, morning))), false, null);
+        publishDirectly();
+
+        var preview = preview("b.xlsx", file(List.of(List.of(carer, 3, morning))));
+
+        assertThat(preview.canConfirm()).isFalse();
+        assertThat(preview.errors())
+                .singleElement()
+                .satisfies(e -> assertThat(e.reason()).contains("phụ trách"));
+        assertThat(activeMembers(3)).containsExactlyInAnyOrder(nurse, carer);
+    }
+
+    @Test
+    void Q_513_monthStarted_importRejected_exportStillAllowed() throws Exception {
+        long carer = staff(Role.CAREGIVER);
+        confirm("a.xlsx", file(List.of(List.of(carer, 9, morning))), false, null);
+        publishDirectly();
+        clock.setTo(Instant.parse("2031-03-02T00:00:00Z"));
+        byte[] bytes = file(List.of(List.of(carer, 9, evening)));
+
+        assertThatThrownBy(() -> preview("b.xlsx", bytes))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("STATE_CHANGED"));
+        assertThat(service.scheduleCommands(service.schedules(month, floor).getFirst()))
+                .isEmpty();
+
+        for (var who : List.of(floorManager, manager)) {
+            current.set(who.user());
+            byte[] exported = imports.export(scheduleId, target);
+            try (var wb = new ReadableWorkbook(new ByteArrayInputStream(exported))) {
+                var rows = wb.getFirstSheet().read();
+                assertThat(rows.stream()
+                                .anyMatch(r -> r.getCellText(0).equals(Long.toString(carer))
+                                        && r.getCellText(10).equalsIgnoreCase(morning)))
+                        .isTrue();
+            }
+        }
     }
 }

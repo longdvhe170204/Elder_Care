@@ -10,8 +10,12 @@ import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.document.XlsxUpload;
 import com.eldercare.backend.common.error.BusinessException;
+import com.eldercare.backend.common.error.ReasonRequiredException;
+import com.eldercare.backend.common.notification.*;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.web.VersionEtag;
+import com.eldercare.backend.staffing.api.events.ScheduleImported;
+import com.eldercare.backend.staffing.api.events.ShiftChanged;
 import com.eldercare.backend.staffing.internal.shift.domain.*;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import com.eldercare.backend.staffing.internal.staff.domain.StaffProfile;
@@ -24,15 +28,21 @@ import java.util.regex.Pattern;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.reader.CellType;
 import org.dhatim.fastexcel.reader.ReadableWorkbook;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Import lịch ca Nháp bằng Excel: mỗi dòng một nhân viên, mỗi cột một ngày của tháng, ô ghi tên mẫu ca. Xem trước chạy
- * đúng các lệnh thêm, sửa ca của lịch Nháp trong một transaction rồi hoàn tác; xác nhận chạy lại cùng file và chỉ lưu khi
- * không còn lỗi, có cảnh báo thì cần xác nhận kèm lý do như lệnh thêm ca. Không lưu file gốc. Import chỉ thêm: ca đã có
- * (cùng ngày, cùng mẫu ca) được thêm nhân viên, không xóa người đang có.
+ * Import lịch ca bằng Excel: mỗi dòng một nhân viên, mỗi cột một ngày của tháng, ô ghi tên mẫu ca. Xem trước chạy đúng
+ * các lệnh sửa ca trong một transaction rồi hoàn tác; xác nhận chạy lại cùng file và chỉ lưu khi không còn lỗi, có cảnh
+ * báo thì cần xác nhận kèm lý do. Không lưu file gốc.
+ *
+ * <p>Q-513 (chủ dự án 2026-12-10): file là lịch đúng của tháng, import thay theo file: thêm người, ca mới, đổi người phụ
+ * trách; người có trong lịch mà file bỏ đi thì gỡ khỏi ca, ca không còn trong file thì xóa (Nháp) hoặc hủy (đã công bố).
+ * Nhận lịch Nháp và lịch đã công bố của tháng chưa bắt đầu; lịch đã công bố bắt lý do, mỗi nhân viên bị đổi ca nhận một
+ * thông báo. Xuất Excel ({@link #export}) cho mọi lịch người quản lý lịch xem được.
  */
 @Service
 public class ShiftImportService {
@@ -56,11 +66,33 @@ public class ShiftImportService {
             int assignmentCount,
             int newShiftCount,
             int updatedShiftCount,
+            int removedStaffCount,
+            int removedShiftCount,
+            boolean reasonRequired,
             List<Error> errors,
             List<Warning> warnings,
             boolean canConfirm) {}
 
-    public record Result(int assignmentCount, int newShiftCount, int updatedShiftCount, List<Long> shiftIds) {}
+    public record Result(
+            int assignmentCount,
+            int newShiftCount,
+            int updatedShiftCount,
+            int removedStaffCount,
+            int removedShiftCount,
+            List<Long> shiftIds) {}
+
+    /** Số ca thêm, sửa, số người gỡ, số ca bỏ; nhân viên bị đổi ca (để báo khi lịch đã công bố). */
+    private static final class Tally {
+        int added;
+        int removedStaff;
+        int removedShifts;
+        final Set<Long> updated = new LinkedHashSet<>();
+        final Map<Long, Set<Long>> affected = new LinkedHashMap<>();
+
+        void touch(long shiftId, Collection<Long> staffIds) {
+            affected.computeIfAbsent(shiftId, k -> new TreeSet<>()).addAll(staffIds);
+        }
+    }
 
     /** Xác nhận không lưu: còn lỗi, hoặc có cảnh báo mà chưa xác nhận kèm lý do. */
     public static final class Rejected extends RuntimeException {
@@ -99,6 +131,10 @@ public class ShiftImportService {
     private final AccountApi accounts;
     private final ParameterApi parameters;
     private final AuditLogApi audit;
+    private final PostPublicationService published;
+    private final ObjectProvider<CurrentUser> users;
+    private final BusinessTime time;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public ShiftImportService(
@@ -108,6 +144,10 @@ public class ShiftImportService {
             AccountApi accounts,
             ParameterApi parameters,
             AuditLogApi audit,
+            PostPublicationService published,
+            ObjectProvider<CurrentUser> users,
+            BusinessTime time,
+            ApplicationEventPublisher events,
             PlatformTransactionManager transactions) {
         this.schedules = schedules;
         this.store = store;
@@ -115,21 +155,38 @@ public class ShiftImportService {
         this.accounts = accounts;
         this.parameters = parameters;
         this.audit = audit;
+        this.published = published;
+        this.users = users;
+        this.time = time;
+        this.events = events;
         tx = new TransactionTemplate(transactions);
     }
 
-    /** File mẫu của lịch: nhân viên đủ điều kiện xếp ca và nhân viên đã có trong lịch, ô điền sẵn ca đang có. */
+    /** File mẫu của lịch nhận import: nhân viên đủ điều kiện xếp ca và nhân viên đã có trong lịch, ô điền sẵn ca đang có. */
     @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.UPDATE)
     public byte[] template(long scheduleId, Target target) {
-        var schedule = schedules.requireDraftUpdate(scheduleId);
-        var shifts = schedules.scheduleShifts(scheduleId);
-        var members = schedules.scheduleMembers(scheduleId);
+        return workbook(schedules.requireImport(scheduleId));
+    }
+
+    /** Q-513: xuất Excel lịch tháng để xem, cùng dạng file import (lịch nào xem được cũng xuất được). */
+    @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.VIEW)
+    public byte[] export(long scheduleId, Target target) {
+        return workbook(schedules.requireExport(scheduleId));
+    }
+
+    private byte[] workbook(ShiftSchedule schedule) {
+        long scheduleId = schedule.id();
+        var shifts = store.scheduleShifts(scheduleId).stream()
+                .filter(s -> !"CANCELLED".equals(s.status()))
+                .toList();
+        var members = store.scheduleMembers(scheduleId);
         var names = new HashMap<Long, String>();
         store.templates().forEach(t -> names.put(t.id(), t.name()));
         // ô sẵn có: nhân viên → ngày → tên mẫu ca kèm dấu phụ trách, bác sĩ trực
         var filled = new HashMap<Long, Map<Integer, String>>();
         for (var shift : shifts)
             for (var m : members.getOrDefault(shift.id(), List.of())) {
+                if (!current(m)) continue;
                 String text = names.getOrDefault(shift.shiftTemplateId(), "")
                         + (Objects.equals(shift.leadStaffId(), m.staffId()) ? "*" : "")
                         + (m.onDutyDoctor() ? "#" : "");
@@ -182,7 +239,10 @@ public class ShiftImportService {
                 "Thêm * sau tên mẫu ca để giao người phụ trách ca (ví dụ: Ca sáng*); mỗi ca một người phụ trách.",
                 "Thêm # sau tên mẫu ca để ghi Bác sĩ trực (chỉ lịch toàn viện, nhân viên có vai trò Bác sĩ).",
                 "Cột Mã NV bắt buộc: giữ như file mẫu. Không đổi tên trang LichCa và dòng tiêu đề.",
-                "Import chỉ thêm: ca đã có trong lịch (cùng ngày, cùng mẫu ca) được thêm nhân viên, không xóa người đang có.",
+                "Import thay theo file: file là lịch đúng của tháng. Ô trống, hoặc dòng nhân viên không có trong file, là"
+                        + " gỡ người đó khỏi ca của ngày đó; ca không còn ai trong file thì bị xóa (lịch Nháp) hoặc hủy"
+                        + " (lịch đã công bố).",
+                "Lịch đã công bố chỉ import được khi tháng chưa bắt đầu, phải ghi lý do; nhân viên bị đổi ca nhận thông báo.",
                 "Xem trước để kiểm tra; hệ thống kiểm lại toàn bộ file khi xác nhận, còn lỗi thì không lưu ca nào."
             };
             for (int i = 0; i < lines.length; i++) help.value(i, 0, lines[i]);
@@ -209,7 +269,13 @@ public class ShiftImportService {
             Target target) {
         var outcome = run(scheduleId, name, mime, file, true, confirmWarnings, reason);
         var p = outcome.preview();
-        return new Result(p.assignmentCount(), p.newShiftCount(), p.updatedShiftCount(), outcome.shiftIds());
+        return new Result(
+                p.assignmentCount(),
+                p.newShiftCount(),
+                p.updatedShiftCount(),
+                p.removedStaffCount(),
+                p.removedShiftCount(),
+                outcome.shiftIds());
     }
 
     private Outcome run(
@@ -222,26 +288,42 @@ public class ShiftImportService {
             Reason reason) {
         var outcome = tx.execute(status -> {
             // kiểm quyền trên lịch trước khi đọc file: người không sửa được lịch không nhận lỗi về file
-            var schedule = schedules.requireDraftUpdate(scheduleId);
+            var schedule = schedules.requireImport(scheduleId);
+            boolean live = !"DRAFT".equals(schedule.status());
+            if (commit && live && reason == null) throw new ReasonRequiredException();
             XlsxUpload.requireSafe(name, mime, file);
             var parsed = parse(file, schedule);
             var existing = existing(schedule.id());
             var errors = new ArrayList<>(parsed.errors());
-            errors.addAll(overlaps(parsed.cells(), existing));
+            errors.addAll(overlaps(parsed.cells(), existing, schedule.id()));
             var warnings = new LinkedHashSet<Warning>();
-            var ids = new ArrayList<Long>();
-            int[] counts = {0, 0};
-            if (errors.isEmpty()) apply(schedule, parsed.cells(), existing, errors, warnings, ids, counts);
+            var tally = new Tally();
+            if (errors.isEmpty()) {
+                if (live)
+                    applyPublished(
+                            schedule,
+                            parsed.cells(),
+                            existing,
+                            reason == null ? PREVIEW_REASON : reason,
+                            errors,
+                            warnings,
+                            tally);
+                else applyDraft(schedule, parsed.cells(), existing, errors, warnings, tally);
+            }
             errors.sort(Comparator.comparingInt(Error::rowNumber));
+            var ids = new ArrayList<>(tally.updated);
             var preview = new Preview(
                     name,
                     parsed.rowCount(),
                     parsed.cells().size(),
-                    counts[0],
-                    counts[1],
+                    tally.added,
+                    tally.updated.size() - tally.added,
+                    tally.removedStaff,
+                    tally.removedShifts,
+                    live,
                     List.copyOf(errors),
                     List.copyOf(warnings),
-                    errors.isEmpty() && !parsed.cells().isEmpty());
+                    errors.isEmpty() && (!parsed.cells().isEmpty() || !existing.isEmpty()));
             boolean save =
                     commit && preview.canConfirm() && (warnings.isEmpty() || (confirmWarnings && reason != null));
             if (!save) {
@@ -254,31 +336,31 @@ public class ShiftImportService {
                     .after(Map.of(
                             "fileName",
                             name,
+                            "scheduleStatus",
+                            schedule.status(),
                             "assignmentCount",
                             preview.assignmentCount(),
                             "newShiftCount",
-                            counts[0],
+                            preview.newShiftCount(),
                             "updatedShiftCount",
-                            counts[1],
+                            preview.updatedShiftCount(),
+                            "removedStaffCount",
+                            preview.removedStaffCount(),
+                            "removedShiftCount",
+                            preview.removedShiftCount(),
                             "shiftIds",
                             List.copyOf(ids)))
-                    .reason(warnings.isEmpty() ? null : reason)
+                    .reason(live || !warnings.isEmpty() ? reason : null)
                     .build());
+            if (live) announce(schedule, tally);
             return new Outcome(preview, List.copyOf(ids), true);
         });
         if (commit && !outcome.saved()) throw new Rejected(outcome.preview());
         return outcome;
     }
 
-    /** Thêm ca mới hoặc thêm nhân viên vào ca đã có bằng đúng lệnh của lịch Nháp; lỗi của một ca ghi cho các ô của ca. */
-    private void apply(
-            ShiftSchedule schedule,
-            List<Cell> cells,
-            Map<String, WorkShift> existing,
-            List<Error> errors,
-            Set<Warning> warnings,
-            List<Long> ids,
-            int[] counts) {
+    /** Ô của file theo ca (ngày, mẫu ca), theo thứ tự giờ bắt đầu. */
+    private static LinkedHashMap<String, List<Cell>> groups(List<Cell> cells) {
         var groups = new LinkedHashMap<String, List<Cell>>();
         cells.stream()
                 .sorted(Comparator.comparing(Cell::date)
@@ -287,93 +369,306 @@ public class ShiftImportService {
                         .thenComparingInt(Cell::rowNumber))
                 .forEach(c ->
                         groups.computeIfAbsent(c.key(), k -> new ArrayList<>()).add(c));
+        return groups;
+    }
+
+    private static Long leadOf(List<Cell> group) {
+        return group.stream().filter(Cell::lead).map(Cell::staffId).findFirst().orElse(null);
+    }
+
+    private static String dayColumn(WorkShift shift) {
+        return dayHeader(LocalDate.ofInstant(shift.startsAt(), BusinessTime.ZONE));
+    }
+
+    private static boolean current(ShiftMember m) {
+        return m.leftAt() == null && m.withdrawnAt() == null;
+    }
+
+    private void warn(List<PublicationWarning> found, LocalDate date, Set<Warning> warnings) {
+        for (var w : found) {
+            if (RATIO_WARNINGS.contains(w.code())) continue;
+            warnings.add(new Warning(
+                    w.code(),
+                    w.description(),
+                    date,
+                    w.details().get("staffId") instanceof Number n ? n.longValue() : null));
+        }
+    }
+
+    /**
+     * Lịch Nháp: lượt một bớt người không còn trong file (ca không còn trong file thì xóa), lượt hai thêm người, ca mới,
+     * đặt người phụ trách; bớt trước để người chuyển ca trong cùng lịch không vướng chồng giờ với ca cũ.
+     */
+    private void applyDraft(
+            ShiftSchedule schedule,
+            List<Cell> cells,
+            Map<String, WorkShift> existing,
+            List<Error> errors,
+            Set<Warning> warnings,
+            Tally tally) {
+        var groups = groups(cells);
         var target = schedules.targetOfSchedule(schedule.id());
+        for (var entry : existing.entrySet()) {
+            var shift = entry.getValue();
+            var group = groups.get(entry.getKey());
+            var keep = group == null
+                    ? Set.<Long>of()
+                    : group.stream().map(Cell::staffId).collect(java.util.stream.Collectors.toSet());
+            var members = store.members(shift.id());
+            var remaining =
+                    members.stream().filter(m -> keep.contains(m.staffId())).toList();
+            if (remaining.size() == members.size() && group != null) continue;
+            tally.removedStaff += members.size() - remaining.size();
+            try {
+                var now = store.shift(shift.id(), false);
+                if (group == null) {
+                    schedules.deleteShift(shift.id(), VersionEtag.of(now.version()), target);
+                    tally.removedShifts++;
+                    continue;
+                }
+                Long lead = remaining.stream().anyMatch(m -> Objects.equals(m.staffId(), now.leadStaffId()))
+                        ? now.leadStaffId()
+                        : null;
+                schedules.editShift(
+                        shift.id(),
+                        VersionEtag.of(now.version()),
+                        new ShiftInput(
+                                now.shiftTemplateId(),
+                                LocalDate.ofInstant(now.startsAt(), BusinessTime.ZONE),
+                                now.startsAt(),
+                                now.endsAt(),
+                                remaining.stream()
+                                        .map(m -> new ShiftInput.Member(m.staffId(), m.onDutyDoctor()))
+                                        .toList(),
+                                lead,
+                                true,
+                                PREVIEW_REASON),
+                        target);
+                tally.updated.add(shift.id());
+            } catch (BusinessException ex) {
+                errors.add(new Error(0, dayColumn(shift), ex.getMessage()));
+            }
+        }
         for (var group : groups.values()) {
             var first = group.getFirst();
             var shift = existing.get(first.key());
             var members = new LinkedHashMap<Long, Boolean>();
-            Long lead = null;
-            if (shift != null) {
-                store.members(shift.id()).forEach(m -> members.put(m.staffId(), m.onDutyDoctor()));
-                lead = shift.leadStaffId();
-            }
-            boolean changed = shift == null;
-            for (var c : group) {
-                Boolean before = members.get(c.staffId());
-                boolean doctor = c.doctor() || Boolean.TRUE.equals(before);
-                if (before == null || before != doctor) changed = true;
-                members.put(c.staffId(), doctor);
-                if (c.lead() && !Objects.equals(lead, c.staffId())) {
-                    lead = c.staffId();
-                    changed = true;
-                }
-            }
-            if (!changed) continue;
-            var staffList = members.entrySet().stream()
-                    .map(e -> new ShiftInput.Member(e.getKey(), e.getValue()))
-                    .toList();
+            group.forEach(c -> members.put(c.staffId(), c.doctor()));
+            Long lead = leadOf(group);
             try {
                 ShiftScheduleService.Mutation mutation;
                 if (shift == null) {
-                    var current = store.schedule(schedule.id(), false);
+                    var now = store.schedule(schedule.id(), false);
                     mutation = schedules.addShift(
                             schedule.id(),
-                            VersionEtag.of(current.version()),
+                            VersionEtag.of(now.version()),
                             new ShiftInput(
                                     first.template().id(),
                                     first.date(),
                                     null,
                                     null,
-                                    staffList,
+                                    staffList(members),
                                     lead,
                                     true,
                                     PREVIEW_REASON),
                             target);
-                    counts[0]++;
+                    tally.added++;
                 } else {
-                    var current = store.shift(shift.id(), false);
+                    var now = store.shift(shift.id(), false);
+                    var before = new LinkedHashMap<Long, Boolean>();
+                    store.members(shift.id()).forEach(m -> before.put(m.staffId(), m.onDutyDoctor()));
+                    if (lead == null && members.containsKey(now.leadStaffId())) lead = now.leadStaffId();
+                    if (before.equals(members) && Objects.equals(lead, now.leadStaffId())) continue;
                     mutation = schedules.editShift(
                             shift.id(),
-                            VersionEtag.of(current.version()),
+                            VersionEtag.of(now.version()),
                             new ShiftInput(
                                     first.template().id(),
                                     first.date(),
-                                    current.startsAt(),
-                                    current.endsAt(),
-                                    staffList,
+                                    now.startsAt(),
+                                    now.endsAt(),
+                                    staffList(members),
                                     lead,
                                     true,
                                     PREVIEW_REASON),
                             target);
-                    counts[1]++;
                 }
-                ids.add(mutation.shiftId());
-                // tỷ lệ phục vụ là số liệu của lịch đang lập, xem ở bước công bố; lệnh thêm ca không bắt xác nhận
-                // (FR-036)
-                for (var w : mutation.warnings()) {
-                    if (RATIO_WARNINGS.contains(w.code())) continue;
-                    warnings.add(new Warning(
-                            w.code(),
-                            w.description(),
-                            first.date(),
-                            w.details().get("staffId") instanceof Number n ? n.longValue() : null));
-                }
+                tally.updated.add(mutation.shiftId());
+                warn(mutation.warnings(), first.date(), warnings);
             } catch (BusinessException ex) {
                 for (var c : group) errors.add(new Error(c.rowNumber(), c.column(), ex.getMessage()));
             }
         }
     }
 
+    private static List<ShiftInput.Member> staffList(Map<Long, Boolean> members) {
+        return members.entrySet().stream()
+                .map(e -> new ShiftInput.Member(e.getKey(), e.getValue()))
+                .toList();
+    }
+
+    /**
+     * Lịch đã công bố của tháng chưa bắt đầu: lượt một gỡ người không còn trong file (rời ca, hủy phân công) và hủy ca
+     * không còn trong file; lượt hai thêm người, ca mới (Đã công bố ngay) và đổi người phụ trách. Ca của tầng, khu vực
+     * phải còn người phụ trách.
+     */
+    private void applyPublished(
+            ShiftSchedule schedule,
+            List<Cell> cells,
+            Map<String, WorkShift> existing,
+            Reason reason,
+            List<Error> errors,
+            Set<Warning> warnings,
+            Tally tally) {
+        var groups = groups(cells);
+        boolean facility = "FACILITY".equals(schedule.scopeType());
+        for (var entry : existing.entrySet()) {
+            var shift = entry.getValue();
+            var group = groups.get(entry.getKey());
+            var staying = group == null
+                    ? Set.<Long>of()
+                    : group.stream().map(Cell::staffId).collect(java.util.stream.Collectors.toSet());
+            var leaving = store.members(shift.id()).stream()
+                    .filter(ShiftImportService::current)
+                    .map(ShiftMember::staffId)
+                    .filter(id -> !staying.contains(id))
+                    .toList();
+            try {
+                if (group == null) {
+                    published.importCancel(shift.id(), reason);
+                    tally.removedShifts++;
+                    tally.removedStaff += leaving.size();
+                    tally.touch(shift.id(), leaving);
+                    continue;
+                }
+                if (leaving.isEmpty()) continue;
+                if (leaving.contains(shift.leadStaffId())) published.importLead(shift.id(), null, reason);
+                for (long person : leaving) published.importLeave(shift.id(), person, reason);
+                tally.removedStaff += leaving.size();
+                tally.updated.add(shift.id());
+                tally.touch(shift.id(), leaving);
+            } catch (BusinessException ex) {
+                errors.add(new Error(0, dayColumn(shift), ex.getMessage()));
+            }
+        }
+        for (var group : groups.values()) {
+            var first = group.getFirst();
+            var shift = existing.get(first.key());
+            Long lead = leadOf(group);
+            try {
+                if (shift == null) {
+                    if (!facility && lead == null)
+                        throw new BusinessException(
+                                org.springframework.http.HttpStatus.CONFLICT,
+                                "SHIFT_LEAD_REQUIRED",
+                                "Ca mới của lịch đã công bố cần một người phụ trách (thêm * sau tên mẫu ca)");
+                    var members = new LinkedHashMap<Long, Boolean>();
+                    group.forEach(c -> members.put(c.staffId(), c.doctor()));
+                    var mutation = schedules.addPublishedShift(
+                            schedule,
+                            new ShiftInput(
+                                    first.template().id(),
+                                    first.date(),
+                                    null,
+                                    null,
+                                    staffList(members),
+                                    lead,
+                                    true,
+                                    reason));
+                    tally.added++;
+                    tally.updated.add(mutation.shiftId());
+                    tally.touch(mutation.shiftId(), members.keySet());
+                    warn(mutation.warnings(), first.date(), warnings);
+                    continue;
+                }
+                var before = new HashMap<Long, Boolean>();
+                store.members(shift.id()).stream()
+                        .filter(ShiftImportService::current)
+                        .forEach(m -> before.put(m.staffId(), m.onDutyDoctor()));
+                var joined = new ArrayList<Long>();
+                for (var c : group) {
+                    Boolean was = before.get(c.staffId());
+                    if (was == null) {
+                        warn(published.importAdd(shift.id(), c.staffId(), c.doctor(), reason), first.date(), warnings);
+                        joined.add(c.staffId());
+                    } else if (was != c.doctor())
+                        errors.add(new Error(
+                                c.rowNumber(),
+                                c.column(),
+                                "Đổi Bác sĩ trực của ca đã công bố thì sửa ở từng ca, không qua import"));
+                }
+                var now = store.shift(shift.id(), false);
+                var changedLead = new ArrayList<Long>();
+                if (lead != null && !Objects.equals(lead, now.leadStaffId())) {
+                    if (now.leadStaffId() != null) changedLead.add(now.leadStaffId());
+                    published.importLead(shift.id(), lead, reason);
+                    changedLead.add(lead);
+                } else if (lead == null && now.leadStaffId() == null && !facility)
+                    throw new BusinessException(
+                            org.springframework.http.HttpStatus.CONFLICT,
+                            "SHIFT_LEAD_REQUIRED",
+                            "Người phụ trách ca bị gỡ; đánh dấu * cho người phụ trách mới của ca");
+                if (joined.isEmpty() && changedLead.isEmpty()) continue;
+                tally.updated.add(shift.id());
+                tally.touch(shift.id(), joined);
+                tally.touch(shift.id(), changedLead);
+            } catch (BusinessException ex) {
+                for (var c : group) errors.add(new Error(c.rowNumber(), c.column(), ex.getMessage()));
+            }
+        }
+    }
+
+    /**
+     * Lịch đã công bố: sự kiện đổi ca cho các module theo ca (không kèm thông báo từng ca), và một thông báo cho mỗi nhân
+     * viên bị đổi ca của lần import.
+     */
+    private void announce(ShiftSchedule schedule, Tally tally) {
+        Instant now = time.now();
+        var people = new TreeMap<Long, List<Long>>();
+        tally.affected.forEach((shiftId, staffIds) -> {
+            events.publishEvent(new ShiftChanged(shiftId, "SCHEDULE_IMPORT", List.copyOf(staffIds), now, List.of()));
+            staffIds.forEach(
+                    id -> people.computeIfAbsent(id, k -> new ArrayList<>()).add(shiftId));
+        });
+        if (people.isEmpty()) return;
+        String month = String.format(
+                "%02d/%d", schedule.month().getMonthValue(), schedule.month().getYear());
+        String text = "Lịch ca tháng " + month + " của bạn đã thay đổi. Mở Ca của tôi để xem lại.";
+        var requests = new ArrayList<NotificationRequest>();
+        people.forEach((staffId, shiftIds) -> requests.add(new NotificationRequest(
+                "M09",
+                "SCHEDULE_IMPORTED",
+                SourceGroup.SCHEDULE_CHANGE,
+                new SourceRecord("M09.SCHEDULE", Long.toString(schedule.id())),
+                "SCHEDULE_IMPORTED:" + schedule.id() + ":" + now + ":" + staffId,
+                Optional.of(NotificationLevel.LOW),
+                Optional.empty(),
+                Optional.ofNullable(schedule.scopeId()),
+                List.of(new RecipientGroup.Staff(staffId, "SCHEDULE_IMPORTED")),
+                List.of(new ContentPart(InformationType.GENERAL, text)),
+                Optional.of(text),
+                Optional.of("Lịch ca"),
+                Optional.of(users.getObject().accountId()),
+                true,
+                now,
+                Map.of("month", schedule.month().toString(), "shiftIds", List.copyOf(shiftIds)),
+                false,
+                Optional.empty(),
+                Optional.empty())));
+        events.publishEvent(new ScheduleImported(schedule.id(), List.copyOf(people.keySet()), now, requests));
+    }
+
     /** Ca đang có của lịch theo ngày và mẫu ca; cùng ngày, cùng mẫu có hai ca thì lấy ca đầu. */
     private Map<String, WorkShift> existing(long scheduleId) {
         var map = new HashMap<String, WorkShift>();
         for (var s : store.scheduleShifts(scheduleId))
-            map.putIfAbsent(LocalDate.ofInstant(s.startsAt(), BusinessTime.ZONE) + "/" + s.shiftTemplateId(), s);
+            if (!"CANCELLED".equals(s.status()))
+                map.putIfAbsent(LocalDate.ofInstant(s.startsAt(), BusinessTime.ZONE) + "/" + s.shiftTemplateId(), s);
         return map;
     }
 
-    /** Chồng giờ giữa các ô của cùng nhân viên, và với ca đã có ở mọi lịch (trừ ca sẽ được thêm người vào). */
-    private List<Error> overlaps(List<Cell> cells, Map<String, WorkShift> existing) {
+    /** Chồng giờ giữa các ô của cùng nhân viên, và với ca đã có ở các lịch khác. */
+    private List<Error> overlaps(List<Cell> cells, Map<String, WorkShift> existing, long scheduleId) {
         var errors = new ArrayList<Error>();
         var byStaff = new LinkedHashMap<Long, List<Cell>>();
         cells.forEach(c ->
@@ -395,7 +690,8 @@ public class ShiftImportService {
                     }
                 }
                 stored.stream()
-                        .filter(s -> target == null || s.id() != target.id())
+                        // ca của chính lịch này theo file (thay theo file, Q-513), chồng giờ trong file đã kiểm ở trên
+                        .filter(s -> s.scheduleId() != scheduleId)
                         .filter(s -> at[0].isBefore(s.endsAt()) && at[1].isAfter(s.startsAt()))
                         .findFirst()
                         .ifPresent(s -> errors.add(new Error(

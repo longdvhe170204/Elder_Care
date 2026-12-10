@@ -12,9 +12,9 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Import lịch ca Nháp bằng Excel; không lưu file gốc, 409 trả bảng xem trước. */
+/** Import lịch ca bằng Excel (thay theo file, Q-513), xuất Excel lịch tháng; không lưu file gốc, 409 trả bảng xem trước. */
 @RestController
-@RequestMapping("/api/v1/shift-schedules/{id}/import")
+@RequestMapping("/api/v1/shift-schedules/{id}")
 class ShiftImportController {
     private final ShiftImportService service;
     private final com.eldercare.backend.staffing.internal.shift.service.ShiftScheduleService schedules;
@@ -26,7 +26,30 @@ class ShiftImportController {
         this.schedules = schedules;
     }
 
-    @GetMapping(value = "/template", produces = ShiftImportService.MIME)
+    /** Q-513: xuất Excel lịch tháng để xem, cùng dạng file import. */
+    @GetMapping(value = "/export", produces = ShiftImportService.MIME)
+    @ApiResponses({
+        @ApiResponse(
+                responseCode = "200",
+                content =
+                        @Content(
+                                mediaType = ShiftImportService.MIME,
+                                schema = @Schema(type = "string", format = "binary"))),
+        @ApiResponse(
+                responseCode = "403",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = M09ProblemBody.class)))
+    })
+    ResponseEntity<byte[]> export(@PathVariable long id) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=shift-schedule-" + id + ".xlsx")
+                .contentType(MediaType.parseMediaType(ShiftImportService.MIME))
+                .body(service.export(id, schedules.targetOfSchedule(id)));
+    }
+
+    @GetMapping(value = "/import/template", produces = ShiftImportService.MIME)
     @ApiResponses({
         @ApiResponse(
                 responseCode = "200",
@@ -55,7 +78,7 @@ class ShiftImportController {
     }
 
     @PostMapping(
-            value = "/preview",
+            value = "/import/preview",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ApiResponses({
@@ -95,7 +118,7 @@ class ShiftImportController {
     }
 
     @PostMapping(
-            value = "/confirm",
+            value = "/import/confirm",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ApiResponses({

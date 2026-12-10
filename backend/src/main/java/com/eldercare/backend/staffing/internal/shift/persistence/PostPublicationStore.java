@@ -48,6 +48,11 @@ public class PostPublicationStore {
         bump(shift);
     }
 
+    /** Q-513: nhân viên thêm vào ca toàn viện bằng import là Bác sĩ trực. */
+    public void markDoctor(long shift, long staff) {
+        jdbc.update("UPDATE shift_staff SET on_duty_doctor=TRUE WHERE shift_id=? AND staff_id=?", shift, staff);
+    }
+
     public void absent(long shift, long staff, Instant at, String reason, long actor) {
         jdbc.update(
                 "UPDATE shift_staff SET absent_at=?,absence_reason=?,absence_recorded_by=? WHERE shift_id=? AND staff_id=?",
