@@ -51,7 +51,7 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()`, ArchUnit (ch�
 | Q20 | Đính kèm bản ký vào phiên bản hiện hành; đính lần hai; vào phiên bản cũ | 200; 409; 409 | US10 #3 |
 | Q21 | Kỳ cuối chưa chốt; KT xác nhận | 409 "bảng kỳ cuối chưa chốt" | US10 #2 |
 | Q22 | Bản giả 004 ghi qua đời C; xem mục việc sau qua đời | `QUYET_TOAN` Chưa hoàn thành tới khi ba ý tiền Đạt và đã xác nhận; sổ chưa từng có giao dịch khác 0 → Không áp dụng | US7 #5, US10 #5, FR-023 |
-| Q22a | *(Q-387)* C qua đời còn nợ 2.000.000, cọc 0; bản giả 004 trả ngoại lệ đã duyệt; KT xác nhận quyết toán | 201, bảng ghi còn nợ 2.000.000, `coNgoaiLe`; mục `QUYET_TOAN` Hoàn thành; vẫn báo còn nợ tới khi số dư 0 hoặc QL dừng nhắc | US10 #5, FR-023 |
+| Q22a | *(Bỏ theo Q-519: còn nợ thì 409 `SETTLEMENT_CONDITIONS_NOT_MET`, nộp đủ rồi xác nhận)* *(Q-387)* C qua đời còn nợ 2.000.000, cọc 0; bản giả 004 trả ngoại lệ đã duyệt; KT xác nhận quyết toán | 201, bảng ghi còn nợ 2.000.000, `coNgoaiLe`; mục `QUYET_TOAN` Hoàn thành; vẫn báo còn nợ tới khi số dư 0 hoặc QL dừng nhắc | US10 #5, FR-023 |
 | Q23 | Lệnh Kết thúc lưu trú đã chạy; bảng bổ sung chốt muộn | Giao dịch ghi; KT được nhắc mỗi ngày tới khi số dư 0 và xác nhận lại; hồ sơ không mở lại | US7 #6, FR-024 |
 | Q24 | Hợp đồng A hủy trước Hiệu lực khi cọc 20.000.000 | KT được nhắc lập hoàn cọc mỗi CFG-M02-09 tới khi cọc 0 | US2 #7, FR-015a |
 | Q25 | Danh sách chờ phát hành; KT phát hành phiếu bảng tháng 10 của A (15.200.000, số dư trước 10.000.000); phát hành lần hai | Có bảng tháng 10; phiếu mã `PBP-202610-<bangId>`, PDF và Excel; số dư sau −5.200.000, số còn nợ, mã nộp tiền, tài khoản, ảnh QR; dòng "Chứng từ này không thay thế hóa đơn"; lần hai 409 `DA_PHAT_HANH` | US9 #1, #2, FR-031, FR-032 |
