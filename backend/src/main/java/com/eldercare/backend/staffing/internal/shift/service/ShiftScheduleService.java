@@ -136,6 +136,9 @@ public class ShiftScheduleService {
     public ShiftSchedule createSchedule(YearMonth month, String scopeType, Long scopeId, Target target) {
         validateScope(scopeType, scopeId);
         if (month == null) throw invalid("Thiếu tháng của lịch");
+        // Q-511 (chủ dự án 2026-12-10): Trưởng tầng chỉ lập lịch của tầng mình đang được giao, không lập lịch khu vực
+        if ("AREA".equals(scopeType) && !users.getObject().roles().contains(Role.NURSING_HOME_MANAGER))
+            throw new PermissionDeniedException("Trưởng tầng chỉ lập lịch của tầng mình được giao");
         require(Operation.CREATE, target(scopeType, scopeId));
         try {
             return store.schedule(

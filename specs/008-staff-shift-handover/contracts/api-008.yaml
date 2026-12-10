@@ -233,7 +233,7 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ShiftSchedule' } } } } } }
     post:
       tags: [shift-schedules]
-      summary: Lập lịch Nháp cho tháng, phạm vi (lịch toàn viện chỉ Quản lý viện)
+      summary: Lập lịch Nháp cho tháng, phạm vi (lịch toàn viện chỉ Quản lý viện; lịch tầng chỉ Trưởng tầng được giao tầng đó, Trưởng tầng không lập lịch khu vực, Q-511)
       x-fr: [FR-012, FR-016]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [month, scopeType], properties: { month: { type: string }, scopeType: { type: string, enum: [FLOOR, AREA, FACILITY] }, scopeId: { type: integer, format: int64 } } } } } }
