@@ -379,7 +379,8 @@ public class PostPublicationService {
                 reason,
                 Map.of("staffId", person, "departureBasis", "SCHEDULE_IMPORT"),
                 "ROLE");
-        ratios.recalculate(id, "SCHEDULE_IMPORT");
+        // sự kiện tính lại tỷ lệ theo danh mục cố định: gỡ người như vắng, thêm người như thêm sau công bố
+        ratios.recalculate(id, "STAFF_ABSENT");
     }
 
     /** Thêm nhân viên vào ca chưa bắt đầu; trả cảnh báo xếp ca để import gom và hỏi xác nhận một lần. */
@@ -410,7 +411,7 @@ public class PostPublicationService {
                 reason,
                 Map.of("staffId", person, "entryBasis", "SCHEDULE_IMPORT"),
                 "ROLE");
-        ratios.recalculate(id, "SCHEDULE_IMPORT");
+        ratios.recalculate(id, "STAFF_ADDED");
         return warnings;
     }
 

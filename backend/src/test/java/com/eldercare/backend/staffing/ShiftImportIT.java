@@ -416,6 +416,29 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q_513_publishedExportRoundTrip_shiftWithoutLeadAccepted_nothingChanges() throws Exception {
+        long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF);
+        // ca ngày 6 chưa có người phụ trách (công bố khi thiếu người phụ trách), ca ngày 7 có; ngày 8 nurse làm hai ca
+        // nối nhau, ghi chung một ô: file xuất phải giữ cả hai ca
+        String late = template(LocalTime.of(15, 0), LocalTime.of(23, 0));
+        confirm(
+                "a.xlsx",
+                file(List.of(
+                        List.of(carer, 6, morning), List.of(nurse, 7, morning + "*", 8, morning + "*; " + late + "*"))),
+                false,
+                null);
+        assertThat(members(8)).containsExactly(nurse, nurse);
+        publishDirectly();
+
+        var again = preview("xuat.xlsx", imports.export(scheduleId, target));
+
+        assertThat(again.errors()).isEmpty();
+        assertThat(again.canConfirm()).isTrue();
+        assertThat(again.newShiftCount() + again.updatedShiftCount() + again.removedStaffCount())
+                .isZero();
+    }
+
+    @Test
     void Q_513_monthStarted_importRejected_exportStillAllowed() throws Exception {
         long carer = staff(Role.CAREGIVER);
         confirm("a.xlsx", file(List.of(List.of(carer, 9, morning))), false, null);

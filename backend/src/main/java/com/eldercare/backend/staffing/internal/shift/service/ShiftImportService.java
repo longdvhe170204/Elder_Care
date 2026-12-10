@@ -50,6 +50,9 @@ public class ShiftImportService {
     static final String SHEET = "LichCa";
     static final String STAFF_ID = "Mã NV";
     static final String NAME = "Họ tên";
+    /** Một ô ghi nhiều ca cùng ngày (ca ngày nối ca đêm): Ca ngày; Ca đêm*. */
+    static final String CELL_SEPARATOR = ";";
+
     private static final String[] WEEKDAYS = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
     private static final Pattern DAY = Pattern.compile("^(\\d{1,2})(\\D.*)?$");
     private static final Set<String> RATIO_WARNINGS = Set.of("BELOW_STAFFING_THRESHOLD", "STAFFING_RATIO_UNAVAILABLE");
@@ -184,14 +187,17 @@ public class ShiftImportService {
         store.templates().forEach(t -> names.put(t.id(), t.name()));
         // ô sẵn có: nhân viên → ngày → tên mẫu ca kèm dấu phụ trách, bác sĩ trực
         var filled = new HashMap<Long, Map<Integer, String>>();
+        boolean facility = "FACILITY".equals(schedule.scopeType());
         for (var shift : shifts)
             for (var m : members.getOrDefault(shift.id(), List.of())) {
                 if (!current(m)) continue;
                 String text = names.getOrDefault(shift.shiftTemplateId(), "")
                         + (Objects.equals(shift.leadStaffId(), m.staffId()) ? "*" : "")
-                        + (m.onDutyDoctor() ? "#" : "");
+                        // # chỉ hợp lệ ở lịch toàn viện: file xuất phải nhập lại được (dữ liệu cũ có thể sai luật)
+                        + (m.onDutyDoctor() && facility ? "#" : "");
                 filled.computeIfAbsent(m.staffId(), k -> new HashMap<>())
-                        .merge(day(shift.startsAt()), text, (a, b) -> a);
+                        // hai ca cùng ngày (ca ngày nối ca đêm) ghi chung một ô, ngăn bằng ;
+                        .merge(day(shift.startsAt()), text, (a, b) -> a + CELL_SEPARATOR + " " + b);
             }
         var people = staff.all().stream()
                 .filter(p -> filled.containsKey(p.id()) || eligible(p))
@@ -238,6 +244,7 @@ public class ShiftImportService {
                 "Ô ghi tên mẫu ca (trang MauCa, không phân biệt hoa thường); ô trống là không xếp ca ngày đó.",
                 "Thêm * sau tên mẫu ca để giao người phụ trách ca (ví dụ: Ca sáng*); mỗi ca một người phụ trách.",
                 "Thêm # sau tên mẫu ca để ghi Bác sĩ trực (chỉ lịch toàn viện, nhân viên có vai trò Bác sĩ).",
+                "Hai ca cùng ngày ghi chung một ô, ngăn bằng dấu chấm phẩy (ví dụ: Ca ngày; Ca đêm*).",
                 "Cột Mã NV bắt buộc: giữ như file mẫu. Không đổi tên trang LichCa và dòng tiêu đề.",
                 "Import thay theo file: file là lịch đúng của tháng. Ô trống, hoặc dòng nhân viên không có trong file, là"
                         + " gỡ người đó khỏi ca của ngày đó; ca không còn ai trong file thì bị xóa (lịch Nháp) hoặc hủy"
@@ -591,7 +598,7 @@ public class ShiftImportService {
                     if (was == null) {
                         warn(published.importAdd(shift.id(), c.staffId(), c.doctor(), reason), first.date(), warnings);
                         joined.add(c.staffId());
-                    } else if (was != c.doctor())
+                    } else if (facility && was != c.doctor())
                         errors.add(new Error(
                                 c.rowNumber(),
                                 c.column(),
@@ -603,7 +610,8 @@ public class ShiftImportService {
                     if (now.leadStaffId() != null) changedLead.add(now.leadStaffId());
                     published.importLead(shift.id(), lead, reason);
                     changedLead.add(lead);
-                } else if (lead == null && now.leadStaffId() == null && !facility)
+                } else if (lead == null && now.leadStaffId() == null && shift.leadStaffId() != null && !facility)
+                    // chỉ khi lần import này gỡ người phụ trách; ca vốn chưa có người phụ trách thì để nguyên
                     throw new BusinessException(
                             org.springframework.http.HttpStatus.CONFLICT,
                             "SHIFT_LEAD_REQUIRED",
@@ -784,36 +792,43 @@ public class ShiftImportService {
                     }
                     var roles = accounts.byStaff(staffId).orElseThrow().roles();
                     for (var day : days.entrySet()) {
-                        String value = text(row, day.getKey());
-                        if (value == null) continue;
+                        String raw = text(row, day.getKey());
+                        if (raw == null) continue;
                         String column = labels.get(day.getKey());
-                        boolean lead = false, doctor = false;
-                        while (value.endsWith("*") || value.endsWith("#")) {
-                            if (value.endsWith("*")) lead = true;
-                            else doctor = true;
-                            value = value.substring(0, value.length() - 1).strip();
+                        for (String part : raw.split(CELL_SEPARATOR)) {
+                            String value = part.strip();
+                            if (value.isEmpty()) continue;
+                            boolean lead = false, doctor = false;
+                            while (value.endsWith("*") || value.endsWith("#")) {
+                                if (value.endsWith("*")) lead = true;
+                                else doctor = true;
+                                value = value.substring(0, value.length() - 1).strip();
+                            }
+                            var found = templates.getOrDefault(value.toLowerCase(Locale.ROOT), List.of());
+                            if (found.size() != 1) {
+                                errors.add(new Error(
+                                        rowNumber,
+                                        column,
+                                        found.isEmpty()
+                                                ? "Không có mẫu ca đang dùng tên \"" + value + "\" cho phạm vi lịch"
+                                                : "Có nhiều mẫu ca cùng tên \"" + value + "\""));
+                                continue;
+                            }
+                            if (doctor && (!"FACILITY".equals(schedule.scopeType()) || !roles.contains(Role.DOCTOR))) {
+                                errors.add(new Error(
+                                        rowNumber, column, "Bác sĩ trực (#) chỉ cho Bác sĩ trong lịch toàn viện"));
+                                continue;
+                            }
+                            if (lead && Collections.disjoint(roles, Set.of(Role.FLOOR_MANAGER, Role.NURSING_STAFF))) {
+                                errors.add(new Error(
+                                        rowNumber,
+                                        column,
+                                        "Phụ trách ca (*) phải có vai trò Trưởng tầng hoặc Điều dưỡng"));
+                                continue;
+                            }
+                            cells.add(new Cell(
+                                    rowNumber, column, staffId, day.getValue(), found.getFirst(), lead, doctor));
                         }
-                        var found = templates.getOrDefault(value.toLowerCase(Locale.ROOT), List.of());
-                        if (found.size() != 1) {
-                            errors.add(new Error(
-                                    rowNumber,
-                                    column,
-                                    found.isEmpty()
-                                            ? "Không có mẫu ca đang dùng tên \"" + value + "\" cho phạm vi lịch"
-                                            : "Có nhiều mẫu ca cùng tên \"" + value + "\""));
-                            continue;
-                        }
-                        if (doctor && (!"FACILITY".equals(schedule.scopeType()) || !roles.contains(Role.DOCTOR))) {
-                            errors.add(new Error(
-                                    rowNumber, column, "Bác sĩ trực (#) chỉ cho Bác sĩ trong lịch toàn viện"));
-                            continue;
-                        }
-                        if (lead && Collections.disjoint(roles, Set.of(Role.FLOOR_MANAGER, Role.NURSING_STAFF))) {
-                            errors.add(new Error(
-                                    rowNumber, column, "Phụ trách ca (*) phải có vai trò Trưởng tầng hoặc Điều dưỡng"));
-                            continue;
-                        }
-                        cells.add(new Cell(rowNumber, column, staffId, day.getValue(), found.getFirst(), lead, doctor));
                     }
                 }
             }
