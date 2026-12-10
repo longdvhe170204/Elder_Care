@@ -11,18 +11,15 @@ import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.medication.internal.reconciliation.domain.CreateReconciliationBody;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ProposeCorrectionBody;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationResponse;
 import com.eldercare.backend.medication.internal.reconciliation.service.MedicationReconciliationService;
 import com.eldercare.backend.medication.internal.reconciliation.service.ReconciliationWorklist;
 import com.eldercare.backend.medication.web.request.ReasonRequest;
 import com.eldercare.backend.medication.web.request.ReconciliationRequests.NewReconciliationRequest;
-import com.eldercare.backend.medication.web.request.ReconciliationRequests.ProposeCorrectionRequest;
 import com.eldercare.backend.medication.web.request.ReconciliationRequests.ReconciliationItemRequest;
 import com.eldercare.backend.medication.web.request.ReconciliationRequests.ReconciliationNotesRequest;
 import com.eldercare.backend.medication.web.response.M07Problems;
 import com.eldercare.backend.medication.web.response.ReconciliationBodies.ReconciliationBody;
-import com.eldercare.backend.medication.web.response.ReconciliationBodies.ReconciliationCorrectionBody;
 import com.eldercare.backend.medication.web.response.ReconciliationBodies.ReconciliationWorklistEntryBody;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -271,51 +268,5 @@ public class MedicationReconciliationController {
         requirePermission(Operation.CONFIRM, "Chỉ Bác sĩ, Điều dưỡng xác nhận được phiếu đối chiếu");
         ReconciliationResponse res = reconciliationService.confirm(id, currentUser.accountId(), isDoctor());
         return ResponseEntity.ok().eTag(VersionEtag.of(res.getVersion())).build();
-    }
-
-    @PostMapping("/api/v1/medication-reconciliations/{id}/propose-correction")
-    @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Chờ xác nhận"),
-        @ApiResponse(
-                responseCode = "403",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    public ResponseEntity<ReconciliationCorrectionBody> proposeCorrection(
-            @PathVariable("id") Long id,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-            @Valid @RequestBody ProposeCorrectionRequest body) {
-        requirePermission(Operation.UPDATE, "Chỉ Bác sĩ, Điều dưỡng đề nghị đính chính được phiếu đối chiếu");
-        ProposeCorrectionBody command = new ProposeCorrectionBody();
-        command.setCorrectedContent(body.correctedContent());
-        command.setReason(body.reason());
-        var created = reconciliationService.proposeCorrection(id, command, currentUser.accountId());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ReconciliationCorrectionBody.of(created, currentUser.accountId()));
-    }
-
-    @PostMapping("/api/v1/reconciliation-corrections/{id}/confirm")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "OK", content = @Content),
-        @ApiResponse(
-                responseCode = "409",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    public ResponseEntity<Void> confirmCorrection(
-            @PathVariable("id") Long id,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
-        requirePermission(Operation.CONFIRM, "Chỉ Bác sĩ, Điều dưỡng xác nhận được đính chính phiếu đối chiếu");
-        reconciliationService.confirmCorrection(id, currentUser.accountId());
-        return ResponseEntity.ok().build();
-    }
-
-    @PostMapping("/api/v1/reconciliation-corrections/{id}/return")
-    @ApiResponse(responseCode = "200", description = "OK", content = @Content)
-    public ResponseEntity<Void> rejectCorrection(
-            @PathVariable("id") Long id,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-            @Valid @RequestBody ReasonRequest body) {
-        requirePermission(Operation.CONFIRM, "Chỉ Bác sĩ, Điều dưỡng trả lại được đính chính phiếu đối chiếu");
-        reconciliationService.rejectCorrection(id, body.reason(), currentUser.accountId());
-        return ResponseEntity.ok().build();
     }
 }

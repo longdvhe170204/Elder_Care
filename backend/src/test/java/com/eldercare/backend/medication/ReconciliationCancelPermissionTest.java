@@ -61,10 +61,7 @@ class ReconciliationCancelPermissionTest {
                 "updateItems", () -> controller.updateItems(5L, "\"1\"", null, List.of()),
                 "submit", () -> controller.submit(5L, null),
                 "return", () -> controller.returnTicket(5L, null, reason),
-                "confirm", () -> controller.confirm(5L, null),
-                "proposeCorrection", () -> controller.proposeCorrection(5L, null, null),
-                "confirmCorrection", () -> controller.confirmCorrection(9L, null),
-                "rejectCorrection", () -> controller.rejectCorrection(9L, null, reason));
+                "confirm", () -> controller.confirm(5L, null));
     }
 
     @Test
@@ -87,7 +84,7 @@ class ReconciliationCancelPermissionTest {
                         new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.UPDATE)));
         Map<String, ThrowingCallable> commands = writeCommands();
 
-        for (String name : List.of("return", "confirm", "confirmCorrection", "rejectCorrection")) {
+        for (String name : List.of("return", "confirm")) {
             assertThat(catchThrowableOfType(PermissionDeniedException.class, commands.get(name)))
                     .as(name)
                     .isNotNull();

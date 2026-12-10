@@ -26,6 +26,11 @@ final class M07RequestMapper {
     static CreatePrescriptionBody prescription(NewPrescriptionRequest r) {
         CreatePrescriptionBody b = new CreatePrescriptionBody();
         b.setMedicationId(r.medicationId());
+        b.setCustomMedicationName(r.customMedicationName());
+        b.setCustomConcentration(r.customConcentration());
+        b.setCustomDosageForm(r.customDosageForm());
+        b.setCustomUsageUnit(r.customUsageUnit());
+        b.setCustomActiveIngredient(r.customActiveIngredient());
         b.setDosage(r.dosage());
         b.setRoute(r.route());
         b.setPrescriptionType(r.prescriptionType().name());
@@ -62,6 +67,7 @@ final class M07RequestMapper {
             }
         }
         b.setChronicDisease(Boolean.TRUE.equals(r.chronicDisease()));
+        b.setRequiresDoctorAgreement(r.requiresDoctorAgreement());
         b.setIndication(r.indication());
         if (r.issueConfirmations() != null) {
             b.setConfirmedIssues(r.issueConfirmations().stream()
@@ -129,9 +135,18 @@ final class M07RequestMapper {
         b.setDecision(r.decision() == null ? null : r.decision().name());
         b.setNurseFinding(r.nurseFinding() == null ? null : r.nurseFinding().name());
         b.setComparisonSummary(r.comparisonSummary());
-        b.setLastHospitalDoseAt(r.lastHospitalDoseAt());
         b.setReason(r.reason());
         b.setNewPrescription(r.newPrescription() == null ? null : prescription(r.newPrescription()));
+        b.setBatchId(r.batchId());
+        b.setReceivedQuantity(r.receivedQuantity());
+        b.setReceivedUnit(r.receivedUnit());
+        b.setExpiryDate(r.expiryDate());
+        if (r.intakeChecks() != null) {
+            b.setLabelOk(r.intakeChecks().labelOk());
+            b.setExpiryOk(r.intakeChecks().expiryOk());
+            b.setPackagingOk(r.intakeChecks().packagingOk());
+            b.setNameOk(r.intakeChecks().nameOk());
+        }
         return b;
     }
 }

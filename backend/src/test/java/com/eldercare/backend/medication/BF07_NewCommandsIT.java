@@ -28,9 +28,12 @@ import com.eldercare.backend.medication.internal.family.domain.DisposeBatchBody;
 import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchResponse;
 import com.eldercare.backend.medication.internal.family.domain.ReceiveBatchBody;
 import com.eldercare.backend.medication.internal.family.service.FamilyMedicationService;
+import com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.ExternalBasisBody;
+import com.eldercare.backend.medication.internal.prescription.domain.FrequencyBody;
 import com.eldercare.backend.medication.internal.prescription.domain.FrequencyType;
 import com.eldercare.backend.medication.internal.prescription.domain.OrderPrescriptionBody;
+import com.eldercare.backend.medication.internal.prescription.domain.PrescriberBody;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberType;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse;
@@ -40,7 +43,13 @@ import com.eldercare.backend.medication.internal.prescription.domain.SuspensionR
 import com.eldercare.backend.medication.internal.prescription.domain.TimeCriticality;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import com.eldercare.backend.medication.internal.prescription.service.PrescriptionService;
+import com.eldercare.backend.medication.internal.reconciliation.domain.CreateReconciliationBody;
+import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItemBody;
+import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItemResponse;
+import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationResponse;
+import com.eldercare.backend.medication.internal.reconciliation.service.MedicationReconciliationService;
 import com.eldercare.backend.medication.internal.schedule.service.MedicationScheduleCalculator;
+import com.eldercare.backend.support.RealCareFixture;
 import com.eldercare.backend.support.TestUsers;
 import com.eldercare.backend.support.fake.medication.FakeM07Config;
 import com.eldercare.backend.support.fake.medication.FakeNursingShifts;
@@ -95,6 +104,9 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
 
     @Autowired
     FamilyMedicationService familyMedication;
+
+    @Autowired
+    MedicationReconciliationService reconciliationService;
 
     @Autowired
     ApplicationEvents events;
@@ -296,21 +308,27 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void requiredMeasurement_blocksAdministerUntilGiven_andIsStoredWithResult() {
+    void Q514_measurementOptional_administerWithoutIt_andGivenValuesAreStored() {
         Prescription p = prescription(
                 PrescriptionType.PERIODIC, TimeCriticality.CRITICAL, "[\"BLOOD_GLUCOSE\"]", PrescriberType.INTERNAL);
+        long nurse = TestUsers.nextId();
+
+        // Q-514: không đo vẫn ghi được Đã dùng
+        Instant earlier = now.minus(10, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        MedicationDose unmeasured = openDose(p, earlier);
+        String earlierKey = MedicationScheduleCalculator.doseKey(p.getId(), earlier);
+        workflow.receive(earlierKey, nurse, now);
+        administration.administerDose(earlierKey, administer(now, null), nurse, null, now);
+        assertThat(jdbc.queryForObject(
+                        "SELECT pre_dose_measurements FROM dose_result WHERE dose_id = ?",
+                        String.class,
+                        unmeasured.getId()))
+                .isNull();
+
         Instant scheduled = now.minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
         MedicationDose dose = openDose(p, scheduled);
         String key = MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
-        long nurse = TestUsers.nextId();
-
         workflow.receive(key, nurse, now);
-        assertThat(catchThrowableOfType(
-                        ConditionNotMetException.class,
-                        () -> administration.administerDose(key, administer(now, null), nurse, null, now)))
-                .isNotNull();
-        assertThat(doseRepository.findById(dose.getId()).orElseThrow().getStatus())
-                .isEqualTo(DoseStatus.DUE);
 
         administration.administerDose(
                 key,
@@ -512,5 +530,266 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         assertThat(after.getStatus()).isEqualTo("DISPOSED");
         assertThat(after.getDisposeKind()).isEqualTo("EXPIRED");
         assertThat(after.getWitness()).isEqualTo("Điều dưỡng Mai");
+    }
+
+    @Test
+    void flowA_Q512_prnIntakeAutoResolvesMedication_noInternalPrn_familyGuidanceOrderAutoBindsReadyBatch() {
+        shiftNurses.assignNurse(residentId, nurse.staffId());
+        user.set(nurse.user());
+
+        String drugName = "HapacolFlowA-" + TestUsers.nextId();
+        ReceiveBatchBody intake = batch(true, LocalDate.now().plusMonths(12));
+        intake.setCustomName(drugName);
+        intake.setCustomActiveIngredient("Paracetamol");
+        intake.setHasPrescription(false);
+        intake.setPackagingOk(true);
+        FamilyMedicationBatchResponse prnBatch =
+                familyMedication.receiveBatch(residentId, intake, nurse.user().accountId());
+        assertThat(prnBatch.getMedicationId()).isNotNull();
+        assertThat(prnBatch.getStatus()).isEqualTo("PENDING_RECONCILIATION");
+        // Thuốc tự sinh không mặc định là thuốc không kê đơn; Bác sĩ đánh dấu ở danh mục (BR-M07-33)
+        var med = medicationRepository.findById(prnBatch.getMedicationId()).orElseThrow();
+        med.setAllowInternalPrescribe(true);
+        medicationRepository.save(med);
+
+        user.set(doctor.user());
+        CreatePrescriptionBody doctorPrn = new CreatePrescriptionBody();
+        doctorPrn.setCustomMedicationName(drugName);
+        doctorPrn.setCustomConcentration("500 mg");
+        doctorPrn.setCustomUsageUnit("viên");
+        doctorPrn.setCustomActiveIngredient("Paracetamol");
+        doctorPrn.setDosage(new BigDecimal("1"));
+        doctorPrn.setRoute("Uống");
+        doctorPrn.setPrescriptionType("PRN");
+        doctorPrn.setMinIntervalMinutes(240);
+        doctorPrn.setMaxDosesPer24h(4);
+        doctorPrn.setStartedAt(now);
+        doctorPrn.setEndedAt(LocalDate.now().plusDays(14));
+        doctorPrn.setMedicationSource("FAMILY_SENT");
+        doctorPrn.setIndication("Sốt trên 38.5 độ");
+        PrescriberBody prescriber = new PrescriberBody();
+        prescriber.setType("INTERNAL");
+        doctorPrn.setPrescriber(prescriber);
+        // Viện không kê đơn (Q-461, Q-512): Bác sĩ cũng không tạo đơn nội bộ
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> prescriptionService.create(
+                        PrescriptionService.target(residentId),
+                        residentId,
+                        doctorPrn,
+                        doctor.user().accountId(),
+                        true))
+                .hasFieldOrPropertyWithValue("errorCode", "INTERNAL_PRESCRIBING_DISABLED");
+        prescriber.setType("FAMILY");
+        prescriber.setPrescriberName("Con gái");
+        prescriber.setPrescribedAt(LocalDate.now());
+
+        PrescriptionResponse created = prescriptionService.create(
+                PrescriptionService.target(residentId),
+                residentId,
+                doctorPrn,
+                doctor.user().accountId(),
+                true);
+        assertThat(created.medicationId()).isEqualTo(prnBatch.getMedicationId());
+        assertThat(created.status()).isEqualTo("ACTIVE");
+
+        FamilyMedicationBatchResponse afterBind = familyMedication.getBatch(prnBatch.getId());
+        assertThat(afterBind.getStatus()).isEqualTo("IN_USE");
+        assertThat(afterBind.getBoundPrescriptionIds()).contains(created.id());
+    }
+
+    @Test
+    void flowB_periodicIntakeSendsReconciliation_andDoctorConfirmAutoAppliesBatchAndNewDrug() {
+        long resId = new RealCareFixture(jdbc, time).resident("IN_RESIDENCE", "LONG_TERM_RESIDENTIAL", now);
+        jdbc.update(
+                "INSERT INTO resident_module_state (resident_id, module, data, version, updated_at)"
+                        + " VALUES (?, 'M07', JSON_OBJECT(), 0, UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE version = version",
+                resId);
+
+        // Hướng 1: Điều dưỡng tiếp nhận thuốc định kỳ kèm toa -> tự mở/gửi phiếu đối chiếu; Bác sĩ xác nhận -> IN_USE
+        shiftNurses.assignNurse(resId, nurse.staffId());
+        user.set(nurse.user());
+
+        String drug1 = "GlucoFlowB1-" + TestUsers.nextId();
+        ReceiveBatchBody intake = batch(true, LocalDate.now().plusMonths(10));
+        intake.setCustomName(drug1);
+        intake.setHasPrescription(true);
+
+        CreatePrescriptionBody rx1 = new CreatePrescriptionBody();
+        rx1.setCustomMedicationName(drug1);
+        rx1.setCustomConcentration("500 mg");
+        rx1.setCustomUsageUnit("viên");
+        rx1.setDosage(new BigDecimal("1"));
+        rx1.setRoute("Uống");
+        rx1.setPrescriptionType("PERIODIC");
+        FrequencyBody freq = new FrequencyBody();
+        freq.setType("TIMED_SLOTS");
+        freq.setTimedSlots(List.of("08:00", "20:00"));
+        rx1.setFrequency(freq);
+        rx1.setStartedAt(now);
+        rx1.setMedicationSource("FAMILY_SENT");
+        PrescriberBody extPrescriber = new PrescriberBody();
+        extPrescriber.setType("EXTERNAL");
+        extPrescriber.setFacilityName("Bệnh viện Bạch Mai");
+        extPrescriber.setPrescriberName("BS. Minh");
+        extPrescriber.setPrescribedAt(LocalDate.now());
+        rx1.setPrescriber(extPrescriber);
+
+        ReceiveBatchBody.ReconciliationOrderBody reconOrder = new ReceiveBatchBody.ReconciliationOrderBody();
+        reconOrder.setReason("PROFESSIONAL_REQUEST");
+        reconOrder.setReasonDetail("Thuốc định kỳ gia đình gửi kèm toa");
+        reconOrder.setFacilityName("Bệnh viện Bạch Mai");
+        reconOrder.setPrescriberName("BS. Minh");
+        reconOrder.setPrescribedAt(LocalDate.now());
+        reconOrder.setNewPrescription(rx1);
+        intake.setReconciliationOrder(reconOrder);
+
+        // Q-517: cụ chưa có đơn nào đang dùng -> không lập phiếu, lệnh tiếp nhận lập đơn theo toa, lô dùng được ngay
+        FamilyMedicationBatchResponse first =
+                familyMedication.receiveBatch(resId, intake, nurse.user().accountId());
+        assertThat(first.getStatus()).isEqualTo("IN_USE");
+        assertThat(first.getBoundPrescriptionIds()).hasSize(1);
+        long firstOrderId = first.getBoundPrescriptionIds().getFirst();
+        assertThat(reconciliationService.listByResident(resId)).isEmpty();
+
+        // Đã có đơn đang dùng: thuốc của toa khác vào phiếu đối chiếu gửi Bác sĩ như trước
+        ReceiveBatchBody intake2 = batch(true, LocalDate.now().plusMonths(10));
+        intake2.setCustomName(drug1 + "-T2");
+        intake2.setHasPrescription(true);
+        CreatePrescriptionBody rx1b = new CreatePrescriptionBody();
+        rx1b.setCustomMedicationName(drug1 + "-T2");
+        rx1b.setCustomConcentration("500 mg");
+        rx1b.setCustomUsageUnit("viên");
+        rx1b.setDosage(new BigDecimal("1"));
+        rx1b.setRoute("Uống");
+        rx1b.setPrescriptionType("PERIODIC");
+        rx1b.setFrequency(freq);
+        rx1b.setStartedAt(now);
+        rx1b.setMedicationSource("FAMILY_SENT");
+        PrescriberBody otherToa = new PrescriberBody();
+        otherToa.setType("EXTERNAL");
+        otherToa.setFacilityName("Phòng khám Tim mạch");
+        otherToa.setPrescriberName("BS. Hòa");
+        otherToa.setPrescribedAt(LocalDate.now());
+        rx1b.setPrescriber(otherToa);
+        ReceiveBatchBody.ReconciliationOrderBody reconOrder2 = new ReceiveBatchBody.ReconciliationOrderBody();
+        reconOrder2.setReason("PROFESSIONAL_REQUEST");
+        reconOrder2.setReasonDetail("Thuốc định kỳ gia đình gửi kèm toa");
+        reconOrder2.setFacilityName("Phòng khám Tim mạch");
+        reconOrder2.setPrescriberName("BS. Hòa");
+        reconOrder2.setPrescribedAt(LocalDate.now());
+        reconOrder2.setNewPrescription(rx1b);
+        intake2.setReconciliationOrder(reconOrder2);
+        rx1 = rx1b;
+
+        FamilyMedicationBatchResponse batch1 =
+                familyMedication.receiveBatch(resId, intake2, nurse.user().accountId());
+        assertThat(batch1.getStatus()).isEqualTo("PENDING_RECONCILIATION");
+
+        List<ReconciliationResponse> tickets = reconciliationService.listByResident(resId);
+        ReconciliationResponse pendingTicket = tickets.stream()
+                .filter(t -> "PENDING_CONFIRMATION".equals(t.getStatus()))
+                .findFirst()
+                .orElseThrow();
+        ReconciliationItemResponse attachedLine = pendingTicket.getItems().stream()
+                .filter(i -> batch1.getId().equals(i.getBatchId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(attachedLine.getReceivedQuantity()).isEqualByComparingTo("20");
+
+        user.set(doctor.user());
+        ReconciliationItemBody decisionLine = new ReconciliationItemBody();
+        decisionLine.setSource(attachedLine.getSource());
+        decisionLine.setMedicationDescription(attachedLine.getMedicationDescription());
+        decisionLine.setDecision("ADD_NEW");
+        decisionLine.setNewPrescription(rx1);
+        decisionLine.setBatchId(batch1.getId());
+        ReconciliationItemBody keepFirst = new ReconciliationItemBody();
+        keepFirst.setSource("CURRENT_PRESCRIPTION");
+        keepFirst.setPrescriptionId(firstOrderId);
+        keepFirst.setMedicationDescription(drug1);
+        keepFirst.setDecision("CONTINUE");
+        reconciliationService.updateItems(
+                pendingTicket.getId(),
+                String.valueOf(pendingTicket.getVersion()),
+                List.of(keepFirst, decisionLine),
+                doctor.user().accountId());
+
+        ReconciliationResponse confirmed1 = reconciliationService.confirm(
+                pendingTicket.getId(), doctor.user().accountId(), true);
+        ReconciliationItemResponse confirmedLine1 = confirmed1.getItems().stream()
+                .filter(i -> batch1.getId().equals(i.getBatchId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(confirmedLine1.getCreatedPrescriptionId()).isNotNull();
+        assertThat(familyMedication.getBatch(batch1.getId()).getStatus()).isEqualTo("IN_USE");
+        assertThat(familyMedication.getBatch(batch1.getId()).getBoundPrescriptionIds())
+                .contains(confirmedLine1.getCreatedPrescriptionId());
+
+        // Hướng 2: Bác sĩ đối chiếu trực tiếp thêm thuốc mới kèm số lượng & hạn dùng -> tự sinh cả đơn + lô IN_USE
+        CreateReconciliationBody openB2 = new CreateReconciliationBody();
+        openB2.setReason("NEW_PRESCRIPTION");
+        openB2.setReasonDetail("Rà soát lại thuốc");
+        openB2.setFacilityName("Phòng khám Lão khoa");
+        openB2.setPrescriberName("BS. Lan");
+        openB2.setPrescribedAt(LocalDate.now());
+        ReconciliationResponse ticket2 =
+                reconciliationService.create(resId, openB2, doctor.user().accountId(), true);
+
+        String drug2 = "VitaminCFlowB2-" + TestUsers.nextId();
+        CreatePrescriptionBody rx2 = new CreatePrescriptionBody();
+        rx2.setCustomMedicationName(drug2);
+        rx2.setCustomConcentration("1000 mg");
+        rx2.setCustomUsageUnit("viên");
+        rx2.setDosage(new BigDecimal("1"));
+        rx2.setRoute("Uống");
+        rx2.setPrescriptionType("PERIODIC");
+        rx2.setFrequency(freq);
+        rx2.setStartedAt(now);
+        rx2.setMedicationSource("FAMILY_SENT");
+        rx2.setPrescriber(extPrescriber);
+
+        ReconciliationItemBody existingKeep = new ReconciliationItemBody();
+        existingKeep.setSource("CURRENT_PRESCRIPTION");
+        existingKeep.setPrescriptionId(confirmedLine1.getCreatedPrescriptionId());
+        existingKeep.setMedicationDescription(drug1);
+        existingKeep.setDecision("CONTINUE");
+        ReconciliationItemBody keepFirstAgain = new ReconciliationItemBody();
+        keepFirstAgain.setSource("CURRENT_PRESCRIPTION");
+        keepFirstAgain.setPrescriptionId(firstOrderId);
+        keepFirstAgain.setMedicationDescription(drug1);
+        keepFirstAgain.setDecision("CONTINUE");
+
+        ReconciliationItemBody newDrugLine = new ReconciliationItemBody();
+        newDrugLine.setSource("DISCHARGE_PRESCRIPTION");
+        newDrugLine.setMedicationDescription(drug2 + " 1000 mg");
+        newDrugLine.setDecision("ADD_NEW");
+        newDrugLine.setNewPrescription(rx2);
+        newDrugLine.setReceivedQuantity(new BigDecimal("30"));
+        newDrugLine.setReceivedUnit("viên");
+        newDrugLine.setExpiryDate(LocalDate.now().plusYears(1));
+        newDrugLine.setLabelOk(true);
+        newDrugLine.setExpiryOk(true);
+        newDrugLine.setPackagingOk(true);
+        newDrugLine.setNameOk(true);
+
+        reconciliationService.updateItems(
+                ticket2.getId(),
+                String.valueOf(ticket2.getVersion()),
+                List.of(keepFirstAgain, existingKeep, newDrugLine),
+                doctor.user().accountId());
+        reconciliationService.saveDraft(ticket2.getId(), doctor.user().accountId(), true);
+        ReconciliationResponse confirmed2 =
+                reconciliationService.confirm(ticket2.getId(), doctor.user().accountId(), true);
+
+        ReconciliationItemResponse createdItem2 = confirmed2.getItems().stream()
+                .filter(i -> "ADD_NEW".equals(i.getDecision()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(createdItem2.getCreatedPrescriptionId()).isNotNull();
+        assertThat(createdItem2.getCreatedBatchId()).isNotNull();
+
+        FamilyMedicationBatchResponse autoBatch = familyMedication.getBatch(createdItem2.getCreatedBatchId());
+        assertThat(autoBatch.getStatus()).isEqualTo("IN_USE");
+        assertThat(autoBatch.getInitialQuantity()).isEqualByComparingTo("30");
+        assertThat(autoBatch.getBoundPrescriptionIds()).contains(createdItem2.getCreatedPrescriptionId());
     }
 }

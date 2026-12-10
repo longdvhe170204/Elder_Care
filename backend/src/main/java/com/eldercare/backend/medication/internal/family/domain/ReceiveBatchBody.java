@@ -19,6 +19,108 @@ public class ReceiveBatchBody {
 
     private String customConcentration;
 
+    private String dosageForm;
+
+    private String route;
+
+    private ReconciliationOrderBody reconciliationOrder;
+
+    /** Thông tin toa thuốc gửi kèm khi tiếp nhận thuốc định kỳ / theo toa. */
+    public static class ReconciliationOrderBody {
+        private String reason;
+        private String reasonDetail;
+        private String facilityName;
+        private String prescriberName;
+        private LocalDate prescribedAt;
+        private String comparisonSource;
+        private Long attachmentFileId;
+        private String attachmentName;
+        private String nurseNote;
+        private com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody newPrescription;
+
+        public String getReason() {
+            return reason;
+        }
+
+        public void setReason(String reason) {
+            this.reason = reason;
+        }
+
+        public String getReasonDetail() {
+            return reasonDetail;
+        }
+
+        public void setReasonDetail(String reasonDetail) {
+            this.reasonDetail = reasonDetail;
+        }
+
+        public String getFacilityName() {
+            return facilityName;
+        }
+
+        public void setFacilityName(String facilityName) {
+            this.facilityName = facilityName;
+        }
+
+        public String getPrescriberName() {
+            return prescriberName;
+        }
+
+        public void setPrescriberName(String prescriberName) {
+            this.prescriberName = prescriberName;
+        }
+
+        public LocalDate getPrescribedAt() {
+            return prescribedAt;
+        }
+
+        public void setPrescribedAt(LocalDate prescribedAt) {
+            this.prescribedAt = prescribedAt;
+        }
+
+        public String getComparisonSource() {
+            return comparisonSource;
+        }
+
+        public void setComparisonSource(String comparisonSource) {
+            this.comparisonSource = comparisonSource;
+        }
+
+        public Long getAttachmentFileId() {
+            return attachmentFileId;
+        }
+
+        public void setAttachmentFileId(Long attachmentFileId) {
+            this.attachmentFileId = attachmentFileId;
+        }
+
+        public String getAttachmentName() {
+            return attachmentName;
+        }
+
+        public void setAttachmentName(String attachmentName) {
+            this.attachmentName = attachmentName;
+        }
+
+        public String getNurseNote() {
+            return nurseNote;
+        }
+
+        public void setNurseNote(String nurseNote) {
+            this.nurseNote = nurseNote;
+        }
+
+        public com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody
+                getNewPrescription() {
+            return newPrescription;
+        }
+
+        public void setNewPrescription(
+                com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody newPrescription) {
+            this.newPrescription = newPrescription;
+        }
+    }
+
     @NotNull(message = "Initial quantity is required")
     @DecimalMin(value = "0.01", message = "Initial quantity must be > 0")
     private BigDecimal initialQuantity;
@@ -56,6 +158,18 @@ public class ReceiveBatchBody {
     // Getters and Setters
     public Boolean getLabelOk() {
         return labelOk;
+    }
+
+    /** Q-512: đơn dùng khi cần theo hướng dẫn gia đình lập cùng lệnh tiếp nhận. */
+    private com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody prnOrder;
+
+    public com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody getPrnOrder() {
+        return prnOrder;
+    }
+
+    public void setPrnOrder(
+            com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody prnOrder) {
+        this.prnOrder = prnOrder;
     }
 
     public void setLabelOk(Boolean labelOk) {
@@ -212,5 +326,29 @@ public class ReceiveBatchBody {
 
     public void setReceivedAt(Instant receivedAt) {
         this.receivedAt = receivedAt;
+    }
+
+    public String getDosageForm() {
+        return dosageForm;
+    }
+
+    public void setDosageForm(String dosageForm) {
+        this.dosageForm = dosageForm;
+    }
+
+    public String getRoute() {
+        return route;
+    }
+
+    public void setRoute(String route) {
+        this.route = route;
+    }
+
+    public ReconciliationOrderBody getReconciliationOrder() {
+        return reconciliationOrder;
+    }
+
+    public void setReconciliationOrder(ReconciliationOrderBody reconciliationOrder) {
+        this.reconciliationOrder = reconciliationOrder;
     }
 }

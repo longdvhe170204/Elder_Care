@@ -170,19 +170,19 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
     }
 
     @Test
-    void guidanceIsRejected_forNonOtcMedication_andForFacilitySource_andForInternalType() {
-        Medication prescriptionOnly = new Medication(
+    void guidanceIsRejected_forFacilitySource_andForInternalType_unmarkedMedicationAllowed() {
+        // Q-514: thuốc chưa đánh dấu "không kê đơn" trong danh mục vẫn lập được đơn theo hướng dẫn gia đình
+        Medication unmarked = new Medication(
                 "Amlodipin " + TestUsers.nextId(), "5mg", "Viên nén", "Uống", "viên", 30, 30, false, Set.of(302L));
-        prescriptionOnly.setAllowInternalPrescribe(false);
-        Long rxOnly = medicationRepository.save(prescriptionOnly).getId();
-
-        assertThatThrownBy(() -> prescriptionService.create(
+        unmarked.setAllowInternalPrescribe(false);
+        Long unmarkedId = medicationRepository.save(unmarked).getId();
+        assertThat(prescriptionService.create(
                         PrescriptionService.target(residentId),
                         residentId,
-                        guidance("FAMILY", "FAMILY_SENT", rxOnly),
+                        guidance("FAMILY", "FAMILY_SENT", unmarkedId),
                         nurseAccountId,
                         false))
-                .isInstanceOf(com.eldercare.backend.common.error.ConditionNotMetException.class);
+                .isNotNull();
 
         assertThatThrownBy(() -> prescriptionService.create(
                         PrescriptionService.target(residentId),
@@ -202,5 +202,32 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo("INTERNAL_PRESCRIBING_DISABLED"));
+    }
+
+    @Test
+    void FR_042_recordPrnSucceeds_whenClosedBatchExistsWithBindings() {
+        FamilyMedicationBatchResponse closedBatch = receive();
+        PrescriptionResponse rx1 = prescriptionService.create(
+                PrescriptionService.target(residentId),
+                residentId,
+                guidance("FAMILY", "FAMILY_SENT", otcMedicationId),
+                nurseAccountId,
+                false);
+        ConfirmBatchUseBody confirm1 = new ConfirmBatchUseBody();
+        confirm1.setPrescriptionIds(List.of(rx1.id()));
+        confirm1.setPackagingRecognizable(true);
+        familyMedication.confirmUse(closedBatch.getId(), confirm1, nurseAccountId);
+        familyMedication.markDepleted(closedBatch.getId(), nurseAccountId);
+
+        FamilyMedicationBatchResponse activeBatch = receive();
+        ConfirmBatchUseBody confirm2 = new ConfirmBatchUseBody();
+        confirm2.setPrescriptionIds(List.of(rx1.id()));
+        confirm2.setPackagingRecognizable(true);
+        familyMedication.confirmUse(activeBatch.getId(), confirm2, nurseAccountId);
+
+        RecordPrnBody prn = new RecordPrnBody();
+        prn.setDosage(BigDecimal.ONE);
+        prn.setReason("Sốt nhẹ");
+        assertThat(prnService.recordPrn(rx1.id(), prn, nurseAccountId)).isNotNull();
     }
 }

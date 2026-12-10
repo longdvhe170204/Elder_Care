@@ -160,7 +160,13 @@ public final class DoseBodies {
             String timeCriticality,
 
             @Schema(description = "Mã chỉ số phải đo trước khi dùng (BR-M07-26)")
-            List<String> requiredMeasurements) {
+            List<String> requiredMeasurements,
+
+            @Schema(description = "Q-512: ngưỡng chỉ số và hướng dẫn tạm giữ của đơn, để hiện cạnh ô nhập chỉ số")
+            List<
+                            com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse
+                                    .MeasurementCondition>
+                    measurementConditions) {
 
         public static DoseBody of(DoseView v) {
             return of(v, DoseExtras.NONE);
@@ -199,7 +205,8 @@ public final class DoseBodies {
                     x.receivedByName(),
                     x.receivedAt(),
                     x.timeCriticality(),
-                    x.requiredMeasurements());
+                    x.requiredMeasurements(),
+                    x.measurementConditions());
         }
 
         /** Liều trong lịch tính từ đơn (research D-06): chưa vật hóa thì chưa có kết quả, lần giao. */
@@ -235,6 +242,7 @@ public final class DoseBodies {
                     null,
                     null,
                     "NORMAL",
+                    List.of(),
                     List.of());
         }
     }

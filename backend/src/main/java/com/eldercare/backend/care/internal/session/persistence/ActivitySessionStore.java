@@ -365,10 +365,20 @@ public class ActivitySessionStore {
         jdbc.update("UPDATE activity_registration SET billed_source_id=? WHERE id=?", sourceId, registrationId);
     }
 
-    /** Đăng ký còn hiệu lực (chưa hủy) của buổi. */
+    /** Đăng ký còn hiệu lực (chưa hủy) của buổi, khóa dòng; dùng trong lệnh ghi. */
     public List<Registration> activeRegistrations(long sessionId) {
+        return activeRegistrations(sessionId, true);
+    }
+
+    /** Như {@link #activeRegistrations} nhưng không khóa; dùng trong giao dịch chỉ đọc. */
+    public List<Registration> readActiveRegistrations(long sessionId) {
+        return activeRegistrations(sessionId, false);
+    }
+
+    private List<Registration> activeRegistrations(long sessionId, boolean lock) {
         return jdbc.query(
-                "SELECT * FROM activity_registration WHERE session_id=? AND status<>'CANCELLED' ORDER BY id FOR UPDATE",
+                "SELECT * FROM activity_registration WHERE session_id=? AND status<>'CANCELLED' ORDER BY id"
+                        + (lock ? " FOR UPDATE" : ""),
                 ActivitySessionStore::registration,
                 sessionId);
     }

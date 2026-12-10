@@ -48,5 +48,6 @@ public final class PrescriptionChangeRequests {
             @Size(max = 2000) String instructionNote,
             NewPrescriptionRequest.TimeCriticality timeCriticality,
             java.util.List<String> requiredMeasurements,
-            @Size(max = 500) String indication) {}
+            @Size(max = 500) String indication,
+            Boolean requiresDoctorAgreement) {}
 }

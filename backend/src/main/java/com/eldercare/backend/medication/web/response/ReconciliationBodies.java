@@ -1,7 +1,6 @@
 package com.eldercare.backend.medication.web.response;
 
 import com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationCorrectionResponse;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItemResponse;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationResponse;
 import com.eldercare.backend.medication.internal.reconciliation.service.ReconciliationWorklist;
@@ -11,7 +10,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Phản hồi đối chiếu thuốc theo api-006 ({@code Reconciliation},
@@ -52,7 +50,6 @@ public final class ReconciliationBodies {
             String nurseFinding,
 
             String comparisonSummary,
-            Instant lastHospitalDoseAt,
             String reason,
             NewPrescriptionRequest newPrescription,
             Boolean discontinuedOutsideTicket,
@@ -60,7 +57,16 @@ public final class ReconciliationBodies {
             @Schema(description = "Tính lúc đọc (BR-M07-22)")
             Boolean medicationRemovedFromProfile,
 
-            Long createdPrescriptionId) {
+            Long createdPrescriptionId,
+            Long batchId,
+            java.math.BigDecimal receivedQuantity,
+            String receivedUnit,
+            java.time.LocalDate expiryDate,
+
+            @Schema(accessMode = Schema.AccessMode.READ_ONLY)
+            Long createdBatchId,
+
+            FamilyMedicationBatchBody.IntakeChecksBody intakeChecks) {
 
         static ReconciliationItemBody of(ReconciliationItemResponse i) {
             return new ReconciliationItemBody(
@@ -72,12 +78,20 @@ public final class ReconciliationBodies {
                     i.getDecision(),
                     i.getNurseFinding(),
                     i.getComparisonSummary(),
-                    i.getLastHospitalDoseAt(),
                     i.getReason(),
                     ReconciliationBodies.newPrescription(i.getNewPrescription()),
                     i.getDiscontinuedOutsideTicket(),
                     i.getMedicationRemovedFromProfile(),
-                    i.getCreatedPrescriptionId());
+                    i.getCreatedPrescriptionId(),
+                    i.getBatchId(),
+                    i.getReceivedQuantity(),
+                    i.getReceivedUnit(),
+                    i.getExpiryDate(),
+                    i.getCreatedBatchId(),
+                    i.getLabelOk() == null
+                            ? null
+                            : new FamilyMedicationBatchBody.IntakeChecksBody(
+                                    i.getLabelOk(), i.getExpiryOk(), i.getPackagingOk(), i.getNameOk()));
         }
     }
 
@@ -86,7 +100,7 @@ public final class ReconciliationBodies {
             Long id,
             Long residentId,
 
-            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST"})
+            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST", "NEW_PRESCRIPTION"})
             String reason,
 
             String reasonDetail,
@@ -109,17 +123,17 @@ public final class ReconciliationBodies {
             String createdBy,
             String submittedBy,
             String confirmedBy,
+            String createdByName,
+            String submittedByName,
+            String confirmedByName,
             List<ReconciliationItemBody> items,
-            List<String> allowedCommands,
-
-            @Schema(description = "Đề nghị đính chính của phiếu, mới nhất trước (FR-039; bổ sung 2026-11-19, 006 T076)")
-            List<ReconciliationCorrectionBody> corrections) {
+            List<String> allowedCommands) {
 
         public static ReconciliationBody of(ReconciliationResponse r) {
             return of(r, null);
         }
 
-        /** viewerId: người xem, để tính lệnh của từng đề nghị (người lập không tự xác nhận, BR-M07-17). */
+        /** viewerId: người xem, người gửi phiếu không tự trả lại phiếu của mình. */
         public static ReconciliationBody of(ReconciliationResponse r, Long viewerId) {
             List<String> commands = r.getPermittedActions() == null
                     ? List.of()
@@ -150,55 +164,15 @@ public final class ReconciliationBodies {
                     r.getCreatedBy(),
                     r.getSubmittedBy(),
                     r.getConfirmedBy(),
+                    r.getCreatedByName(),
+                    r.getSubmittedByName(),
+                    r.getConfirmedByName(),
                     r.getItems() == null
                             ? List.of()
                             : r.getItems().stream()
                                     .map(ReconciliationItemBody::of)
                                     .toList(),
-                    commands,
-                    r.getCorrections().stream()
-                            .map(c -> ReconciliationCorrectionBody.of(c, viewerId))
-                            .toList());
-        }
-    }
-
-    /**
-     * api-006 {@code ReconciliationCorrection} (FR-039; bổ sung 2026-11-19, 006
-     * T076).
-     */
-    public record ReconciliationCorrectionBody(
-            Long id,
-            Long reconciliationId,
-            Map<String, Object> correctedContent,
-            String reason,
-
-            @Schema(allowableValues = {"PENDING_CONFIRMATION", "CONFIRMED", "REJECTED"})
-            String status,
-
-            String createdBy,
-            Instant createdAt,
-            String confirmedBy,
-            Instant confirmedAt,
-            String returnReason,
-
-            @Schema(allowableValues = {"CONFIRM", "RETURN"}) List<String> allowedCommands) {
-
-        public static ReconciliationCorrectionBody of(ReconciliationCorrectionResponse c, Long viewerId) {
-            boolean decidable = "PENDING_CONFIRMATION".equals(c.getStatus())
-                    && viewerId != null
-                    && !viewerId.equals(c.getCreatedById());
-            return new ReconciliationCorrectionBody(
-                    c.getId(),
-                    c.getReconciliationId(),
-                    c.getCorrectedContent(),
-                    c.getReason(),
-                    c.getStatus(),
-                    c.getCreatedById() == null ? null : String.valueOf(c.getCreatedById()),
-                    c.getCreatedAt(),
-                    c.getConfirmedById() == null ? null : String.valueOf(c.getConfirmedById()),
-                    c.getConfirmedAt(),
-                    c.getReturnReason(),
-                    decidable ? List.of("CONFIRM", "RETURN") : List.of());
+                    commands);
         }
     }
 
@@ -213,7 +187,7 @@ public final class ReconciliationBodies {
             @Schema(allowableValues = {"OPEN", "PENDING_CONFIRMATION"})
             String status,
 
-            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST"})
+            @Schema(allowableValues = {"ADMISSION", "HOSPITAL_RETURN", "PROFESSIONAL_REQUEST", "NEW_PRESCRIPTION"})
             String reason,
 
             Instant deadlineAt,
@@ -241,6 +215,11 @@ public final class ReconciliationBodies {
         var p = b.getPrescriber();
         return new NewPrescriptionRequest(
                 b.getMedicationId(),
+                b.getCustomMedicationName(),
+                b.getCustomConcentration(),
+                b.getCustomDosageForm(),
+                b.getCustomUsageUnit(),
+                b.getCustomActiveIngredient(),
                 b.getDosage(),
                 b.getRoute(),
                 b.getPrescriptionType() == null
@@ -282,7 +261,8 @@ public final class ReconciliationBodies {
                 b.getRequiredMeasurements(),
                 parseMeasurementConditions(b.getMeasurementConditions()),
                 b.isChronicDisease(),
-                b.getIndication());
+                b.getIndication(),
+                b.getRequiresDoctorAgreement());
     }
 
     private static List<NewPrescriptionRequest.MeasurementConditionInput> parseMeasurementConditions(String raw) {

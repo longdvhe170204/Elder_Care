@@ -18,6 +18,7 @@ public record MedicationResponse(
         Integer afterWindowMinutes,
         boolean specialControl,
         boolean allowInternalPrescribe,
+        String activeIngredientText,
         boolean active,
         boolean missingPricingItem,
         int version) {
@@ -35,6 +36,7 @@ public record MedicationResponse(
                 view.afterWindowMinutes(),
                 view.specialControl(),
                 view.allowInternalPrescribe(),
+                view.activeIngredientText(),
                 view.active(),
                 view.missingPricingItem(),
                 view.version());

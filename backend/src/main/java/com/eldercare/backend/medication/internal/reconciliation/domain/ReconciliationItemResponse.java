@@ -17,12 +17,16 @@ public class ReconciliationItemResponse {
     private String decision;
     private String nurseFinding;
     private String comparisonSummary;
-    private java.time.Instant lastHospitalDoseAt;
     private String reason;
     private CreatePrescriptionBody newPrescription;
     private Boolean discontinuedOutsideTicket;
     private Boolean medicationRemovedFromProfile;
     private Long createdPrescriptionId;
+    private Long batchId;
+    private java.math.BigDecimal receivedQuantity;
+    private String receivedUnit;
+    private java.time.LocalDate expiryDate;
+    private Long createdBatchId;
 
     public Long getId() {
         return id;
@@ -128,11 +132,83 @@ public class ReconciliationItemResponse {
         this.comparisonSummary = comparisonSummary;
     }
 
-    public java.time.Instant getLastHospitalDoseAt() {
-        return lastHospitalDoseAt;
+    public Long getBatchId() {
+        return batchId;
     }
 
-    public void setLastHospitalDoseAt(java.time.Instant lastHospitalDoseAt) {
-        this.lastHospitalDoseAt = lastHospitalDoseAt;
+    public void setBatchId(Long batchId) {
+        this.batchId = batchId;
+    }
+
+    public java.math.BigDecimal getReceivedQuantity() {
+        return receivedQuantity;
+    }
+
+    public void setReceivedQuantity(java.math.BigDecimal receivedQuantity) {
+        this.receivedQuantity = receivedQuantity;
+    }
+
+    public String getReceivedUnit() {
+        return receivedUnit;
+    }
+
+    public void setReceivedUnit(String receivedUnit) {
+        this.receivedUnit = receivedUnit;
+    }
+
+    public java.time.LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public void setExpiryDate(java.time.LocalDate expiryDate) {
+        this.expiryDate = expiryDate;
+    }
+
+    public Long getCreatedBatchId() {
+        return createdBatchId;
+    }
+
+    public void setCreatedBatchId(Long createdBatchId) {
+        this.createdBatchId = createdBatchId;
+    }
+
+    private Boolean labelOk;
+
+    private Boolean expiryOk;
+
+    private Boolean packagingOk;
+
+    private Boolean nameOk;
+
+    public Boolean getLabelOk() {
+        return labelOk;
+    }
+
+    public void setLabelOk(Boolean labelOk) {
+        this.labelOk = labelOk;
+    }
+
+    public Boolean getExpiryOk() {
+        return expiryOk;
+    }
+
+    public void setExpiryOk(Boolean expiryOk) {
+        this.expiryOk = expiryOk;
+    }
+
+    public Boolean getPackagingOk() {
+        return packagingOk;
+    }
+
+    public void setPackagingOk(Boolean packagingOk) {
+        this.packagingOk = packagingOk;
+    }
+
+    public Boolean getNameOk() {
+        return nameOk;
+    }
+
+    public void setNameOk(Boolean nameOk) {
+        this.nameOk = nameOk;
     }
 }

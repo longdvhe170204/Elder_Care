@@ -135,7 +135,7 @@ public class ActivitySessionService {
     @Transactional(readOnly = true)
     public Detail detail(Target target, long id) {
         var s = store.find(id).orElseThrow();
-        return new Detail(s, store.activeRegistrations(id));
+        return new Detail(s, store.readActiveRegistrations(id));
     }
 
     /** FR-006 → FR-008: tạo buổi còn thiếu trong khoảng, đăng ký sẵn người thường xuyên đạt điều kiện. */

@@ -26,6 +26,20 @@ public record PrescriptionIssueView(
                 null);
     }
 
+    public static PrescriptionIssueView duplicateIngredientByName(
+            long duplicatePrescriptionId, String normalizedKey, String displayName) {
+        String slug = normalizedKey.replaceAll("[^a-z0-9]+", "_");
+        return new PrescriptionIssueView(
+                "DUPLICATE_INGREDIENT_" + duplicatePrescriptionId + "_" + slug,
+                PrescriptionIssueType.DUPLICATE_ACTIVE_INGREDIENT,
+                displayName != null ? displayName : normalizedKey,
+                duplicatePrescriptionId,
+                null,
+                null,
+                false,
+                null);
+    }
+
     public static PrescriptionIssueView allergyConflict(long allergyItemId, String allergenName, String severity) {
         return new PrescriptionIssueView(
                 "ALLERGY_" + allergyItemId,
