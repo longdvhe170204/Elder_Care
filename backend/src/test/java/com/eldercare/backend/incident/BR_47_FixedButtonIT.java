@@ -116,6 +116,55 @@ class BR_47_FixedButtonIT extends AssistTestBase {
     }
 
     @Test
+    void BR_47_managerChangesRoomOfExistingButtonWithoutNewKey() throws Exception {
+        var manager = users.staff(Role.NURSING_HOME_MANAGER);
+        doReturn(List.of(new FloorView(floor, 1, "T", "Tầng thử", "Nhà thử", true)))
+                .when(structure)
+                .activeFloors();
+        var added = mvc.perform(as(
+                        manager,
+                        MockMvcRequestBuilders.post(MANAGE)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"floorAreaId\":" + floor + ",\"locationLabel\":\"Cửa chính\"}")))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String newKey = JsonPath.read(added, "$.key");
+        int id = JsonPath.read(added, "$.id");
+        // Phòng không thuộc tầng của nút: từ chối, nhãn cũ giữ nguyên
+        mvc.perform(as(
+                        manager,
+                        MockMvcRequestBuilders.put(MANAGE + "/{id}/room", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomId\":99999999}")))
+                .andExpect(status().isBadRequest());
+        // Không chọn phòng thì phải có vị trí
+        mvc.perform(as(
+                        manager,
+                        MockMvcRequestBuilders.put(MANAGE + "/{id}/room", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(as(
+                        manager,
+                        MockMvcRequestBuilders.put(MANAGE + "/{id}/room", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"locationLabel\":\" Hành lang mới \"}")))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT location_label FROM fixed_button WHERE id = ?", String.class, id))
+                .isEqualTo("Hành lang mới");
+        // Khóa nút vẫn dùng được sau khi đổi
+        pressButton(newKey, UUID.randomUUID().toString()).andExpect(status().isCreated());
+        mvc.perform(as(
+                        floorManager,
+                        MockMvcRequestBuilders.put(MANAGE + "/{id}/room", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"locationLabel\":\"X\"}")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void BR_47_onlyFacilityManagerManagesButtons() throws Exception {
         mvc.perform(as(floorManager, get(MANAGE))).andExpect(status().isForbidden());
         mvc.perform(as(

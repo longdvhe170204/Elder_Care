@@ -71,25 +71,10 @@ public class FixedButtonAdminService {
                 .findFirst()
                 .orElseThrow(() ->
                         new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_FLOOR", "Chọn một tầng đang hoạt động"));
-        // Phòng phải đang hoạt động và nằm đúng tầng đã chọn; không nhập nhãn thì lấy tên phòng và tầng làm nhãn
-        String roomName = null;
-        if (roomId != null) {
-            roomName = floor.rooms().stream()
-                    .filter(room -> room.id() == roomId)
-                    .map(AlertButtonRoom::name)
-                    .findFirst()
-                    .orElseThrow(() -> new BusinessException(
-                            HttpStatus.BAD_REQUEST, "INVALID_ROOM", "Chọn một phòng đang hoạt động của tầng này"));
-        }
-        if ((locationLabel == null || locationLabel.isBlank()) && roomName == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_LABEL", "Chọn phòng hoặc nhập vị trí đặt nút");
-        }
+        String label = checkedLabel(floor, roomId, locationLabel);
         var bytes = new byte[24];
         random.nextBytes(bytes);
         String key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        String label = locationLabel == null || locationLabel.isBlank()
-                ? roomName + ", " + floor.name()
-                : locationLabel.strip();
         long id = store.insert(FixedButtonService.sha256(key), floorAreaId, roomId, label);
         audit.write(AuditLogEntry.builder()
                 .action(AlertActions.BUTTON_ADDED)
@@ -100,6 +85,52 @@ public class FixedButtonAdminService {
                                 : Map.of("floorAreaId", floorAreaId, "roomId", roomId, "locationLabel", label))
                 .build());
         return new AlertButtonAdded(id, key);
+    }
+
+    /**
+     * Phòng phải đang hoạt động và nằm đúng tầng đã chọn; không nhập nhãn thì lấy tên phòng và tầng làm nhãn; không chọn
+     * phòng thì bắt buộc có nhãn.
+     */
+    private static String checkedLabel(AlertButtonFloor floor, Long roomId, String locationLabel) {
+        String roomName = null;
+        if (roomId != null) {
+            roomName = floor.rooms().stream()
+                    .filter(room -> room.id() == roomId)
+                    .map(AlertButtonRoom::name)
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessException(
+                            HttpStatus.BAD_REQUEST, "INVALID_ROOM", "Chọn một phòng đang hoạt động của tầng này"));
+        }
+        boolean blank = locationLabel == null || locationLabel.isBlank();
+        if (blank && roomName == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_LABEL", "Chọn phòng hoặc nhập vị trí đặt nút");
+        }
+        return blank ? roomName + ", " + floor.name() : locationLabel.strip();
+    }
+
+    /** Đổi phòng (hoặc bỏ phòng) của nút đã có; tầng giữ nguyên, khóa nút không đổi nên không phải nạp lại thiết bị. */
+    @Transactional
+    public void changeRoom(CurrentUser user, long id, Long roomId, String locationLabel) {
+        requireManager(user);
+        var row = store.list().stream()
+                .filter(button -> button.id() == id)
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không có nút này"));
+        var floor = floors().stream()
+                .filter(candidate -> candidate.id() == row.floorAreaId())
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.CONFLICT, "INVALID_FLOOR", "Tầng của nút không còn hoạt động"));
+        String label = checkedLabel(floor, roomId, locationLabel);
+        store.updateRoom(id, roomId, label);
+        audit.write(AuditLogEntry.builder()
+                .action(AlertActions.BUTTON_SWITCHED)
+                .entity(ENTITY, id)
+                .after(
+                        roomId == null
+                                ? Map.of("locationLabel", label)
+                                : Map.of("roomId", roomId, "locationLabel", label))
+                .build());
     }
 
     @Transactional

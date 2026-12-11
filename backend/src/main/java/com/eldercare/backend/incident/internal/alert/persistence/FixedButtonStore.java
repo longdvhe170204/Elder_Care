@@ -75,6 +75,10 @@ public class FixedButtonStore {
                 .findFirst();
     }
 
+    public void updateRoom(long id, Long roomId, String locationLabel) {
+        jdbc.update("UPDATE fixed_button SET room_id = ?, location_label = ? WHERE id = ?", roomId, locationLabel, id);
+    }
+
     public boolean setActive(long id, boolean active) {
         return jdbc.update("UPDATE fixed_button SET active = ? WHERE id = ?", active, id) > 0;
     }

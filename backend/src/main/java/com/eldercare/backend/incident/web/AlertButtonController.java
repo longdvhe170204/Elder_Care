@@ -31,6 +31,9 @@ public class AlertButtonController {
 
     public record AlertButtonState(@NotNull Boolean active) {}
 
+    public record AlertButtonRoomChange(
+            Long roomId, @Size(max = 200) String locationLabel) {}
+
     private final FixedButtonAdminService buttons;
     private final CurrentUser currentUser;
 
@@ -52,6 +55,16 @@ public class AlertButtonController {
     public ResponseEntity<FixedButtonAdminService.AlertButtonAdded> add(@Valid @RequestBody NewAlertButton body) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(buttons.add(currentUser, body.floorAreaId(), body.roomId(), body.locationLabel()));
+    }
+
+    @PutMapping("/{id}/room")
+    @ApiResponse(responseCode = "204", description = "Đã đổi phòng của nút", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Phòng không hợp lệ hoặc thiếu vị trí", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Không phải Quản lý viện", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Không có nút này", content = @Content)
+    public ResponseEntity<Void> changeRoom(@PathVariable long id, @Valid @RequestBody AlertButtonRoomChange body) {
+        buttons.changeRoom(currentUser, id, body.roomId(), body.locationLabel());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}")
