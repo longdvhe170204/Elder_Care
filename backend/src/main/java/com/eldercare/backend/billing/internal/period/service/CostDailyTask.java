@@ -62,13 +62,6 @@ public class CostDailyTask implements CostTimedTask {
     @Transactional(propagation = Propagation.MANDATORY)
     public int run(Instant slot) {
         var today = LocalDate.ofInstant(slot, BusinessTime.ZONE);
-        if (store.ensurePeriod(YearMonth.from(today), slot))
-            audit.write(AuditLogEntry.builder()
-                    .action(new AuditAction("COST_PERIOD_OPENED", false))
-                    .entity("M11.COST_PERIOD", store.periodId(YearMonth.from(today)))
-                    .basis(new Basis("010.FR-001", null, null, MDC.get(SchedulerRuns.MDC_KEY)))
-                    .after(Map.of("status", "OPEN"))
-                    .build());
         int changed = 0;
         for (var item : store.advanceItems(today)) {
             locks.resident(item.residentId());
@@ -91,6 +84,15 @@ public class CostDailyTask implements CostTimedTask {
                     .build());
             changed++;
         }
+        // Mở kỳ sau khi đã khóa từng người cao tuổi: cùng thứ tự khóa với lập bảng kỳ cuối (người cao tuổi rồi kỳ),
+        // khóa kỳ trước thì hai bên chờ nhau (demo BF-10 2026-12-09)
+        if (store.ensurePeriod(YearMonth.from(today), slot))
+            audit.write(AuditLogEntry.builder()
+                    .action(new AuditAction("COST_PERIOD_OPENED", false))
+                    .entity("M11.COST_PERIOD", store.periodId(YearMonth.from(today)))
+                    .basis(new Basis("010.FR-001", null, null, MDC.get(SchedulerRuns.MDC_KEY)))
+                    .after(Map.of("status", "OPEN"))
+                    .build());
         for (var period : store.periods()) {
             if (period.status().equals("FINALIZED")
                     || !today.isAfter(period.month().atEndOfMonth())) continue;

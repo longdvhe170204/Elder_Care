@@ -19,7 +19,6 @@ import com.eldercare.backend.medication.internal.family.persistence.FamilyMedica
 import com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberType;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
-import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import com.eldercare.backend.medication.internal.prescription.service.PrescribingAuthority;
@@ -43,11 +42,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * Q-517: người cao tuổi chưa có đơn nào đang dùng thì lô thuốc theo toa vừa tiếp nhận không vào phiếu đối chiếu: lệnh
- * tiếp nhận lập đơn theo toa và gắn lô Được sử dụng ngay. Còn đơn khác (khác toa) hoặc đang có phiếu thì vào phiếu như
- * trước.
+ * Q-519 (2026-12-10, thay ngoại lệ Q-517): thuốc theo toa chưa có đơn luôn vào phiếu đối chiếu gửi Bác sĩ, kể cả khi người
+ * cao tuổi chưa có đơn nào hoặc chỉ có đơn cùng toa; hồ sơ Đang tiếp nhận thì phiếu "Mới tiếp nhận" (Q-518).
  */
-class Q_517_ToaIntakeWithoutCurrentOrdersTest {
+class Q_519_ToaIntakeAlwaysReconciledTest {
 
     private static final Instant NOW = Instant.parse("2026-12-09T03:00:00Z");
     private static final LocalDate TOA_DATE = LocalDate.of(2026, 12, 8);
@@ -93,13 +91,6 @@ class Q_517_ToaIntakeWithoutCurrentOrdersTest {
         return order;
     }
 
-    private void created(long id) {
-        PrescriptionResponse response = mock(PrescriptionResponse.class);
-        when(response.id()).thenReturn(id);
-        when(response.medicationId()).thenReturn(20L);
-        when(prescriptionService.createFromIntakeToa(eq(9L), any(), eq(5L))).thenReturn(response);
-    }
-
     private static Prescription external(String facility, PrescriptionStatus status) {
         Prescription p = mock(Prescription.class);
         when(p.getStatus()).thenReturn(status);
@@ -110,56 +101,50 @@ class Q_517_ToaIntakeWithoutCurrentOrdersTest {
         return p;
     }
 
+    private MedicationReconciliation[] ticketSaves() {
+        MedicationReconciliation[] saved = {null};
+        when(reconRepo.save(any())).thenAnswer(inv -> {
+            saved[0] = inv.getArgument(0);
+            return saved[0];
+        });
+        when(reconRepo.findById(any())).thenAnswer(inv -> Optional.ofNullable(saved[0]));
+        when(itemRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(deadlines.currentDeadline(9L)).thenReturn(Optional.empty());
+        return saved;
+    }
+
     @Test
-    void Q_517_chuaCoDonNao_lapDonTheoToa_ganLoDuocSuDung_khongLapPhieu() {
+    void Q_519_chuaCoDonNao_thuocTheoToaVaoPhieuDoiChieuToaMoi_khongLapDonNgay() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
         when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of());
-        created(700L);
+        MedicationReconciliation[] saved = ticketSaves();
 
-        Long id = svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L);
+        svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L);
 
-        assertThat(id).isEqualTo(700L);
-        CreatePrescriptionBody np = order.getNewPrescription();
-        assertThat(np.getMedicationId()).isEqualTo(20L);
-        assertThat(np.getDosageUnit()).isEqualTo("viên");
-        assertThat(np.getPrescriber().getType()).isEqualTo("EXTERNAL");
-        assertThat(np.getPrescriber().getFacilityName()).isEqualTo("BV Bạch Mai");
-        assertThat(np.isPendingAdmission()).isFalse();
-        verify(batch).markInUse(eq(20L), any());
-        verify(links).save(any(FamilyMedicationPrescription.class));
-        verify(reconRepo, never()).save(any());
+        assertThat(saved[0].getReason())
+                .isEqualTo(
+                        com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationReason
+                                .NEW_PRESCRIPTION);
+        verify(batch, never()).markInUse(any(), any());
+        verify(links, never()).save(any(FamilyMedicationPrescription.class));
+        verify(itemRepo, org.mockito.Mockito.atLeastOnce()).save(any());
     }
 
     @Test
-    void Q_517_ngayBatDauTruocLucLap_donBatDauTuLucTiepNhan_ngayTuongLaiGiuNguyen() {
-        when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
-        when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of());
-        created(702L);
-
-        // Áp dụng từ 00:00 hôm nay: liều đã qua trong ngày không thành Trễ, Bỏ lỡ vì thuốc mới vào viện
-        var today = order();
-        today.getNewPrescription().setStartedAt(Instant.parse("2026-12-08T17:00:00Z"));
-        svc.attachReceivedBatchToReconciliation(9L, batch, today, 5L);
-        assertThat(today.getNewPrescription().getStartedAt()).isEqualTo(NOW);
-
-        var later = order();
-        Instant tomorrow = Instant.parse("2026-12-09T17:00:00Z");
-        later.getNewPrescription().setStartedAt(tomorrow);
-        svc.attachReceivedBatchToReconciliation(9L, batch, later, 5L);
-        assertThat(later.getNewPrescription().getStartedAt()).isEqualTo(tomorrow);
-    }
-
-    @Test
-    void Q_517_thuocThuHaiCungToa_vanLapDonNgay() {
+    void Q_519_conDonCungToa_thuocMoiVanVaoPhieu() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
         Prescription sameToa = external("BV Bạch Mai", PrescriptionStatus.ACTIVE);
+        when(sameToa.getId()).thenReturn(33L);
+        when(sameToa.getMedicationId()).thenReturn(21L);
         when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of(sameToa));
-        created(701L);
+        MedicationReconciliation[] saved = ticketSaves();
 
-        assertThat(svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L))
-                .isEqualTo(701L);
+        svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L);
+
+        assertThat(saved[0]).isNotNull();
+        verify(batch, never()).markInUse(any(), any());
     }
 
     @Test
@@ -178,16 +163,14 @@ class Q_517_ToaIntakeWithoutCurrentOrdersTest {
         when(itemRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(deadlines.currentDeadline(9L)).thenReturn(Optional.empty());
 
-        assertThat(svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L))
-                .isNull();
-        verify(prescriptionService, never()).createFromIntakeToa(any(Long.class), any(), any(Long.class));
+        svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L);
         assertThat(saved[0].getReason())
                 .isEqualTo(
                         com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationReason.ADMISSION);
     }
 
     @Test
-    void Q_517_conDonCuaToaKhac_vaoPhieuDoiChieuNhuTruoc() throws Exception {
+    void Q_519_conDonCuaToaKhac_vaoPhieuDoiChieuNhuTruoc() throws Exception {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.empty());
         Prescription other = external("BV Khác", PrescriptionStatus.ACTIVE);
@@ -207,14 +190,12 @@ class Q_517_ToaIntakeWithoutCurrentOrdersTest {
         when(itemRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(deadlines.currentDeadline(9L)).thenReturn(Optional.empty());
 
-        assertThat(svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L))
-                .isNull();
-        verify(prescriptionService, never()).createFromIntakeToa(any(Long.class), any(), any(Long.class));
+        svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L);
         verify(reconRepo, org.mockito.Mockito.atLeastOnce()).save(any());
     }
 
     @Test
-    void Q_517_dangCoPhieuMo_vaoPhieuNhuTruoc() {
+    void Q_519_dangCoPhieuMo_vaoPhieuNhuTruoc() {
         var order = order();
         when(reconRepo.findOpenOrPendingByResidentId(9L)).thenReturn(Optional.of(mock(MedicationReconciliation.class)));
         when(rxRepo.findByResidentIdAndStatusIn(eq(9L), any())).thenReturn(List.of());
@@ -222,8 +203,6 @@ class Q_517_ToaIntakeWithoutCurrentOrdersTest {
         when(reconRepo.findById(any())).thenReturn(Optional.empty());
         when(itemRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        assertThat(svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L))
-                .isNull();
-        verify(prescriptionService, never()).createFromIntakeToa(any(Long.class), any(), any(Long.class));
+        svc.attachReceivedBatchToReconciliation(9L, batch, order, 5L);
     }
 }

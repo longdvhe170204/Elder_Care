@@ -10,6 +10,7 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.admission.api.dto.EndCase;
+import com.eldercare.backend.admission.api.events.FamilyEndingStarted;
 import com.eldercare.backend.admission.api.events.ResidencyEndingCancelled;
 import com.eldercare.backend.admission.api.events.ResidencyEndingCreated;
 import com.eldercare.backend.admission.api.events.ResidencyEndingDateChanged;
@@ -37,6 +38,7 @@ import com.eldercare.backend.resident.api.ResidentApi;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -256,6 +258,14 @@ public class ResidencyEndingService {
                 .reason(reason)
                 .build());
         events.publishEvent(new ResidencyEndingCreated(id, residentId, input.expectedEndDate()));
+        events.publishEvent(new FamilyEndingStarted(
+                id,
+                residentId,
+                residents.identity(residentId).fullName()
+                        + " đang làm thủ tục kết thúc lưu trú tại viện, ngày kết thúc dự kiến "
+                        + input.expectedEndDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + ". Hành chính sẽ liên hệ gia đình.",
+                time.now()));
         requests.handledBy(id, residentId, input.expectedEndDate());
         return created;
     }

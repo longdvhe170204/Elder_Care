@@ -356,12 +356,38 @@ class MedicationFlowRedesignTest {
                 NOW);
         setField(cabinetBatch, "id", 91L);
         cabinetBatch.recordIntakeChecks(true, true, true, true);
+        // Lô dùng khi cần đang dùng cho đơn khác cùng thuốc (web cho chọn ở "Tủ thuốc khi cần"): gắn thêm vào đơn mới
+        FamilyMedicationBatch inUseBatch = new FamilyMedicationBatch(
+                9L,
+                60L,
+                "Vitamin C",
+                "Acid ascorbic",
+                "250 mg",
+                BigDecimal.TEN,
+                "viên",
+                LocalDate.of(2027, 6, 1),
+                "Nguyên vẹn",
+                false,
+                null,
+                DelivererType.FAMILY_MEMBER,
+                null,
+                "Con",
+                "Con",
+                null,
+                3L,
+                NOW,
+                FamilyMedicationBatchStatus.IN_USE,
+                null,
+                NOW);
+        setField(inUseBatch, "id", 92L);
+        inUseBatch.recordIntakeChecks(true, true, true, true);
         when(batchRepo.findByResidentIdAndStatusIn(
                         9L,
                         List.of(
                                 FamilyMedicationBatchStatus.PENDING_RECONCILIATION,
-                                FamilyMedicationBatchStatus.HOLD_ONLY)))
-                .thenReturn(List.of(cabinetBatch));
+                                FamilyMedicationBatchStatus.HOLD_ONLY,
+                                FamilyMedicationBatchStatus.IN_USE)))
+                .thenReturn(List.of(cabinetBatch, inUseBatch));
 
         CreatePrescriptionBody body = new CreatePrescriptionBody();
         body.setCustomMedicationName("Vitamin C");
@@ -396,7 +422,8 @@ class MedicationFlowRedesignTest {
         PrescriptionResponse created = svc.create(PrescriptionService.target(9L), 9L, body, 5L, true);
         assertThat(created.id()).isEqualTo(305L);
         assertThat(cabinetBatch.getStatus()).isEqualTo(FamilyMedicationBatchStatus.IN_USE);
-        verify(linkRepo).save(any(FamilyMedicationPrescription.class));
+        assertThat(inUseBatch.getStatus()).isEqualTo(FamilyMedicationBatchStatus.IN_USE);
+        verify(linkRepo, org.mockito.Mockito.times(2)).save(any(FamilyMedicationPrescription.class));
     }
 
     @Test
@@ -722,6 +749,12 @@ class MedicationFlowRedesignTest {
     }
 
     @Test
+    void Q_519_donLapKhiXacNhanPhieu_khongBatDauTruocLucXacNhan() throws Exception {
+        NewMedConfirm r = confirmNewMedication(ReconciliationDecision.ADD_NEW, true, true, true, true);
+        assertThat(r.sentBody()[0].getStartedAt()).isEqualTo(NOW);
+    }
+
+    @Test
     void REDESIGN_10_confirmNewFamilyMedWithoutIntakeChecksIsBlocked() {
         assertThatThrownBy(() -> confirmNewMedication(ReconciliationDecision.ADD_NEW, null, null, null, null))
                 .isInstanceOf(BusinessException.class)
@@ -827,8 +860,6 @@ class MedicationFlowRedesignTest {
         refill.setExpiryOk(true);
         refill.setPackagingOk(true);
         refill.setNameOk(true);
-        refill.setReconciliationOrder(new ReceiveBatchBody.ReconciliationOrderBody());
-
         var res = svc.receiveBatch(9L, refill, 3L);
         assertThat(res.getStatus()).isEqualTo("IN_USE");
         assertThat(res.getBoundPrescriptionIds()).containsExactly(301L);
@@ -1091,7 +1122,7 @@ class MedicationFlowRedesignTest {
         freq.setType("TIMED_SLOTS");
         freq.setTimedSlots(List.of("08:00", "20:00"));
         np.setFrequency(freq);
-        np.setStartedAt(NOW);
+        np.setStartedAt(NOW.minus(java.time.Duration.ofDays(1)));
         np.setMedicationSource("FAMILY_SENT");
 
         // Không nhập receivedQuantity / expiryDate trên dòng đối chiếu

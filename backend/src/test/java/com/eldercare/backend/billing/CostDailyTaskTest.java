@@ -18,6 +18,36 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class CostDailyTaskTest {
+    // Demo BF-10 2026-12-09: lập hồ sơ kết thúc khóa người cao tuổi rồi mới khóa kỳ (FinalPeriodService); việc hằng
+    // ngày
+    // khóa kỳ trước thì hai bên chờ nhau, MySQL hủy một bên (deadlock). Việc hằng ngày phải theo cùng thứ tự.
+    @Test
+    void dailyTask_locksResidentsBeforeOpeningPeriod_sameOrderAsFinalPeriod() {
+        var store = mock(CostPeriodStore.class);
+        var locks = mock(CostLock.class);
+        var items = mock(CostItemStore.class);
+        var advance = mock(com.eldercare.backend.billing.internal.item.domain.CostItemRecord.class);
+        when(advance.id()).thenReturn(7L);
+        when(advance.residentId()).thenReturn(123L);
+        when(store.advanceItems(any())).thenReturn(List.of(advance));
+        when(items.lockedItem(7L)).thenReturn(advance);
+        when(advance.status()).thenReturn("FINALIZED");
+        var task = new CostDailyTask(
+                store,
+                mock(CostBillingCoverage.class),
+                mock(ParameterApi.class),
+                mock(ReminderMarkers.class),
+                mock(CostNotifications.class),
+                mock(CostStatementStore.class),
+                items,
+                locks,
+                mock(AuditLogApi.class));
+        task.run(Instant.parse("2026-12-09T00:00:00Z"));
+        var order = inOrder(locks, store);
+        order.verify(locks).resident(123L);
+        order.verify(store).ensurePeriod(YearMonth.of(2026, 12), Instant.parse("2026-12-09T00:00:00Z"));
+    }
+
     @Test
     void FR_045_calendarCreationIncludesABasisForTheSchedulerAudit() {
         var store = mock(CostPeriodStore.class);

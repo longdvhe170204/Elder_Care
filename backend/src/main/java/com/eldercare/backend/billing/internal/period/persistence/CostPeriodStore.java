@@ -48,15 +48,21 @@ public class CostPeriodStore {
     }
 
     public boolean ensurePeriod(YearMonth month, Instant at) {
+        // Kỳ đã có (mọi ngày trừ đầu tháng) thì không lấy khóa: tránh chờ chéo với lệnh đang giữ khóa người cao tuổi
+        // (demo BF-10 2026-12-09); chưa có thì khóa rồi kiểm lại
+        if (periodExists(month)) return false;
         locks.lock("M11.COST_PERIOD:" + month);
-        if (Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM cost_statement WHERE unique_key=?)", Boolean.class, "PERIOD:" + month)))
-            return false;
+        if (periodExists(month)) return false;
         jdbc.update("""
                 INSERT INTO cost_statement(kind,period_month,period_starts_on,period_ends_on,unique_key,created_at)
                 VALUES ('PERIOD',?,?,?,?,?)
                 """, month.toString(), month.atDay(1), month.atEndOfMonth(), "PERIOD:" + month, Timestamp.from(at));
         return true;
+    }
+
+    private boolean periodExists(YearMonth month) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM cost_statement WHERE unique_key=?)", Boolean.class, "PERIOD:" + month));
     }
 
     public long periodId(YearMonth month) {
