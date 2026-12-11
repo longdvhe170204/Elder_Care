@@ -276,7 +276,7 @@ public class MedicationDose {
         this.status = DoseStatus.SUSPENDED;
         this.closedAt = now;
         this.closedById = byId;
-        this.closedByType = "STAFF";
+        this.closedByType = "EMPLOYEE";
         this.postponedAt = now;
         this.postponedById = byId;
         this.postponedReason = reason;

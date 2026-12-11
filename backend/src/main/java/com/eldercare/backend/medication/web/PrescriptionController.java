@@ -6,6 +6,7 @@ import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse;
 import com.eldercare.backend.medication.internal.prescription.service.PrescriptionService;
+import com.eldercare.backend.medication.internal.reconciliation.service.NewPrescriptionService;
 import com.eldercare.backend.medication.web.request.NewPrescriptionRequest;
 import com.eldercare.backend.medication.web.request.PrescriptionChangeRequests.ChangeDosageRequest;
 import com.eldercare.backend.medication.web.request.PrescriptionChangeRequests.DiscontinueRequest;
@@ -44,10 +45,13 @@ public class PrescriptionController {
     private static final String PROBLEM = "application/problem+json";
 
     private final PrescriptionService prescriptionService;
+    private final NewPrescriptionService newPrescriptions;
     private final CurrentUser currentUser;
 
-    public PrescriptionController(PrescriptionService prescriptionService, CurrentUser currentUser) {
+    public PrescriptionController(
+            PrescriptionService prescriptionService, NewPrescriptionService newPrescriptions, CurrentUser currentUser) {
         this.prescriptionService = prescriptionService;
+        this.newPrescriptions = newPrescriptions;
         this.currentUser = currentUser;
     }
 
@@ -127,6 +131,67 @@ public class PrescriptionController {
                                 .toList(),
                         currentUser.accountId(),
                         isDoctor())
+                .stream()
+                .map(PrescriptionBody::of)
+                .toList();
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    public record NewOutsidePrescriptionLine(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @jakarta.validation.constraints.NotNull @Valid
+            NewPrescriptionRequest prescription,
+
+            java.math.BigDecimal quantity,
+            String unit,
+            java.time.LocalDate expiryDate) {}
+
+    public record PrnKeepDecision(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @jakarta.validation.constraints.NotNull
+            Long prescriptionId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @jakarta.validation.constraints.NotNull
+            Boolean keep) {}
+
+    public record NewOutsidePrescriptionRequest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @jakarta.validation.constraints.NotEmpty
+            List<@Valid NewOutsidePrescriptionLine> items,
+
+            List<@Valid PrnKeepDecision> prnDecisions) {}
+
+    /** Q-520: nhập đơn thuốc mới, ngừng y lệnh theo đơn cũ, nhận lô kèm theo (thay phiếu đối chiếu). */
+    @PostMapping("/api/v1/residents/{residentId}/prescriptions/new-prescription")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Y lệnh mới theo đơn"),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = M07Problems.Issues.class))),
+        @ApiResponse(
+                responseCode = "422",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public ResponseEntity<List<PrescriptionBody>> applyNewPrescription(
+            @PathVariable("residentId") Long residentId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody NewOutsidePrescriptionRequest body) {
+        List<PrescriptionBody> created = newPrescriptions
+                .apply(
+                        residentId,
+                        body.items().stream()
+                                .map(l -> new NewPrescriptionService.Line(
+                                        M07RequestMapper.prescription(l.prescription()),
+                                        l.quantity(),
+                                        l.unit(),
+                                        l.expiryDate()))
+                                .toList(),
+                        body.prnDecisions() == null
+                                ? List.of()
+                                : body.prnDecisions().stream()
+                                        .map(d -> new NewPrescriptionService.PrnDecision(d.prescriptionId(), d.keep()))
+                                        .toList(),
+                        currentUser.accountId())
                 .stream()
                 .map(PrescriptionBody::of)
                 .toList();
