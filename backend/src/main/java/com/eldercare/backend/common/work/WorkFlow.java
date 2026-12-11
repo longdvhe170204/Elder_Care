@@ -17,5 +17,7 @@ public enum WorkFlow {
     /** BF-02 bước 1: ca sắp tới còn người cao tuổi chưa có người chăm sóc phụ trách (Trưởng tầng) */
     SHIFT_ASSIGNMENT,
     /** Phiếu đối chiếu thuốc chờ Bác sĩ xác nhận, bị trả lại (Q-515) */
-    MEDICATION_RECONCILIATION
+    MEDICATION_RECONCILIATION,
+    /** Người cao tuổi cần Bác sĩ lập hoặc sửa kế hoạch chăm sóc (hàng chờ FR-059, 2026-12-11) */
+    CARE_PLAN_REVIEW
 }
