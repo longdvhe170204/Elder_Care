@@ -114,13 +114,7 @@ class DutyPermissions {
                             at,
                             a -> a.kind() == AssignmentKind.SHIFT_LEAD && api.shiftHasNoFloorManager(a.shiftId()));
                 case DEPARTMENT -> api.isDepartmentLead(staffId);
-                case FLOOR_RECEIVER ->
-                    onShiftFloor(
-                            staffId,
-                            target,
-                            at,
-                            a -> api.floorReceivers(a.floorAreaId(), a.shiftId())
-                                    .contains(staffId));
+                case FLOOR_RECEIVER -> receivesOnFloor(api, staffId, target, at);
             };
             if (holds) {
                 return Optional.of(e.duty());
@@ -136,6 +130,19 @@ class DutyPermissions {
                 && assignments.at(staffId, at).stream()
                         .filter(a -> a.shiftId() != null && floor.get().equals(a.floorAreaId()))
                         .anyMatch(condition);
+    }
+
+    /**
+     * Người nhận tại tầng (BR-M08-11): phân công theo phòng, người cao tuổi không mang tầng nên không lọc theo tầng ở đây;
+     * 008 suy tầng từ đối tượng phân công ({@code floorReceivers}).
+     */
+    private boolean receivesOnFloor(DutyApi api, long staffId, Target target, Instant at) {
+        Optional<Long> floor = assignments.floorOf(target, at);
+        return floor.isPresent()
+                && assignments.at(staffId, at).stream()
+                        .filter(a -> a.shiftId() != null)
+                        .anyMatch(a ->
+                                api.floorReceivers(floor.get(), a.shiftId()).contains(staffId));
     }
 
     private static Set<PermissionKey> keys(Function function, Operation... operations) {

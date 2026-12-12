@@ -132,6 +132,7 @@ public class MealSlipService {
             long id,
             boolean staff,
             String floorArea,
+            Long floorAreaId,
             String meal,
             List<String> dishes,
             int portionCount,
@@ -518,6 +519,7 @@ public class MealSlipService {
                 staff
                         ? null
                         : structure.floor(m.floorAreaId()).map(FloorView::name).orElse(Long.toString(m.floorAreaId())),
+                staff ? null : m.floorAreaId(),
                 catalog.meal(mealId).name(),
                 dishes,
                 portions,
