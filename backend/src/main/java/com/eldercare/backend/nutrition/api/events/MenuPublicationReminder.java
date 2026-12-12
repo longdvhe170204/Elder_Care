@@ -17,8 +17,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Tại CFG-M08-07 tuần kế tiếp chưa có thực đơn Công bố (FR-027, BR-M08-16; FR-065, Q-445): nhắc nhân viên bếp mức Trung
- * bình, báo Quản lý viện mức Nhẹ. Bản ghi nguồn là tuần (chưa chắc có thực đơn).
+ * Tại CFG-M08-07 tuần kế tiếp chưa có thực đơn Công bố (FR-027, BR-M08-16; FR-065, Q-521): nhắc nhân viên bếp mức Trung
+ * bình; thực đơn đang chờ duyệt thì báo thêm Bác sĩ mức Nhẹ. Bản ghi nguồn là tuần (chưa chắc có thực đơn).
  */
 public record MenuPublicationReminder(LocalDate weekStart, boolean awaitingPublication, Instant at)
         implements HasNotificationRequests {
@@ -27,13 +27,15 @@ public record MenuPublicationReminder(LocalDate weekStart, boolean awaitingPubli
     public List<NotificationRequest> notificationRequests() {
         List<NotificationRequest> out = new ArrayList<>();
         out.add(request(Role.KITCHEN_STAFF, NotificationLevel.MEDIUM));
-        out.add(request(Role.NURSING_HOME_MANAGER, NotificationLevel.LOW));
+        if (awaitingPublication) {
+            out.add(request(Role.DOCTOR, NotificationLevel.LOW));
+        }
         return out;
     }
 
     private NotificationRequest request(Role role, NotificationLevel level) {
         String text = awaitingPublication
-                ? "Thực đơn tuần " + weekStart + " đang chờ Quản lý viện duyệt"
+                ? "Thực đơn tuần " + weekStart + " đang chờ Bác sĩ duyệt"
                 : "Tuần " + weekStart + " chưa có thực đơn Công bố";
         return new NotificationRequest(
                 "M08",

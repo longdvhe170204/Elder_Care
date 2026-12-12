@@ -117,10 +117,10 @@ Một khu vực có thể:
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Quản lý viện               | Quản lý vận hành, duyệt thay đổi lưu trú, duyệt chi phí, xem báo cáo, cấu hình nghiệp vụ. Không vận hành tài sản; thực hiện các quyền phê duyệt cấp viện (1.2): duyệt yêu cầu mua sắm (15.10), thanh lý và chuyển tài sản (7.7). Quản lý hồ sơ mọi nhân viên, kể cả nhân viên không có tài khoản (13.1, Q-282) |
 | Trưởng tầng/Điều phối tầng | Điều phối hoạt động, công việc, nhân viên và tình trạng người cao tuổi trong phạm vi tầng/khu vực                                                           |
-| Bác sĩ                     | Đánh giá sức khỏe, ghi kết quả khám, chẩn đoán, điều trị của cơ sở y tế bên ngoài, nhập và ngừng đơn thuốc theo toa của cơ sở bên ngoài (viện không khám chữa bệnh, không kê đơn, Q-461), thiết lập ngưỡng cảnh báo. Kiêm nhiệm vụ dinh dưỡng: ghi dị ứng vào hồ sơ, gán chế độ ăn của từng người cao tuổi làm ghi chú cho người chăm sóc (chế độ ăn, bệnh lý, thực phẩm cần tránh), danh mục chế độ ăn (Module 08, Q-454); không xác nhận món ăn, không duyệt thực đơn |
+| Bác sĩ                     | Đánh giá sức khỏe, ghi kết quả khám, chẩn đoán, điều trị của cơ sở y tế bên ngoài, nhập và ngừng đơn thuốc theo toa của cơ sở bên ngoài (viện không khám chữa bệnh, không kê đơn, Q-461), thiết lập ngưỡng cảnh báo. Kiêm nhiệm vụ dinh dưỡng: ghi dị ứng vào hồ sơ, gán chế độ ăn của từng người cao tuổi làm ghi chú cho người chăm sóc (chế độ ăn, bệnh lý, thực phẩm cần tránh), danh mục chế độ ăn (Module 08, Q-454); duyệt thực đơn tuần do Nhân viên bếp gửi (Q-521); không xác nhận món ăn |
 | Điều dưỡng                 | Theo dõi sức khỏe, thực hiện y lệnh, quản lý việc dùng thuốc, theo dõi nhu cầu thuốc, lập yêu cầu cung ứng thuốc và tiếp nhận thuốc được cung ứng (11.7), xử lý cảnh báo, bàn giao ca. Được làm mọi việc của Nhân viên chăm sóc; chiều ngược lại không áp dụng |
 | Nhân viên chăm sóc         | Chăm sóc sinh hoạt, hỗ trợ ăn uống, vệ sinh, vận động, ghi nhận kết quả                                                                                     |
-| Nhân viên bếp              | Lập danh mục món ăn và thực đơn tuần chung của viện, gửi Quản lý viện duyệt; đổi món sau công bố (Q-454). Chuẩn bị và phân phối suất ăn. Chuẩn bị và giao suất ăn theo phiếu bữa ăn; xác nhận phát sinh. Bộ phận Bếp lập yêu cầu mua sắm nguyên liệu (15.10; không quản lý kho, Q-392) |
+| Nhân viên bếp              | Lập danh mục món ăn và thực đơn tuần chung của viện, gửi Bác sĩ duyệt (Q-521); đổi món sau công bố (Q-454). Chuẩn bị và phân phối suất ăn. Chuẩn bị và giao suất ăn theo phiếu bữa ăn; xác nhận phát sinh. Bộ phận Bếp lập yêu cầu mua sắm nguyên liệu (15.10; không quản lý kho, Q-392) |
 | Nhân viên hành chính       | Tiếp nhận, hợp đồng, người thân, đồ gửi, chi phí phát sinh. Khai báo tạm trú, lưu trú (6.10). Duyệt thay đổi lưu trú nhỏ (6.6, Q-338)                                          |
 | Kế toán | Thu tiền cọc và tiền gia đình nộp (ghi nhận tiền mặt, chuyển khoản); theo dõi số dư người cao tuổi; phát hành phiếu báo phí, xác nhận quyết toán khi ra viện; xuất sao kê, tổng hợp số dư ra Excel và PDF, file kế toán ra Excel/CSV (15.9, Q-385). Đối chiếu chứng từ mua sắm của các bộ phận với số đã duyệt (15.10) |
 | Người thân                 | Xem thông tin được phép, đăng ký thăm, đón người cao tuổi, nhận thông báo, xem chi phí và gửi phản hồi. Xem số dư, lịch sử giao dịch và thông tin nộp tiền |
@@ -1526,18 +1526,18 @@ Chế độ ăn gán cho người cao tuổi có trạng thái: Đề xuất →
 
 ### 12.2. Lập thực đơn
 
-Nhân viên bếp lập thực đơn tuần; Quản lý viện duyệt (Q-454). Bác sĩ không tham gia lập hay duyệt thực đơn.
+Nhân viên bếp lập thực đơn tuần; Bác sĩ duyệt (Q-521). Bác sĩ không tham gia lập thực đơn.
 
-Thực đơn (theo tuần) có vòng đời: Nháp → Chờ công bố → Công bố → Đã áp dụng. Lệnh chuyển Nháp sang Chờ công bố là "Gửi duyệt" của Nhân viên bếp; Quản lý viện duyệt bằng lệnh Công bố hoặc Trả lại.
+Thực đơn (theo tuần) có vòng đời: Nháp → Chờ công bố → Công bố → Đã áp dụng. Lệnh chuyển Nháp sang Chờ công bố là "Gửi duyệt" của Nhân viên bếp; Bác sĩ duyệt bằng lệnh Công bố hoặc Trả lại.
 
 Chi tiết vòng đời thực đơn:
 
 - Thực đơn là **một thực đơn chung của toàn viện**, theo tuần (thứ 2 → chủ nhật); mỗi tuần có tối đa một thực đơn chưa hủy. Nội dung gồm, với mỗi ngày và mỗi bữa trong danh mục bữa (sáng, trưa, tối và bữa phụ do Quản lý viện thêm): danh sách các món. Thực đơn không chia theo chế độ ăn, không có món thay thế (Q-454).
 - **Thông tin cho Bếp khi lập.** Hệ thống tự hiển thị, cho mỗi ngày, bữa: số suất dự kiến (người cao tuổi, người thân ở lại, Quản lý viện và nhân viên có ca bao trùm giờ bữa); số người cao tuổi theo từng loại dị ứng ghi ở hồ sơ sức khỏe (5.2), không kèm tên. Nhân viên không khai dị ứng. Hệ thống không kiểm tra độ phủ, lặp món hay dị ứng: món nấu thế nào do Bếp quyết (không có tồn kho, Q-392; không đối chiếu định lượng, Q-220).
-- **Nhân viên bếp lập, Quản lý viện duyệt (Q-454).** Nhân viên bếp lập thực đơn từ các món Hiệu lực rồi Gửi duyệt; Quản lý viện được báo. Quản lý viện xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố, hoặc Trả lại về Nháp kèm lý do (Nhân viên bếp được báo).
+- **Nhân viên bếp lập, Bác sĩ duyệt (Q-521).** Nhân viên bếp lập thực đơn từ các món Hiệu lực rồi Gửi duyệt; Bác sĩ được báo. Bác sĩ xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố, hoặc Trả lại về Nháp kèm lý do (Nhân viên bếp được báo).
 - Các lệnh khác: Rút lại (Chờ công bố → Nháp, Nhân viên bếp); Hủy (Nháp → Đã hủy, Nhân viên bếp); thực đơn công bố khi tuần đã bắt đầu chuyển thẳng Đã áp dụng. Thực đơn Công bố hoặc Đã áp dụng không bị hủy, chỉ đổi món theo BR-M08-08.
 - **Xem thực đơn.** Mọi người dùng app (nhân viên, người thân, người cao tuổi) xem được thực đơn hôm nay và thực đơn của tuần đã Công bố hoặc Đã áp dụng, thấy tất cả các món trong thực đơn.
-- Khi tới thời điểm CFG-M08-07 trước ngày đầu tuần mà tuần kế tiếp chưa có thực đơn Công bố, hệ thống nhắc Nhân viên bếp và báo Quản lý viện (BR-M08-16). Nếu tới lúc chốt suất vẫn chưa có thực đơn, việc chốt vẫn chạy và phiếu mang dấu "chưa có thực đơn công bố".
+- Khi tới thời điểm CFG-M08-07 trước ngày đầu tuần mà tuần kế tiếp chưa có thực đơn Công bố, hệ thống nhắc Nhân viên bếp; thực đơn đang Chờ công bố thì báo thêm Bác sĩ (BR-M08-16, Q-521). Nếu tới lúc chốt suất vẫn chưa có thực đơn, việc chốt vẫn chạy và phiếu mang dấu "chưa có thực đơn công bố".
 
 ### 12.3. Chuẩn bị suất ăn
 
@@ -1601,7 +1601,7 @@ Chi tiết phiếu bữa ăn:
 
 - **BR-M08-06:** *(Bỏ theo Q-454: không kiểm tra độ phủ.)*
 - **BR-M08-07:** *(Bỏ theo Q-454: không cảnh báo lặp món, dị ứng.)*
-- **BR-M08-08:** Thực đơn đã công bố chỉ đổi món bằng lệnh Đổi món có lý do. Lệnh Đổi món do Nhân viên bếp thực hiện, chỉ dùng món Hiệu lực, có hiệu lực ngay khi có lý do, không cần duyệt; Quản lý viện được báo (Q-454). Thay đổi sau thời điểm chốt suất (BR-M08-01) được đánh dấu phát sinh; không áp cho bữa đã qua giờ bữa dự kiến. Nhân viên bếp và Quản lý viện xem được lịch sử đổi món.
+- **BR-M08-08:** Thực đơn đã công bố chỉ đổi món bằng lệnh Đổi món có lý do. Lệnh Đổi món do Nhân viên bếp thực hiện, chỉ dùng món Hiệu lực, có hiệu lực ngay khi có lý do, không cần duyệt; Bác sĩ được báo (Q-521). Thay đổi sau thời điểm chốt suất (BR-M08-01) được đánh dấu phát sinh; không áp cho bữa đã qua giờ bữa dự kiến. Nhân viên bếp, Bác sĩ và Quản lý viện xem được lịch sử đổi món.
 
 **Chuẩn bị và phân phối suất ăn**
 
@@ -1612,7 +1612,7 @@ Chi tiết phiếu bữa ăn:
 - **BR-M08-13:** Thay đổi phát sinh sau thời điểm chốt (BR-M08-01, BR-M08-08) phải được bếp xác nhận đã nhận. Chưa xác nhận trước giờ bữa \[30 phút\] (CFG-M08-05) thì nhắc bếp.
 - **BR-M08-14:** Khi phục vụ bữa ăn, Điều dưỡng và Nhân viên chăm sóc đối chiếu ghi chú dị ứng (5.2) và chế độ ăn (12.1) trong hồ sơ người cao tuổi trước khi phục vụ; hệ thống không xác nhận suất, không chặn ghi nhận (Q-454). Nếu người cao tuổi đã ăn món gây dị ứng, nhân viên ghi nhận sự cố, mức theo triệu chứng, nguồn "ăn uống" (Q-307).
 - **BR-M08-15:** Mỗi bữa phải có bản ghi lưu mẫu trước khi phiếu chuyển Đã giao. Bản ghi gồm mọi món được nấu trong bữa, mỗi món một mẫu; món không lưu được thì ghi lý do và không chặn giao (12.5). Mẫu được nhắc hủy sau \[24 giờ\] (CFG-M08-06). (Q-39, Q-146)
-- **BR-M08-16:** Tới thời điểm \[2 ngày\] trước ngày đầu tuần (CFG-M08-07) mà tuần kế tiếp chưa có thực đơn Công bố, hệ thống nhắc Nhân viên bếp và báo quản lý viện (12.2, Q-454).
+- **BR-M08-16:** Tới thời điểm \[2 ngày\] trước ngày đầu tuần (CFG-M08-07) mà tuần kế tiếp chưa có thực đơn Công bố, hệ thống nhắc Nhân viên bếp; thực đơn đang Chờ công bố thì báo thêm Bác sĩ (12.2, Q-521).
 
 **Kho nguyên liệu** *(Bỏ theo Q-392)*
 
@@ -2284,7 +2284,7 @@ Các quy tắc chi tiết của mục này mang mã BR-M15-14 → BR-M15-20 (19.
 - Người cao tuổi chỉ xem dữ liệu của chính mình trên kênh người cao tuổi (14.6a, BR-M10-11) và gửi phản hồi của mình; không có quyền với dữ liệu của người cao tuổi khác.
 - Bác sĩ xem đầy đủ hồ sơ sức khỏe và mọi kết quả ghi nhận chăm sóc (chỉ xem, không ghi).
 - Nhân viên bếp chỉ xem số suất và số người cao tuổi theo từng loại dị ứng, không kèm tên (12.2, Q-454); không xem hồ sơ sức khỏe, bản gán chế độ ăn hay tên người có dị ứng.
-- Bác sĩ có quyền thực hiện (T) ở dòng "Chế độ ăn": tự lập và áp dụng bản gán chế độ ăn (UC-45), không có người duyệt (BR-M08-03); danh mục chế độ ăn và món an toàn. Ở dòng "Món ăn, thực đơn" (UC-46), Nhân viên bếp thực hiện (T): lập món ăn, lập và gửi thực đơn tuần, đổi món; Quản lý viện duyệt (D): công bố hoặc trả lại thực đơn; Bác sĩ không có quyền ở dòng này (Q-454). Nhân viên bếp không thấy bản gán của từng người (12.5). Người nhận phiếu bữa ăn tại tầng (UC-76) là Trưởng tầng, Điều dưỡng, Nhân viên chăm sóc trong phạm vi phân công của tầng/khu và ca (BR-M08-11).
+- Bác sĩ có quyền thực hiện (T) ở dòng "Chế độ ăn": tự lập và áp dụng bản gán chế độ ăn (UC-45), không có người duyệt (BR-M08-03); danh mục chế độ ăn và món an toàn. Ở dòng "Món ăn, thực đơn" (UC-46), Nhân viên bếp thực hiện (T): lập món ăn, lập và gửi thực đơn tuần, đổi món; Bác sĩ duyệt (D): công bố hoặc trả lại thực đơn (Q-521); Quản lý viện chỉ xem. Nhân viên bếp không thấy bản gán của từng người (12.5). Người nhận phiếu bữa ăn tại tầng (UC-76) là Trưởng tầng, Điều dưỡng, Nhân viên chăm sóc trong phạm vi phân công của tầng/khu và ca (BR-M08-11).
 
 - Trưởng tầng xử lý việc quá hạn, kiểm tra chất lượng, tham gia xử lý phản hồi của người thân trong tầng và duyệt yêu cầu đổi ca; không duyệt thay đổi lưu trú hay chi phí.
 - Quản lý viện có thể gỡ khoanh vùng lây nhiễm cùng bác sĩ (BR-M05-12) và là người duyệt các ngoại lệ (kết thúc lưu trú, người đón ngoài danh sách, điều chỉnh điểm ưu tiên).
@@ -2986,6 +2986,7 @@ Các quyết định dưới đây đã được chốt và phản ánh vào cá
 | Q-518 | Phiếu đối chiếu có cần ba loại (tiếp nhận, trở về từ bệnh viện, theo yêu cầu chuyên môn) không; ai lập phiếu khi mới tiếp nhận (sửa 11.5, BR-M07-25, Q-340, Q-517, BF-01 bước 12, FR-034a) | Chủ dự án chốt 2026-12-09 (demo BF-07): **giữ phiếu "Mới tiếp nhận"** để không đổi luồng tiếp nhận (BF-01 bước 12), nhưng form riêng: danh sách thuốc trong hồ sơ sức khỏe ban đầu để so, không cột đơn hiện tại, mỗi dòng Bác sĩ chọn Dùng (lập đơn) hoặc Không dùng; **chỉ Bác sĩ lập và tự xác nhận**, Điều dưỡng chỉ tiếp nhận thuốc (lô theo toa tự thành dòng gửi Bác sĩ). **Gộp "trở về từ bệnh viện" và "theo yêu cầu chuyên môn" thành "Đối chiếu toa mới"**: bắt buộc căn cứ toa, bỏ ô lý do chi tiết; hạn, tạm dừng đơn chỉ do lệnh Ghi nhận trở về. Loại phiếu ở form tiếp nhận thuốc do hệ thống chọn theo hồ sơ, không có ô chọn | 11.5, BR-M07-25, BF-01 | 006 |
 | Q-519 | Thuốc theo toa gia đình mang vào khi chưa có đơn của thuốc đó (kể cả khi cụ chưa có đơn nào, hoặc cùng toa với đơn đang dùng) có phải qua Bác sĩ đối chiếu không (sửa Q-517, BF-07 bước 2) | Chốt 2026-12-10 (demo BF-07 TH4: thuốc mới cùng toa với đơn đang dùng được lập đơn thẳng, không qua Bác sĩ; đối chiếu với thực tế: toa mới là lúc phải đối chiếu): **có**. (1) Bỏ ngoại lệ Q-517: thuốc theo toa chưa có đơn luôn vào phiếu đối chiếu (hồ sơ Đang tiếp nhận: phiếu "Mới tiếp nhận", Q-518; còn lại: "Đối chiếu toa mới"), Bác sĩ xác nhận rồi mới dùng; không còn lập đơn ngay trên lệnh tiếp nhận, không còn ngoại lệ "cùng toa". (2) Q-513 giữ nguyên: lô cùng thuốc, cùng hàm lượng với đơn định kỳ đang dùng tự gắn vào đơn đó; toa tái khám đổi liều thì lập phiếu "Đối chiếu toa ngoài", Bác sĩ chọn Thay đổi liều trên dòng đơn đang dùng (lô chuyển sang đơn thay thế). (3) Đơn lập khi Bác sĩ xác nhận phiếu không bắt đầu trước lúc xác nhận (chuyển từ bổ sung của Q-517); liều đã qua trong ngày không thành Trễ, Bỏ lỡ; ngày bắt đầu ở tương lai giữ nguyên. Trở về từ bệnh viện mà không còn đơn nào vẫn không đặt hạn đối chiếu (Q-517) cho tới khi có thuốc theo toa | 11.4, 11.5, BR-M07-05, BR-M07-30, BF-07 | 006 |
 | Q-520 | Luồng thuốc quá nhiều bước (phiếu đối chiếu, 8 tiêu chí, Bác sĩ xác nhận từng dòng) trong khi viện không kê đơn, chỉ chép đơn của nơi kê bên ngoài (sửa Q-461 phần đối chiếu, Q-511, Q-513 phần đổi liều, Q-514 ý giữ 8 tiêu chí và toa qua phiếu, Q-518, Q-519; BF-07 bước 2, 6–9; BF-01 bước 12) | D chốt 2026-12-11 sau khi nhóm dùng thử bản giao diện, theo hướng của chủ dự án: **(1)** Bỏ phiếu đối chiếu: lệnh **Nhập đơn thuốc mới** (Bác sĩ hoặc Điều dưỡng; đơn khám ngoài, giấy ra viện, thuốc đang dùng khi vào viện) chép cả đơn một lần: mọi y lệnh theo đơn cũ ngừng, y lệnh mới dùng từ lúc lưu (hồ sơ Đang tiếp nhận thì chờ Hoàn tất tiếp nhận, Q-57); thuốc cụ còn dùng phải có trong đơn mới. **(2)** Viện in **Danh sách thuốc đang dùng** (thuốc, liều, giờ, nơi kê, cột ý kiến bác sĩ khám) để người nhà mang đi khám; y lệnh dùng khi cần theo dặn gia đình phải chọn Tiếp tục hoặc Ngừng theo ý kiến bác sĩ khám ghi trên danh sách, không có mặc định. **(3)** Bỏ kiểm 8 tiêu chí và kiểm hạn dùng khi nhận thuốc (kiểm ngoài hệ thống); hạn dùng chỉ ghi lại. **(4)** Lô cũ cùng thuốc, cùng hàm lượng chuyển sang y lệnh mới; lô của thuốc bị ngừng thành Chỉ giữ hộ để hoàn trả. **(5)** Trở về từ bệnh viện: mọi y lệnh Tạm dừng tới khi nhập giấy ra viện hoặc Tiếp tục; không còn hạn 4 giờ, 8 giờ và cảnh báo "chưa đối chiếu". **(6)** Hiển thị: cột số của chính bảng ghi số (không "#"); nhắc tới bản ghi của bảng khác ghi số kèm tên và là link sang bảng đó. Giữ: gửi thêm thuốc đang dùng cùng hàm lượng gắn ngay (Q-513), thuốc dùng khi cần theo dặn gia đình (Q-512), quyền Ngừng, Gia hạn, Tạm dừng của Bác sĩ, Điều dưỡng có căn cứ từ nơi kê (Q-461). Phiếu đối chiếu cũ chỉ còn để xem | BF-07, BF-01 bước 12, 11.4, 11.5, BR-M07-05, 09, 29, 30 | 006, 001 |
+| Q-521 | Ai duyệt thực đơn tuần | Chủ dự án 2026-12-12: **Bác sĩ** duyệt (Công bố hoặc Trả lại), thay Quản lý viện ở Q-454. Bác sĩ nhận thông báo thực đơn gửi duyệt, đổi món; lời nhắc thiếu thực đơn (CFG-M08-07) gửi Bếp, thêm Bác sĩ khi thực đơn Chờ công bố; Quản lý viện vẫn xem. Chốt suất khi chưa có thực đơn vẫn báo Quản lý viện. Các điểm khác của Q-454 giữ nguyên (hệ thống không tự kiểm thực đơn với dị ứng, chế độ ăn) | 12.2, 19.3, Phụ lục 26, 27 | 011 |
 
 ### 24.4. Điểm cần đối chiếu trước khi triển khai
 
@@ -3258,7 +3259,7 @@ Tên use case là **lệnh nghiệp vụ** (động từ + đối tượng), kh�
 | UC-43 | Đối chiếu thuốc                       | Bác sĩ, Điều dưỡng                      | 006      | 11.5, BR-M07-09, 28, 29 |
 | UC-44 | Tiếp nhận thuốc gia đình gửi          | Điều dưỡng                              | 006      | 11.4, BR-M07-10, 11, 30 |
 | UC-45 | Gán chế độ ăn  | Bác sĩ | 011 | BR-M08-03 |
-| UC-46 | Lập và công bố thực đơn               | Nhân viên bếp (lập món, lập, gửi thực đơn, đổi món); Quản lý viện (công bố, trả lại) | 011      | BR-M08-08, 16, Q-454 |
+| UC-46 | Lập và công bố thực đơn               | Nhân viên bếp (lập món, lập, gửi thực đơn, đổi món); Bác sĩ (công bố, trả lại) | 011      | BR-M08-08, 16, Q-521 |
 | UC-47 | Xem số suất đã chốt và phiếu bữa ăn   | Nhân viên bếp                           | 011      | BR-M08-01, 09       |
 | UC-48 | Đối chiếu đồ ăn gia đình              | Điều dưỡng, Bác sĩ             | 011      | BR-M08-04           |
 | UC-49 | Quản lý hồ sơ nhân viên và chứng chỉ  | Quản lý viện                            | 008      | 13.1, BR-M09-05     |
@@ -3371,7 +3372,7 @@ Viết tắt cột: QL Quản lý viện, TT Trưởng tầng, BS Bác sĩ, ĐD 
 | Tiếp nhận thuốc cung ứng | 11.7 | X | — | X | T⁴⁴ | — | — | — | — | X | — |
 | Chế độ ăn | UC-45 | X | — | T | X | — | X | — | X | — | — |
 | Danh mục bữa ăn, loại đồ ăn cấm | 12.1, Q-401 | C | — | X | X | — | X | — | — | — | — |
-| Món ăn, thực đơn | UC-46 | D | X | X | X | X | T | X | X | X | X⁴⁵ |
+| Món ăn, thực đơn | UC-46 | X | X | D | X | X | T | X | X | X | X⁴⁵ |
 | Suất ăn đã chốt, phiếu bữa ăn | UC-47 | X | X | X | — | — | X¹⁴ | — | — | — | — |
 | Chuẩn bị, giao phiếu, lưu mẫu | UC-75, 78 | X | X | X | — | — | T | — | — | — | — |
 | Nhận phiếu, báo sai lệch | UC-76 | X | T¹⁵ | X | T¹⁵ | T¹⁵ | X | — | — | — | — |
@@ -3427,7 +3428,7 @@ Viết tắt cột: QL Quản lý viện, TT Trưởng tầng, BS Bác sĩ, ĐD 
 
 Phạm vi của T và D theo vai trò: Trưởng tầng, Điều dưỡng, Nhân viên chăm sóc trong phạm vi phân công (giờ ca ± CFG-M15-07); Quản lý viện, Bác sĩ, Hành chính, Kế toán, Nhân viên bếp toàn viện. Quản lý viện chỉ được thu hẹp quyền so với ma trận; ngoại lệ duy nhất được thêm là quyền Duyệt kế hoạch chăm sóc cho điều dưỡng.
 
-²⁵ Q-494: Nhân viên chăm sóc lập/hủy đơn của mình, xem đơn của mình hoặc được chỉ định và nhận sau khi Trưởng tầng duyệt; Điều dưỡng được nhận thay. Chỉ Trưởng tầng được giao duyệt/chỉ định. Bản bàn giao cuối ca cũ giữ để tra cứu theo phạm vi phân công (19.3). Ba dòng "Điểm danh bán trú đến/về", "Danh mục thuốc", "Đối chiếu đồ ăn gia đình" lấy theo spec 005 FR-049, 006 FR-002, 011 FR-052; ô QL X của hai dòng UC-28, UC-48 theo quyền xem toàn viện của Quản lý viện. Ở dòng "Chế độ ăn", Bác sĩ có T và không có bước duyệt riêng (BR-M08-03); ở dòng "Món ăn, thực đơn", Nhân viên bếp có T, Quản lý viện có D; mọi nhân viên xem thực đơn đã công bố trên app (Q-454). Các chức năng chưa có dòng lấy quyền theo spec sở hữu: thông báo (spec 009 FR-039); danh mục chỉ số, lịch đo, khám và điều trị, giấy phép cơ sở (spec 007 FR-002, FR-003, FR-070, FR-072); mẫu ca, danh mục giấy phép và đào tạo, giao trưởng tầng, ghi nhận vắng ca (spec 008 FR-048). Khi Phụ lục này khác 19.3, 19.3 là căn cứ.
+²⁵ Q-494: Nhân viên chăm sóc lập/hủy đơn của mình, xem đơn của mình hoặc được chỉ định và nhận sau khi Trưởng tầng duyệt; Điều dưỡng được nhận thay. Chỉ Trưởng tầng được giao duyệt/chỉ định. Bản bàn giao cuối ca cũ giữ để tra cứu theo phạm vi phân công (19.3). Ba dòng "Điểm danh bán trú đến/về", "Danh mục thuốc", "Đối chiếu đồ ăn gia đình" lấy theo spec 005 FR-049, 006 FR-002, 011 FR-052; ô QL X của hai dòng UC-28, UC-48 theo quyền xem toàn viện của Quản lý viện. Ở dòng "Chế độ ăn", Bác sĩ có T và không có bước duyệt riêng (BR-M08-03); ở dòng "Món ăn, thực đơn", Nhân viên bếp có T, Bác sĩ có D (Q-521); mọi nhân viên xem thực đơn đã công bố trên app (Q-454). Các chức năng chưa có dòng lấy quyền theo spec sở hữu: thông báo (spec 009 FR-039); danh mục chỉ số, lịch đo, khám và điều trị, giấy phép cơ sở (spec 007 FR-002, FR-003, FR-070, FR-072); mẫu ca, danh mục giấy phép và đào tạo, giao trưởng tầng, ghi nhận vắng ca (spec 008 FR-048). Khi Phụ lục này khác 19.3, 19.3 là căn cứ.
 
 Cột KT (Kế toán): ô của các dòng không nêu ở đây là "—", trừ dòng "Sự cố, khẩn cấp" (T¹⁰, như mọi nhân viên), "Nhật ký thay đổi" (P) và "Đính chính bản ghi không gắn tầng" (T¹³).
 
@@ -3599,7 +3600,7 @@ Khác bản chủ dự án đưa ngày 2026-11-13 ở ba chỗ: BR-38 bỏ câu 
 | Mã | Quy tắc | Gộp từ |
 | --- | --- | --- |
 | BR-33 | The doctor assigns the diet, with no separate approval step. | BR-M08-03 |
-| BR-34 | The kitchen makes one weekly menu for the whole facility and sends it to the facility manager, who publishes it or returns it with a reason. The kitchen is reminded if next week’s menu is not published. | BR-M08-16, Q-454 |
+| BR-34 | The kitchen makes one weekly menu for the whole facility and sends it to the doctor, who publishes it or returns it with a reason. The kitchen is reminded if next week’s menu is not published. | BR-M08-16, Q-521 |
 | BR-35 | Meal counts are locked 2 hours before each meal, with tickets per floor. After publishing, dishes change only through a dish swap with a reason. Changes after the lock must be acknowledged by the kitchen. | BR-M08-01, BR-M08-08, BR-M08-09, BR-M08-13 |
 | BR-36 | A ticket is marked delivered only when food samples are kept. The floor confirms receipt or reports a discrepancy. Delivery more than 30 minutes late raises an alert. | BR-M08-10, BR-M08-11, BR-M08-12, BR-M08-15 |
 | BR-37 | Doctor records resident dietary notes and allergies in the health profile. Staff consult those notes while serving. Family-provided food is checked against the resident's allergies and restrictions. The common menu has no special named portions or allergy-based dish exclusion. | BR-M08-04, BR-M08-14 |
