@@ -32,7 +32,7 @@ public record DishSwapped(
                 menuId,
                 "M08.DISH_SWAPPED:" + swapId,
                 sameDay ? NotificationLevel.MEDIUM : NotificationLevel.LOW,
-                List.of(new RecipientGroup.FacilityRole(Role.NURSING_HOME_MANAGER)),
+                List.of(new RecipientGroup.FacilityRole(Role.DOCTOR)),
                 "Nhân viên bếp đã đổi món trong thực đơn ngày " + date,
                 "Đổi món trong thực đơn",
                 by,

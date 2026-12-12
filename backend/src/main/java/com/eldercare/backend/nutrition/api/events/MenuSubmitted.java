@@ -19,8 +19,8 @@ public record MenuSubmitted(long menuId, LocalDate weekStart, long by, Instant a
                 menuId,
                 "M08.MENU_SUBMITTED:" + menuId + ":" + at.toEpochMilli(),
                 NotificationLevel.LOW,
-                List.of(new RecipientGroup.FacilityRole(Role.NURSING_HOME_MANAGER)),
-                "Thực đơn tuần " + weekStart + " chờ Quản lý viện duyệt",
+                List.of(new RecipientGroup.FacilityRole(Role.DOCTOR)),
+                "Thực đơn tuần " + weekStart + " chờ Bác sĩ duyệt",
                 "Thực đơn chờ duyệt",
                 by,
                 at));

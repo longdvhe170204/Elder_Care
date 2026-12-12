@@ -196,7 +196,7 @@ paths:
   /menus:
     get:
       tags: [menu]
-      summary: Danh sách thực đơn tuần (Nhân viên bếp, Quản lý viện); lọc tuần, trạng thái
+      summary: Danh sách thực đơn tuần (Nhân viên bếp, Bác sĩ, Quản lý viện); lọc tuần, trạng thái
       x-fr: [FR-023, FR-029]
       parameters:
         - { name: week, in: query, schema: { type: string, format: date } }
@@ -236,7 +236,7 @@ paths:
       summary: Lệnh trên thực đơn theo bảng trạng thái
       description: |
         submit (gửi duyệt; Nhân viên bếp; chặn DISH_NOT_ACTIVE); withdraw, cancel (Nhân viên bếp; cancel cần lý do);
-        return (Quản lý viện, lý do); publish (Quản lý viện; chặn DISH_NOT_ACTIVE; tuần đã bắt đầu thì Đã áp dụng). Sửa 2026-11-24 (Q-454).
+        return (Bác sĩ, lý do); publish (Bác sĩ; chặn DISH_NOT_ACTIVE; tuần đã bắt đầu thì Đã áp dụng). Sửa 2026-11-24 (Q-454).
       x-fr: [FR-025, FR-028, FR-029]
       parameters:
         - { $ref: '#/components/parameters/Id' }

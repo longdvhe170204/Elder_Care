@@ -27,13 +27,13 @@ public record MenuPublicationReminder(LocalDate weekStart, boolean awaitingPubli
     public List<NotificationRequest> notificationRequests() {
         List<NotificationRequest> out = new ArrayList<>();
         out.add(request(Role.KITCHEN_STAFF, NotificationLevel.MEDIUM));
-        out.add(request(Role.NURSING_HOME_MANAGER, NotificationLevel.LOW));
+        out.add(request(Role.DOCTOR, NotificationLevel.LOW));
         return out;
     }
 
     private NotificationRequest request(Role role, NotificationLevel level) {
         String text = awaitingPublication
-                ? "Thực đơn tuần " + weekStart + " đang chờ Quản lý viện duyệt"
+                ? "Thực đơn tuần " + weekStart + " đang chờ Bác sĩ duyệt"
                 : "Tuần " + weekStart + " chưa có thực đơn Công bố";
         return new NotificationRequest(
                 "M08",

@@ -64,6 +64,10 @@ Chủ dự án chốt Q-365, Q-366, Q-368 → Q-371 (docs/business/nghiep-vu.md 
 
 - **Q-366**: người cao tuổi xem thực đơn chung và suất ăn dự kiến của mình trên kênh người cao tuổi, không thấy chế độ ăn, dị ứng, bệnh lý (FR-063); bảng giao tiếp thêm dòng cung cấp cho 012.
 
+### Cập nhật 2026-12-12 (đồng bộ Q-521: Bác sĩ duyệt thực đơn)
+
+Chủ dự án chốt: **Bác sĩ** công bố, trả lại thực đơn tuần (thay Quản lý viện ở Q-454) và nhận thông báo thực đơn gửi duyệt, đổi món, nhắc thiếu thực đơn. Mọi chỗ bên dưới ghi Quản lý viện duyệt, công bố, trả lại hoặc được báo về ba việc này hiểu là Bác sĩ; Quản lý viện vẫn xem thực đơn và vẫn được báo khi chốt suất mà chưa có thực đơn.
+
 ### Cập nhật 2026-11-24 (đồng bộ Q-454: thực đơn chung của viện, Quản lý viện duyệt)
 
 Chủ dự án chốt Q-454 (docs/business/nghiep-vu.md 24.2; luồng BF-03, BF-04). Thay đổi ở spec này:
