@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Nhân viên bếp Đổi món trên thực đơn Công bố, Đã áp dụng (FR-031, BR-M08-08; Q-445): báo Quản lý viện mức Nhẹ, Trung
+ * Nhân viên bếp Đổi món trên thực đơn Công bố, Đã áp dụng (FR-031, BR-M08-08; Q-445): báo Bác sĩ mức Nhẹ, Trung
  * bình khi bữa bị đổi trong ngày. {@code oldDishId} rỗng là thêm món, {@code newDishId} rỗng là bớt món. Phát sinh cho bữa đã chốt có ở phase chốt suất (FR-039).
  */
 public record DishSwapped(
@@ -33,7 +33,7 @@ public record DishSwapped(
                 "M08.DISH_SWAPPED:" + swapId,
                 sameDay ? NotificationLevel.MEDIUM : NotificationLevel.LOW,
                 List.of(new RecipientGroup.FacilityRole(Role.DOCTOR)),
-                "Nhân viên bếp đã đổi món trong thực đơn ngày " + date,
+                "Nhân viên bếp đã đổi món trong thực đơn ngày " + MenuNotices.day(date),
                 "Đổi món trong thực đơn",
                 by,
                 at));

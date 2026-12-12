@@ -552,6 +552,7 @@ components:
         id: { type: integer, format: int64 }
         group: { type: string, enum: [FLOOR, STAFF] }
         floorArea: { type: string, description: 'Vắng khi group = STAFF' }
+        floorAreaId: { type: integer, format: int64, description: 'Vắng khi group = STAFF; người nhận tại tầng dùng khi yêu cầu suất bổ sung (FR-040)' }
         meal: { type: string }
         dishes: { type: array, items: { type: string } }
         portionCount: { type: integer }
