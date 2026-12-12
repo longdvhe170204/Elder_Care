@@ -66,7 +66,7 @@ Chủ dự án chốt Q-365, Q-366, Q-368 → Q-371 (docs/business/nghiep-vu.md 
 
 ### Cập nhật 2026-12-12 (đồng bộ Q-521: Bác sĩ duyệt thực đơn)
 
-Chủ dự án chốt: **Bác sĩ** công bố, trả lại thực đơn tuần (thay Quản lý viện ở Q-454) và nhận thông báo thực đơn gửi duyệt, đổi món, nhắc thiếu thực đơn. Mọi chỗ bên dưới ghi Quản lý viện duyệt, công bố, trả lại hoặc được báo về ba việc này hiểu là Bác sĩ; Quản lý viện vẫn xem thực đơn và vẫn được báo khi chốt suất mà chưa có thực đơn.
+Chủ dự án chốt: **Bác sĩ** công bố, trả lại thực đơn tuần (thay Quản lý viện ở Q-454) và nhận thông báo thực đơn gửi duyệt, đổi món; lời nhắc thiếu thực đơn gửi Bếp, thêm Bác sĩ khi thực đơn Chờ công bố. Mọi chỗ bên dưới ghi Quản lý viện duyệt, công bố, trả lại hoặc được báo về thực đơn gửi duyệt, đổi món hiểu là Bác sĩ; Quản lý viện vẫn xem thực đơn và vẫn được báo khi chốt suất mà chưa có thực đơn.
 
 ### Cập nhật 2026-11-24 (đồng bộ Q-454: thực đơn chung của viện, Quản lý viện duyệt)
 
@@ -163,7 +163,7 @@ Nhân viên bếp lập thực đơn cho một tuần: với mỗi ngày, mỗi 
 5. **Given** thực đơn tuần 10/11 đã Công bố, **When** Bộ lập lịch tới 00:00 ngày 10/11, **Then** thực đơn chuyển Đã áp dụng.
 6. **Given** thực đơn đã công bố, **When** Bếp đổi món bữa trưa 12/11 từ "Cá kho" sang "Gà luộc" không nhập lý do, **Then** hệ thống chặn; **When** có lý do "thiếu nguyên liệu", **Then** món được đổi, lịch sử lưu món trước/sau, Quản lý viện được báo; "Gà luộc" phải là món Hiệu lực; nếu lúc đổi đã qua thời điểm chốt bữa trưa 12/11 thì thay đổi được đánh dấu phát sinh; đổi cho bữa đã qua giờ bữa dự kiến bị chặn (BR-M08-08, FR-031).
 7. **Given** thực đơn tuần 10/11 đã có một bản Công bố, **When** Bếp tạo thêm một thực đơn cho cùng tuần, **Then** hệ thống chặn (FR-023).
-8. **Given** tới 2 ngày trước ngày đầu tuần (CFG-M08-07) mà tuần kế tiếp chưa có thực đơn Công bố, **When** thực đơn còn Nháp, Chờ công bố hoặc chưa có, **Then** Bếp được nhắc và Quản lý viện được báo; Bác sĩ không được báo (FR-027).
+8. **Given** tới 2 ngày trước ngày đầu tuần (CFG-M08-07) mà tuần kế tiếp chưa có thực đơn Công bố, **When** thực đơn còn Nháp, Chờ công bố hoặc chưa có, **Then** Bếp được nhắc; thực đơn Chờ công bố thì Bác sĩ được báo thêm (FR-027, Q-521).
 9. **Given** thực đơn tuần 10/11 Đã áp dụng, **When** nhân viên chăm sóc, người thân hoặc người cao tuổi mở màn thực đơn trên app ngày 12/11, **Then** thấy mọi món của các bữa hôm nay kèm mô tả, ảnh, và chuyển được sang các ngày khác của tuần; thực đơn Nháp hoặc Chờ công bố không hiện (FR-028).
 10. **Given** Quản lý viện mở danh sách thực đơn, **When** lọc theo trạng thái Chờ công bố, **Then** thấy mọi thực đơn tuần Bếp đã gửi, kèm người gửi và thời điểm gửi (FR-029).
 
@@ -393,7 +393,7 @@ Ngừng, Đã hủy là trạng thái cuối. *(Trạng thái Chờ duyệt, T�
 - **FR-025**: **(Viết lại, 2026-11-24, Q-454)** Lệnh **Gửi duyệt** MUST NOT chạy kiểm tra độ phủ, lặp món hay dị ứng (bỏ BR-M08-06, 07); điều kiện duy nhất là mọi món trong thực đơn đang Hiệu lực. *(Nguồn: 12.2, Q-454)*
 - **FR-025a**: **(Viết lại, 2026-11-24, Q-454)** Khi Bếp mở thực đơn Nháp, hệ thống MUST hiển thị cho mỗi ngày, mỗi bữa của tuần: (a) **số suất dự kiến**, gồm số người cao tuổi theo FR-034 (a), (b) với dữ liệu hiện có (lượt vắng, lịch bán trú đã biết), số người thân ở lại theo FR-034 (c) với lượt Đã xác nhận hoặc Đang ở lại, và số Quản lý viện, nhân viên theo FR-034 (d) theo lịch ca đã lập; (b) **số người cao tuổi theo từng loại dị ứng**: trong số người cao tuổi ở (a), đếm theo mục danh mục dị nguyên của mục dị ứng Hiệu lực (feature 001), mục loại "khác" gộp thành "dị ứng khác"; một người có nhiều dị ứng được đếm ở mỗi loại. Hệ thống MUST NOT hiển thị tên, phòng hay tầng của người có dị ứng; nhân viên không khai dị ứng và không được đếm. Con số chỉ để Bếp xem, không lưu cùng thực đơn, không chặn. *(Nguồn: 12.2, 19.3, Q-454)*
 - **FR-026**: *(Bỏ, 2026-11-24, Q-454)* Không cảnh báo lặp món (CFG-M08-03 bỏ).
-- **FR-027**: **(Viết lại, 2026-11-24, Q-454)** Khi tới thời điểm CFG-M08-07 (mặc định \[2 ngày trước ngày đầu tuần\], BR-M08-16) mà tuần kế tiếp chưa có thực đơn Công bố, nhân viên bếp MUST được nhắc mức Trung bình và Quản lý viện MUST được báo mức Nhẹ; Bác sĩ không được báo. *(Nguồn: BR-M08-16, CFG-M08-07)*
+- **FR-027**: **(Viết lại, 2026-11-24, Q-454)** Khi tới thời điểm CFG-M08-07 (mặc định \[2 ngày trước ngày đầu tuần\], BR-M08-16) mà tuần kế tiếp chưa có thực đơn Công bố, nhân viên bếp MUST được nhắc mức Trung bình; thực đơn đang Chờ công bố thì Bác sĩ MUST được báo mức Nhẹ (Q-521); Quản lý viện không nhận lời nhắc này. *(Nguồn: BR-M08-16, CFG-M08-07)*
 - **FR-028**: **(Viết lại, 2026-11-24, Q-454)** Khi thực đơn chuyển Công bố, nhân viên bếp người gửi MUST được thông báo. Thực đơn Công bố hoặc Đã áp dụng MUST được cung cấp cho mọi người dùng app (nhân viên, người thân qua feature 012, người cao tuổi qua kênh người cao tuổi) dưới dạng **thực đơn chung**: thực đơn hôm nay và cả tuần, theo ngày, bữa, với mỗi món: tên, mô tả, hình ảnh. Thực đơn Nháp, Chờ công bố, Đã hủy MUST NOT hiển thị cho người ngoài Nhân viên bếp và Quản lý viện. *(Nguồn: 12.2, feature 012 FR-046, Q-454)*
 - **FR-029**: **(Viết lại, 2026-11-24, Q-454)** Khi thực đơn chuyển Chờ công bố, Quản lý viện MUST được thông báo. Quản lý viện MUST xem được danh sách thực đơn tuần, lọc theo trạng thái, kèm người gửi và thời điểm gửi, và duyệt bằng một trong hai lệnh: **Công bố**, hoặc **Trả lại** về Nháp kèm lý do bắt buộc, nhân viên bếp người gửi được báo lý do. Nhân viên bếp và Bác sĩ MUST NOT công bố hay trả lại. Lệnh Công bố MUST kiểm lại mọi món còn Hiệu lực; không chạy kiểm tra nào khác. Thực đơn Chờ công bố không dùng nhắc của feature 000 FR-031a; việc chậm duyệt được nhắc theo FR-027. *(Nguồn: 12.2, UC-46, Phụ lục 27; Q-454)*
 - **FR-030**: Khi tuần của thực đơn bắt đầu (00:00 ngày thứ 2), Bộ lập lịch MUST chuyển thực đơn Công bố sang Đã áp dụng. Thực đơn được công bố khi tuần đã bắt đầu MUST chuyển thẳng Đã áp dụng. *(Nguồn: 12.2 "(Bổ sung)")*
@@ -528,7 +528,7 @@ Ngừng, Đã hủy là trạng thái cuối. *(Trạng thái Chờ duyệt, T�
 | Bản gán tự Ngừng hoặc tự Hủy do Kết thúc lưu trú, Qua đời | (không gửi; ghi nhật ký) | — | FR-015 |
 | Thực đơn Công bố | Nhân viên bếp người gửi | Nhẹ | FR-028 |
 | Đổi món | Quản lý viện | Nhẹ; Trung bình nếu Đổi món cho bữa trong ngày | FR-031 |
-| Tuần kế tiếp chưa có thực đơn Công bố tại CFG-M08-07 | Nhân viên bếp; Quản lý viện | Trung bình; Nhẹ | FR-027 |
+| Tuần kế tiếp chưa có thực đơn Công bố tại CFG-M08-07 | Nhân viên bếp; Bác sĩ (khi Chờ công bố) | Trung bình; Nhẹ | FR-027 |
 | Tới mốc chốt (giờ bữa − CFG-M08-01) mà bữa chưa chốt | Nhân viên bếp đang trong ca | Trung bình | FR-033 |
 | Chốt suất khi tuần chưa có thực đơn; chốt sau giờ bữa | Nhân viên bếp; Quản lý viện (chưa có thực đơn) | Trung bình | FR-038, Edge Cases |
 | Phần bổ sung, suất giữ, phục vụ hoặc hủy bỏ suất giữ | (không gửi riêng; hiện trên phiếu cho người nhận tại tầng và bếp) | — | FR-040a, FR-048b |

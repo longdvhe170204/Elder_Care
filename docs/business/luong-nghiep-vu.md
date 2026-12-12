@@ -127,7 +127,7 @@ Nhân viên bếp lập món ăn, lập một thực đơn chung của cả vi�
 | 5 | Bác sĩ | Xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố; hoặc Trả lại kèm lý do, Bếp được báo | Chờ công bố → Công bố (nếu tuần đã bắt đầu: chuyển thẳng Đã áp dụng); hoặc Chờ công bố → Nháp | 12.2, Q-521 |
 | 6 | Hệ thống | Tới ngày đầu tuần | Công bố → Đã áp dụng | 12.2 |
 | 7 | Nhân viên bếp | Đổi món bằng lệnh có lý do, chỉ dùng món Hiệu lực, hiệu lực ngay; không áp cho bữa đã qua giờ. Bác sĩ được báo; đổi sau thời điểm chốt suất thì thành phát sinh | Thực đơn không bị hủy | BR-M08-08, Q-454 |
-| 8 | Bộ lập lịch | Tới [2 ngày] trước ngày đầu tuần (CFG-M08-07) mà chưa có thực đơn Công bố: nhắc Nhân viên bếp, báo Bác sĩ | — | BR-M08-16, Q-521 |
+| 8 | Bộ lập lịch | Tới [2 ngày] trước ngày đầu tuần (CFG-M08-07) mà chưa có thực đơn Công bố: nhắc Nhân viên bếp; đang Chờ công bố thì báo thêm Bác sĩ | — | BR-M08-16, Q-521 |
 | 9 | Mọi người dùng app | Xem thực đơn hôm nay và thực đơn tuần đã công bố, thấy tất cả các món | — | 12.2, Q-454 |
 
 **Điểm đã làm rõ**
