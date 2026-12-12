@@ -35,6 +35,9 @@ class BR_35_PortionClosingIT extends ClosingTestBase {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.portionsByGroup[?(@.floorAreaId == " + floor2 + ")].portionCount")
                         .value(hasItem(2)))
+                // Tên tầng cho người không đọc được danh mục tầng (Bếp)
+                .andExpect(jsonPath("$.portionsByGroup[?(@.floorAreaId == " + floor2 + ")].floorArea")
+                        .isNotEmpty())
                 .andExpect(jsonPath("$.portionsByGroup[?(@.floorAreaId == " + floor3 + ")]", hasSize(0)))
                 .andExpect(jsonPath("$.portionsByGroup[?(@.floorAreaId == " + dayCareArea + ")].portionCount")
                         .value(hasItem(1)));

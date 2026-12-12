@@ -39,9 +39,12 @@ import com.eldercare.backend.nutrition.internal.closing.domain.CountedPerson;
 import com.eldercare.backend.nutrition.internal.closing.domain.DailyMeal;
 import com.eldercare.backend.nutrition.internal.closing.domain.PortionClosing;
 import com.eldercare.backend.nutrition.internal.closing.domain.PortionClosing.FloorDietCount;
+import com.eldercare.backend.nutrition.internal.closing.domain.PortionContent;
 import com.eldercare.backend.nutrition.internal.closing.domain.PortionFlag;
 import com.eldercare.backend.nutrition.internal.closing.persistence.ClosingRecordStore;
 import com.eldercare.backend.nutrition.internal.closing.persistence.PortionClosingStore;
+import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import com.eldercare.backend.roombedallocation.api.dto.FloorView;
 import com.eldercare.backend.staffing.api.ShiftApi;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -103,6 +106,8 @@ public class PortionClosingService {
     private final ObjectProvider<TaskSourceApi> taskSources;
     /** 008: người có ca đang diễn ra (nhận phiếu tại tầng, phiếu nhân viên; FR-048). */
     private final ObjectProvider<ShiftApi> shifts;
+    /** 003: tên tầng/khu cho người không đọc được danh mục tầng (Bếp). */
+    private final LocationStructureApi structure;
 
     PortionClosingService(
             DailyMeals dailyMeals,
@@ -116,7 +121,8 @@ public class PortionClosingService {
             ApplicationEventPublisher events,
             PermissionApi permissions,
             ObjectProvider<TaskSourceApi> taskSources,
-            ObjectProvider<ShiftApi> shifts) {
+            ObjectProvider<ShiftApi> shifts,
+            LocationStructureApi structure) {
         this.dailyMeals = dailyMeals;
         this.counter = counter;
         this.closings = closings;
@@ -129,6 +135,7 @@ public class PortionClosingService {
         this.permissions = permissions;
         this.taskSources = taskSources;
         this.shifts = shifts;
+        this.structure = structure;
     }
 
     /** Kết quả chốt hoặc tính sẵn (api-011 {@code ClosingResult}). */
@@ -138,7 +145,8 @@ public class PortionClosingService {
             int specialPortions,
             int familyMealPortions,
             Set<String> flags,
-            Set<String> missingData) {}
+            Set<String> missingData,
+            Map<Long, String> floorNames) {}
 
     /** Bữa trong ngày cho {@code GET /daily-meals}: mốc mở chốt (rỗng khi bữa chưa đặt giờ). */
     public record DailyMealRow(DailyMeal meal, Optional<Instant> closingOpensAt) {}
@@ -151,7 +159,8 @@ public class PortionClosingService {
             int portionCount,
             String changeType,
             boolean needsDelivery,
-            Instant kitchenConfirmedAt) {}
+            Instant kitchenConfirmedAt,
+            String floorArea) {}
 
     public static Target target(long dailyMealId) {
         return new Target(ClosingRecordStore.DAILY_MEAL, Long.toString(dailyMealId), null, null);
@@ -277,7 +286,8 @@ public class PortionClosingService {
                 .after(after)
                 .build());
         events.publishEvent(new PortionsClosed(dailyMealId, meal.mealId(), meal.date(), flags, user.accountId(), now));
-        return new ClosingView(dailyMealId, portions, specials, family, flags, count.missingData());
+        return new ClosingView(
+                dailyMealId, portions, specials, family, flags, count.missingData(), floorNames(portions));
     }
 
     /** Phát sinh và yêu cầu suất bổ sung của bữa ngày (FR-039 → FR-041); bếp thấy dạng không có thông tin sức khỏe. */
@@ -294,12 +304,20 @@ public class PortionClosingService {
                     a.portionCount(),
                     a.changeType(),
                     a.needsDelivery(),
-                    a.needsDelivery() ? row.confirmedAt() : null));
+                    a.needsDelivery() ? row.confirmedAt() : null,
+                    floorName(a.floorAreaId())));
         }
         for (RecordEvent<ExtraPortionRequest> row : records.extras(dailyMealId)) {
             ExtraPortionRequest r = row.content();
             out.add(new AdjustmentRow(
-                    row.id(), r.floorAreaId(), 0, 1, "EXTRA_PORTION_REQUEST", true, row.confirmedAt()));
+                    row.id(),
+                    r.floorAreaId(),
+                    0,
+                    1,
+                    "EXTRA_PORTION_REQUEST",
+                    true,
+                    row.confirmedAt(),
+                    floorName(r.floorAreaId())));
         }
         return out;
     }
@@ -608,16 +626,36 @@ public class PortionClosingService {
                 .collect(Collectors.toList());
     }
 
+    /** Tên tầng/khu; phiếu nhân viên ({@code STAFF_GROUP}) không có tên. */
+    private String floorName(long floorAreaId) {
+        return floorAreaId == PortionContent.STAFF_GROUP
+                ? null
+                : structure.floor(floorAreaId).map(FloorView::name).orElse(null);
+    }
+
+    private Map<Long, String> floorNames(List<FloorDietCount> portions) {
+        Map<Long, String> names = new HashMap<>();
+        for (FloorDietCount p : portions) {
+            String name = floorName(p.floorAreaId());
+            if (name != null) {
+                names.put(p.floorAreaId(), name);
+            }
+        }
+        return names;
+    }
+
     private ClosingView view(long dailyMealId, PortionCounter.Count count, Set<String> flags) {
+        List<FloorDietCount> portions = portions(count.persons());
         return new ClosingView(
                 dailyMealId,
-                portions(count.persons()),
+                portions,
                 (int) count.persons().stream().filter(CountedPerson::special).count(),
                 (int) count.persons().stream()
                         .filter(p -> p.kind() == CountedKind.FAMILY)
                         .count(),
                 flags,
-                count.missingData());
+                count.missingData(),
+                floorNames(portions));
     }
 
     private ClosingView view(PortionClosing closing) {
@@ -629,7 +667,8 @@ public class PortionClosingService {
                         .filter(p -> p.kind() == CountedKind.FAMILY)
                         .count(),
                 closing.flags(),
-                closing.missingData());
+                closing.missingData(),
+                floorNames(closing.portions()));
     }
 
     private static void requireMealTime(DailyMeal meal) {
