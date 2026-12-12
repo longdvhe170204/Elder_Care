@@ -32,9 +32,7 @@ public class CareResultValidation {
 
     public void validate(CareTaskData type, CareResultInput input) {
         if (input.note() != null && input.note().length() > 2000) throw invalid("Ghi chú tối đa 2000 ký tự");
-        if (input.numericValue() != null
-                && (input.numericValue().stripTrailingZeros().scale() > 2
-                        || input.numericValue().abs().compareTo(new BigDecimal("99999999.99")) > 0))
+        if (input.numericValue() != null && !storable(input.numericValue(), "99999999.99"))
             throw invalid("Giá trị số vượt khả năng lưu trữ");
         switch (type.resultType()) {
             case "ML" -> {
@@ -84,13 +82,27 @@ public class CareResultValidation {
                     catalogGroup("BEHAVIOR", (String) code);
                 }
             }
+            // Một thành phần: numericValue; nhiều thành phần: jsonValue theo mã thành phần (api-005)
             case "MEASURED_VALUE" -> {
-                if (input.numericValue() == null) throw invalid("Cần giá trị đo");
-                shape(input, true, false, false);
+                if (input.jsonValue().isEmpty()) {
+                    if (input.numericValue() == null) throw invalid("Cần giá trị đo");
+                    shape(input, true, false, false);
+                } else {
+                    shape(input, false, false, true);
+                    for (var value : input.jsonValue().values()) {
+                        if (!(value instanceof Number number)
+                                || !storable(new BigDecimal(number.toString()), "99999.99"))
+                            throw invalid("Mỗi thành phần cần một giá trị số hợp lệ");
+                    }
+                }
             }
             case "PERFORMED" -> shape(input, false, false, false);
             default -> throw invalid("Loại công việc không nhận kết quả tại checklist");
         }
+    }
+
+    private static boolean storable(BigDecimal value, String limit) {
+        return value.stripTrailingZeros().scale() <= 2 && value.abs().compareTo(new BigDecimal(limit)) <= 0;
     }
 
     private void whole(BigDecimal value, boolean allowZero) {
