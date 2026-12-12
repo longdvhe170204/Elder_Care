@@ -382,3 +382,8 @@ US2 → US1 → US3 → US4 → US5 → US6 → US7 → US8 → US9; mỗi bư�
 
 - 011 không tự chốt suất, không lập phiếu ngoài lệnh của bếp, không tạo yêu cầu xem lại hay sự cố tự động (Q-306, Q-307)
 - Mọi mốc đọc `ThamSoApi` (CFG-M08-*)
+
+## Phase 14: Sửa theo Q-521 (2026-12-12, Bác sĩ duyệt thực đơn)
+
+- [x] T063 [US3] Backend: migration `V099_25` chuyển `DISH_MENU` `APPROVE` từ AC-01 sang AC-03; thông báo `MenuSubmitted`, `DishSwapped`, `MenuPublicationReminder` gửi Bác sĩ; sửa test BR_34.
+- [x] T064 [US3] Web (kho Elder_Care_Frontend): chữ và tên biến người duyệt ở `MenusTab`, test.

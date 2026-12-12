@@ -114,7 +114,7 @@ Khởi phát: gia đình liên hệ trực tiếp với viện. Kết thúc: ng�
 
 ## BF-03 – Lập và công bố thực đơn tuần
 
-Nhân viên bếp lập món ăn, lập một thực đơn chung của cả viện và đổi món; Quản lý viện duyệt. Bác sĩ không xác nhận món, không duyệt thực đơn (Q-454).
+Nhân viên bếp lập món ăn, lập một thực đơn chung của cả viện và đổi món; Bác sĩ duyệt (Q-521). Bác sĩ không xác nhận món.
 
 | Bước | Vai trò | Hoạt động | Trạng thái / kết quả | Căn cứ |
 | ---- | ------- | --------- | -------------------- | ------ |
@@ -122,17 +122,17 @@ Nhân viên bếp lập món ăn, lập một thực đơn chung của cả vi�
 | 1a | Quản lý viện | Quản lý danh mục bữa: sáng, trưa, tối và bữa phụ | Danh mục bữa (nhóm 1) | 12.2, Q-401 |
 | 1b | Nhân viên bếp | Tạo món ăn: tên, mô tả, hình ảnh; Đưa vào dùng. Sửa món Hiệu lực áp dụng ngay | Món: Nháp → Hiệu lực | 12.1, Q-454 |
 | 2 | Nhân viên bếp; Hệ thống | Lập thực đơn tuần (thứ 2 → chủ nhật) từ các món Hiệu lực: mỗi ngày, mỗi bữa một danh sách món dùng chung cả viện. Hệ thống tự hiện số suất dự kiến mỗi bữa (người cao tuổi, người thân ở lại, Quản lý viện và nhân viên trong ca) và số người cao tuổi theo từng loại dị ứng, không kèm tên. Không kiểm tra độ phủ, lặp món, dị ứng | Thực đơn: Nháp | 12.2, Q-454 |
-| 3 | Nhân viên bếp | Gửi duyệt | Nháp → Chờ công bố; Quản lý viện được báo | 12.2, Q-454 |
+| 3 | Nhân viên bếp | Gửi duyệt | Nháp → Chờ công bố; Bác sĩ được báo | 12.2, Q-521 |
 | 4 | Nhân viên bếp | Rút lại nếu cần sửa | Chờ công bố → Nháp | 12.2 |
-| 5 | Quản lý viện | Xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố; hoặc Trả lại kèm lý do, Bếp được báo | Chờ công bố → Công bố (nếu tuần đã bắt đầu: chuyển thẳng Đã áp dụng); hoặc Chờ công bố → Nháp | 12.2, Q-454 |
+| 5 | Bác sĩ | Xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố; hoặc Trả lại kèm lý do, Bếp được báo | Chờ công bố → Công bố (nếu tuần đã bắt đầu: chuyển thẳng Đã áp dụng); hoặc Chờ công bố → Nháp | 12.2, Q-521 |
 | 6 | Hệ thống | Tới ngày đầu tuần | Công bố → Đã áp dụng | 12.2 |
-| 7 | Nhân viên bếp | Đổi món bằng lệnh có lý do, chỉ dùng món Hiệu lực, hiệu lực ngay; không áp cho bữa đã qua giờ. Quản lý viện được báo; đổi sau thời điểm chốt suất thì thành phát sinh | Thực đơn không bị hủy | BR-M08-08, Q-454 |
-| 8 | Bộ lập lịch | Tới [2 ngày] trước ngày đầu tuần (CFG-M08-07) mà chưa có thực đơn Công bố: nhắc Nhân viên bếp, báo Quản lý viện | — | BR-M08-16 |
+| 7 | Nhân viên bếp | Đổi món bằng lệnh có lý do, chỉ dùng món Hiệu lực, hiệu lực ngay; không áp cho bữa đã qua giờ. Bác sĩ được báo; đổi sau thời điểm chốt suất thì thành phát sinh | Thực đơn không bị hủy | BR-M08-08, Q-454 |
+| 8 | Bộ lập lịch | Tới [2 ngày] trước ngày đầu tuần (CFG-M08-07) mà chưa có thực đơn Công bố: nhắc Nhân viên bếp; đang Chờ công bố thì báo thêm Bác sĩ | — | BR-M08-16, Q-521 |
 | 9 | Mọi người dùng app | Xem thực đơn hôm nay và thực đơn tuần đã công bố, thấy tất cả các món | — | 12.2, Q-454 |
 
 **Điểm đã làm rõ**
 
-- Nhân viên bếp lập thực đơn; Quản lý viện duyệt bằng Công bố hoặc Trả lại (Chờ công bố → Nháp, có lý do). Bếp có Rút lại (Chờ công bố → Nháp) và Hủy (Nháp → Đã hủy) (Q-454).
+- Nhân viên bếp lập thực đơn; Bác sĩ duyệt bằng Công bố hoặc Trả lại (Chờ công bố → Nháp, có lý do). Bếp có Rút lại (Chờ công bố → Nháp) và Hủy (Nháp → Đã hủy) (Q-454).
 - Món nấu thế nào do Bếp quyết theo số người cao tuổi theo loại dị ứng; hệ thống không cảnh báo, không chặn (Q-454).
 
 ---
