@@ -740,6 +740,8 @@ Giữ checkpoint Phase 10 và cập nhật theo hợp đồng 007 đã có FallI
 
 Ưu tiên hợp đồng ghi đo của 007 khi tích hợp. DefaultVitalSignPort hiện cài care.api.VitalSignPort, nhận indicatorId, map thành phần và CurrentUser, trả enum trạng thái. CareResultService của 005 dùng care.api.spi.VitalSignPort với mã loại, giá trị đơn, deviceAt và kết quả có ID bản đo. Cần thống nhất mapping snapshot sang danh mục/thành phần và cách trả ID bản đo cùng metadata đo lại trước khi chuyển caller và fake 005. Hai interface hiện cùng tồn tại trong bản gộp.
 
+*(2026-12-12)* Đã thống nhất theo hợp đồng 005 (`ChiSoPort`): `DefaultVitalSignPort` cài `care.api.spi.VitalSignPort`, bỏ `care.api.VitalSignPort`; 007 gọi `VitalSignTaskApi.confirmed` khi đo lại hoặc hết hạn đo lại (trước đó công việc đo luôn trả 503 và không nơi nào đóng công việc chờ đo lại). Chủ dự án duyệt đổi api-005 (2026-12-12): chỉ số nhiều thành phần gửi `jsonValue` = {mã thành phần: số}, `CareTask` trả thêm `vitalSignType`, SPI nhận thêm giá trị theo thành phần; form checklist web, app nhập từng thành phần.
+
 DefaultVitalSignPort tạo phụ thuộc health → care. Khi nối MeasurementScheduleChanged, cần thiết kế đường chuyển tiếp tránh phụ thuộc ngược care → health.
 
 Scoped verify trên nhánh gộp xanh trong 02:41. 48 kiểm tra kiến trúc và 27 IT gồm BR_17_CarePlanReviewIT, FR_003_CarePlanLifecycleIT và ApiContractIT. Hai gate outbox và hợp đồng 005 qua trong phạm vi này.

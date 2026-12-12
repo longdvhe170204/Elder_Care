@@ -59,6 +59,22 @@ public class VitalSignRecordStore {
                 residentId);
     }
 
+    /** Lịch sử để xem: mọi bản ghi, kể cả đang chờ đo lại và đã đo lại (FR-016). */
+    public List<VitalSignRecord> historyForResident(long residentId) {
+        return jdbc.query(
+                "SELECT * FROM vital_sign_record WHERE resident_id=? ORDER BY measured_at DESC,id DESC",
+                this::row,
+                residentId);
+    }
+
+    /** Loại ngưỡng (FACILITY, PERSONAL) của phiên bản đã áp dụng cho bản ghi. */
+    public Optional<String> thresholdScope(long thresholdVersionId) {
+        return jdbc
+                .queryForList("SELECT scope FROM monitoring_setting WHERE id=?", String.class, thresholdVersionId)
+                .stream()
+                .findFirst();
+    }
+
     public List<VitalSignRecord> confirmedInPeriod(Instant from, Instant to) {
         return jdbc.query(
                 "SELECT * FROM vital_sign_record WHERE confirmation_status='CONFIRMED' AND measured_at>=? AND measured_at<? ORDER BY measured_at,id",

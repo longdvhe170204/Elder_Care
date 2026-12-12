@@ -26,6 +26,7 @@ import com.eldercare.backend.common.data.*;
 import com.eldercare.backend.common.error.*;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.ResidentApi;
+import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -225,6 +226,7 @@ public class CareResultService {
                     task.residentId(),
                     task.data().vitalSignType(),
                     input.numericValue(),
+                    components(input),
                     performed,
                     user.staffId().orElseThrow(),
                     task.id(),
@@ -265,6 +267,12 @@ public class CareResultService {
         return false;
     }
 
+    private static Map<String, BigDecimal> components(CareResultInput input) {
+        var values = new LinkedHashMap<String, BigDecimal>();
+        input.jsonValue().forEach((code, value) -> values.put(code, new BigDecimal(value.toString())));
+        return values;
+    }
+
     private void auditResult(
             CareTask task,
             CareResultInput input,
@@ -301,13 +309,13 @@ public class CareResultService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void confirmed(long id, long vitalSignRecordId, Instant measuredAt, long measuredById) {
         var task = lock(id);
-        var existing = results.find(id);
-        if (existing.isPresent() && Objects.equals(existing.get().vitalSignRecordId(), vitalSignRecordId)) return;
+        var waiting = results.pending(id);
+        // Công việc không còn chờ (đã xác nhận, hủy, không thực hiện) thì bản đo của 007 vẫn được xác nhận, không còn
+        // gì
+        // để đóng; ném lỗi ở đây sẽ làm hỏng cả lần đo lại
+        if (waiting.isEmpty() || !Set.of(TaskStatus.DUE, TaskStatus.OVERDUE).contains(task.status())) return;
         requireBillableQuantity(task);
-        open(task, Map.of("vitalSignRecordId", vitalSignRecordId));
-        var pending = results.pending(id)
-                .orElseThrow(() -> new BusinessException(
-                        HttpStatus.CONFLICT, "AWAITING_REMEASUREMENT", "Không có lần đo đang chờ xác nhận"));
+        var pending = waiting.get();
         var performed = pending.performedAt();
         var input = new CareResultInput(
                 performed,
@@ -332,7 +340,7 @@ public class CareResultService {
                 pending.late(),
                 pending.permissionLost(),
                 vitalSignRecordId);
-        taskCommands.record(task, tasks.get(id, false), "MEASUREMENT_CONFIRMED", input.reason(), false);
+        taskCommands.record(task, tasks.get(id, false), "MEASUREMENT_CONFIRMED", input.reason(), user.isScheduler());
         auditResult(
                 task,
                 input,

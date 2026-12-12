@@ -9,14 +9,15 @@ import com.eldercare.backend.administration.parameter.api.dto.*;
 import com.eldercare.backend.administration.shared.api.CatalogApi;
 import com.eldercare.backend.administration.shared.api.dto.NewCatalogItem;
 import com.eldercare.backend.administration.shared.api.dto.SharedKind;
-import com.eldercare.backend.care.api.VitalSignPort;
-import com.eldercare.backend.care.api.VitalSignPort.RecordResult;
+import com.eldercare.backend.care.api.spi.VitalSignPort;
+import com.eldercare.backend.care.api.spi.VitalSignPort.RecordingStatus;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.support.TestUsers;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,6 +67,9 @@ class BR_24_VitalSignPortIT extends com.eldercare.backend.health.VitalSignMeasur
                         new NewCatalogItem<>(
                                 "SPO2_PORT_TEST", "SpO2 Port", null, 0, Map.of("unit", "%", "vitalSign", true)))
                 .id();
+        catalogs.create(
+                SharedKind.of("M06.VITAL_SIGN_COMPONENT", Map.class).notDeletable(),
+                new NewCatalogItem<>("VALUE", "Giá trị", indicatorId, 0, Map.of("decimalPlaces", 0)));
         com.eldercare.backend.health.VitalSignTestThresholds.seed(jdbc, indicatorId);
         nurseUser = new TestUsers(jdbc, time).staff(Role.NURSING_STAFF).user();
         asMeasurementUser(nurseUser);
@@ -76,12 +80,14 @@ class BR_24_VitalSignPortIT extends com.eldercare.backend.health.VitalSignMeasur
         // SpO2 = 88 (nguy hiểm theo ngưỡng mặc định) → CHO_DO_LAI
         var result = vitalSignPort.record(
                 TestUsers.nextId(),
-                indicatorId,
+                "SPO2_PORT_TEST",
+                new BigDecimal("88.00"),
+                Map.of(),
                 MEASURED_AT,
+                nurseUser.staffId().orElseThrow(),
                 1001L,
-                Map.of("VALUE", new BigDecimal("88.00")),
-                nurseUser);
+                Optional.empty());
 
-        assertThat(result).isEqualTo(RecordResult.AWAITING_REMEASUREMENT);
+        assertThat(result.status()).isEqualTo(RecordingStatus.AWAITING_REMEASUREMENT);
     }
 }
