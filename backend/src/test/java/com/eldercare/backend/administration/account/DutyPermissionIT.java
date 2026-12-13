@@ -22,6 +22,7 @@ import com.eldercare.backend.support.fake.administration.FakeDuties;
 import com.eldercare.backend.support.fake.administration.FakeM15Config;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -88,6 +89,35 @@ class DutyPermissionIT extends MySqlIntegrationTestBase {
         assertThat(onShiftFloor.basis()).contains(PermissionBasis.duty(Duty.SHIFT_LEAD));
         assertThat(permissions
                         .hasPermission(nurse, HANDLE_OVERDUE, floor(floor1))
+                        .allowed())
+                .isFalse();
+    }
+
+    @Test
+    void BR_M08_11_floorReceiver_assignedToResidents_receivesOnReceiverFloorOnly() {
+        long account = fixtures.staffAccount("AC-05");
+        long staff = fixtures.staffId(account);
+        long shift = AccountFixtures.nextId();
+        // Phân công theo người cao tuổi: không mang tầng, người nhận tại tầng do 008 suy từ đối tượng
+        assignments.assign(
+                staff,
+                new AssignmentView(
+                        AssignmentKind.SHIFT_MEMBER,
+                        null,
+                        null,
+                        AccountFixtures.nextId(),
+                        shift,
+                        now.minus(Duration.ofHours(1)),
+                        now.plus(Duration.ofHours(7))));
+        duties.floorReceivers(floor1, shift, List.of(staff));
+        ActiveSession caregiver = fixtures.user(account);
+
+        assertThat(permissions
+                        .hasPermission(caregiver, MEAL_RECEIPT, floor(floor1))
+                        .allowed())
+                .isTrue();
+        assertThat(permissions
+                        .hasPermission(caregiver, MEAL_RECEIPT, floor(floor2))
                         .allowed())
                 .isFalse();
     }

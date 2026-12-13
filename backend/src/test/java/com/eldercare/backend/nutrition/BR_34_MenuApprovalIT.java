@@ -2,11 +2,14 @@ package com.eldercare.backend.nutrition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.notification.RecipientGroup;
 import com.eldercare.backend.common.scheduling.ScheduledJob;
 import com.eldercare.backend.nutrition.api.events.MenuPublished;
 import com.eldercare.backend.nutrition.api.events.MenuReturned;
@@ -18,8 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * 011 T050 (US3, FR-023 → FR-030, Q-445; quickstart Q3, Q4): thực đơn chung; gửi duyệt không kiểm tra độ phủ; Quản lý viện
- * trả lại (lý do) hoặc công bố; bếp, Bác sĩ không công bố; món không Hiệu lực bị chặn.
+ * 011 T050 (US3, FR-023 → FR-030, Q-445; quickstart Q3, Q4): thực đơn chung; gửi duyệt không kiểm tra độ phủ; Bác sĩ
+ * trả lại (lý do) hoặc công bố (Q-521); bếp, Quản lý viện không công bố; món không Hiệu lực bị chặn.
  */
 class BR_34_MenuApprovalIT extends MenuTestBase {
 
@@ -27,7 +30,7 @@ class BR_34_MenuApprovalIT extends MenuTestBase {
     List<ScheduledJob> jobs;
 
     @Test
-    void FR_025_missingDinner_isNotBlocked_andManagerIsNotified() throws Exception {
+    void FR_025_missingDinner_isNotBlocked_andDoctorIsNotified() throws Exception {
         LocalDate week = futureWeek();
         long menu = createMenu(week);
         List<String> rows = new ArrayList<>();
@@ -42,11 +45,13 @@ class BR_34_MenuApprovalIT extends MenuTestBase {
 
         assertThat(menuStatus(menu)).isEqualTo("PENDING_PUBLICATION");
         assertThat(events.stream(MenuSubmitted.class).filter(e -> e.menuId() == menu))
-                .hasSize(1);
+                .singleElement()
+                .satisfies(e -> assertThat(e.notificationRequests().getFirst().recipientGroups())
+                        .containsExactly(new RecipientGroup.FacilityRole(Role.DOCTOR)));
     }
 
     @Test
-    void FR_029_onlyManagerPublishes_returnNeedsReason() throws Exception {
+    void FR_029_onlyDoctorPublishes_returnNeedsReason() throws Exception {
         LocalDate week = futureWeek();
         long menu = createMenu(week);
         putContent(menu, fullWeek(week, defaultDiet, plain)).andExpect(status().isOk());
@@ -54,10 +59,10 @@ class BR_34_MenuApprovalIT extends MenuTestBase {
 
         f.asKitchen();
         command(menu, "publish", "{}").andExpect(status().isForbidden());
-        f.asDoctor();
+        f.asManager();
         command(menu, "publish", "{}").andExpect(status().isForbidden());
 
-        f.asManager();
+        f.asDoctor();
         command(menu, "return", "{}").andExpect(status().is4xxClientError());
         command(menu, "return", "{\"reason\":\"Bữa tối nhiều đồ chiên\"}").andExpect(status().isOk());
         assertThat(menuStatus(menu)).isEqualTo("DRAFT");
@@ -75,6 +80,23 @@ class BR_34_MenuApprovalIT extends MenuTestBase {
         mvc.perform(get(MENUS).param("status", "PUBLISHED"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem((int) menu)));
+    }
+
+    @Test
+    void FR_075b_pendingMenu_isWorkItemOfDoctorOnly() throws Exception {
+        LocalDate week = futureWeek();
+        long menu = createMenu(week);
+        putContent(menu, fullWeek(week, defaultDiet, plain)).andExpect(status().isOk());
+        submit(menu, List.of()).andExpect(status().isOk());
+        String mine = "$.items[?(@.subject.type == 'WEEKLY_MENU' && @.subject.id == " + menu + ")]";
+
+        f.asManager();
+        mvc.perform(get("/api/v1/me/work-items")).andExpect(jsonPath(mine, hasSize(0)));
+        f.asDoctor();
+        mvc.perform(get("/api/v1/me/work-items")).andExpect(jsonPath(mine, hasSize(1)));
+        publish(menu, List.of()).andExpect(status().isOk());
+        f.asDoctor();
+        mvc.perform(get("/api/v1/me/work-items")).andExpect(jsonPath(mine, hasSize(0)));
     }
 
     @Test

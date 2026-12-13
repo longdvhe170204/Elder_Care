@@ -4,10 +4,7 @@ import com.eldercare.backend.administration.correction.api.CorrectionApi;
 import com.eldercare.backend.admission.internal.absence.service.AbsenceNames;
 import com.eldercare.backend.admission.internal.death.service.DeathRecordService;
 import com.eldercare.backend.admission.internal.death.service.PostDeathTaskService;
-import com.eldercare.backend.admission.internal.ending.service.ResidencyEndingService;
 import com.eldercare.backend.admission.web.request.CorrectionRequestBody;
-import com.eldercare.backend.admission.web.request.ReasonBody;
-import com.eldercare.backend.admission.web.response.ApprovalRequestRefBody;
 import com.eldercare.backend.admission.web.response.DeathRecordBody;
 import com.eldercare.backend.admission.web.response.PostDeathTaskListBody;
 import com.eldercare.backend.common.error.InvalidValueException;
@@ -90,26 +87,5 @@ class DeathController {
     @ApiResponses({@ApiResponse(responseCode = "200", description = "OK")})
     PostDeathTaskListBody postDeathTasks(@PathVariable long residentId) {
         return PostDeathTaskListBody.of(tasks.list(DeathRecordService.targetForResident(residentId), residentId));
-    }
-
-    @PostMapping("/residents/{residentId}/post-death-tasks/request-settlement-exception")
-    @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Đã lập yêu cầu"),
-        @ApiResponse(
-                responseCode = "403",
-                description = "Không có quyền lập ngoại lệ mục quyết toán",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
-        @ApiResponse(
-                responseCode = "409",
-                description = "POST_DEATH_LIST_CLOSED, POST_DEATH_SETTLEMENT_NOT_OPEN",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    ResponseEntity<ApprovalRequestRefBody> requestSettlementException(
-            @PathVariable long residentId,
-            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
-            @Valid @RequestBody ReasonBody body) {
-        var request = tasks.requestSettlementException(
-                ResidencyEndingService.settlementExceptionTarget(residentId), residentId, body.reason());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApprovalRequestRefBody.of(request));
     }
 }

@@ -175,7 +175,7 @@ abstract class MenuTestBase extends MySqlIntegrationTestBase {
     }
 
     ResultActions publish(long menu, List<String> confirmedWarnings) throws Exception {
-        f.asManager();
+        f.asDoctor();
         return command(menu, "publish", "{}");
     }
 

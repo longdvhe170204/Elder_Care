@@ -26,6 +26,7 @@ public record VitalSignRecordResponse(
         Instant remeasurementDeadline,
         Set<VitalSignLabel> labels,
         Long remeasurementFor,
+        Long taskId,
         List<String> hiddenFields) {
 
     public record ThresholdSummary(
@@ -49,13 +50,13 @@ public record VitalSignRecordResponse(
                 remeasurementDeadline,
                 labels,
                 remeasurementFor,
+                taskId,
                 hiddenFields);
     }
 
-    public static VitalSignRecordResponse from(VitalSignRecord record, String measuredByName) {
-        ThresholdSummary threshold = record.thresholdVersionId() != null
-                ? new ThresholdSummary(record.thresholdVersionId(), "FACILITY")
-                : null;
+    public static VitalSignRecordResponse from(VitalSignRecord record, String measuredByName, String scope) {
+        ThresholdSummary threshold =
+                record.thresholdVersionId() != null ? new ThresholdSummary(record.thresholdVersionId(), scope) : null;
 
         Map<String, BigDecimal> values = new LinkedHashMap<>();
         if (record.components() != null) {
@@ -75,6 +76,7 @@ public record VitalSignRecordResponse(
                 record.remeasurementDeadline(),
                 record.labels(),
                 record.remeasurementFor(),
+                record.taskId(),
                 List.of());
     }
 }

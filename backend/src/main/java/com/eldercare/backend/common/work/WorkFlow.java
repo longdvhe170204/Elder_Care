@@ -18,6 +18,8 @@ public enum WorkFlow {
     SHIFT_ASSIGNMENT,
     /** Phiếu đối chiếu thuốc chờ Bác sĩ xác nhận, bị trả lại (Q-515) */
     MEDICATION_RECONCILIATION,
+    /** BF-03: thực đơn tuần chờ người duyệt công bố hoặc trả lại (Q-521) */
+    WEEKLY_MENU,
     /** Người cao tuổi cần Bác sĩ lập hoặc sửa kế hoạch chăm sóc (hàng chờ FR-059, 2026-12-11) */
     CARE_PLAN_REVIEW
 }

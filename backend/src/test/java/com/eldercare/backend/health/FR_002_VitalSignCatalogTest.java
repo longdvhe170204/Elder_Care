@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
+import com.eldercare.backend.administration.account.api.dto.Function;
+import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.*;
@@ -28,11 +32,14 @@ class FR_002_VitalSignCatalogTest {
     private final ObjectProvider<CurrentUser> users = mock(ObjectProvider.class);
 
     private final CurrentUser user = mock(CurrentUser.class);
-    private final VitalSignCatalogService service = new VitalSignCatalogService(catalogs, parameters, audit, users);
+    private final PermissionApi permissions = mock(PermissionApi.class);
+    private final VitalSignCatalogService service =
+            new VitalSignCatalogService(catalogs, parameters, audit, users, permissions);
 
     @BeforeEach
     void setup() {
         when(users.getObject()).thenReturn(user);
+        when(permissions.permissions(user)).thenReturn(Set.of(new PermissionKey(Function.VITAL_SIGN, Operation.VIEW)));
         when(user.roles()).thenReturn(Set.of(Role.NURSING_HOME_MANAGER));
         when(parameters.read(ParameterCode.CFG_M06_03))
                 .thenReturn(new ParameterValue(

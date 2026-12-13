@@ -34,9 +34,23 @@ public record PortionsClosed(long dailyMealId, long mealId, LocalDate date, Set<
                 NotificationLevel.MEDIUM,
                 null,
                 recipients,
-                "Bữa ngày " + date + " đã chốt suất cần xử lý: " + String.join(", ", flags),
+                "Bữa ngày " + MenuNotices.day(date) + " đã chốt suất cần xử lý: "
+                        + String.join(
+                                ", ",
+                                flags.stream()
+                                        .sorted()
+                                        .map(PortionsClosed::flagText)
+                                        .toList()),
                 "Chốt suất cần xử lý",
                 by,
                 at));
+    }
+
+    private static String flagText(String flag) {
+        return switch (flag) {
+            case "NO_MENU" -> "chưa có thực đơn";
+            case "CLOSED_AFTER_MEAL_TIME" -> "chốt sau giờ ăn";
+            default -> flag;
+        };
     }
 }

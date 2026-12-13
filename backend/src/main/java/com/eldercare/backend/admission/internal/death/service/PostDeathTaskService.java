@@ -5,8 +5,6 @@ import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.approval.api.ApprovalRequestApi;
-import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
-import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
@@ -20,10 +18,7 @@ import com.eldercare.backend.admission.api.spi.PostDeathItemPort;
 import com.eldercare.backend.admission.internal.death.domain.DeathRecord;
 import com.eldercare.backend.admission.internal.death.domain.PostDeathTask;
 import com.eldercare.backend.admission.internal.death.persistence.DeathStore;
-import com.eldercare.backend.admission.internal.ending.service.ResidencyEndingService;
 import com.eldercare.backend.admission.internal.transition.service.ResidencyLock;
-import com.eldercare.backend.common.Reason;
-import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -37,8 +32,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Danh sách việc bắt buộc sau qua đời (004 US8; FR-071, FR-072, FR-071a; research T-13), tên logic {@code
@@ -148,55 +141,6 @@ public class PostDeathTaskService implements PostDeathTaskApi {
                     .build());
         }
         return viewOf(stored, closedAt);
-    }
-
-    /**
-     * Ngoại lệ cho mục quyết toán số dư và tiền cọc khi gia đình còn nợ (FR-071a, Q-387): Hành chính hoặc Kế toán lập yêu cầu
-     * {@code M02.ENDING_EXCEPTION} căn cứ danh sách việc; Quản lý viện duyệt. Chỉ khi danh sách còn mở và mục quyết toán chưa
-     * xong; mục khác không có ngoại lệ.
-     */
-    @BusinessCommand
-    @RequiresPermission(function = Function.RESIDENCY_END_DEATH, operation = Operation.CREATE)
-    @Transactional
-    public ApprovalRequestView requestSettlementException(Target target, long residentId, Reason reason) {
-        DeathRecord record = store.ofResident(residentId).orElseThrow(NotFoundException::new);
-        PostDeathTaskView view = recalculate(record);
-        if (view.closedAt() != null) {
-            throw conflict(
-                    "POST_DEATH_LIST_CLOSED", "Danh sách việc sau qua đời đã đóng, không còn mục để miễn (FR-072)");
-        }
-        boolean settlementOpen = view.items().stream()
-                .anyMatch(i ->
-                        i.code() == PostDeathItemCode.SETTLEMENT && i.status() == PostDeathItemStatus.NOT_COMPLETED);
-        if (!settlementOpen) {
-            throw conflict(
-                    "POST_DEATH_SETTLEMENT_NOT_OPEN", "Mục quyết toán số dư và tiền cọc không còn Chưa hoàn thành");
-        }
-        ObjectNode content = JsonNodeFactory.instance.objectNode();
-        content.put("residentId", residentId);
-        content.put("basis", ResidencyEndingService.POST_DEATH_BASIS);
-        content.put("conditionCode", "END_H_SETTLEMENT");
-        return approvals
-                .getObject()
-                .create(new CreateRequest(ResidencyEndingService.EXCEPTION_TYPE, content, time.today(), reason, true));
-    }
-
-    /** Mã bản ghi qua đời của người cao tuổi; không có thì 404. */
-    @Transactional(readOnly = true)
-    public long recordIdOf(long residentId) {
-        return store.ofResident(residentId).orElseThrow(NotFoundException::new).id();
-    }
-
-    /** Danh sách còn mở và mục quyết toán chưa xong: điều kiện để ngoại lệ được duyệt, áp dụng (FR-071a). */
-    @Transactional
-    public boolean settlementExceptionAllowed(long residentId) {
-        return store.ofResident(residentId)
-                .map(this::recalculate)
-                .filter(view -> view.closedAt() == null)
-                .map(view -> view.items().stream()
-                        .anyMatch(i -> i.code() == PostDeathItemCode.SETTLEMENT
-                                && i.status() == PostDeathItemStatus.NOT_COMPLETED))
-                .orElse(false);
     }
 
     private Map<PostDeathItemCode, PostDeathItemStatusView> current(long residentId) {

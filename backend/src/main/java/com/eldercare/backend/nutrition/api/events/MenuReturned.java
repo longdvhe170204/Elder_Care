@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Quản lý viện trả lại thực đơn (FR-065 dòng "Thực đơn bị trả lại (kèm lý do)"; FR-029): báo nhân viên bếp đã gửi mức Trung
+ * Bác sĩ trả lại thực đơn (Q-521) (FR-065 dòng "Thực đơn bị trả lại (kèm lý do)"; FR-029): báo nhân viên bếp đã gửi mức Trung
  * bình, kèm lý do. {@code submitterStaffId} là hồ sơ nhân viên của người gửi.
  */
 public record MenuReturned(long menuId, LocalDate weekStart, String reason, Long submitterStaffId, long by, Instant at)
@@ -27,7 +27,7 @@ public record MenuReturned(long menuId, LocalDate weekStart, String reason, Long
                         submitterStaffId == null
                                 ? new RecipientGroup.FacilityRole(Role.KITCHEN_STAFF)
                                 : new RecipientGroup.Staff(submitterStaffId, "MENU_SUBMITTER")),
-                "Thực đơn tuần " + weekStart + " bị trả lại: " + reason,
+                "Thực đơn tuần " + MenuNotices.day(weekStart) + " bị trả lại: " + reason,
                 "Thực đơn bị trả lại",
                 by,
                 at));
