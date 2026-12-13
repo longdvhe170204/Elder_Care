@@ -636,6 +636,14 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
+    void service_removingTheResidencyFeeIsRejected() {
+        // Phí lưu trú luôn thu khi còn ở (Q-464 (8)); D chốt 2026-12-14 không bớt trong loại Dịch vụ
+        when(contracts.serviceKind(5L)).thenReturn(Optional.of(kind("RESIDENCY_FEE")));
+        assertThat(codes(handler.serviceTypeConditions(services(remove(5)))))
+                .containsExactly("RESIDENCY_FEE_NOT_ALLOWED");
+    }
+
+    @Test
     void service_removingANonCareServiceIsAccepted() {
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(kind("REHABILITATION")));
         assertThat(handler.serviceTypeConditions(services(remove(5)))).isEmpty();

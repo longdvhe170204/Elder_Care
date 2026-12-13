@@ -257,7 +257,7 @@ public class ApprovalRequestService implements ApprovalRequestApi {
     @Transactional
     public ApprovalRequestView editContent(
             long id, String ifMatch, JsonNode content, LocalDate requestedEffectiveDate, Reason reason) {
-        return edit(id, ifMatch, content, requestedEffectiveDate, reason);
+        return edit(id, ifMatch, content, requestedEffectiveDate, reason, false);
     }
 
     @Override
@@ -267,11 +267,20 @@ public class ApprovalRequestService implements ApprovalRequestApi {
         if (reason == null) {
             throw new ReasonRequiredException();
         }
-        return edit(id, ifMatch, content, requestedEffectiveDate, reason);
+        return edit(id, ifMatch, content, requestedEffectiveDate, reason, true);
     }
 
+    /**
+     * {@code replaceReason}: lệnh sửa của module sở hữu nhận lý do của yêu cầu (cùng thân với lệnh lập, như {@code PUT
+     * /residency-change-requests/{id}}) nên lý do mới thay lý do của yêu cầu; {@code edit-content} chung giữ lý do cũ.
+     */
     private ApprovalRequestView edit(
-            long id, String ifMatch, JsonNode content, LocalDate requestedEffectiveDate, Reason reason) {
+            long id,
+            String ifMatch,
+            JsonNode content,
+            LocalDate requestedEffectiveDate,
+            Reason reason,
+            boolean replaceReason) {
         CurrentUser user = currentUser.getObject();
         ApprovalRequestView request = locked(id);
         RequestTypeHandler handler = directory.handler(request.type());
@@ -291,12 +300,19 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                 target.id(),
                 target.residentId(),
                 target.floorAreaId());
+        if (replaceReason) {
+            store.update(id, "reason = ?", reason.value());
+        }
         Map<String, Object> before = new HashMap<>();
         before.put("content", request.content());
         before.put("requestedEffectiveDate", request.requestedEffectiveDate().toString());
         Map<String, Object> after = new HashMap<>();
         after.put("content", content);
         after.put("requestedEffectiveDate", date.toString());
+        if (replaceReason) {
+            before.put("reason", request.reason());
+            after.put("reason", reason.value());
+        }
         log(ApprovalActions.DRAFT_EDITED, request, before, after, reason, null);
         return store.find(id).orElseThrow();
     }

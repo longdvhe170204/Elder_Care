@@ -48,6 +48,9 @@ import tools.jackson.databind.node.ObjectNode;
 class ResidencyChangeRules {
 
     private static final JsonNodeFactory F = JsonNodeFactory.instance;
+    /** Phí cố định của hợp đồng, luôn thu (Q-464 (8)); cùng danh sách với DepositAmount.FIXED_TYPES. */
+    private static final Set<String> FIXED_FEE_TYPES =
+            Set.of("CARE", "RESIDENCY_FEE", "DAY_CARE_SESSION", "CARE_SUPPLEMENT");
 
     private final ContractStore contracts;
     private final AddendumStore addenda;
@@ -240,6 +243,10 @@ class ResidencyChangeRules {
                     unmet.add(new UnmetCondition(
                             "CARE_SERVICE_NOT_ALLOWED",
                             "Dịch vụ chăm sóc chỉ được thay đổi thông qua chức năng đổi mức chăm sóc."));
+                } else if (kind.map(k -> "RESIDENCY_FEE".equals(k.type())).orElse(false)) {
+                    unmet.add(new UnmetCondition(
+                            ResidencyChangeHandler.RESIDENCY_FEE_NOT_ALLOWED,
+                            ResidencyChangeHandler.RESIDENCY_FEE_NOT_ALLOWED_TEXT));
                 }
                 continue;
             }
@@ -355,7 +362,8 @@ class ResidencyChangeRules {
 
     /**
      * Ảnh hưởng chi phí theo đơn giá (đơn giá trước, sau của từng khoản): dịch vụ thuộc gói không tính riêng nên cả hai
-     * bằng 0. Đổi giường, loại lưu trú khác giá cần loại phòng của giường, thuộc 003, nên chưa có khoản ở đây.
+     * bằng 0, trừ phí cố định luôn thu (Q-464 (8)). Đổi giường, loại lưu trú khác giá cần loại phòng của giường, thuộc
+     * 003, nên chưa có khoản ở đây.
      */
     ArrayNode costImpact(JsonNode base, ResidencyChangeContent change, LocalDate effective) {
         ArrayNode items = F.arrayNode();
@@ -385,10 +393,15 @@ class ResidencyChangeRules {
                                     : priceAt(line.serviceId(), effective).orElse(BigDecimal.ZERO);
                     items.add(item("SERVICE:" + line.serviceId(), BigDecimal.ZERO, price));
                 } else {
+                    // Q-464 (8): phí cố định luôn thu, dấu thuộc gói trên dòng đó (dữ liệu cũ) không làm bằng 0
+                    boolean fixedFee = contracts
+                            .serviceKind(line.serviceId())
+                            .map(k -> FIXED_FEE_TYPES.contains(k.type()))
+                            .orElse(false);
                     BigDecimal price = BigDecimal.ZERO;
                     for (JsonNode current : base.path("services")) {
                         if (current.path("serviceId").asLong() == line.serviceId()
-                                && !current.path("inPackage").asBoolean(false)) {
+                                && (fixedFee || !current.path("inPackage").asBoolean(false))) {
                             price = current.path("recordedUnitPrice").decimalValue();
                         }
                     }
