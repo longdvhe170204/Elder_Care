@@ -138,12 +138,25 @@ public class PersonalHandoverService {
     public void cancel(long shiftId) {
         var user = users.getObject();
         long me = user.staffId().orElseThrow(() -> new PermissionDeniedException("Chỉ nhân viên được bàn giao"));
-        shifts.shift(shiftId, true);
+        var s = shifts.shift(shiftId, true);
         var given = store.pendingOf(me, shiftId).orElseThrow(NotFoundException::new);
         if (!access.permitted(Operation.UPDATE, shifts.shift(shiftId, false), true, user))
             throw new PermissionDeniedException("Không có quyền hủy đơn bàn giao");
         store.close(given, false, Map.of("by", me));
         log(given, "PERSONAL_HANDOVER_CANCELLED", null);
+        // Báo Trưởng tầng đang xem đơn chờ duyệt: đơn đã rút, không còn phân công người nhận được.
+        var now = time.now();
+        events.publishEvent(new PersonalHandoverChanged(
+                given.key(),
+                "CANCELLED",
+                now,
+                notifications.personal(
+                        "PERSONAL_HANDOVER_CANCELLED",
+                        given.key(),
+                        s,
+                        now,
+                        name(me) + " đã hủy đơn bàn giao việc còn lại",
+                        null)));
     }
 
     @Transactional(readOnly = true)
