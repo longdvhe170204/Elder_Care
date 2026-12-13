@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * Hai điều kiện kết thúc lưu trú do 017 trả cho 004 (FR-022, BR-M11-22; research E-08). {@code END_H_SETTLEMENT} gồm ba ý
  * về tiền (bảng kỳ cuối đã chốt và có giao dịch thanh toán, số dư cọc 0, số dư 0); không còn ngoại lệ, kể cả khi qua đời
- * (Q-519). {@code END_H_SETTLEMENT_CONFIRMATION}: không còn giao dịch Chờ duyệt, có phiên bản bảng quyết toán hiện hành và
+ * (Q-522). {@code END_H_SETTLEMENT_CONFIRMATION}: không còn giao dịch Chờ duyệt, có phiên bản bảng quyết toán hiện hành và
  * không có giao dịch Đã xác nhận nào sau lần xác nhận đó; không miễn được. Bảng bổ sung chưa chốt không làm Chưa đạt (Q-134).
  */
 public final class SettlementConditions {

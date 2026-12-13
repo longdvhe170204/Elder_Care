@@ -11,12 +11,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 017 T028 (BR-M11-22, FR-022; research E-08): hai mã điều kiện kết thúc lưu trú. Không điều kiện nào miễn được bằng ngoại
- * lệ, kể cả khi qua đời (Q-519).
+ * lệ, kể cả khi qua đời (Q-522).
  */
 class SettlementConditionsTest {
 
     @Test
-    void Q_519_moneyLimbsAreNotWaivable() {
+    void Q_522_moneyLimbsAreNotWaivable() {
         Result moneyOpen = SettlementConditions.evaluate(new Input(false, 10, 20, 0, true, false));
 
         assertThat(moneyOpen.settlement().waivable()).isFalse();

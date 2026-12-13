@@ -100,7 +100,7 @@ class US7_SettlementIT extends BalanceTestBase {
         tx.executeWithoutResult(s -> publisher.publishEvent(new ResidencyEndingCreated(1, a, time.today())));
         assertThat(changed(a)).as("FR-022: báo 004 khi lập hồ sơ kết thúc").isPositive();
 
-        // US7 #1: hai mã, không mã nào miễn được (Q-519 bỏ ngoại lệ ý tiền)
+        // US7 #1: hai mã, không mã nào miễn được (Q-522 bỏ ngoại lệ ý tiền)
         assertThat(conditions(a))
                 .extracting(Condition::code, Condition::waivable)
                 .containsExactly(
@@ -213,7 +213,7 @@ class US7_SettlementIT extends BalanceTestBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("NOT_CURRENT_VERSION"));
 
-        // US10 #5, Q-519: người qua đời còn nợ không xác nhận quyết toán được; gia đình nộp đủ rồi mới xác nhận → mục
+        // US10 #5, Q-522: người qua đời còn nợ không xác nhận quyết toán được; gia đình nộp đủ rồi mới xác nhận → mục
         // Hoàn thành
         long b = signedContract(TestUsers.nextId(), null);
         finalized(b, 3_000_000);

@@ -31,7 +31,7 @@ public final class SettlementRules {
     private SettlementRules() {}
 
     /**
-     * FR-034: có căn cứ; ba ý tiền đạt (không có ngoại lệ, Q-519); không còn giao dịch Chờ duyệt (BR-M11-22). Rỗng là đạt.
+     * FR-034: có căn cứ; ba ý tiền đạt (không có ngoại lệ, Q-522); không còn giao dịch Chờ duyệt (BR-M11-22). Rỗng là đạt.
      */
     public static List<Unmet> confirmationUnmet(Basis basis, SettlementConditions.Result result) {
         List<Unmet> unmet = new ArrayList<>();
@@ -52,7 +52,7 @@ public final class SettlementRules {
 
     /**
      * FR-023: mục {@code SETTLEMENT} của danh sách việc sau qua đời. Không áp dụng khi hai sổ chưa từng có giao dịch khác 0
-     * đồng; Hoàn thành khi đã xác nhận quyết toán và ba ý tiền đạt: gia đình phải thanh toán đủ, không có ngoại lệ (Q-519).
+     * đồng; Hoàn thành khi đã xác nhận quyết toán và ba ý tiền đạt: gia đình phải thanh toán đủ, không có ngoại lệ (Q-522).
      */
     public static PostDeathItemStatusView postDeathItem(
             boolean hasNonZeroTransaction, SettlementConditions.Result result) {

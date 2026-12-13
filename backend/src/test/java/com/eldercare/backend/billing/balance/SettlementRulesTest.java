@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * 017 T029, T030 nhánh từ chối và hàm thuần (FR-023, FR-024, FR-034; BR-M11-22; Q-224, Q-519): điều kiện lệnh Xác nhận
+ * 017 T029, T030 nhánh từ chối và hàm thuần (FR-023, FR-024, FR-034; BR-M11-22; Q-224, Q-522): điều kiện lệnh Xác nhận
  * quyết toán, mục quyết toán của danh sách việc sau qua đời, nhắc sau trạng thái cuối, số liệu bảng quyết toán từ sổ.
  */
 class SettlementRulesTest {
@@ -40,7 +40,7 @@ class SettlementRulesTest {
                         new ConfirmCase(null, 0, 0, List.of("NOT_FINAL_STATUS")),
                         new ConfirmCase(
                                 Basis.RESIDENCY_ENDING, -3_000_000, 0, List.of("SETTLEMENT_CONDITIONS_NOT_MET")),
-                        // Q-519: qua đời mà còn nợ cũng phải thanh toán đủ, không có ngoại lệ
+                        // Q-522: qua đời mà còn nợ cũng phải thanh toán đủ, không có ngoại lệ
                         new ConfirmCase(Basis.POST_DEATH, -3_000_000, 0, List.of("SETTLEMENT_CONDITIONS_NOT_MET")),
                         // BR-M11-22: ý Chờ duyệt không miễn được
                         new ConfirmCase(Basis.RESIDENCY_ENDING, 0, 1, List.of("PENDING_TRANSACTIONS_REMAIN")),

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Điều kiện chú thích 39 của Phụ lục 27 (Q-222, Q-313): Kế toán chỉ xem hồ sơ kết thúc lưu trú (không còn ngoại lệ mục quyết
- * toán, Q-519). Thỏa khi đối tượng là hồ sơ kết thúc; lệnh Kết thúc lưu trú, ghi nhận qua đời của 001 mang đối tượng người cao
+ * toán, Q-522). Thỏa khi đối tượng là hồ sơ kết thúc; lệnh Kết thúc lưu trú, ghi nhận qua đời của 001 mang đối tượng người cao
  * tuổi nên không thỏa. Các lệnh khác trên hồ sơ kết thúc
  * ({@link ResidencyEndingService}) vẫn chặn Kế toán theo vai trò.
  */

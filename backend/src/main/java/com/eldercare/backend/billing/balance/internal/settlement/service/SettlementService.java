@@ -74,7 +74,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Quyết toán số dư và tiền cọc (017 T031, T032; FR-022 → FR-024, FR-034, FR-037; BR-M11-22, 23; DBR-38; research E-08,
  * E-09). Đánh giá hai mã điều kiện từ sổ, giao dịch Chờ duyệt, bảng quyết toán hiện hành, kỳ cuối của 010 ({@link
- * FinalPeriodCostApi}; thiếu bean thì chưa đạt); không có ngoại lệ (Q-519). Lệnh Xác nhận quyết toán của Kế toán dựng bảng PDF
+ * FinalPeriodCostApi}; thiếu bean thì chưa đạt); không có ngoại lệ (Q-522). Lệnh Xác nhận quyết toán của Kế toán dựng bảng PDF
  * phiên bản mới (lưu tệp, dòng {@code record_event}), không tự tạo khi không có lệnh (Q-306).
  */
 @Service

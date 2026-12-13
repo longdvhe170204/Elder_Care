@@ -252,7 +252,7 @@ class BillingRulesBranchTest {
         var done = SettlementRules.postDeathItem(true, settled);
         assertThat(done.status()).isEqualTo(PostDeathItemStatus.COMPLETED);
         assertThat(done.basis()).isEqualTo("Đã xác nhận quyết toán");
-        // Q-519: còn nợ thì mục chưa xong dù đã xác nhận quyết toán trước đó
+        // Q-522: còn nợ thì mục chưa xong dù đã xác nhận quyết toán trước đó
         var open = SettlementRules.postDeathItem(true, moneyOpen);
         assertThat(open.status()).isEqualTo(PostDeathItemStatus.NOT_COMPLETED);
         assertThat(open.basis()).contains("Bảng kỳ cuối chưa chốt").contains("Số dư chưa bằng 0");

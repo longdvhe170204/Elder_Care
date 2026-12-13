@@ -361,7 +361,7 @@ public class ResidencyEndingService {
 
     /**
      * Chỉ Hành chính quản lý hồ sơ kết thúc (BF-10, E chốt 2026-11-28: bỏ đường Bác sĩ; Bác sĩ vẫn ghi nhận qua đời ở luồng
-     * riêng); Kế toán chỉ xem (Q-519: bỏ ngoại lệ ý tiền).
+     * riêng); Kế toán chỉ xem (Q-522: bỏ ngoại lệ ý tiền).
      */
     static void requireOffice(CurrentUser user) {
         if (!user.roles().contains(Role.OFFICE_STAFF)) {
