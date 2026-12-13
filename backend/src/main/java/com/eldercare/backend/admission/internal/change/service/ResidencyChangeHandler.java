@@ -398,7 +398,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         for (ServiceChange line : change.services()) {
             if (line.action() != ServiceChange.Action.ADD) {
                 // Q-297, Q-492: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, không bớt trong loại Dịch vụ.
-                // Phí lưu trú luôn thu khi còn ở (Q-464 (8)); D chốt 2026-12-14 không bớt, đổi qua Loại phòng, Loại lưu trú
+                // Phí lưu trú luôn thu khi còn ở (Q-464 (8), D chốt 2026-12-14): đổi qua Loại phòng, Loại lưu trú
                 contracts.serviceKind(line.serviceId()).ifPresent(kind -> {
                     if ("CARE".equals(kind.type())) {
                         unmet.add(new UnmetCondition(
