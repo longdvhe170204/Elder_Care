@@ -793,6 +793,39 @@ paths:
                 $ref: "#/components/schemas/CareTaskRowProblem"
       operationId: planShiftCareTasks
       x-implementation-phase: 4
+  /care-tasks/ad-hoc/performers:
+    get:
+      tags:
+        - cong-viec
+      summary: Người nhận được việc tiếp theo của sự cố (được phân công cho cụ trong ca chứa giờ làm, đang có mặt lúc đó). Đề xuất 2026-12-11, Đức Anh yêu cầu
+      x-fr:
+        - FR-025
+      parameters:
+        - name: residentId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: plannedAt
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Mã nhân viên được giao; rỗng khi ca đó chưa ai được phân công (giao việc chung)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  staffIds:
+                    type: array
+                    items:
+                      type: integer
+                      format: int64
   /care-tasks/ad-hoc:
     post:
       tags:

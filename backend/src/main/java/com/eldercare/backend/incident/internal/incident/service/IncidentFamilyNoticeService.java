@@ -21,6 +21,7 @@ import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.dto.FamilyNotice;
 import com.eldercare.backend.incident.internal.incident.domain.FamilyNoticeStatus;
+import com.eldercare.backend.incident.internal.incident.domain.IncidentHealthPart;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentStore;
 import java.time.Duration;
 import java.time.Instant;
@@ -94,7 +95,7 @@ public class IncidentFamilyNoticeService {
                 row.state(),
                 row.notifiedAt(),
                 row.method(),
-                row.note(),
+                IncidentHealthPart.hiddenFrom(user.roles(), row.residentId()) ? null : row.note(),
                 row.notifiedBy(),
                 by,
                 due,

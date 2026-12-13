@@ -116,6 +116,14 @@ public class IncidentService {
             if (permission.failedLayer().orElse(null) == FailedLayer.SCOPE) throw new NotFoundException();
             throw new PermissionDeniedException("Không có quyền đổi mức sự cố");
         }
+        // Quyền UPDATE của ma trận rộng hơn (bếp, chăm sóc): đổi mức chỉ như người tiếp nhận (bảng FR-045)
+        boolean byDuty = permission
+                .basis()
+                .map(b -> b.kind() == PermissionBasis.Kind.DUTY)
+                .orElse(false);
+        if (!byDuty && !RECEIVER_ROLES.stream().anyMatch(user.roles()::contains)) {
+            throw new PermissionDeniedException("Chỉ Điều dưỡng, Trưởng tầng, Bác sĩ đổi mức sự cố");
+        }
         if (List.of("CLOSED", "CANCELLED").contains(incident.status())) {
             throw new ConditionNotMetException(List.of(new UnmetCondition("FR-045", "Sự cố đã kết thúc")));
         }

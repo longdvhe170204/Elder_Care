@@ -218,7 +218,7 @@ public class IncidentRecordService {
                 type.code(),
                 command.source(),
                 command.occurredAt(),
-                command.detectedAt(),
+                detectedAt(command, now),
                 floorAreaId,
                 command.location(),
                 command.ongoingActivity(),
@@ -429,5 +429,11 @@ public class IncidentRecordService {
 
     private static ConditionNotMetException blocked(String code, String message) {
         return new ConditionNotMetException(List.of(new UnmetCondition(code, message)));
+    }
+
+    /** Không gửi giờ phát hiện thì lấy giờ ghi nhận (cột bắt buộc), không sớm hơn giờ xảy ra. */
+    private static Instant detectedAt(RecordIncidentCommand command, Instant now) {
+        if (command.detectedAt() != null) return command.detectedAt();
+        return command.occurredAt() != null && command.occurredAt().isAfter(now) ? command.occurredAt() : now;
     }
 }

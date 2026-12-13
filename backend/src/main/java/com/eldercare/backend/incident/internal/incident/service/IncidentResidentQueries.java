@@ -98,6 +98,57 @@ public class IncidentResidentQueries {
                 .toList();
     }
 
+    /**
+     * Người cao tuổi đang ở một phòng (gợi ý khi gắn người vào cảnh báo của nút đặt trong phòng, BF-06); nơi gọi đã kiểm
+     * quyền xem cảnh báo. Bỏ người ở trạng thái cuối, xếp theo họ tên.
+     */
+    @Transactional(readOnly = true)
+    public List<IncidentResident> inRoom(long roomId) {
+        if (residents.isEmpty() || locations.isEmpty()) return List.of();
+        var api = residents.get();
+        var active = api.byStatus(ACTIVE).stream().map(api::identity).toList();
+        var where = locations
+                .get()
+                .current(active.stream().map(identity -> identity.residentId()).toList());
+        return active.stream()
+                .filter(identity -> {
+                    var place = where.get(identity.residentId());
+                    return place != null && place.roomId() != null && place.roomId() == roomId;
+                })
+                .sorted(Comparator.comparing(identity -> identity.fullName()))
+                .map(identity -> {
+                    var location = where.get(identity.residentId());
+                    return new IncidentResident(
+                            identity.residentId(),
+                            identity.fullName(),
+                            identity.profileCode(),
+                            api.status(identity.residentId()).name(),
+                            location.roomName(),
+                            location.floorId(),
+                            location.floorName());
+                })
+                .toList();
+    }
+
+    /** Nhận dạng, phòng, tầng của một người; nơi gọi đã kiểm quyền xem cảnh báo của người đó. */
+    @Transactional(readOnly = true)
+    public Optional<IncidentResident> identification(long residentId) {
+        return residents.map(api -> {
+            var identity = api.identity(residentId);
+            var location = locations
+                    .map(port -> port.current(List.of(residentId)).get(residentId))
+                    .orElse(null);
+            return new IncidentResident(
+                    identity.residentId(),
+                    identity.fullName(),
+                    identity.profileCode(),
+                    api.status(residentId).name(),
+                    location == null ? null : location.roomName(),
+                    location == null ? null : location.floorId(),
+                    location == null ? null : location.floorName());
+        });
+    }
+
     /** Chữ thường, bỏ dấu tiếng Việt (cả đ), để "an" khớp "An", "Ấn". */
     static String normalize(String text) {
         String lower = text.toLowerCase(Locale.ROOT).replace('đ', 'd');
