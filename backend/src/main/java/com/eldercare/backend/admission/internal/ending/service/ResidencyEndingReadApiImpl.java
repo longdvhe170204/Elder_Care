@@ -9,8 +9,6 @@ import com.eldercare.backend.admission.api.dto.ResidencyEndingView;
 import com.eldercare.backend.admission.api.dto.SettlementInfoView;
 import com.eldercare.backend.admission.internal.death.domain.DeathRecord;
 import com.eldercare.backend.admission.internal.death.persistence.DeathStore;
-import com.eldercare.backend.admission.internal.ending.domain.EndingConditionCode;
-import com.eldercare.backend.admission.internal.ending.domain.ResidencyEnding;
 import com.eldercare.backend.admission.internal.ending.persistence.ResidencyEndingStore;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.LocalDate;
@@ -89,16 +87,5 @@ class ResidencyEndingReadApiImpl implements ResidencyEndingReadApi {
     private Optional<DeathRecord> openDeath(long residentId) {
         return deaths.ofResident(residentId)
                 .filter(r -> deaths.closedAt(residentId).isEmpty());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean hasApprovedSettlementException(long residentId) {
-        boolean forEnding = store.preparingOf(residentId)
-                .map(ResidencyEnding::id)
-                .map(store::exceptionsOf)
-                .map(list -> list.stream().anyMatch(e -> e.conditionCode() == EndingConditionCode.END_H_SETTLEMENT))
-                .orElse(false);
-        return forEnding || (openDeath(residentId).isPresent() && store.hasPostDeathSettlementException(residentId));
     }
 }

@@ -566,7 +566,6 @@ components:
       type: object
       properties:
         conditions: { type: array, items: { $ref: '#/components/schemas/SettlementCondition' } }
-        hasException: { type: boolean }
         versions: { type: array, items: { $ref: '#/components/schemas/SettlementStatement' } }
     SettlementStatement:
       type: object

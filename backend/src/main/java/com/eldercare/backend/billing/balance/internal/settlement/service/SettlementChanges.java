@@ -5,7 +5,6 @@ import com.eldercare.backend.admission.api.ResidencyEndingReadApi;
 import com.eldercare.backend.admission.api.dto.EndCase;
 import com.eldercare.backend.admission.api.dto.SettlementInfoView;
 import com.eldercare.backend.admission.api.events.DeathRecorded;
-import com.eldercare.backend.admission.api.events.EndingExceptionApproved;
 import com.eldercare.backend.admission.api.events.ResidencyEndingCancelled;
 import com.eldercare.backend.admission.api.events.ResidencyEndingCreated;
 import com.eldercare.backend.admission.api.events.SettlementConditionChanged;
@@ -78,11 +77,6 @@ public class SettlementChanges implements PaymentService.PaymentRecordedHook {
 
     @EventListener
     public void on(DeathRecorded event) {
-        publish(event.residentId());
-    }
-
-    @EventListener
-    public void on(EndingExceptionApproved event) {
         publish(event.residentId());
     }
 
