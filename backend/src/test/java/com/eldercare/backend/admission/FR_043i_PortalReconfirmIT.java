@@ -91,6 +91,9 @@ class FR_043i_PortalReconfirmIT extends ChangeTestBase {
         edit(id, body(s, extra, today().plusDays(5), "Gia đình đề nghị, Hành chính bổ sung ghi chú"))
                 .andExpect(status().isOk());
 
+        // Lý do trong thân PUT là lý do của yêu cầu (cùng schema với lệnh lập): sửa thì thay lý do đã lưu
+        assertThat(jdbc.queryForObject("SELECT reason FROM approval_request WHERE id = ?", String.class, id))
+                .isEqualTo("Gia đình đề nghị, Hành chính bổ sung ghi chú");
         assertThat(getChange(id).get("representativeConfirmationRequired").asBoolean())
                 .isFalse();
         generic(id, "submit", "{}").andExpect(status().isOk());
