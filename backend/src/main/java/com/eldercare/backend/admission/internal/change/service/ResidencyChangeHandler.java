@@ -98,6 +98,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     static final String SUPERSEDE = "SUPERSEDE";
     static final String SUPERSEDED = "SUPERSEDED";
     static final String CONFIRMATION_REQUIRED = "REPRESENTATIVE_CONFIRMATION_REQUIRED";
+    /** Bớt dòng phí lưu trú trong loại Dịch vụ (Q-464 (8); D chốt 2026-12-14). */
+    static final String RESIDENCY_FEE_NOT_ALLOWED = "RESIDENCY_FEE_NOT_ALLOWED";
+
+    static final String RESIDENCY_FEE_NOT_ALLOWED_TEXT =
+            "Phí lưu trú luôn thu khi người cao tuổi còn ở; muốn đổi thì dùng loại thay đổi Loại phòng hoặc Loại lưu trú.";
     static final String RESIDENCE_TYPE_UNCHANGED = "RESIDENCE_TYPE_UNCHANGED";
     static final String ARRIVAL_SCHEDULE_UNCHANGED = "ARRIVAL_SCHEDULE_UNCHANGED";
     static final String ARRIVAL_SCHEDULE_DUPLICATE_DAY = "ARRIVAL_SCHEDULE_DUPLICATE_DAY";
@@ -381,9 +386,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * FR-043k (Q-426, R21): dòng thêm dịch vụ chỉ thuộc phục hồi chức năng, hoạt động, đưa đi khám, tiêm; bớt không xét
-     * loại. Lập, sửa: 422 qua {@link #validateContent}; gửi duyệt, duyệt: 409 cùng các điều kiện khác (yêu cầu lập trước khi
-     * có quy tắc).
+     * FR-043k (Q-426, R21): dòng thêm dịch vụ chỉ thuộc phục hồi chức năng, hoạt động, đưa đi khám, tiêm; bớt chặn dòng
+     * dịch vụ chăm sóc và phí lưu trú, loại khác bớt được. Lập, sửa: 422 qua {@link #validateContent}; gửi duyệt, duyệt:
+     * 409 cùng các điều kiện khác (yêu cầu lập trước khi có quy tắc).
      */
     List<UnmetCondition> serviceTypeConditions(ResidencyChangeContent change) {
         if (!change.has(ChangeType.SERVICE)) {
@@ -392,13 +397,17 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         List<UnmetCondition> unmet = new ArrayList<>();
         for (ServiceChange line : change.services()) {
             if (line.action() != ServiceChange.Action.ADD) {
-                // Q-297, Q-492: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, không bớt trong loại Dịch vụ
-                contracts
-                        .serviceKind(line.serviceId())
-                        .filter(kind -> "CARE".equals(kind.type()))
-                        .ifPresent(kind -> unmet.add(new UnmetCondition(
+                // Q-297, Q-492: dịch vụ chăm sóc chỉ đổi qua loại Mức chăm sóc, không bớt trong loại Dịch vụ.
+                // Phí lưu trú luôn thu khi còn ở (Q-464 (8)); D chốt 2026-12-14 không bớt, đổi qua Loại phòng, Loại lưu trú
+                contracts.serviceKind(line.serviceId()).ifPresent(kind -> {
+                    if ("CARE".equals(kind.type())) {
+                        unmet.add(new UnmetCondition(
                                 "CARE_SERVICE_NOT_ALLOWED",
-                                "Dịch vụ chăm sóc chỉ được thay đổi thông qua chức năng đổi mức chăm sóc.")));
+                                "Dịch vụ chăm sóc chỉ được thay đổi thông qua chức năng đổi mức chăm sóc."));
+                    } else if ("RESIDENCY_FEE".equals(kind.type())) {
+                        unmet.add(new UnmetCondition(RESIDENCY_FEE_NOT_ALLOWED, RESIDENCY_FEE_NOT_ALLOWED_TEXT));
+                    }
+                });
                 continue;
             }
             contracts

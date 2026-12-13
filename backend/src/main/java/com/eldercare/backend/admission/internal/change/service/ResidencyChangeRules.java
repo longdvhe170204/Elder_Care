@@ -243,6 +243,10 @@ class ResidencyChangeRules {
                     unmet.add(new UnmetCondition(
                             "CARE_SERVICE_NOT_ALLOWED",
                             "Dịch vụ chăm sóc chỉ được thay đổi thông qua chức năng đổi mức chăm sóc."));
+                } else if (kind.map(k -> "RESIDENCY_FEE".equals(k.type())).orElse(false)) {
+                    unmet.add(new UnmetCondition(
+                            ResidencyChangeHandler.RESIDENCY_FEE_NOT_ALLOWED,
+                            ResidencyChangeHandler.RESIDENCY_FEE_NOT_ALLOWED_TEXT));
                 }
                 continue;
             }

@@ -340,6 +340,9 @@ class ResidencyChangeRulesBranchTest {
         assertThat(codes(services(remove(99)))).containsExactly("SERVICE_NOT_IN_CONTRACT");
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(new ServiceKind("CARE", null, null, null, true)));
         assertThat(codes(services(remove(5)))).containsExactly("CARE_SERVICE_NOT_ALLOWED");
+        when(contracts.serviceKind(5L))
+                .thenReturn(Optional.of(new ServiceKind("RESIDENCY_FEE", null, null, null, true)));
+        assertThat(codes(services(remove(5)))).containsExactly("RESIDENCY_FEE_NOT_ALLOWED");
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(new ServiceKind("EXTRA", null, null, null, true)));
         assertThat(services(remove(5))).isEmpty();
         when(contracts.serviceKind(5L)).thenReturn(Optional.empty());
