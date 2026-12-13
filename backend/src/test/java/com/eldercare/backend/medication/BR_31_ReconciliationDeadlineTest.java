@@ -156,35 +156,25 @@ class BR_31_ReconciliationDeadlineTest {
     }
 
     @Test
-    void FR_034a_admissionTicketStillWorkingAtCompleteAdmissionBehavesLikeAHospitalReturn() {
-        when(time.now()).thenReturn(AT);
-        ParameterValue window = mock(ParameterValue.class);
-        when(window.asDuration()).thenReturn(Duration.ofHours(24));
-        when(parameters.read(ParameterCode.CFG_M07_05)).thenReturn(window);
-        MedicationReconciliation open = ticket(ReconciliationReason.ADMISSION, ReconciliationStatus.OPEN);
-        when(tickets.findByResidentId(RESIDENT)).thenReturn(List.of(open));
+    void Q_520_completeAdmissionActivatesOrdersEnteredDuringAdmission_withoutDeadline() {
         Prescription waiting = prescription(2L, PrescriptionStatus.PENDING_EFFECTIVE, true);
         when(prescriptions.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection()))
                 .thenReturn(List.of(waiting));
 
         deadlines.completeAdmission(RESIDENT, AT);
 
-        assertThat(waiting.getStatus()).isEqualTo(PrescriptionStatus.SUSPENDED);
-        verify(due).start(RESIDENT, AT.plus(24, ChronoUnit.HOURS), ReconciliationReason.ADMISSION.name());
+        assertThat(waiting.getStatus()).isEqualTo(PrescriptionStatus.ACTIVE);
+        verify(due, never()).start(any(Long.class), any(), any());
     }
 
     @Test
-    void Q_518_admissionWithoutConfirmedTicketStillSetsDeadline_evenWithoutOrders() {
-        ParameterValue window = mock(ParameterValue.class);
-        when(window.asDuration()).thenReturn(Duration.ofHours(24));
-        when(parameters.read(ParameterCode.CFG_M07_05)).thenReturn(window);
-        when(tickets.findByResidentId(RESIDENT)).thenReturn(List.of());
+    void Q_520_admissionWithoutOrders_setsNoDeadline() {
         when(prescriptions.findByResidentIdAndStatusIn(eq(RESIDENT), anyCollection()))
                 .thenReturn(List.of());
 
         deadlines.completeAdmission(RESIDENT, AT);
 
-        verify(due).start(RESIDENT, AT.plus(24, ChronoUnit.HOURS), ReconciliationReason.ADMISSION.name());
+        verify(due, never()).start(any(Long.class), any(), any());
     }
 
     @Test

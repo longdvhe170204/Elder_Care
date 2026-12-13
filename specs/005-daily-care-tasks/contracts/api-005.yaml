@@ -1250,7 +1250,7 @@ components:
         performedAt: { type: string, format: date-time, description: 'Mặc định là lúc ghi; không sau lúc ghi, không trước đầu khung' }
         numericValue: { type: number }
         codeValue: { type: string }
-        jsonValue: { type: object, additionalProperties: true }
+        jsonValue: { type: object, additionalProperties: true, description: 'MEASURED_VALUE chỉ số nhiều thành phần: {mã thành phần: số}, không kèm numericValue (chủ dự án duyệt 2026-12-12)' }
         upperLimitConfirmed: { type: boolean }
         note: { type: string }
         reason: { $ref: '#/components/schemas/Reason' }
@@ -1468,6 +1468,10 @@ components:
           readOnly: true
           enum: [EATING, ML, MEASURED_VALUE, MOVEMENT, SLEEP, MOOD, BEHAVIOR, ITEM_QUANTITY, PERFORMED, NONE]
           description: Loại kết quả từ snapshot tại lúc lập công việc (FR-038).
+        vitalSignType:
+          type: string
+          readOnly: true
+          description: Mã chỉ số của công việc đo (snapshot), để form lấy thành phần từ danh mục chỉ số. Chủ dự án duyệt 2026-12-12.
         content:
           type: string
         basis:

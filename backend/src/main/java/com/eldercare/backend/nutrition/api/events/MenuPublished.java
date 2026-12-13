@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Quản lý viện công bố thực đơn, hoặc Đã áp dụng ngay khi tuần đã bắt đầu (FR-065 dòng "Thực đơn Công bố"; FR-028, Q-445):
+ * Bác sĩ công bố thực đơn (Q-521), hoặc Đã áp dụng ngay khi tuần đã bắt đầu (FR-065 dòng "Thực đơn Công bố"; FR-028, Q-445):
  * báo nhân viên bếp người gửi mức Nhẹ (không rõ người gửi thì mọi nhân viên bếp). Thực đơn chung đọc qua
  * {@code GeneralMenuApi}.
  */
@@ -29,7 +29,7 @@ public record MenuPublished(
                         submitterStaffId == null
                                 ? new RecipientGroup.FacilityRole(Role.KITCHEN_STAFF)
                                 : new RecipientGroup.Staff(submitterStaffId, "MENU_SUBMITTER")),
-                "Thực đơn tuần " + weekStart + " đã được Quản lý viện công bố",
+                "Thực đơn tuần " + MenuNotices.day(weekStart) + " đã được Bác sĩ công bố",
                 "Thực đơn đã công bố",
                 by,
                 at));

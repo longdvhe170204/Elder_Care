@@ -22,7 +22,6 @@ import com.eldercare.backend.medication.internal.prescription.domain.Prescriptio
 import com.eldercare.backend.medication.internal.prescription.domain.TerminationReason;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
 import com.eldercare.backend.medication.internal.reconciliation.domain.MedicationReconciliation;
-import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationReason;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationStatus;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.MedicationReconciliationRepository;
 import com.eldercare.backend.medication.internal.reconciliation.service.ReconciliationDeadlines;
@@ -182,7 +181,7 @@ public class MedicationStatusParticipant implements StatusTransitionParticipant 
                 Instant returnedAt = instant(details, "returnedAt").orElse(at);
                 absences.findOpenByResidentId(resident).ifPresent(interval -> close(interval, returnedAt));
                 if (result.from() == ResidentStatus.HOSPITALIZED) {
-                    deadlines.begin(resident, ReconciliationReason.HOSPITAL_RETURN, returnedAt);
+                    deadlines.suspendForHospitalReturn(resident, returnedAt);
                 } else {
                     resumeDoses(resident);
                     awaitReturn(handovers.findByResidentIdAndStatusIn(resident, List.of(HandoverStatus.HANDED_OVER)));

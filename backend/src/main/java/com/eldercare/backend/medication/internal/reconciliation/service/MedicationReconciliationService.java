@@ -675,6 +675,16 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             if (residents.status(ticket.getResidentId()) == ResidentStatus.ADMISSION_IN_PROGRESS) {
                 newPrescription.setPendingAdmission(true);
             }
+            // Q-519: đơn lập khi Bác sĩ xác nhận phiếu không bắt đầu trước lúc xác nhận; liều đã qua trong ngày không
+            // thành
+            // Trễ, Bỏ lỡ. Ngày bắt đầu ở tương lai giữ nguyên; đơn chờ tiếp nhận có hiệu lực tại Hoàn tất tiếp nhận
+            // (Q-57)
+            Instant confirmedAt = businessTime.now();
+            if (!newPrescription.isPendingAdmission()
+                    && (newPrescription.getStartedAt() == null
+                            || newPrescription.getStartedAt().isBefore(confirmedAt))) {
+                newPrescription.setStartedAt(confirmedAt);
+            }
             // Thay đổi liều: đơn mới nối về đơn cũ ngay khi tạo (BR-M07-07)
             if (item.getDecision() == ReconciliationDecision.CHANGE_DOSE && item.getPrescriptionId() != null) {
                 newPrescription.setReplacesId(item.getPrescriptionId());
@@ -864,15 +874,10 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
 
     @Override
     @Transactional
-    public Long attachReceivedBatchToReconciliation(
+    public void attachReceivedBatchToReconciliation(
             long residentId, FamilyMedicationBatch batch, ReconciliationOrderBody order, long nurseAccountId) {
         residentMedicationLock.lock(residentId);
         Instant now = businessTime.now();
-
-        Long direct = createDirectWhenNoCurrentOrders(residentId, batch, order, nurseAccountId, now);
-        if (direct != null) {
-            return direct;
-        }
 
         MedicationReconciliation ticket =
                 reconciliationRepo.findOpenOrPendingByResidentId(residentId).orElse(null);
@@ -996,7 +1001,7 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
             ticket.submit(nurseAccountId, now);
             reconciliationRepo.save(ticket);
         }
-        return null;
+        return;
     }
 
     /** Đơn theo toa kèm lô: thuốc, đơn vị theo lô; căn cứ là toa của cơ sở bên ngoài ghi ở lệnh tiếp nhận (BR-M07-05). */
@@ -1020,58 +1025,6 @@ public class MedicationReconciliationService implements ReconciliationCheckPort,
 
     private java.time.LocalDate toaDate(ReconciliationOrderBody order) {
         return order.getPrescribedAt() != null ? order.getPrescribedAt() : businessTime.today();
-    }
-
-    /**
-     * Q-517: người cao tuổi chưa có đơn nào đang dùng (ngoài các đơn của cùng toa lập ở lần tiếp nhận trước) và không có
-     * phiếu Mở, Chờ xác nhận thì không có gì để đối chiếu: lập đơn theo toa ngay rồi gắn lô Được sử dụng, không lập phiếu.
-     * Hồ sơ còn Đang tiếp nhận thì đơn chờ, có hiệu lực tại lệnh Hoàn tất tiếp nhận (Q-57). Còn đơn khác thì null: lô vào
-     * phiếu như trước.
-     */
-    private Long createDirectWhenNoCurrentOrders(
-            long residentId,
-            FamilyMedicationBatch batch,
-            ReconciliationOrderBody order,
-            long nurseAccountId,
-            Instant now) {
-        CreatePrescriptionBody np = order.getNewPrescription();
-        // Q-518: hồ sơ Đang tiếp nhận thì thuốc theo toa vào phiếu "Mới tiếp nhận" (BF-01 bước 12), không lập đơn ngay
-        if (np == null
-                || reconciliationRepo.findOpenOrPendingByResidentId(residentId).isPresent()
-                || residents.status(residentId) == ResidentStatus.ADMISSION_IN_PROGRESS) {
-            return null;
-        }
-        java.time.LocalDate toaDate = toaDate(order);
-        boolean onlySameToa = prescriptionRepo
-                .findByResidentIdAndStatusIn(
-                        residentId,
-                        List.of(
-                                PrescriptionStatus.ACTIVE,
-                                PrescriptionStatus.SUSPENDED,
-                                PrescriptionStatus.PENDING_EFFECTIVE))
-                .stream()
-                .allMatch(p -> p.getStatus() != PrescriptionStatus.SUSPENDED
-                        && p.getPrescriberType() == PrescriberType.EXTERNAL
-                        && Objects.equals(p.getFacilityName(), order.getFacilityName())
-                        && Objects.equals(p.getPrescriberName(), order.getPrescriberName())
-                        && Objects.equals(p.getPrescribedAt(), toaDate));
-        if (!onlySameToa) {
-            return null;
-        }
-        fillToaOrder(np, batch, order);
-        // Q-517: thuốc mới vào viện lúc tiếp nhận nên đơn không bắt đầu trước lúc này; liều đã qua trong ngày không
-        // thành Trễ,
-        // Bỏ lỡ. Ngày bắt đầu ở tương lai giữ nguyên
-        if (np.getStartedAt() == null || np.getStartedAt().isBefore(now)) {
-            np.setStartedAt(now);
-        }
-        PrescriptionResponse created = prescriptionService.createFromIntakeToa(residentId, np, nurseAccountId);
-        if (familyBatchRepo != null && familyBatchPrescriptionRepo != null) {
-            batch.markInUse(created.medicationId(), now);
-            familyBatchRepo.save(batch);
-            linkBatchIfAbsent(batch.getId(), created.id(), now);
-        }
-        return created.id();
     }
 
     /**

@@ -1141,6 +1141,7 @@ components:
         remeasurementDeadline: { type: string, format: date-time }
         labels: { type: array, items: { type: string, enum: [IMMEDIATE_ACTION, NOT_REMEASURED, LATE_RECORDED, OFFLINE_RECORDED] } }
         remeasurementFor: { type: integer, format: int64 }
+        taskId: { type: integer, format: int64, description: 'Công việc đo nguồn, để đo lại ngay ở checklist (chủ dự án duyệt 2026-12-12)' }
         hiddenFields: { type: array, items: { type: string } }
     NewThresholdVersion:
       type: object

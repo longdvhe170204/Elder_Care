@@ -25,7 +25,7 @@ public record PortionClosingReminder(long dailyMealId, String mealName, LocalDat
                 NotificationLevel.MEDIUM,
                 null,
                 List.of(new RecipientGroup.FacilityRole(Role.KITCHEN_STAFF)),
-                "Đã tới mốc chốt suất " + mealName + " ngày " + date + " mà bữa chưa được chốt",
+                "Đã tới mốc chốt suất " + mealName + " ngày " + MenuNotices.day(date) + " mà bữa chưa được chốt",
                 "Nhắc chốt suất",
                 null,
                 at));

@@ -8,6 +8,8 @@ import com.eldercare.backend.common.notification.RecipientGroup;
 import com.eldercare.backend.common.notification.SourceGroup;
 import com.eldercare.backend.common.notification.SourceRecord;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,7 +19,14 @@ final class MenuNotices {
 
     static final String MENU = "M08.MENU";
 
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private MenuNotices() {}
+
+    /** Ngày trong nội dung thông báo viết dd/MM/yyyy. */
+    static String day(LocalDate date) {
+        return DAY.format(date);
+    }
 
     static NotificationRequest request(
             String eventType,

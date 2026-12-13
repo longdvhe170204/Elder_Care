@@ -138,6 +138,53 @@ paths:
       parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewPrescription' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { issues: { type: array, items: { $ref: '#/components/schemas/Issue' } }, reviewItems: { type: array, items: { $ref: '#/components/schemas/Issue' } } } } } } } }
+  /residents/{residentId}/prescriptions/new-prescription:
+    post:
+      tags: [prescription]
+      summary: Nhập đơn thuốc mới (Q-520)
+      description: |
+        Thay phiếu đối chiếu: chép đúng đơn của nơi kê bên ngoài (đơn khám, giấy ra viện, thuốc đang dùng khi vào viện). Mọi y lệnh theo đơn cũ ngừng; y lệnh dùng khi cần theo dặn gia đình giữ hoặc ngừng theo prnDecisions (bắt buộc cho mỗi y lệnh dùng khi cần đang dùng, thiếu thì 422 PRN_DECISION_REQUIRED). Y lệnh mới dùng từ lúc lưu; hồ sơ Đang tiếp nhận thì Chờ hiệu lực tới Hoàn tất tiếp nhận (Q-57).
+        Lô cũ cùng thuốc, cùng hàm lượng chuyển sang y lệnh mới; lô của thuốc bị ngừng chuyển Chỉ giữ hộ. Dòng có quantity thì nhận lô Đang sử dụng gắn y lệnh mới, không kiểm 8 tiêu chí.
+      x-fr: [FR-004, FR-007, FR-036, FR-040]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [prescription]
+                    properties:
+                      prescription: { $ref: '#/components/schemas/NewPrescription' }
+                      quantity: { type: number }
+                      unit: { type: string }
+                      expiryDate: { type: string, format: date }
+                prnDecisions:
+                  type: array
+                  items:
+                    type: object
+                    required: [prescriptionId, keep]
+                    properties:
+                      prescriptionId: { type: integer, format: int64 }
+                      keep: { type: boolean }
+      responses:
+        '201':
+          description: Y lệnh mới theo đơn
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Prescription' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/IssuesProblem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /prescriptions/{id}:
     get:
       tags: [prescription]

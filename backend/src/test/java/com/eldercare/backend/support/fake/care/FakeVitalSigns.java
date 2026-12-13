@@ -30,6 +30,7 @@ public class FakeVitalSigns implements VitalSignPort {
             long residentId,
             String vitalSignType,
             BigDecimal value,
+            Map<String, BigDecimal> components,
             Instant measuredAt,
             long measuredById,
             long taskId,

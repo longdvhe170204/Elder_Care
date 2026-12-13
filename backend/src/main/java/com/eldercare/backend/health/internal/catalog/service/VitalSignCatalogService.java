@@ -3,6 +3,7 @@ package com.eldercare.backend.health.internal.catalog.service;
 import com.eldercare.backend.administration.account.api.*;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.*;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
@@ -29,18 +30,31 @@ public class VitalSignCatalogService {
     private final ParameterApi parameters;
     private final AuditLogApi audit;
     private final ObjectProvider<CurrentUser> users;
+    private final PermissionApi permissions;
 
     public VitalSignCatalogService(
-            CatalogApi catalogs, ParameterApi parameters, AuditLogApi audit, ObjectProvider<CurrentUser> users) {
+            CatalogApi catalogs,
+            ParameterApi parameters,
+            AuditLogApi audit,
+            ObjectProvider<CurrentUser> users,
+            PermissionApi permissions) {
         this.catalogs = catalogs;
         this.parameters = parameters;
         this.audit = audit;
         this.users = users;
+        this.permissions = permissions;
     }
 
-    @RequiresPermission(function = Function.VITAL_SIGN, operation = Operation.VIEW)
+    /**
+     * Danh mục không gắn người cao tuổi nên chỉ cần có quyền xem chỉ số ở phạm vi bất kỳ: người ghi theo phân công cũng
+     * phải đọc được để lập form ghi (007 T018).
+     */
     @Transactional(readOnly = true)
     public List<VitalSignCatalogView> list() {
+        var view = new PermissionKey(Function.VITAL_SIGN, Operation.VIEW);
+        if (!permissions.permissions(users.getObject()).contains(view)) {
+            throw new PermissionDeniedException("PERMISSION_DENIED", "Không có quyền", Map.of("failedLayer", "ROLE"));
+        }
         JsonNode ranges = ranges();
         return catalogs.list(HealthCatalogs.VITAL_SIGN, null, false).stream()
                 .map(item -> view(item, ranges))

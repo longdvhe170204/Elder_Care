@@ -642,13 +642,40 @@ class BF07_NewCommandsIT extends M07IntegrationTestBase {
         reconOrder.setNewPrescription(rx1);
         intake.setReconciliationOrder(reconOrder);
 
-        // Q-517: cụ chưa có đơn nào đang dùng -> không lập phiếu, lệnh tiếp nhận lập đơn theo toa, lô dùng được ngay
+        // Q-519 (thay ngoại lệ Q-517): cụ chưa có đơn nào đang dùng vẫn vào phiếu đối chiếu, Bác sĩ xác nhận rồi mới
+        // dùng
         FamilyMedicationBatchResponse first =
                 familyMedication.receiveBatch(resId, intake, nurse.user().accountId());
-        assertThat(first.getStatus()).isEqualTo("IN_USE");
-        assertThat(first.getBoundPrescriptionIds()).hasSize(1);
-        long firstOrderId = first.getBoundPrescriptionIds().getFirst();
-        assertThat(reconciliationService.listByResident(resId)).isEmpty();
+        assertThat(first.getStatus()).isEqualTo("PENDING_RECONCILIATION");
+        assertThat(first.getBoundPrescriptionIds()).isEmpty();
+        ReconciliationResponse firstTicket = reconciliationService.listByResident(resId).stream()
+                .filter(t -> "PENDING_CONFIRMATION".equals(t.getStatus()))
+                .findFirst()
+                .orElseThrow();
+        ReconciliationItemResponse firstLine = firstTicket.getItems().stream()
+                .filter(i -> first.getId().equals(i.getBatchId()))
+                .findFirst()
+                .orElseThrow();
+        user.set(doctor.user());
+        ReconciliationItemBody addFirst = new ReconciliationItemBody();
+        addFirst.setSource(firstLine.getSource());
+        addFirst.setMedicationDescription(firstLine.getMedicationDescription());
+        addFirst.setDecision("ADD_NEW");
+        addFirst.setNewPrescription(rx1);
+        addFirst.setBatchId(first.getId());
+        reconciliationService.updateItems(
+                firstTicket.getId(),
+                String.valueOf(firstTicket.getVersion()),
+                List.of(addFirst),
+                doctor.user().accountId());
+        long firstOrderId =
+                reconciliationService.confirm(firstTicket.getId(), doctor.user().accountId(), true).getItems().stream()
+                        .filter(i -> first.getId().equals(i.getBatchId()))
+                        .findFirst()
+                        .orElseThrow()
+                        .getCreatedPrescriptionId();
+        assertThat(familyMedication.getBatch(first.getId()).getStatus()).isEqualTo("IN_USE");
+        user.set(nurse.user());
 
         // Đã có đơn đang dùng: thuốc của toa khác vào phiếu đối chiếu gửi Bác sĩ như trước
         ReceiveBatchBody intake2 = batch(true, LocalDate.now().plusMonths(10));

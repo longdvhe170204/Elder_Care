@@ -114,7 +114,7 @@ Khởi phát: gia đình liên hệ trực tiếp với viện. Kết thúc: ng�
 
 ## BF-03 – Lập và công bố thực đơn tuần
 
-Nhân viên bếp lập món ăn, lập một thực đơn chung của cả viện và đổi món; Quản lý viện duyệt. Bác sĩ không xác nhận món, không duyệt thực đơn (Q-454).
+Nhân viên bếp lập món ăn, lập một thực đơn chung của cả viện và đổi món; Bác sĩ duyệt (Q-521). Bác sĩ không xác nhận món.
 
 | Bước | Vai trò | Hoạt động | Trạng thái / kết quả | Căn cứ |
 | ---- | ------- | --------- | -------------------- | ------ |
@@ -122,17 +122,17 @@ Nhân viên bếp lập món ăn, lập một thực đơn chung của cả vi�
 | 1a | Quản lý viện | Quản lý danh mục bữa: sáng, trưa, tối và bữa phụ | Danh mục bữa (nhóm 1) | 12.2, Q-401 |
 | 1b | Nhân viên bếp | Tạo món ăn: tên, mô tả, hình ảnh; Đưa vào dùng. Sửa món Hiệu lực áp dụng ngay | Món: Nháp → Hiệu lực | 12.1, Q-454 |
 | 2 | Nhân viên bếp; Hệ thống | Lập thực đơn tuần (thứ 2 → chủ nhật) từ các món Hiệu lực: mỗi ngày, mỗi bữa một danh sách món dùng chung cả viện. Hệ thống tự hiện số suất dự kiến mỗi bữa (người cao tuổi, người thân ở lại, Quản lý viện và nhân viên trong ca) và số người cao tuổi theo từng loại dị ứng, không kèm tên. Không kiểm tra độ phủ, lặp món, dị ứng | Thực đơn: Nháp | 12.2, Q-454 |
-| 3 | Nhân viên bếp | Gửi duyệt | Nháp → Chờ công bố; Quản lý viện được báo | 12.2, Q-454 |
+| 3 | Nhân viên bếp | Gửi duyệt | Nháp → Chờ công bố; Bác sĩ được báo | 12.2, Q-521 |
 | 4 | Nhân viên bếp | Rút lại nếu cần sửa | Chờ công bố → Nháp | 12.2 |
-| 5 | Quản lý viện | Xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố; hoặc Trả lại kèm lý do, Bếp được báo | Chờ công bố → Công bố (nếu tuần đã bắt đầu: chuyển thẳng Đã áp dụng); hoặc Chờ công bố → Nháp | 12.2, Q-454 |
+| 5 | Bác sĩ | Xem danh sách thực đơn tuần được gửi tới và duyệt: Công bố; hoặc Trả lại kèm lý do, Bếp được báo | Chờ công bố → Công bố (nếu tuần đã bắt đầu: chuyển thẳng Đã áp dụng); hoặc Chờ công bố → Nháp | 12.2, Q-521 |
 | 6 | Hệ thống | Tới ngày đầu tuần | Công bố → Đã áp dụng | 12.2 |
-| 7 | Nhân viên bếp | Đổi món bằng lệnh có lý do, chỉ dùng món Hiệu lực, hiệu lực ngay; không áp cho bữa đã qua giờ. Quản lý viện được báo; đổi sau thời điểm chốt suất thì thành phát sinh | Thực đơn không bị hủy | BR-M08-08, Q-454 |
-| 8 | Bộ lập lịch | Tới [2 ngày] trước ngày đầu tuần (CFG-M08-07) mà chưa có thực đơn Công bố: nhắc Nhân viên bếp, báo Quản lý viện | — | BR-M08-16 |
+| 7 | Nhân viên bếp | Đổi món bằng lệnh có lý do, chỉ dùng món Hiệu lực, hiệu lực ngay; không áp cho bữa đã qua giờ. Bác sĩ được báo; đổi sau thời điểm chốt suất thì thành phát sinh | Thực đơn không bị hủy | BR-M08-08, Q-454 |
+| 8 | Bộ lập lịch | Tới [2 ngày] trước ngày đầu tuần (CFG-M08-07) mà chưa có thực đơn Công bố: nhắc Nhân viên bếp; đang Chờ công bố thì báo thêm Bác sĩ | — | BR-M08-16, Q-521 |
 | 9 | Mọi người dùng app | Xem thực đơn hôm nay và thực đơn tuần đã công bố, thấy tất cả các món | — | 12.2, Q-454 |
 
 **Điểm đã làm rõ**
 
-- Nhân viên bếp lập thực đơn; Quản lý viện duyệt bằng Công bố hoặc Trả lại (Chờ công bố → Nháp, có lý do). Bếp có Rút lại (Chờ công bố → Nháp) và Hủy (Nháp → Đã hủy) (Q-454).
+- Nhân viên bếp lập thực đơn; Bác sĩ duyệt bằng Công bố hoặc Trả lại (Chờ công bố → Nháp, có lý do). Bếp có Rút lại (Chờ công bố → Nháp) và Hủy (Nháp → Đã hủy) (Q-454).
 - Món nấu thế nào do Bếp quyết theo số người cao tuổi theo loại dị ứng; hệ thống không cảnh báo, không chặn (Q-454).
 
 ---
@@ -234,10 +234,12 @@ Hệ thống không quản lý vệ sinh. Việc dọn giường, phòng và kh�
 
 ## BF-07 – Thuốc: đơn, liều và đối chiếu
 
+> **Sửa 2026-12-11 (Q-520), thay các bước 2 (phần toa), 6–9 bên dưới:** viện in Danh sách thuốc đang dùng cho cụ mang đi khám; khi có đơn mới (đơn khám, giấy ra viện, thuốc đang dùng khi vào viện), Bác sĩ hoặc Điều dưỡng **Nhập đơn thuốc mới** một lần cho cả đơn: y lệnh theo đơn cũ ngừng hết, y lệnh mới dùng ngay, y lệnh dùng khi cần theo dặn gia đình chọn Tiếp tục hoặc Ngừng theo ý kiến bác sĩ khám; lô cũ cùng thuốc chuyển sang, lô thuốc bị ngừng Chỉ giữ hộ. Không còn phiếu đối chiếu, 8 tiêu chí, hạn 4 giờ/8 giờ. Trở về từ bệnh viện: y lệnh Tạm dừng tới khi nhập giấy ra viện. BF-01 bước 12 là "Nhập thuốc đang dùng" bằng cùng lệnh.
+
 | Bước | Vai trò | Hoạt động | Trạng thái / kết quả | Căn cứ |
 | ---- | ------- | --------- | -------------------- | ------ |
 | 1 | Người thân; Điều dưỡng | **(Sửa 2026-11-28, Q-461)** Viện không kê đơn nội bộ và không cấp thuốc: không còn bước Bác sĩ kê đơn. Thuốc theo toa của cơ sở bên ngoài đi qua luồng Đối chiếu thuốc (bước 7–8); lệnh nhập đơn ngoài phiếu chặn toa bên ngoài, chỉ nhận hướng dẫn của gia đình (Q-487). Thuốc nhẹ dùng khi cần (hạ sốt, giảm đau…) do người nhà chuẩn bị và gửi vào: người đại diện hướng dẫn cách dùng, Điều dưỡng nhập đơn dùng khi cần (PRN) gồm chỉ định, liều, khoảng cách tối thiểu, số lần tối đa mỗi 24 giờ, người hướng dẫn và ngày hướng dẫn; chỉ thuốc không kê đơn, không kiểm soát đặc biệt. Hệ thống kiểm tra trùng hoạt chất và dị ứng; có vấn đề thì cảnh báo, chỉ tiếp tục khi có lý do. Người kê (cơ sở kê bên ngoài hoặc người đại diện) tự chịu trách nhiệm kiểm tương tác thuốc và liều tối đa (hệ thống không kiểm). Đơn nội bộ, nguồn viện có từ trước giữ để xem và ngừng được | Đơn: Hiệu lực (hoặc Chờ hiệu lực nếu bắt đầu sau hiện tại) | UC-39, 11.1, 11.4, BR-M07-05, 06, 23, 33, Q-461, Q-487 |
-| 2 | Điều dưỡng | Tiếp nhận thuốc gia đình gửi: kiểm tra Đạt hoặc Không đạt cho 8 tiêu chí (nhãn thuốc, hạn dùng, bao bì, đúng tên người cao tuổi, đúng hoạt chất, đúng hàm lượng, đúng dạng thuốc, điều kiện bảo quản; lưu thành 4 nhóm kiểm tra tiếp nhận). Có mục Không đạt hoặc khác hàm lượng với đơn/danh mục thì không chọn được "Được sử dụng" (chỉ giữ hộ, hoàn trả hoặc hủy). Thuốc mới kèm phiếu đối chiếu không qua bước này: kiểm 8 tiêu chí ngay trên dòng Thêm mới (bước 7–8, Q-511). Thuốc gửi thêm cho đơn đang dùng (cùng thuốc, cùng hàm lượng) đạt 8 tiêu chí thì gắn ngay vào đơn, Được sử dụng, không qua đối chiếu (Q-513). Người cao tuổi chưa có đơn nào đang dùng: ghi đơn theo toa ngay trên lệnh tiếp nhận, lô đạt 8 tiêu chí thì Được sử dụng, bỏ qua bước 7–8 (Q-517) | Thuốc gia đình gửi: Chờ đối chiếu → Được sử dụng / Chỉ giữ hộ | UC-44, 11.4, BR-M07-30, Q-511, Q-513 |
+| 2 | Điều dưỡng | Tiếp nhận thuốc gia đình gửi: kiểm tra Đạt hoặc Không đạt cho 8 tiêu chí (nhãn thuốc, hạn dùng, bao bì, đúng tên người cao tuổi, đúng hoạt chất, đúng hàm lượng, đúng dạng thuốc, điều kiện bảo quản; lưu thành 4 nhóm kiểm tra tiếp nhận). Có mục Không đạt hoặc khác hàm lượng với đơn/danh mục thì không chọn được "Được sử dụng" (chỉ giữ hộ, hoàn trả hoặc hủy). Thuốc mới kèm phiếu đối chiếu không qua bước này: kiểm 8 tiêu chí ngay trên dòng Thêm mới (bước 7–8, Q-511). Thuốc gửi thêm cho đơn đang dùng (cùng thuốc, cùng hàm lượng) đạt 8 tiêu chí thì gắn ngay vào đơn, Được sử dụng, không qua đối chiếu (Q-513); toa tái khám đổi liều thì lập phiếu "Đối chiếu toa ngoài", Bác sĩ chọn Thay đổi liều. **(Q-519)** Thuốc theo toa chưa có đơn luôn vào phiếu đối chiếu (bước 7–8), kể cả khi người cao tuổi chưa có đơn nào; Bác sĩ xác nhận rồi mới dùng, đơn không bắt đầu trước lúc xác nhận | Thuốc gia đình gửi: Chờ đối chiếu → Được sử dụng / Chỉ giữ hộ | UC-44, 11.4, BR-M07-30, Q-511, Q-513, Q-519 |
 | 2a | Điều dưỡng; Hệ thống | Thấy thuốc gia đình gửi sắp hết: Điều dưỡng ghi "Báo gia đình sắp hết" kèm ghi chú; hệ thống thông báo người thân (Trung bình). Hệ thống không trừ số lượng theo liều, không tự tính số ngày còn | Lô giữ trạng thái; dùng hết thì Điều dưỡng ghi Đã dùng hết | BR-M07-11, Q-393 |
 | 2b | Điều dưỡng | Đơn gắn với thuốc gia đình gửi bị ngừng, người cao tuổi chuyển đi hoặc qua đời, hoặc thuốc hết hạn dùng: ghi "Hoàn trả" hoặc "Hủy" kèm người chứng kiến (một nhân viên khác, hoặc người đại diện nhận trả) và thời điểm; Hủy khi hết hạn dùng chỉ thực hiện khi đã qua ngày hạn dùng và bắt buộc lý do. Hệ thống không tự nhắc, nhưng chặn Kết thúc lưu trú khi còn thuốc đang giữ (BF-10, BF-11) | Đã hoàn trả / Đã hủy theo yêu cầu gia đình / Đã hủy do hết hạn dùng | 11.4, BR-M07-19, 30 |
 | 3 | Hệ thống | Lịch thuốc tính các liều từ đơn Hiệu lực loại định kỳ; không lập sẵn bản ghi liều. Bản ghi có khi Điều dưỡng ghi nhận (bước 4). Đơn khi cần (PRN) không có lịch: Điều dưỡng ghi từng lần dùng kèm lý do (bước 4a) | Liều: Chưa đến giờ | BR-M07-01, 04, Q-306 |
