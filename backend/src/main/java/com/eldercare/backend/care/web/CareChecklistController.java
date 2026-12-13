@@ -29,7 +29,7 @@ public class CareChecklistController {
     private final JsonMapper json;
     private final com.eldercare.backend.care.internal.result.service.CareResultService recording;
     private final com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording;
-    private final com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routines;
+    private final com.eldercare.backend.care.internal.checklist.service.ChecklistTaskTitles taskTitles;
 
     public CareChecklistController(
             CareChecklistService checklist,
@@ -41,7 +41,7 @@ public class CareChecklistController {
             JsonMapper json,
             com.eldercare.backend.care.internal.result.service.CareResultService recording,
             com.eldercare.backend.care.internal.result.service.CareResultReRecording reRecording,
-            com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource routines) {
+            com.eldercare.backend.care.internal.checklist.service.ChecklistTaskTitles taskTitles) {
         this.checklist = checklist;
         this.tasks = tasks;
         this.user = user;
@@ -51,7 +51,7 @@ public class CareChecklistController {
         this.json = json;
         this.recording = recording;
         this.reRecording = reRecording;
-        this.routines = routines;
+        this.taskTitles = taskTitles;
     }
 
     @GetMapping("/checklist")
@@ -87,8 +87,9 @@ public class CareChecklistController {
                 .filter(Objects::nonNull)
                 .collect(java.util.stream.Collectors.toSet()));
         var performerNames = new HashMap<Long, String>();
-        // Tên mốc sinh hoạt làm tên chính của việc (vd. "Luyện tập xoa bóp buổi sáng" thay cho "Xoa bóp, tập nhẹ")
-        var titles = routines.titles();
+        // Tên mốc sinh hoạt làm tên chính của việc (vd. "Luyện tập xoa bóp buổi sáng" thay cho "Xoa bóp, tập nhẹ");
+        // việc "Việc khác" lấy Nội dung (Q-522)
+        var titles = taskTitles.titles();
         var taskRows = data.tasks().stream()
                 .map(task -> {
                     boolean canSee = task.residentId() == null
@@ -143,10 +144,7 @@ public class CareChecklistController {
                                     permissions.allowedCommands(user, CareTaskService.target(task), available),
                                     0,
                                     onBehalf)
-                            .withTitle(
-                                    task.residentId() == null
-                                            ? null
-                                            : titles.apply(task.data().publicTaskTypeId(), task.plannedAt()));
+                            .withTitle(titles.of(task, canSee));
                 })
                 .toList();
         var grouped = new LinkedHashMap<Long, List<CareRiskAgreementResponse>>();
