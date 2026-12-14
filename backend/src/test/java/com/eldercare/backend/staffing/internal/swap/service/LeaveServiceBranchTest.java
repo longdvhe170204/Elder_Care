@@ -230,7 +230,7 @@ class LeaveServiceBranchTest {
 
     private static StaffProfile profile(long id, String status) {
         return new StaffProfile(
-                id, "Tên " + id, "Điều dưỡng", null, null, null, null, status, null, null, null, null, 0);
+                id, "Tên " + id, "Điều dưỡng", null, null, null, null, status, null, null, null, null, null, 0);
     }
 
     private static AccountView account(long staffId, AccountStatus status, Role... roles) {

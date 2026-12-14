@@ -139,6 +139,7 @@ public class ShiftImportService {
     private final BusinessTime time;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final ShiftScopeStaff scopeStaff;
 
     public ShiftImportService(
             ShiftScheduleService schedules,
@@ -151,7 +152,8 @@ public class ShiftImportService {
             ObjectProvider<CurrentUser> users,
             BusinessTime time,
             ApplicationEventPublisher events,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            ShiftScopeStaff scopeStaff) {
         this.schedules = schedules;
         this.store = store;
         this.staff = staff;
@@ -163,6 +165,7 @@ public class ShiftImportService {
         this.time = time;
         this.events = events;
         tx = new TransactionTemplate(transactions);
+        this.scopeStaff = scopeStaff;
     }
 
     /** File mẫu của lịch nhận import: nhân viên đủ điều kiện xếp ca và nhân viên đã có trong lịch, ô điền sẵn ca đang có. */
@@ -200,7 +203,11 @@ public class ShiftImportService {
                         .merge(day(shift.startsAt()), text, (a, b) -> a + CELL_SEPARATOR + " " + b);
             }
         var people = staff.all().stream()
-                .filter(p -> filled.containsKey(p.id()) || eligible(p))
+                .filter(p -> filled.containsKey(p.id())
+                        || (eligible(p)
+                                && scopeStaff
+                                        .problem(schedule.scopeType(), schedule.scopeId(), p.id())
+                                        .isEmpty()))
                 .sorted(Comparator.comparing(StaffProfile::fullName, Comparator.nullsLast(String::compareTo)))
                 .toList();
         int days = schedule.month().lengthOfMonth();
@@ -771,7 +778,7 @@ public class ShiftImportService {
                         errors.add(new Error(rowNumber, STAFF_ID, "Cần ghi mã nhân viên (số)"));
                         continue;
                     }
-                    var problem = people.computeIfAbsent(staffId, this::ineligible);
+                    var problem = people.computeIfAbsent(staffId, id -> ineligible(id, schedule));
                     if (problem.isPresent()) {
                         errors.add(new Error(rowNumber, STAFF_ID, problem.get()));
                         continue;
@@ -841,12 +848,12 @@ public class ShiftImportService {
     }
 
     /** Lý do nhân viên không xếp ca được; đủ điều kiện thì rỗng. */
-    private Optional<String> ineligible(long staffId) {
+    private Optional<String> ineligible(long staffId, ShiftSchedule schedule) {
         var profile = staff.find(staffId);
         if (profile.isEmpty()) return Optional.of("Không có nhân viên mã " + staffId);
         if (accounts.byStaff(staffId).isEmpty()) return Optional.of("Nhân viên chưa có tài khoản liên kết");
         if (!eligible(profile.get())) return Optional.of("Nhân viên không còn đủ điều kiện xếp ca");
-        return Optional.empty();
+        return scopeStaff.problem(schedule.scopeType(), schedule.scopeId(), staffId);
     }
 
     private boolean eligible(StaffProfile p) {

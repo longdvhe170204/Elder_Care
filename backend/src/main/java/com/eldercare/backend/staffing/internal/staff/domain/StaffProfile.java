@@ -16,4 +16,6 @@ public record StaffProfile(
         String source,
         Long importBatchId,
         Long departmentId,
+        /** Q-528: tầng làm việc (id logic tầng của 003); lịch ca tầng chỉ nhận người của tầng. */
+        Long workFloorId,
         int version) {}

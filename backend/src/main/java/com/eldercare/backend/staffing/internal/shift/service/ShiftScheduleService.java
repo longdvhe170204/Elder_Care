@@ -56,6 +56,7 @@ public class ShiftScheduleService {
     private final com.eldercare.backend.staffing.internal.assignment.service.AssignmentReminders assignmentReminders;
     private final com.eldercare.backend.staffing.internal.ratio.service.StaffingRatioService ratios;
     private final ObjectProvider<com.eldercare.backend.staffing.internal.swap.service.ApprovedLeaveDayPort> leaveDays;
+    private final ShiftScopeStaff scopeStaff;
 
     public ShiftScheduleService(
             ShiftStore store,
@@ -72,7 +73,8 @@ public class ShiftScheduleService {
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentService staffAssignments,
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentReminders assignmentReminders,
             com.eldercare.backend.staffing.internal.ratio.service.StaffingRatioService ratios,
-            ObjectProvider<com.eldercare.backend.staffing.internal.swap.service.ApprovedLeaveDayPort> leaveDays) {
+            ObjectProvider<com.eldercare.backend.staffing.internal.swap.service.ApprovedLeaveDayPort> leaveDays,
+            ShiftScopeStaff scopeStaff) {
         this.store = store;
         this.staff = staff;
         this.credentials = credentials;
@@ -88,6 +90,7 @@ public class ShiftScheduleService {
         this.assignmentReminders = assignmentReminders;
         this.ratios = ratios;
         this.leaveDays = leaveDays;
+        this.scopeStaff = scopeStaff;
     }
 
     public List<ShiftTemplate> templates() {
@@ -501,6 +504,8 @@ public class ShiftScheduleService {
                     .orElseThrow(() -> invalid("Nhân viên chưa có tài khoản liên kết"));
             if (!"WORKING".equals(profile.status()) || account.status() == AccountStatus.LOCKED)
                 throw invalid("Nhân viên không còn đủ điều kiện xếp ca");
+            var outOfScope = scopeStaff.problem(schedule.scopeType(), schedule.scopeId(), member.staffId());
+            if (outOfScope.isPresent()) throw invalid(outOfScope.get());
             if (member.onDutyDoctor()
                     && (!"FACILITY".equals(schedule.scopeType())
                             || !account.roles().contains(Role.DOCTOR)))

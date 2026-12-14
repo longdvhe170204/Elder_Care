@@ -911,6 +911,7 @@ components:
         source: { type: string, enum: [MANUAL, IMPORT], readOnly: true, description: 'Bổ sung 2026-10-22 (FR-001b)' }
         importBatchId: { type: [integer, 'null'], format: int64, readOnly: true }
         departmentId: { type: integer, format: int64 }
+        workFloorId: { type: integer, format: int64, description: 'Q-528: tầng làm việc (id tầng của 003); lịch ca tầng chỉ nhận Điều dưỡng, Nhân viên chăm sóc của tầng. Không có tầng hoặc tầng đã ngừng → 422 INVALID_WORK_FLOOR' }
         hiddenFields: { type: array, items: { type: string } }
     StaffCreateInput:
       type: object
@@ -924,6 +925,7 @@ components:
         phoneNumber: { type: string }
         email: { type: string }
         departmentId: { type: integer, format: int64 }
+        workFloorId: { type: integer, format: int64, description: 'Q-528: tầng làm việc (id tầng của 003); lịch ca tầng chỉ nhận Điều dưỡng, Nhân viên chăm sóc của tầng. Không có tầng hoặc tầng đã ngừng → 422 INVALID_WORK_FLOOR' }
         createAccount: { type: boolean, description: 'Q-493: true thì tạo luôn tài khoản, tên đăng nhập và mật khẩu tạm do hệ thống sinh; không gửi thì chỉ tạo hồ sơ' }
         sendSms: { type: boolean, description: "Q-474: gửi tên đăng nhập, mật khẩu tạm qua tin nhắn sau khi lưu; không gửi thì false" }
     StaffCreated:

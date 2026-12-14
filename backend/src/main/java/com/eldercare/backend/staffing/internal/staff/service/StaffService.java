@@ -34,6 +34,7 @@ public class StaffService {
     private final StaffEmploymentEffects employmentEffects;
     private final AccountApi accounts;
     private final TransactionTemplate tx;
+    private final ObjectProvider<com.eldercare.backend.roombedallocation.api.LocationStructureApi> structures;
 
     public StaffService(
             StaffStore staff,
@@ -45,7 +46,8 @@ public class StaffService {
             com.eldercare.backend.staffing.internal.staff.persistence.StaffEmploymentStore employment,
             StaffEmploymentEffects employmentEffects,
             AccountApi accounts,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            ObjectProvider<com.eldercare.backend.roombedallocation.api.LocationStructureApi> structures) {
         this.staff = staff;
         this.time = time;
         this.users = users;
@@ -56,6 +58,7 @@ public class StaffService {
         this.employmentEffects = employmentEffects;
         this.accounts = accounts;
         this.tx = new TransactionTemplate(transactions);
+        this.structures = structures;
     }
 
     @BusinessCommand
@@ -159,6 +162,7 @@ public class StaffService {
 
     private StaffCreation createProfile(StaffInput input, boolean withAccount) {
         validateDepartment(input.departmentId());
+        validateWorkFloor(input.workFloorId());
         if (withAccount) requireAccountDepartment(input);
         long id = staff.insert(input, users.getObject().accountId(), time.now());
         var result = staff.find(id).orElseThrow();
@@ -193,6 +197,7 @@ public class StaffService {
             throw new BusinessException(
                     HttpStatus.CONFLICT, "DEPARTMENT_CHANGE_REQUIRES_COMMAND", "Dùng lệnh Đổi bộ phận để thay bộ phận");
         employmentEffects.requirePhoneAvailable(id, input.phoneNumber());
+        if (!Objects.equals(input.workFloorId(), before.workFloorId())) validateWorkFloor(input.workFloorId());
         staff.update(id, input);
         var result = staff.find(id).orElseThrow();
         audit("STAFF_UPDATED", before, result);
@@ -245,6 +250,7 @@ public class StaffService {
                 profile.source(),
                 profile.importBatchId(),
                 profile.departmentId(),
+                profile.workFloorId(),
                 profile.version());
     }
 
@@ -261,6 +267,18 @@ public class StaffService {
                 .anyMatch(a -> theirs.stream().anyMatch(b -> a.id() == b.id()));
     }
 
+    /** Q-528: tầng làm việc phải là tầng đang hoạt động của 003. */
+    private void validateWorkFloor(Long floorId) {
+        if (floorId == null) return;
+        var api = structures == null ? null : structures.getIfAvailable();
+        if (api == null
+                || api.floor(floorId)
+                        .filter(com.eldercare.backend.roombedallocation.api.dto.FloorView::active)
+                        .isEmpty())
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_WORK_FLOOR", "Tầng làm việc không có hoặc đã ngừng");
+    }
+
     private void validateDepartment(Long id) {
         if (id != null && staff.activeDepartmentCount(id) == 0)
             throw new BusinessException(
@@ -275,6 +293,7 @@ public class StaffService {
         values.put("startDate", s.startDate());
         values.put("phoneNumber", s.phoneNumber());
         values.put("email", s.email());
+        values.put("workFloorId", s.workFloorId());
         return values;
     }
 

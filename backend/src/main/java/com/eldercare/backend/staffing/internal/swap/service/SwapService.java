@@ -101,6 +101,7 @@ public class SwapService {
     private final SwapNotices notices;
     private final JsonMapper json;
     private final StaffingRatioService ratios;
+    private final com.eldercare.backend.staffing.internal.shift.service.ShiftScopeStaff scopeStaff;
 
     public SwapService(
             ShiftStore shifts,
@@ -121,7 +122,8 @@ public class SwapService {
             AuditLogApi audit,
             SwapNotices notices,
             JsonMapper json,
-            StaffingRatioService ratios) {
+            StaffingRatioService ratios,
+            com.eldercare.backend.staffing.internal.shift.service.ShiftScopeStaff scopeStaff) {
         this.shifts = shifts;
         this.staff = staff;
         this.assignments = assignments;
@@ -141,6 +143,7 @@ public class SwapService {
         this.notices = notices;
         this.json = json;
         this.ratios = ratios;
+        this.scopeStaff = scopeStaff;
     }
 
     /** Lệnh duyệt gửi kèm: lý do, người phụ trách chọn, xác nhận cảnh báo. */
@@ -822,6 +825,9 @@ public class SwapService {
                     "ROLE_MISMATCH",
                     "Người nhận không có vai trò hệ thống chung với người nhường");
         }
+        var outOfScope = scopeStaff.problem(x.scopeType(), x.scopeId(), recipient);
+        if (outOfScope.isPresent())
+            throw new BusinessException(HttpStatus.CONFLICT, "INVALID_RECIPIENT", outOfScope.get());
     }
 
     /** Dữ liệu hiện tại còn thỏa điều kiện cơ bản của FR-019 (dùng lúc đồng ý, duyệt). */

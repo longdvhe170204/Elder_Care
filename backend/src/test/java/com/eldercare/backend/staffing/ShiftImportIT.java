@@ -126,9 +126,10 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     private long staff(Role role) {
         var user = users.staff(role);
         jdbc.update(
-                "INSERT INTO staff_profile(id,full_name,position,account_id) VALUES (?, '[Nhân viên nhập lịch]', 'Chức danh mô tả', ?)",
+                "INSERT INTO staff_profile(id,full_name,position,account_id,work_floor_id) VALUES (?, '[Nhân viên nhập lịch]', 'Chức danh mô tả', ?, ?)",
                 user.staffId(),
-                user.accountId());
+                user.accountId(),
+                floor); // Q-528: người của tầng lịch
         return user.staffId();
     }
 
@@ -224,11 +225,14 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         long otherFloor = TestUsers.nextId();
         var otherManager = floorManagerOf(otherFloor);
         current.set(otherManager.user());
+        // Q-528: carer chuyển tầng sau khi đã có ca ở tầng cũ
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", otherFloor, carer);
         var otherTarget = new Target("M09.SCHEDULE", null, null, otherFloor);
         long other =
                 service.createSchedule(month, "FLOOR", otherFloor, otherTarget).id();
         imports.confirm(other, "a.xlsx", MIME, file(List.of(List.of(carer, 5, morning))), false, null, otherTarget);
         current.set(floorManager.user());
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor, carer);
 
         var preview = preview("b.xlsx", file(List.of(List.of(carer, 5, evening))));
 
@@ -398,6 +402,23 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
                         Integer.class,
                         scheduleId))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void Q_528_floorScheduleOnlyTakesNursesAndCaregiversOfThatFloor() throws Exception {
+        long nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR), elsewhere = staff(Role.CAREGIVER);
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, elsewhere);
+
+        var preview = preview(
+                "a.xlsx",
+                file(List.of(List.of(nurse, 3, morning), List.of(doctor, 3, morning), List.of(elsewhere, 3, morning))));
+
+        assertThat(preview.canConfirm()).isFalse();
+        assertThat(preview.errors())
+                .extracting(e -> e.reason())
+                .containsExactlyInAnyOrder(
+                        "Ca của tầng chỉ xếp Điều dưỡng hoặc Nhân viên chăm sóc",
+                        "Nhân viên không thuộc tầng của lịch (tầng làm việc trong hồ sơ nhân viên)");
     }
 
     @Test

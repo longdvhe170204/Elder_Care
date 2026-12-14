@@ -186,7 +186,9 @@ class SwapServiceBranchTest {
                 audit,
                 notices,
                 json,
-                ratios);
+                ratios,
+                new com.eldercare.backend.staffing.internal.shift.service.ShiftScopeStaff(
+                        staff, accounts, provider(null)));
     }
 
     private static <T> ObjectProvider<T> provider(T value) {
@@ -227,7 +229,7 @@ class SwapServiceBranchTest {
 
     private static StaffProfile profile(long id, String status) {
         return new StaffProfile(
-                id, "Tên " + id, "Điều dưỡng", null, null, null, null, status, null, null, null, null, 0);
+                id, "Tên " + id, "Điều dưỡng", null, null, null, null, status, null, null, null, null, FLOOR, 0);
     }
 
     private static AccountView account(long staffId, AccountStatus status, Role... roles) {

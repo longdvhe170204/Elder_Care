@@ -883,7 +883,7 @@ class HandoverServiceBranchTest {
         when(access.sender(any(), any())).thenReturn(true);
         when(staff.find(500L))
                 .thenReturn(Optional.of(new StaffProfile(
-                        500, "Nguyễn A", null, null, null, null, null, null, null, null, null, null, 1)));
+                        500, "Nguyễn A", null, null, null, null, null, null, null, null, null, null, null, 1)));
         stubRecord("HAS_COMMENTS", NOW);
         when(store.unanswered(5L)).thenReturn(Set.of(1L));
         service.resubmit(5, Map.of(1L, "ok"), List.of());

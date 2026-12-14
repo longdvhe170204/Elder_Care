@@ -70,7 +70,7 @@ public class StaffStore {
         jdbc.update(
                 c -> {
                     var ps = c.prepareStatement(
-                            "INSERT INTO staff_profile(full_name,position,specialty,start_date,phone_number,normalized_phone,email,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)",
+                            "INSERT INTO staff_profile(full_name,position,specialty,start_date,phone_number,normalized_phone,email,created_at,created_by,work_floor_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
                             Statement.RETURN_GENERATED_KEYS);
                     ps.setString(1, input.fullName().strip());
                     ps.setString(2, input.position().strip());
@@ -81,6 +81,7 @@ public class StaffStore {
                     ps.setString(7, input.email());
                     ps.setObject(8, LocalDateTime.ofInstant(at, ZoneOffset.UTC));
                     ps.setObject(9, actor);
+                    ps.setObject(10, input.workFloorId());
                     return ps;
                 },
                 key);
@@ -98,7 +99,7 @@ public class StaffStore {
 
     public void update(long id, StaffInput input) {
         jdbc.update(
-                "UPDATE staff_profile SET full_name=?,position=?,specialty=?,start_date=?,phone_number=?,normalized_phone=?,email=?,version=version+1 WHERE id=?",
+                "UPDATE staff_profile SET full_name=?,position=?,specialty=?,start_date=?,phone_number=?,normalized_phone=?,email=?,work_floor_id=?,version=version+1 WHERE id=?",
                 input.fullName().strip(),
                 input.position().strip(),
                 input.specialty(),
@@ -106,6 +107,7 @@ public class StaffStore {
                 input.phoneNumber(),
                 normalize(input.phoneNumber()),
                 input.email(),
+                input.workFloorId(),
                 id);
     }
 
@@ -130,6 +132,7 @@ public class StaffStore {
                 r.getString("source"),
                 records.importLogicalId(r.getObject("import_batch_id", Long.class)),
                 catalogs.departmentLogicalId(r.getObject("department_id", Long.class)),
+                r.getObject("work_floor_id", Long.class),
                 r.getInt("version"));
     }
 

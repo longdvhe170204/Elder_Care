@@ -40,6 +40,7 @@ class StaffAccountLookupTest {
             "MANUAL",
             null,
             3L,
+            null,
             0);
 
     @BeforeEach
@@ -58,6 +59,7 @@ class StaffAccountLookupTest {
                 null,
                 null,
                 effects,
+                null,
                 null,
                 null);
         when(staff.find(41)).thenReturn(Optional.of(profile));

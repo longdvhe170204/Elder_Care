@@ -90,9 +90,10 @@ abstract class SwapTestBase extends MySqlIntegrationTestBase {
         }
         TestUsers.TestUser user = users.staff(role);
         jdbc.update(
-                "INSERT INTO staff_profile(id,full_name,position,account_id,status) VALUES (?,'[Nhân viên kiểm thử đổi ca]','Chăm sóc',?,'WORKING')",
+                "INSERT INTO staff_profile(id,full_name,position,account_id,status,work_floor_id) VALUES (?,'[Nhân viên kiểm thử đổi ca]','Chăm sóc',?,'WORKING',?)",
                 user.staffId(),
-                user.accountId());
+                user.accountId(),
+                floor); // Q-528: người của tầng thử
         return user;
     }
 
@@ -100,13 +101,13 @@ abstract class SwapTestBase extends MySqlIntegrationTestBase {
     void setUpSwap() {
         clock.reset();
         users = new TestUsers(jdbc, time);
+        floor = TestUsers.nextId();
+        locations.floor(floor, null);
         manager = person(Role.NURSING_HOME_MANAGER);
         head = person(Role.FLOOR_MANAGER);
         giver = person(Role.NURSING_STAFF);
         recipient = person(Role.NURSING_STAFF);
         third = person(Role.NURSING_STAFF);
-        floor = TestUsers.nextId();
-        locations.floor(floor, null);
         // Ba ngày sau, giữa ngày, để mọi ca của test nằm trong tương lai và cùng một tháng khi có thể.
         base = time.now().plus(Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
         templateId = insert(

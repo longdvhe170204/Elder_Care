@@ -77,7 +77,8 @@ class StaffDirectory implements StaffProfileApi {
                         before.startDate(),
                         phoneNumber,
                         email,
-                        null));
+                        null,
+                        before.workFloorId()));
         Map<String, Object> was = new LinkedHashMap<>();
         was.put("phoneNumber", before.phoneNumber());
         was.put("email", before.email());
@@ -98,7 +99,7 @@ class StaffDirectory implements StaffProfileApi {
         if (!STAFF_ROLES.contains(positionRole) || fullName == null || fullName.isBlank())
             throw new IllegalArgumentException("Hồ sơ tối thiểu cần họ tên và chức danh nhân viên");
         long id = staff.insert(
-                new StaffInput(fullName, positionRole.name(), null, null, null, null, null), null, time.now());
+                new StaffInput(fullName, positionRole.name(), null, null, null, null, null, null), null, time.now());
         audit.writeAsBootstrap(AuditLogEntry.builder()
                 .action(new AuditAction("STAFF_CREATED", false))
                 .entity("M09.STAFF", id)

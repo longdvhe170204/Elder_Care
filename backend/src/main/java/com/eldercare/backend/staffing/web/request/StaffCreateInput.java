@@ -15,6 +15,7 @@ public record StaffCreateInput(
         String phoneNumber,
         String email,
         Long departmentId,
+        Long workFloorId,
         Boolean createAccount,
         Boolean sendSms) {
     /** Q-493: không gửi trường này thì chỉ tạo hồ sơ. */
@@ -28,6 +29,6 @@ public record StaffCreateInput(
     }
 
     public StaffInput input() {
-        return new StaffInput(fullName, position, specialty, startDate, phoneNumber, email, departmentId);
+        return new StaffInput(fullName, position, specialty, startDate, phoneNumber, email, departmentId, workFloorId);
     }
 }
