@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -52,7 +53,7 @@ public class DoseWorkflowService {
         this.auditLog = auditLog;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView postpone(String doseKey, String reason, Long accountId, Instant now) {
         if (reason == null || reason.isBlank()) {
             throw new ConditionNotMetException(
@@ -66,7 +67,7 @@ public class DoseWorkflowService {
     }
 
     /** Tạm giữ 1 liều vì chỉ số đo bất thường (M07-11): không ngừng cả đơn, không tính Bỏ lỡ. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView hold(String doseKey, String reason, Long accountId, Instant now) {
         if (reason == null || reason.isBlank()) {
             throw new ConditionNotMetException(
@@ -80,7 +81,7 @@ public class DoseWorkflowService {
     }
 
     /** Nhận thuốc (Q-490): người được xác nhận liều; người khác đã nhận thì 409; chính mình nhận lại giữ giờ nhận đầu. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView receive(String doseKey, Long accountId, Instant now) {
         MedicationDose dose = lockedOpenDose(doseKey, now);
         if (dose.isReceived()) {
@@ -102,7 +103,7 @@ public class DoseWorkflowService {
     }
 
     /** Trả lại thuốc (Q-490): chỉ người nhận, liều chưa có kết quả, bắt buộc lý do (422). */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView returnReceipt(String doseKey, String reason, Long accountId, Instant now) {
         Reason why = new Reason(reason == null ? null : reason.trim());
         MedicationDose dose = lockedOpenDose(doseKey, now);
@@ -136,7 +137,7 @@ public class DoseWorkflowService {
     }
 
     /** Xử lý liều thuốc đã có Điều dưỡng khác Nhận thuốc khi người đó gặp sự cố không tiếp tục ca. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView handoffReceipt(
             String doseKey,
             HandoffOutcome outcome,

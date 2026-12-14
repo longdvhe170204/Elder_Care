@@ -157,6 +157,61 @@ class BR_M07_26_DoseReceiptIT extends M07IntegrationTestBase {
         return MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
     }
 
+    private String unsavedDoseKey() {
+        Instant scheduled = now.minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        Prescription p = new Prescription(
+                residentId,
+                medicationId,
+                new BigDecimal("1"),
+                "viên",
+                "Uống",
+                PrescriptionType.PERIODIC,
+                FrequencyType.TIMED_SLOTS,
+                "[\"" + java.time.LocalTime.ofInstant(scheduled, java.time.ZoneId.of("Asia/Ho_Chi_Minh")) + "\"]",
+                null,
+                null,
+                null,
+                null,
+                null,
+                now.minus(1, ChronoUnit.DAYS),
+                null,
+                MedicationSource.FACILITY,
+                PrescriberType.EXTERNAL,
+                "Bệnh viện A",
+                "BS Hùng",
+                10L,
+                java.time.LocalDate.now().minusDays(1),
+                null,
+                "Sau ăn",
+                PrescriptionStatus.ACTIVE,
+                false,
+                null,
+                null,
+                10L,
+                now.minus(1, ChronoUnit.DAYS),
+                Set.of(103L),
+                now);
+        p.applyBf07(TimeCriticality.NORMAL, null, null);
+        prescriptionRepository.save(p);
+        return MedicationScheduleCalculator.doseKey(p.getId(), scheduled);
+    }
+
+    @Test
+    void BR_M07_26_twoReceiptsOfAnUnsavedDoseAtOnce_bothAnswerAndOneRowIsSaved() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            String key = unsavedDoseKey();
+            var barrier = new java.util.concurrent.CyclicBarrier(2);
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                java.util.concurrent.Callable<Object> receive = () -> {
+                    barrier.await();
+                    return workflow.receive(key, me, now);
+                };
+                for (var result : pool.invokeAll(java.util.List.of(receive, receive))) result.get();
+            }
+            assertThat(dose(key).isReceivedBy(me)).isTrue();
+        }
+    }
+
     private MedicationDose dose(String key) {
         var parsed = administration.parseDoseKey(key);
         return doseRepository

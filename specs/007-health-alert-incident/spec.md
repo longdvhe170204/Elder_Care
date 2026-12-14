@@ -340,7 +340,7 @@ Bất kỳ nhân viên nào phát hiện sự cố đều ghi nhận được, k
 1. **Given** nhân viên bếp K không được phân công cho A, **When** K ghi nhận sự cố cho A, **Then** K chọn được A và chỉ thấy họ tên, ảnh, phòng/giường, không thấy thông tin sức khỏe; nhật ký đánh dấu "ngoài phạm vi" (feature 002 FR-044a).
 2. **Given** S ghi sự cố "khó ngủ" mức Nhẹ cho A, **When** lưu, **Then** sự cố ở trạng thái Mới, điều dưỡng phụ trách A được thông báo trong ứng dụng, hạn tiếp nhận là hết ca hiện tại (9.3, BR-M13-01).
 3. **Given** D ghi sự cố "từ chối thuốc" mức Trung bình cho A, **When** lưu, **Then** thông báo gửi qua ứng dụng và tin nhắn cho điều dưỡng phụ trách và Người phụ trách ca, hạn tiếp nhận CFG-M05-01; bác sĩ được báo cần đánh giá lại, căn cứ "sau sự cố" (feature 001 FR-040, BR-M01-02).
-4. **Given** sự cố Trung bình của A đang Đang xử lý, **When** Trưởng tầng T (không phải điều dưỡng) đóng sự cố, **Then** hệ thống chặn; **When** D đóng kèm kết quả xử lý, **Then** sự cố Đã đóng (BR-M05-09).
+4. **Given** sự cố Trung bình của A đang Đang xử lý, **When** Nhân viên chăm sóc đóng sự cố, **Then** hệ thống chặn; **When** D hoặc Trưởng tầng T đóng kèm kết quả xử lý, **Then** sự cố Đã đóng (BR-M05-09, Q-524).
 5. **Given** sự cố Nhẹ đang Đang theo dõi, **When** T đóng kèm kết quả, **Then** được phép.
 6. **Given** sự cố đã ghi, **When** người ghi muốn sửa mô tả, **Then** không có thao tác sửa; người ghi tạo bản ghi diễn biến bổ sung hoặc bản đính chính có lý do, bản gốc giữ nguyên (1.5 nhóm 3).
 7. **Given** D xử lý sự cố Trung bình và thấy tình trạng xấu đi, **When** D nâng mức lên Khẩn cấp kèm lý do, **Then** quy trình khẩn cấp được kích hoạt (User Story 5).

@@ -83,6 +83,18 @@ public class IncidentRecordService {
             com.eldercare.backend.common.Role.NURSING_STAFF,
             com.eldercare.backend.common.Role.FLOOR_MANAGER);
 
+    private static final Set<String> CONTEXTS = Set.of(
+            "CARE",
+            "EATING",
+            "MEDICATION",
+            "MOBILITY",
+            "ACTIVITY",
+            "TRANSPORT",
+            "TREATMENT",
+            "OFFSITE_ACTIVITY",
+            "WRONG_MEAL_SERVED",
+            "BELONGINGS");
+
     private final IncidentStore incidents;
     private final IncidentCatalogService catalog;
     private final PermissionApi permissions;
@@ -151,6 +163,9 @@ public class IncidentRecordService {
         }
         if (command.description().length() > MAX_TEXT) {
             throw new InvalidValueException("Mô tả sự cố tối đa " + MAX_TEXT + " ký tự");
+        }
+        if (command.source() != null && !CONTEXTS.contains(command.source())) {
+            throw new InvalidValueException("Bối cảnh sự cố không hợp lệ");
         }
         checkTimes(command, time.now());
         IncidentLevel level = level(command.level());
