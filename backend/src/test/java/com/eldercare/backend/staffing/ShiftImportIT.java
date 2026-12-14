@@ -405,6 +405,48 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void Q_528_floorExportAndMembersOnlyIncludeAssignedStaffOfThatFloor() throws Exception {
+        long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR);
+        staff(Role.NURSING_STAFF);
+        assertThat(workbookStaff(imports.export(scheduleId, target))).isEmpty();
+        confirm("a.xlsx", file(List.of(List.of(carer, 6, morning), List.of(nurse, 6, morning))), false, null);
+        long shift = service.scheduleShifts(scheduleId).getFirst().id();
+        // Dữ liệu cũ có Bác sĩ trực ở ca tầng và người đã chuyển tầng.
+        jdbc.update("INSERT INTO shift_staff(shift_id,staff_id,on_duty_doctor) VALUES (?,?,true)", shift, doctor);
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, carer);
+
+        assertThat(workbookStaff(imports.export(scheduleId, target))).containsExactly(nurse);
+        assertThat(service.scheduleMembers(scheduleId).get(shift))
+                .extracting(m -> m.staffId())
+                .containsExactly(nurse);
+        assertThat(service.members(shift)).extracting(m -> m.staffId()).containsExactly(nurse);
+        assertThat(members(6)).containsExactlyInAnyOrder(nurse, doctor, carer);
+    }
+
+    @Test
+    void Q_528_templateExcludesAssignedStaffWhoMovedToAnotherFloor() throws Exception {
+        long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF), moved = staff(Role.CAREGIVER);
+        staff(Role.DOCTOR);
+        confirm("a.xlsx", file(List.of(List.of(nurse, 6, morning), List.of(moved, 6, morning))), false, null);
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, moved);
+
+        byte[] template = imports.template(scheduleId, target);
+        assertThat(workbookStaff(template)).containsExactlyInAnyOrder(nurse, carer);
+        var result = preview("mau.xlsx", template);
+        assertThat(result.errors()).isEmpty();
+        assertThat(result.removedStaffCount()).isEqualTo(1);
+    }
+
+    private static List<Long> workbookStaff(byte[] bytes) throws Exception {
+        try (var wb = new ReadableWorkbook(new ByteArrayInputStream(bytes))) {
+            return wb.getFirstSheet().read().stream()
+                    .skip(1)
+                    .map(row -> Long.valueOf(row.getCellText(0)))
+                    .toList();
+        }
+    }
+
+    @Test
     void Q_528_floorScheduleOnlyTakesNursesAndCaregiversOfThatFloor() throws Exception {
         long nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR), elsewhere = staff(Role.CAREGIVER);
         jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, elsewhere);

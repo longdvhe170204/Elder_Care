@@ -168,24 +168,30 @@ public class ShiftImportService {
         this.scopeStaff = scopeStaff;
     }
 
-    /** File mẫu của lịch nhận import: nhân viên đủ điều kiện xếp ca và nhân viên đã có trong lịch, ô điền sẵn ca đang có. */
+    private enum WorkbookType {
+        IMPORT_TEMPLATE,
+        EXPORT
+    }
+
+    /** File mẫu chỉ liệt kê người đủ điều kiện xếp ca và điền sẵn ca của họ. */
     @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.UPDATE)
     public byte[] template(long scheduleId, Target target) {
-        return workbook(schedules.requireImport(scheduleId));
+        return workbook(schedules.requireImport(scheduleId), WorkbookType.IMPORT_TEMPLATE);
     }
 
     /** Q-513: xuất Excel lịch tháng để xem, cùng dạng file import (lịch nào xem được cũng xuất được). */
     @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.VIEW)
     public byte[] export(long scheduleId, Target target) {
-        return workbook(schedules.requireExport(scheduleId));
+        return workbook(schedules.requireExport(scheduleId), WorkbookType.EXPORT);
     }
 
-    private byte[] workbook(ShiftSchedule schedule) {
+    private byte[] workbook(ShiftSchedule schedule, WorkbookType type) {
         long scheduleId = schedule.id();
         var shifts = store.scheduleShifts(scheduleId).stream()
                 .filter(s -> !"CANCELLED".equals(s.status()))
                 .toList();
-        var members = store.scheduleMembers(scheduleId);
+        var members =
+                scopeStaff.visibleMembers(schedule.scopeType(), schedule.scopeId(), store.scheduleMembers(scheduleId));
         var names = new HashMap<Long, String>();
         store.templates().forEach(t -> names.put(t.id(), t.name()));
         // ô sẵn có: nhân viên → ngày → tên mẫu ca kèm dấu phụ trách, bác sĩ trực
@@ -196,18 +202,21 @@ public class ShiftImportService {
                 if (!current(m)) continue;
                 String text = names.getOrDefault(shift.shiftTemplateId(), "")
                         + (Objects.equals(shift.leadStaffId(), m.staffId()) ? "*" : "")
-                        // # chỉ hợp lệ ở lịch toàn viện: file xuất phải nhập lại được (dữ liệu cũ có thể sai luật)
+                        // # chỉ hợp lệ ở lịch toàn viện
                         + (m.onDutyDoctor() && facility ? "#" : "");
                 filled.computeIfAbsent(m.staffId(), k -> new HashMap<>())
                         // hai ca cùng ngày (ca ngày nối ca đêm) ghi chung một ô, ngăn bằng ;
                         .merge(day(shift.startsAt()), text, (a, b) -> a + CELL_SEPARATOR + " " + b);
             }
         var people = staff.all().stream()
-                .filter(p -> filled.containsKey(p.id())
-                        || (eligible(p)
+                .filter(p -> switch (type) {
+                    case EXPORT -> filled.containsKey(p.id());
+                    case IMPORT_TEMPLATE ->
+                        eligible(p)
                                 && scopeStaff
                                         .problem(schedule.scopeType(), schedule.scopeId(), p.id())
-                                        .isEmpty()))
+                                        .isEmpty();
+                })
                 .sorted(Comparator.comparing(StaffProfile::fullName, Comparator.nullsLast(String::compareTo)))
                 .toList();
         int days = schedule.month().lengthOfMonth();

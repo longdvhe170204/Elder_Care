@@ -3,10 +3,16 @@ package com.eldercare.backend.staffing.internal.shift.service;
 import com.eldercare.backend.administration.account.api.AccountApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
 import com.eldercare.backend.staffing.internal.shift.domain.FloorShiftStaff;
+import com.eldercare.backend.staffing.internal.shift.domain.ShiftMember;
 import com.eldercare.backend.staffing.internal.staff.domain.StaffProfile;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +40,32 @@ public class ShiftScopeStaff {
             }
             default -> Set.of();
         };
+    }
+
+    /** Lọc cả lịch một lần để danh sách, chi tiết và Excel không lộ người ngoài tầng từ phân công cũ. */
+    public Map<Long, List<ShiftMember>> visibleMembers(
+            String scopeType, Long scopeId, Map<Long, List<ShiftMember>> members) {
+        if ("FACILITY".equals(scopeType) || scopeId == null || members.isEmpty()) return members;
+        var ids = members.values().stream()
+                .flatMap(List::stream)
+                .map(ShiftMember::staffId)
+                .collect(Collectors.toSet());
+        if (ids.isEmpty()) return members;
+        var allowedFloors = floors(scopeType, scopeId);
+        var workFloors = staff.workFloors(ids);
+        var profiles = accounts.byStaff(ids);
+        var visibleIds = new HashSet<>(ids);
+        visibleIds.removeIf(id -> !profiles.containsKey(id)
+                || FloorShiftStaff.problem(
+                                scopeType, allowedFloors, profiles.get(id).roles(), workFloors.get(id))
+                        .isPresent());
+        var visible = new HashMap<Long, List<ShiftMember>>();
+        members.forEach((shiftId, people) -> visible.put(
+                shiftId,
+                people.stream()
+                        .filter(m -> !m.onDutyDoctor() && visibleIds.contains(m.staffId()))
+                        .toList()));
+        return visible;
     }
 
     /** Lý do không xếp được; rỗng khi được hoặc khi lịch toàn viện. */

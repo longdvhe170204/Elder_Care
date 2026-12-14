@@ -35,6 +35,17 @@ public class StaffStore {
         return jdbc.query(SELECT + " WHERE s.id=?", this::map, id).stream().findFirst();
     }
 
+    public Map<Long, Long> workFloors(Collection<Long> ids) {
+        Map<Long, Long> floors = new HashMap<>();
+        if (ids.isEmpty()) return floors;
+        jdbc.query(
+                "SELECT id, work_floor_id FROM staff_profile WHERE work_floor_id IS NOT NULL AND id IN ("
+                        + String.join(",", Collections.nCopies(ids.size(), "?")) + ")",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> floors.put(rs.getLong(1), rs.getLong(2)),
+                ids.toArray());
+        return floors;
+    }
+
     public Map<Long, String> fullNames(Collection<Long> ids) {
         Map<Long, String> names = new HashMap<>();
         if (ids.isEmpty()) return names;

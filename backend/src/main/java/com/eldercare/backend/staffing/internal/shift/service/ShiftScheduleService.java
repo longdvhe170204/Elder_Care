@@ -290,6 +290,14 @@ public class ShiftScheduleService {
     }
 
     public List<ShiftMember> members(long id) {
+        var shift = detail(id);
+        return scopeStaff
+                .visibleMembers(shift.scopeType(), shift.scopeId(), Map.of(id, store.members(id)))
+                .get(id);
+    }
+
+    /** Lịch cá nhân vẫn dựa trên phân công gốc, kể cả khi nhân viên đã chuyển tầng. */
+    public List<ShiftMember> personalScheduleMembers(long id) {
         detail(id);
         return store.members(id);
     }
@@ -304,8 +312,9 @@ public class ShiftScheduleService {
      * {@link #scheduleShifts}: ca mang phạm vi của lịch nên xem được lịch là xem được ca.
      */
     public Map<Long, List<ShiftMember>> scheduleMembers(long id) {
-        require(Operation.VIEW, targetOfSchedule(id));
-        return store.scheduleMembers(id);
+        var schedule = store.schedule(id, false);
+        require(Operation.VIEW, target(schedule.scopeType(), schedule.scopeId()));
+        return scopeStaff.visibleMembers(schedule.scopeType(), schedule.scopeId(), store.scheduleMembers(id));
     }
 
     public boolean canRead(WorkShift shift) {
