@@ -423,6 +423,37 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
+    void residenceTypeCompleteness_checkedOnSubmit_bedForResidential_scheduleForDayCare() {
+        // Kiểm thử BF-08 2026-12-14: gửi duyệt bán trú sang nội trú thiếu giường bị chặn ngay, không đợi lúc duyệt
+        dayCareBase("[]");
+        ResidencyChangeContent noBed = change(
+                types(ChangeType.RESIDENCE_TYPE),
+                ResidenceType.LONG_TERM_RESIDENTIAL,
+                null,
+                null,
+                List.of(),
+                null,
+                List.of(),
+                null);
+        assertThat(codes(handler.residenceTypeCompleteness(noBed))).containsExactly("BED_REQUIRED");
+        ResidencyChangeContent withBed = change(
+                types(ChangeType.RESIDENCE_TYPE),
+                ResidenceType.LONG_TERM_RESIDENTIAL,
+                null,
+                null,
+                List.of(),
+                7L,
+                List.of(),
+                null);
+        assertThat(handler.residenceTypeCompleteness(withBed)).isEmpty();
+
+        longTermBase();
+        ResidencyChangeContent noSchedule = change(
+                types(ChangeType.RESIDENCE_TYPE), ResidenceType.DAY_CARE, null, null, List.of(), null, List.of(), null);
+        assertThat(codes(handler.residenceTypeCompleteness(noSchedule))).containsExactly("ARRIVAL_SCHEDULE_REQUIRED");
+    }
+
+    @Test
     void residenceType_sameAsCurrentIsRejected() {
         longTermBase();
         ResidencyChangeContent c = change(

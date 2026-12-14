@@ -6,10 +6,15 @@ import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.events.AddendumApplied;
 import com.eldercare.backend.admission.api.events.AdmissionCompleted;
 import com.eldercare.backend.admission.api.events.ContractStatusChanged;
+import com.eldercare.backend.admission.api.events.ResidenceRegistrationReminder;
+import com.eldercare.backend.admission.api.events.ResidenceRegistrationReminder.Kind;
 import com.eldercare.backend.admission.internal.registration.domain.ObligationTrigger;
 import com.eldercare.backend.admission.internal.registration.domain.RegistrationStatus;
 import com.eldercare.backend.admission.internal.registration.domain.RegistrationType;
+import com.eldercare.backend.admission.internal.registration.domain.ReminderType;
 import com.eldercare.backend.admission.internal.registration.domain.ResidenceRegistration;
+import com.eldercare.backend.admission.internal.registration.persistence.RegistrationObligationStore;
+import com.eldercare.backend.admission.internal.registration.persistence.RegistrationReminderStore;
 import com.eldercare.backend.admission.internal.registration.persistence.ResidenceRegistrationStore;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.ResidentApi;
@@ -19,6 +24,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
@@ -43,18 +49,27 @@ class RegistrationObligationListeners {
     private final ContractReadApi contracts;
     private final ResidentApi residents;
     private final BusinessTime time;
+    private final RegistrationObligationStore openObligations;
+    private final RegistrationReminderStore reminders;
+    private final ApplicationEventPublisher events;
 
     RegistrationObligationListeners(
             RegistrationObligations obligations,
             ResidenceRegistrationStore registrations,
             ContractReadApi contracts,
             ResidentApi residents,
-            BusinessTime time) {
+            BusinessTime time,
+            RegistrationObligationStore openObligations,
+            RegistrationReminderStore reminders,
+            ApplicationEventPublisher events) {
         this.obligations = obligations;
         this.registrations = registrations;
         this.contracts = contracts;
         this.residents = residents;
         this.time = time;
+        this.openObligations = openObligations;
+        this.reminders = reminders;
+        this.events = events;
     }
 
     /**
@@ -122,6 +137,20 @@ class RegistrationObligationListeners {
                     ObligationTrigger.RESIDENTIAL_EFFECTIVE,
                     event.effectiveDate().atStartOfDay(BusinessTime.ZONE).toInstant(),
                     event.addendumId());
+            return;
+        }
+        // Q-527 (bổ sung 2026-12-14): nội trú sang bán trú thì nghĩa vụ khai báo đang mở hủy; còn khai báo Đã xác nhận,
+        // Hết
+        // hạn thì nhắc Hành chính khai báo xóa như BF-10 bước 6b; không chặn áp dụng
+        if (event.changeTypes().contains("RESIDENCE_TYPE")
+                && residential(typeAt(event.residentId(), event.effectiveDate().minusDays(1)))
+                && typeAt(event.residentId(), event.effectiveDate()) == ResidenceType.DAY_CARE) {
+            openObligations.cancelOpen(event.residentId(), time.now());
+            if (registrations.hasConfirmedOrExpired(event.residentId())
+                    && reminders.claim(ReminderType.DEREGISTER, event.residentId(), time.today())) {
+                events.publishEvent(new ResidenceRegistrationReminder(
+                        Kind.DEREGISTER, event.residentId(), time.today(), time.now()));
+            }
             return;
         }
         if (event.changeTypes().contains("DURATION")

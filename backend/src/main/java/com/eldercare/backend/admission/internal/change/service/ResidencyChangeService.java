@@ -456,7 +456,7 @@ public class ResidencyChangeService {
      * người ký là người đại diện hiệu lực tại ngày ký (409 {@code SIGNER_NOT_REPRESENTATIVE}); người ký phía viện (nếu có)
      * là nhân viên đang làm việc (422 {@code FACILITY_SIGNATORY_INVALID}); tệp gắn vào hợp đồng như bản scan hợp đồng.
      * Phụ lục chuyển Chờ hiệu lực; ký muộn hơn ngày hiệu lực đang có thì dời ngày hiệu lực của yêu cầu, phụ lục và giữ
-     * giường. {@code If-Match} là ETag của yêu cầu.
+     * giường. Đã tới ngày hiệu lực thì yêu cầu áp dụng ngay sau khi lệnh commit (Q-530), không chờ job. {@code If-Match} là ETag của yêu cầu.
      */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
@@ -545,6 +545,10 @@ public class ResidencyChangeService {
                 .before(Map.of("status", Addendum.Status.PENDING_SIGNATURE.name()))
                 .after(after)
                 .build());
+        if (!(signed.isAfter(before) ? signed : before).isAfter(time.today())) {
+            // Q-530: đã tới ngày hiệu lực thì phụ lục có hiệu lực ngay sau khi lệnh ký commit, không chờ job
+            approvals.getObject().applyAfterCommit(approvalRequestId);
+        }
         return view(approvals.getObject().detail(approvalRequestId));
     }
 

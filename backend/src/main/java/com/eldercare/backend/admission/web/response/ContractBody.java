@@ -52,6 +52,10 @@ public record ContractBody(
         String terminationReason,
         List<String> hiddenFields,
         List<String> allowedCommands,
+        /** Loại lưu trú theo phiên bản đang hiệu lực hôm nay (sau phụ lục); trống khi chưa ký (kiểm thử BF-08 2026-12-14) */
+        ResidenceType currentResidenceType,
+        /** Mức chăm sóc theo phiên bản đang hiệu lực hôm nay */
+        CareLevel currentCareLevel,
         @JsonIgnore @Schema(hidden = true) Target target)
         implements VisibilityTarget {
 
@@ -82,7 +86,41 @@ public record ContractBody(
                 contract.terminationReason(),
                 List.of(),
                 allowedCommands(contract),
+                null,
+                null,
                 ContractService.target(contract.id(), contract.residentId()));
+    }
+
+    /** Bản kèm loại lưu trú, mức chăm sóc hiện hành (phiên bản sau phụ lục); bản gốc giữ nguyên ở các trường khác. */
+    public ContractBody withCurrent(ResidenceType residenceType, CareLevel careLevel) {
+        return new ContractBody(
+                residentId,
+                this.residenceType,
+                startDate,
+                endDate,
+                this.careLevel,
+                roomTypeId,
+                bedId,
+                residencyFeeBillingPeriod,
+                services,
+                noDepositRequired,
+                depositAmount,
+                bedHoldPolicy,
+                arrivalSchedule,
+                terminationCondition,
+                id,
+                contractNumber,
+                status,
+                currentEndDate,
+                awaitingTermsApproval,
+                overdueSince,
+                signedDate,
+                terminationReason,
+                hiddenFields,
+                allowedCommands,
+                residenceType,
+                careLevel,
+                target);
     }
 
     /** Lệnh còn dùng được theo trạng thái (quyền của người dùng do từng lệnh kiểm). */

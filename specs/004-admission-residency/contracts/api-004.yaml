@@ -997,6 +997,8 @@ components:
             terminationReason: { type: string }
             hiddenFields: { type: array, items: { type: string } }
             allowedCommands: { type: array, items: { type: string } }
+            currentResidenceType: { $ref: '#/components/schemas/ResidenceType' }
+            currentCareLevel: { $ref: '#/components/schemas/CareLevelCode' }
     ContractResult:
       type: object
       properties: { contract: { $ref: '#/components/schemas/Contract' }, warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } } }
@@ -1168,6 +1170,7 @@ components:
         costImpact: { type: array, items: { type: object, properties: { item: { type: string }, previousUnitPrice: { type: integer }, newUnitPrice: { type: integer } } } }
         requestedEffectiveDate: { type: string, format: date }
         reason: { type: string }
+        serviceNames: { type: object, additionalProperties: { type: string }, description: 'Tên dịch vụ theo mã cho các dịch vụ trong nội dung và ảnh hưởng chi phí (kiểm thử BF-08 2026-12-14)' }
     ResidencyChangeDecline:
       type: object
       required: [reason]

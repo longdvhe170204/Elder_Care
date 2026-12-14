@@ -117,10 +117,11 @@ public class BedHoldStore {
                 > 0;
     }
 
-    public void close(long id, Instant at, Long actor) {
+    public void close(long id, Instant at, String reason, Long actor) {
         jdbc.update(
-                "UPDATE bed_allocation SET status='CLOSED',end_at=?,end_reason='RELEASE_WHEN_ABSENT',closed_by_id=? WHERE id=? AND status='ACTIVE'",
+                "UPDATE bed_allocation SET status='CLOSED',end_at=?,end_reason=?,closed_by_id=? WHERE id=? AND status='ACTIVE'",
                 date(at),
+                reason,
                 actor,
                 id);
     }

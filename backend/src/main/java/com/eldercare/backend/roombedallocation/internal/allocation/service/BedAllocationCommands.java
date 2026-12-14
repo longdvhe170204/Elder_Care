@@ -57,6 +57,11 @@ public class BedAllocationCommands implements BedAllocationCommandApi {
     }
 
     @Override
+    public void releaseForDayCare(long residentId, Instant at, Basis basis) {
+        holds.releaseForDayCare(residentId, at, basis);
+    }
+
+    @Override
     public void extendExpectedEnd(long residentId, Instant expectedEnd) {
         // Bán trú hoặc chưa có giường: không có phân bổ để gia hạn (chủ dự án chốt 2026-11-06)
         if (allocations.openCurrent(residentId, true, false).isEmpty()) return;
