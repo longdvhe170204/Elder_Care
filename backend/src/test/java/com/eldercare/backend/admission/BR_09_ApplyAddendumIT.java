@@ -69,6 +69,15 @@ class BR_09_ApplyAddendumIT extends ChangeTestBase {
                 .as("đúng một dịch vụ chăm sóc của mức mới (Q-297)")
                 .isEqualTo(1);
         assertThat(careLevels.current(s.residentId())).contains(CareLevel.REGULAR);
+        // 012 FR-046: người đại diện xem được phụ lục và dịch vụ đang áp dụng
+        assertThat(reads.addenda(s.contractId())).singleElement().satisfies(a -> {
+            assertThat(a.status()).isEqualTo("APPLIED");
+            assertThat(a.effectiveDate()).isEqualTo(effective);
+        });
+        assertThat(reads.servicesAt(s.contractId(), effective)).anySatisfy(line -> {
+            assertThat(line.name()).isNotBlank();
+            assertThat(line.unitPrice()).isEqualByComparingTo("8000000");
+        });
         assertThat(jdbc.queryForObject(
                         "SELECT content_version_id FROM contract_version WHERE kind = 'ADDENDUM' AND approval_request_id = ?",
                         Long.class,

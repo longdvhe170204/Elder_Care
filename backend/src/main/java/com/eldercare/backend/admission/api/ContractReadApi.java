@@ -1,7 +1,9 @@
 package com.eldercare.backend.admission.api;
 
 import com.eldercare.backend.admission.api.dto.AttendanceScheduleView;
+import com.eldercare.backend.admission.api.dto.ContractAddendumView;
 import com.eldercare.backend.admission.api.dto.ContractContentView;
+import com.eldercare.backend.admission.api.dto.ContractServiceLineView;
 import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositAmountView;
 import java.math.BigDecimal;
@@ -24,6 +26,16 @@ public interface ContractReadApi {
 
     /** 017 (FR-030): khoản đặt cọc cần có. */
     Optional<DepositAmountView> depositAmount(long contractId);
+
+    /** Phụ lục của hợp đồng theo số phụ lục. */
+    default List<ContractAddendumView> addenda(long contractId) {
+        return List.of();
+    }
+
+    /** Dịch vụ trong nội dung đang áp dụng tại {@code date}; rỗng khi hợp đồng chưa có phiên bản. */
+    default List<ContractServiceLineView> servicesAt(long contractId, LocalDate date) {
+        return List.of();
+    }
 
     /**
      * 017 (Q-484, Q-485): ứng trước tháng đầu, một tháng phí cố định không gồm phụ phí chăm sóc; rỗng khi thiếu đơn giá.

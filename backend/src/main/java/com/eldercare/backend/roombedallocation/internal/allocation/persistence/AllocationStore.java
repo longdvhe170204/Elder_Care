@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -50,6 +51,19 @@ public class AllocationStore {
     }
 
     /** Có phân bổ Hiệu lực hoặc Tương lai bắt đầu trước {@code before} (004 FR-021). */
+    /** Tầng của giường gần nhất đã đóng (Q-536). */
+    public Optional<Long> lastFloor(long residentId) {
+        return jdbc
+                .queryForList(
+                        "SELECT r.floor_id FROM bed_allocation a JOIN bed b ON b.id=a.bed_id"
+                                + " JOIN room r ON r.id=b.room_id WHERE a.resident_id=? AND a.status='CLOSED'"
+                                + " ORDER BY a.end_at DESC, a.id DESC LIMIT 1",
+                        Long.class,
+                        residentId)
+                .stream()
+                .findFirst();
+    }
+
     public boolean openOrFutureStartingBefore(long residentId, Instant before) {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM v_current_allocation WHERE resident_id=? AND status IN ('ACTIVE','FUTURE') AND start_at<?",

@@ -25,11 +25,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class StoredMedicationPostDeathItem implements PostDeathItemPort {
     private static final String BASIS = "M07: thuốc gia đình gửi, thuốc mang theo của người cao tuổi";
-    private static final List<FamilyMedicationBatchStatus> HELD_BATCHES = List.of(
+    public static final List<FamilyMedicationBatchStatus> HELD_BATCHES = List.of(
             FamilyMedicationBatchStatus.PENDING_RECONCILIATION,
             FamilyMedicationBatchStatus.IN_USE,
             FamilyMedicationBatchStatus.HOLD_ONLY);
-    private static final List<HandoverStatus> OPEN_HANDOVERS =
+    public static final List<HandoverStatus> OPEN_HANDOVERS =
             List.of(HandoverStatus.HANDED_OVER, HandoverStatus.WAITING_RETURN);
 
     private final FamilyMedicationBatchRepository batches;

@@ -195,4 +195,47 @@ class BR_38_TaoBuoiTuMauIT extends MySqlIntegrationTestBase {
         assertThat(list.get(0).get("registrationCount").asInt()).isEqualTo(3);
         assertThat(list.get(0).get("isTrip").asBoolean()).isFalse();
     }
+
+    // Màn Buổi hoạt động gọi không kèm tầng: người theo tầng thấy tầng của mình, không phải lỗi "không tìm thấy"
+    @Test
+    void FR_011_aFloorUserListsOwnFloorWhenNoFloorIsNamed() throws Exception {
+        createFromTemplate(today.plusDays(1), today.plusDays(2)).andExpect(status().isOk());
+        String from = today.plusDays(1).toString();
+        String to = today.plusDays(2).toString();
+
+        var list = json.readTree(
+                mvc.perform(get("/api/v1/activity-sessions").param("from", from).param("to", to))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
+        assertThat(list).hasSize(2);
+        mvc.perform(get("/api/v1/activities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + activity + ")]").exists());
+
+        var other = new TestUsers(jdbc, time).staff(Role.FLOOR_MANAGER);
+        assignments.assign(
+                other.staffId(),
+                new AssignmentView(
+                        AssignmentKind.FLOOR_MANAGER,
+                        TestUsers.nextId(),
+                        null,
+                        null,
+                        null,
+                        time.now().minusSeconds(86400),
+                        null));
+        user.set(other.user());
+
+        var elsewhere = json.readTree(
+                mvc.perform(get("/api/v1/activity-sessions").param("from", from).param("to", to))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
+        assertThat(elsewhere).isEmpty();
+        mvc.perform(get("/api/v1/activities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + activity + ")]").doesNotExist());
+    }
 }
