@@ -4,9 +4,12 @@ import com.eldercare.backend.administration.account.api.RequiresPermission;
 import com.eldercare.backend.administration.account.api.dto.*;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.*;
+import com.eldercare.backend.admission.api.ResidencyDayApi;
+import com.eldercare.backend.admission.api.dto.Attendance;
 import com.eldercare.backend.billing.internal.export.domain.CostExportFile;
 import com.eldercare.backend.billing.internal.export.persistence.CostExportStore;
 import com.eldercare.backend.billing.internal.governance.service.CostAccess;
+import com.eldercare.backend.billing.internal.period.domain.CostStatementRecord;
 import com.eldercare.backend.billing.internal.period.persistence.CostStatementStore;
 import com.eldercare.backend.billing.internal.provision.service.FinalizedCostViews;
 import com.eldercare.backend.common.Role;
@@ -16,6 +19,7 @@ import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.ResidentApi;
 import java.nio.charset.StandardCharsets;
+import java.time.YearMonth;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,11 +28,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CostAccountingExport {
     private static final AuditAction EXPORT = new AuditAction("COST_ACCOUNTING_EXPORT", false);
+    private static final String ABSENCE_TITLE = "Tổng hợp vắng mặt trong kỳ";
+    private static final List<String> ABSENCE_HEADERS = List.of(
+            "Mã người cao tuổi",
+            "Họ tên",
+            "Kỳ",
+            "Số ngày vắng nội trú",
+            "Số buổi bán trú vắng có báo",
+            "Số buổi bán trú vắng không báo");
     private final CostAccess access;
     private final CostStatementStore statements;
     private final CostExportStore store;
     private final FinalizedCostViews views;
     private final ResidentApi residents;
+    private final ResidencyDayApi residencyDays;
     private final AuditLogApi audit;
     private final BusinessTime time;
 
@@ -38,6 +51,7 @@ public class CostAccountingExport {
             CostExportStore store,
             FinalizedCostViews views,
             ResidentApi residents,
+            ResidencyDayApi residencyDays,
             AuditLogApi audit,
             BusinessTime time) {
         this.access = access;
@@ -45,6 +59,7 @@ public class CostAccountingExport {
         this.store = store;
         this.views = views;
         this.residents = residents;
+        this.residencyDays = residencyDays;
         this.audit = audit;
         this.time = time;
     }
@@ -143,6 +158,7 @@ public class CostAccountingExport {
                 .map(id -> residents.identity(id))
                 .map(i -> i.profileCode() + " — " + i.fullName())
                 .toList();
+        var absences = absenceRows(all);
         byte[] bytes;
         if (format.equals("CSV")) {
             var csv = new StringBuilder("\uFEFF");
@@ -151,6 +167,9 @@ public class CostAccountingExport {
             csv.append(csvRow(List.of(control)));
             csv.append(csvRow(List.of("Người cao tuổi có bảng chưa chốt")));
             pending.forEach(p -> csv.append(csvRow(List.of(p))));
+            csv.append(csvRow(List.of(ABSENCE_TITLE)));
+            csv.append(csvRow(ABSENCE_HEADERS));
+            absences.forEach(r -> csv.append(csvRow(r)));
             bytes = csv.toString().getBytes(StandardCharsets.UTF_8);
         } else {
             var document = new ExcelDocument();
@@ -168,6 +187,11 @@ public class CostAccountingExport {
             var pendingSheet = document.sheet("Bảng chưa chốt");
             pendingSheet.line("Người cao tuổi có bảng chưa chốt");
             pending.forEach(pendingSheet::line);
+            var absenceColumns = new ArrayList<ExcelDocument.Column>();
+            for (int c = 0; c < ABSENCE_HEADERS.size(); c++)
+                absenceColumns.add(new ExcelDocument.Column(
+                        ABSENCE_HEADERS.get(c), c < 3 ? ExcelDocument.Format.TEXT : ExcelDocument.Format.NUMBER));
+            document.sheet("Vắng mặt").line(ABSENCE_TITLE).table(absenceColumns, absences);
             bytes = document.toBytes();
         }
         Map<String, Object> details = new LinkedHashMap<>();
@@ -205,6 +229,38 @@ public class CostAccountingExport {
                         ? "text/csv;charset=UTF-8"
                         : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "costs-" + period + "." + format.toLowerCase(Locale.ROOT));
+    }
+
+    /** FR-039 (NFR-DEF-019): ngày vắng trong tháng của người có bảng trong kỳ, không phụ thuộc bảng đã chốt. */
+    private List<List<?>> absenceRows(List<CostStatementRecord> all) {
+        record Key(long resident, YearMonth month) {}
+        List<List<?>> rows = new ArrayList<>();
+        var keys = all.stream()
+                .map(s -> new Key(s.residentId(), s.month()))
+                .distinct()
+                .sorted(Comparator.comparingLong(Key::resident).thenComparing(Key::month))
+                .toList();
+        for (var key : keys) {
+            var from = key.month().atDay(1);
+            var to = key.month().atEndOfMonth();
+            long days = residencyDays.daysBetween(key.resident(), from, to).stream()
+                    .filter(d -> d.presence().equals("ABSENT"))
+                    .count();
+            var sessions = residencyDays.dayCareSessions(key.resident(), from, to).stream()
+                    .filter(d -> !d.closureDay())
+                    .toList();
+            long noticed = sessions.stream()
+                    .filter(d -> d.attendance() == Attendance.ABSENT_NOTIFIED)
+                    .count();
+            long unnoticed = sessions.stream()
+                    .filter(d -> d.attendance() == Attendance.ABSENT_UNNOTIFIED)
+                    .count();
+            if (days + noticed + unnoticed == 0) continue;
+            var identity = residents.identity(key.resident());
+            rows.add(List.of(
+                    identity.profileCode(), identity.fullName(), key.month().toString(), days, noticed, unnoticed));
+        }
+        return rows;
     }
 
     private static List<Long> numbers(Object raw) {
