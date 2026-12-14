@@ -991,6 +991,18 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (change.has(ChangeType.CARE_LEVEL)) {
             careLevels.applyChange(contract.residentId(), change.careLevel(), effective, request.id());
         }
+        // Chuyển giường trước rồi mới dời ngày dự kiến kết thúc, để ngày mới nằm ở phân bổ của giường mới (kiểm thử
+        // BF-08
+        // 2026-12-14: làm ngược lại thì ngày mới ghi vào phân bổ cũ sắp đóng, phân bổ mới giữ ngày cũ)
+        if ((change.has(ChangeType.BED) || change.firstBed(baseType(base)))
+                && change.newBedId() != null
+                && !change.afterUrgentTransfer()) {
+            // Mốc dự kiến là 00:00 ngày hiệu lực; 003 ghi thời điểm thực hiện và dấu trễ (003 FR-016a)
+            beds.getObject()
+                    .applyScheduledTransfer(
+                            request.id(),
+                            effective.atStartOfDay(BusinessTime.ZONE).toInstant());
+        }
         LocalDate newEnd = built.content().hasNonNull("endDate")
                 ? LocalDate.parse(built.content().get("endDate").asString())
                 : null;
@@ -1001,15 +1013,6 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     .extendExpectedEnd(
                             contract.residentId(),
                             newEnd.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant());
-        }
-        if ((change.has(ChangeType.BED) || change.firstBed(baseType(base)))
-                && change.newBedId() != null
-                && !change.afterUrgentTransfer()) {
-            // Mốc dự kiến là 00:00 ngày hiệu lực; 003 ghi thời điểm thực hiện và dấu trễ (003 FR-016a)
-            beds.getObject()
-                    .applyScheduledTransfer(
-                            request.id(),
-                            effective.atStartOfDay(BusinessTime.ZONE).toInstant());
         }
         BigDecimal before = deposit(base.content());
         BigDecimal after = deposit(built.content());
