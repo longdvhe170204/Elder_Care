@@ -120,6 +120,7 @@ public record ContractBody(
                 awaitingTermsApproval,
                 overdueSince,
                 signedDate,
+                scanFileId,
                 terminationReason,
                 hiddenFields,
                 allowedCommands,
