@@ -48,7 +48,7 @@ final class AddendumContent {
         }
 
         /**
-         * Q-526: dịch vụ phí cố định Hiệu lực hợp với loại lưu trú: bán trú là phí buổi bán trú theo kỳ tính, nội trú là
+         * Q-530: dịch vụ phí cố định Hiệu lực hợp với loại lưu trú: bán trú là phí buổi bán trú theo kỳ tính, nội trú là
          * phí lưu trú của loại phòng theo kỳ tính (Q-462); rỗng khi không có dịch vụ phù hợp.
          */
         default Optional<Long> fixedFeeServiceOf(String residenceType, Long roomTypeId, String billingPeriod) {
@@ -137,7 +137,7 @@ final class AddendumContent {
     }
 
     /**
-     * Q-526 (FR-042, bổ sung 2026-12-14): đổi loại lưu trú, loại phòng hoặc kỳ tính thì thay dòng phí cố định (phí lưu trú,
+     * Q-530 (FR-042, bổ sung 2026-12-14): đổi loại lưu trú, loại phòng hoặc kỳ tính thì thay dòng phí cố định (phí lưu trú,
      * buổi bán trú) bằng dịch vụ hợp với nội dung mới, trong cùng lần áp dụng như Q-297. Không tìm được dịch vụ phù hợp
      * thì giữ nguyên dòng cũ (điều kiện đơn giá kiểm ở {@code ResidencyChangeRules}). Dòng bỏ, dòng thêm ghi vào phần
      * {@code services} của hai bản diff.

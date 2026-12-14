@@ -139,7 +139,7 @@ class RegistrationObligationListeners {
                     event.addendumId());
             return;
         }
-        // Q-527 (bổ sung 2026-12-14): nội trú sang bán trú thì nghĩa vụ khai báo đang mở hủy; còn khai báo Đã xác nhận,
+        // Q-531 (bổ sung 2026-12-14): nội trú sang bán trú thì nghĩa vụ khai báo đang mở hủy; còn khai báo Đã xác nhận,
         // Hết
         // hạn thì nhắc Hành chính khai báo xóa như BF-10 bước 6b; không chặn áp dụng
         if (event.changeTypes().contains("RESIDENCE_TYPE")

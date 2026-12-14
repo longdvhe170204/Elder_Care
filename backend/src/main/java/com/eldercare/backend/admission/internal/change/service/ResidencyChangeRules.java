@@ -433,7 +433,7 @@ class ResidencyChangeRules {
     }
 
     /**
-     * Q-526: đổi giữa nội trú và bán trú thì dòng phí cố định của loại cũ thôi thu (giá đã ghi → 0) và, khi sang bán trú,
+     * Q-530: đổi giữa nội trú và bán trú thì dòng phí cố định của loại cũ thôi thu (giá đã ghi → 0) và, khi sang bán trú,
      * phí buổi bán trú theo kỳ tính bắt đầu thu (0 → đơn giá). Phí lưu trú theo giường mới đã có ở khoản {@code
      * RESIDENCY_FEE} khi có giường mới.
      */

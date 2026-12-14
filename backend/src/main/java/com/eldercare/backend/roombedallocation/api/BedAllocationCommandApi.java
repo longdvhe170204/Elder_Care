@@ -87,7 +87,7 @@ public interface BedAllocationCommandApi {
     void residenceTypeChanged(long residentId);
 
     /**
-     * Q-525 (004 FR-042, bổ sung 2026-12-14): 004 gọi khi phụ lục đổi nội trú sang bán trú được áp dụng; kết thúc phân bổ
+     * Q-529 (004 FR-042, bổ sung 2026-12-14): 004 gọi khi phụ lục đổi nội trú sang bán trú được áp dụng; kết thúc phân bổ
      * Hiệu lực, giường sang Chờ sẵn sàng. Không có phân bổ thì không làm gì.
      */
     @Transactional(propagation = Propagation.MANDATORY)

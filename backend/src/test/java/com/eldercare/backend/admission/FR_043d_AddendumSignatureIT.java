@@ -76,7 +76,7 @@ class FR_043d_AddendumSignatureIT extends ChangeTestBase {
     }
 
     @Test
-    void Q_530_signOnEffectiveDate_appliedRightAfterSigning_withoutJob() throws Exception {
+    void Q_534_signOnEffectiveDate_appliedRightAfterSigning_withoutJob() throws Exception {
         Setup s = activeSetup();
         long id = approvedNonMinor(s, today());
         assertThat(addendumStatus(id)).isEqualTo("PENDING_SIGNATURE");

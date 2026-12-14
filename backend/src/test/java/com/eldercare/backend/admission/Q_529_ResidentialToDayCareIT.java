@@ -8,16 +8,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
 
 /**
- * Q-525 (004 FR-042, kiểm thử BF-08 2026-12-14): phụ lục đổi nội trú sang bán trú được áp dụng thì 004 gọi {@code
+ * Q-529 (004 FR-042, kiểm thử BF-08 2026-12-14): phụ lục đổi nội trú sang bán trú được áp dụng thì 004 gọi {@code
  * BedAllocationCommandApi.releaseForDayCare} trong cùng transaction; phân bổ Hiệu lực kết thúc tại lúc áp dụng, giường sang
  * Chờ sẵn sàng như khi kết thúc lưu trú (BF-05). Giường, phân bổ là dữ liệu thật của 003.
  */
 @AutoConfigureMockMvc
 @WithMockUser
-class Q_525_ResidentialToDayCareIT extends ChangeTestBase {
+class Q_529_ResidentialToDayCareIT extends ChangeTestBase {
 
     @Test
-    void Q_525_toDayCareApplied_allocationClosed_bedAwaitingReady() throws Exception {
+    void Q_529_toDayCareApplied_allocationClosed_bedAwaitingReady() throws Exception {
         Setup s = activeSetup();
         long bed = realBed(realRoom(false), "OCCUPIED");
         long allocationId = activeAllocation(s.residentId(), bed);

@@ -14,11 +14,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Q-526 (FR-042, D chốt 2026-12-14 theo kiểm thử BF-08): phụ lục đổi loại lưu trú thay dòng phí cố định trong cùng lần áp
+ * Q-530 (FR-042, D chốt 2026-12-14 theo kiểm thử BF-08): phụ lục đổi loại lưu trú thay dòng phí cố định trong cùng lần áp
  * dụng: nội trú sang bán trú bỏ phí lưu trú, thêm phí buổi bán trú theo kỳ; bán trú sang nội trú bỏ phí buổi, thêm phí lưu
  * trú của loại phòng giường mới. Dịch vụ chăm sóc giữ nguyên.
  */
-class Q_526_AddendumFixedFeeTest {
+class Q_530_AddendumFixedFeeTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Map<Long, String> TYPES = Map.of(

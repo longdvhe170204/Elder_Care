@@ -185,7 +185,7 @@ abstract class ChangeTestBase extends ContractTestBase {
         long id = createApproveUnsigned(body);
         if ("PENDING_SIGNATURE".equals(addendumStatus(id))) {
             sign(id, today()).andExpect(status().isOk());
-            // Ký khi đã tới ngày hiệu lực thì áp dụng ngay (Q-530); ngày hiệu lực ở tương lai thì job áp dụng sau
+            // Ký khi đã tới ngày hiệu lực thì áp dụng ngay (Q-534); ngày hiệu lực ở tương lai thì job áp dụng sau
             applyJob.run();
         }
         return id;

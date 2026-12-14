@@ -144,7 +144,7 @@ public class BedHoldService {
     }
 
     /**
-     * Q-525 (004 FR-042, bổ sung 2026-12-14): phụ lục đổi nội trú sang bán trú được áp dụng thì kết thúc phân bổ giường
+     * Q-529 (004 FR-042, bổ sung 2026-12-14): phụ lục đổi nội trú sang bán trú được áp dụng thì kết thúc phân bổ giường
      * đang Hiệu lực; giường sang Chờ sẵn sàng như khi kết thúc lưu trú (BF-05). Không có phân bổ Hiệu lực thì bỏ qua.
      */
     public void releaseForDayCare(long residentId, Instant at, Basis basis) {

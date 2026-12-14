@@ -1034,7 +1034,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         events.publishEvent(new AddendumAppliedNotice(
                 addendum.id(), contract.residentId(), names(change.changeTypes()), effective, time.now()));
         if (names(change.changeTypes()).contains("RESIDENCE_TYPE")) {
-            // Q-525: sang bán trú thì kết thúc phân bổ giường (không có phân bổ thì 003 bỏ qua)
+            // Q-529: sang bán trú thì kết thúc phân bổ giường (không có phân bổ thì 003 bỏ qua)
             if (change.residenceType() == ResidenceType.DAY_CARE) {
                 beds.getObject()
                         .releaseForDayCare(
