@@ -1,5 +1,7 @@
 package com.eldercare.backend.roombedallocation.web;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.common.data.CatalogStatus;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.*;
@@ -26,10 +28,15 @@ import org.springframework.web.bind.annotation.*;
 public class AreaController {
     private final StructureService service;
     private final StructureQueries queries;
+    private final CurrentUser currentUser;
+    private final PermissionApi permissions;
 
-    public AreaController(StructureService service, StructureQueries queries) {
+    public AreaController(
+            StructureService service, StructureQueries queries, CurrentUser currentUser, PermissionApi permissions) {
         this.service = service;
         this.queries = queries;
+        this.currentUser = currentUser;
+        this.permissions = permissions;
     }
 
     @GetMapping
@@ -43,7 +50,10 @@ public class AreaController {
                                 array = @ArraySchema(schema = @Schema(implementation = AreaResponse.class))))
     })
     public List<AreaResponse> list(@RequestParam(required = false) CatalogStatus status) {
-        return service.list(StructureKind.AREA).stream()
+        var entries = service.configures(currentUser, permissions)
+                ? service.list(StructureKind.AREA)
+                : service.listContainmentScopes(StructureKind.AREA);
+        return entries.stream()
                 .filter(e -> status == null || e.getStatus() == status)
                 .map(e -> AreaResponse.of((Area) e))
                 .toList();

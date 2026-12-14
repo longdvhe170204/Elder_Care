@@ -32,7 +32,7 @@ public class ActivityController {
     @GetMapping("/activities")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<ActivityResponse> list(@RequestParam(required = false) Long floorAreaId) {
-        return activities.list(ActivityService.target(floorAreaId), floorAreaId).stream()
+        return activities.list(ActivityService.target(sessions.viewFloor(floorAreaId)), floorAreaId).stream()
                 .map(ActivityResponse::of)
                 .toList();
     }

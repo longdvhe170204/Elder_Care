@@ -248,6 +248,57 @@ class FR_049_MedicationAccessIT extends MySqlIntegrationTestBase {
         assertThat(post(path, body, nurseInScope)).isEqualTo(200);
     }
 
+    @Test
+    void Q_536_leftoverFamilyMedications_stayReachableByANurseOfTheLastBedFloor() throws Exception {
+        String batches = "/api/v1/residents/" + residentId + "/family-medications";
+        String leftovers = "/api/v1/family-medications/leftovers";
+        endStay(residentId);
+
+        for (String path : List.of(
+                batches,
+                "/api/v1/family-medications/" + batchId,
+                "/api/v1/residents/" + residentId + "/medication-handovers")) {
+            assertThat(status(path, nurseInScope)).as(path).isEqualTo(200);
+            assertThat(status(path, nurseOutOfScope)).as(path).isIn(403, 404);
+        }
+        assertThat(body(leftovers, nurseInScope)).contains("\"residentId\":" + residentId);
+        assertThat(body(leftovers, nurseOutOfScope)).doesNotContain("\"residentId\":" + residentId);
+        for (String who : List.of(kitchen, office, family)) {
+            assertThat(status(leftovers, who)).isEqualTo(403);
+        }
+        // Chỉ mở phần thuốc còn lại: liều, lịch thuốc vẫn ngoài phạm vi
+        assertThat(status(doseReads.get(0), nurseInScope)).isIn(403, 404);
+
+        jdbc.update("UPDATE family_medication_batch SET status = \u0027RETURNED\u0027 WHERE id = ?", batchId);
+        assertThat(status(batches, nurseInScope)).isIn(403, 404);
+        assertThat(body(leftovers, nurseInScope)).doesNotContain("\"residentId\":" + residentId);
+    }
+
+    @Test
+    void Q_536_aResidentStillInStayWithoutABed_isNotOpenedByTheLastBedFloor() throws Exception {
+        profile(residentId, "IN_RESIDENCE");
+        bedAllocations.release(residentId);
+
+        assertThat(status("/api/v1/residents/" + residentId + "/family-medications", nurseInScope))
+                .isIn(403, 404);
+    }
+
+    private void endStay(long resident) {
+        profile(resident, "DECEASED");
+        bedAllocations.release(resident);
+    }
+
+    private void profile(long resident, String status) {
+        jdbc.update(
+                "INSERT INTO resident (id, profile_code, full_name, date_of_birth, gender, status, status_since,"
+                        + " created_at, created_by) VALUES (?, ?, \u0027[Người đã rời viện]\u0027, \u00271940-01-01\u0027, \u0027MALE\u0027, ?, ?,"
+                        + " NOW(6), 1)",
+                resident,
+                "Q527-" + resident,
+                status,
+                Timestamp.from(time.now()));
+    }
+
     private void assertOnlyNurseInScope(String path, String body) throws Exception {
         for (String who : List.of(kitchen, office, family, otherFamily, manager, nurseOutOfScope)) {
             assertThat(post(path, body, who)).as(path).isIn(403, 404);

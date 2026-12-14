@@ -5,6 +5,7 @@ import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.error.web.ProblemBody;
@@ -13,6 +14,7 @@ import com.eldercare.backend.medication.internal.family.domain.DisposeBatchBody;
 import com.eldercare.backend.medication.internal.family.domain.ReceiveBatchBody;
 import com.eldercare.backend.medication.internal.family.domain.ReturnBatchBody;
 import com.eldercare.backend.medication.internal.family.service.FamilyMedicationService;
+import com.eldercare.backend.medication.internal.family.service.LeftoverMedications;
 import com.eldercare.backend.medication.internal.governance.service.MedicationAccess;
 import com.eldercare.backend.medication.web.request.DoseRequests.PersonType;
 import com.eldercare.backend.medication.web.request.FamilyMedicationRequests.ConfirmUseRequest;
@@ -22,6 +24,8 @@ import com.eldercare.backend.medication.web.request.FamilyMedicationRequests.Rec
 import com.eldercare.backend.medication.web.request.FamilyMedicationRequests.ReturnFamilyMedicationRequest;
 import com.eldercare.backend.medication.web.request.ReasonRequest;
 import com.eldercare.backend.medication.web.response.FamilyMedicationBatchBody;
+import com.eldercare.backend.medication.web.response.LeftoverMedicationResidentBody;
+import com.eldercare.backend.resident.api.ResidentApi;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -52,17 +56,26 @@ public class FamilyMedicationController {
     private final PermissionApi permissions;
 
     private final MedicationAccess access;
+    private final LeftoverMedications leftovers;
+    private final ResidentApi residents;
+    private final FamilyRelationshipApi family;
 
     @Autowired
     public FamilyMedicationController(
             FamilyMedicationService familyMedicationService,
             CurrentUser currentUser,
             PermissionApi permissions,
-            MedicationAccess access) {
+            MedicationAccess access,
+            LeftoverMedications leftovers,
+            ResidentApi residents,
+            FamilyRelationshipApi family) {
         this.familyMedicationService = familyMedicationService;
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.access = access;
+        this.leftovers = leftovers;
+        this.residents = residents;
+        this.family = family;
     }
 
     /** Tiếp nhận, báo sắp hết, dùng hết, hoàn trả, hủy thuộc thao tác kho/vật lý của Điều dưỡng (mục 11.4). */
@@ -90,7 +103,7 @@ public class FamilyMedicationController {
     @GetMapping("/api/v1/residents/{residentId}/family-medications")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<FamilyMedicationBatchBody> listBatches(@PathVariable("residentId") Long residentId) {
-        access.requireFamilyMedications(MedicationAccess.resident(residentId));
+        access.requireFamilyMedications(access.leftover(residentId));
         return familyMedicationService.listBatches(residentId).stream()
                 .map(FamilyMedicationBatchBody::of)
                 .toList();
@@ -162,11 +175,43 @@ public class FamilyMedicationController {
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
+    @GetMapping("/api/v1/family-medications/leftovers")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    public List<LeftoverMedicationResidentBody> leftovers() {
+        if (!currentUser.roles().contains(Role.NURSING_STAFF)) {
+            throw new PermissionDeniedException(
+                    "PERMISSION_DENIED",
+                    "Chỉ Điều dưỡng xem thuốc chờ hoàn trả (Q-536)",
+                    Map.of("failedLayer", "ROLE"));
+        }
+        return leftovers.residentIds().stream()
+                .filter(access::seesLeftover)
+                .map(id -> {
+                    var identity = residents.identity(id);
+                    List<Long> members = family.activeMembersOf(id);
+                    var names = family.familyMemberNames(members);
+                    return new LeftoverMedicationResidentBody(
+                            id,
+                            identity.profileCode(),
+                            identity.fullName(),
+                            members.stream()
+                                    .filter(names::containsKey)
+                                    .map(m -> new LeftoverMedicationResidentBody.LeftoverRecipient(m, names.get(m)))
+                                    .toList());
+                })
+                .toList();
+    }
+
     @GetMapping("/api/v1/family-medications/{id}")
     @ApiResponse(responseCode = "200", description = "OK")
     public FamilyMedicationBatchBody getBatch(@PathVariable("id") Long id) {
         var batch = familyMedicationService.getBatch(id);
-        access.requireFamilyMedications(MedicationAccess.resident(batch.getResidentId()));
+        access.requireFamilyMedications(access.leftover(batch.getResidentId()));
         return FamilyMedicationBatchBody.of(batch);
     }
 

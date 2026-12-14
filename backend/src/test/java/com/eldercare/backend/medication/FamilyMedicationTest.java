@@ -266,7 +266,10 @@ class FamilyMedicationTest {
                 service,
                 user,
                 permissionApi,
-                mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class));
+                mock(com.eldercare.backend.medication.internal.governance.service.MedicationAccess.class),
+                mock(com.eldercare.backend.medication.internal.family.service.LeftoverMedications.class),
+                mock(com.eldercare.backend.resident.api.ResidentApi.class),
+                mock(com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi.class));
         when(user.accountId()).thenReturn(9L);
         when(permissionApi.permissions(user))
                 .thenReturn(Set.of(

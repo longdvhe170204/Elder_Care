@@ -122,10 +122,11 @@ public class ActivityService {
     @RequiresPermission(function = Function.ACTIVITY_OUTING, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public List<SimpleRecord<Activity>> list(Target target, Long floorAreaId) {
+        var floors = floorAreaId != null ? Set.of(floorAreaId) : sessions.viewFloors();
         return records.listByStatus(ACTIVITIES, Set.of(ACTIVE, INACTIVE)).stream()
-                .filter(r -> floorAreaId == null
+                .filter(r -> floors == null
                         || Activity.FACILITY.equals(r.content().scope())
-                        || floorAreaId.equals(r.content().floorAreaId()))
+                        || floors.contains(r.content().floorAreaId()))
                 .toList();
     }
 
