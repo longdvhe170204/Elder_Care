@@ -331,6 +331,7 @@ public class CarePlanService {
             "M01.INITIAL_ASSESSMENT", "đánh giá đầu vào",
             "M01.ASSESSMENT", "Bác sĩ đánh giá lại",
             "M02.ADDENDUM", "phụ lục đổi mức chăm sóc",
+            "M02.SERVICE_ADDENDUM", "phụ lục thêm, bớt dịch vụ",
             "M05.INCIDENT", "sự cố ngã",
             "M05.PALLIATIVE_CARE_CHOICE", "lựa chọn chăm sóc giảm nhẹ");
 

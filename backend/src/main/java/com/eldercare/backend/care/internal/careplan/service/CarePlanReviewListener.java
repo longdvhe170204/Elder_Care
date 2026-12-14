@@ -46,6 +46,7 @@ class CarePlanReviewListener implements CarePlanReviewApi {
     private static final String INCIDENT = "M05.INCIDENT";
     private static final String INITIAL_ASSESSMENT = "M01.INITIAL_ASSESSMENT";
     private static final String PALLIATIVE = "M05.PALLIATIVE_CARE_CHOICE";
+    private static final String SERVICE_ADDENDUM = "M02.SERVICE_ADDENDUM";
 
     private final ApproverApi approvers;
     private final BedAllocationApi allocations;
@@ -102,12 +103,16 @@ class CarePlanReviewListener implements CarePlanReviewApi {
     /**
      * Phụ lục đổi mức được áp dụng (BR-M04-20, Q-423): Điều dưỡng đã được báo ngay khi Bác sĩ xác nhận lần đánh giá lại ra
      * mức khác ({@link #onAssessment}); đã có phiên bản kế hoạch (không tính bản Đã hủy) lập sau lần xác nhận đó thì không
-     * báo lần nữa, chưa có thì báo như cũ.
+     * báo lần nữa, chưa có thì báo như cũ. Phụ lục thêm, bớt dịch vụ (Q-523) luôn báo, nguồn riêng: trước đó Bác sĩ chưa được
+     * báo ở bước nào của yêu cầu.
      */
     @EventListener
     public void onAddendum(AddendumApplied event) {
         if (event.changeTypes().contains("CARE_LEVEL") && !planRevisedAfterReassessment(event.residentId())) {
             review(event.residentId(), "M02.ADDENDUM", event.addendumId());
+        }
+        if (event.changeTypes().contains("SERVICE")) {
+            review(event.residentId(), SERVICE_ADDENDUM, event.addendumId());
         }
     }
 

@@ -107,6 +107,45 @@ class CarePlanReviewDedupTest {
         assertThat(reviews()).isPositive();
     }
 
+    private List<CarePlanReviewNeeded> reviewNotices() {
+        return published.stream()
+                .filter(CarePlanReviewNeeded.class::isInstance)
+                .map(CarePlanReviewNeeded.class::cast)
+                .toList();
+    }
+
+    private void applyAddendum(Set<String> changeTypes) {
+        listener.onAddendum(new AddendumApplied(7L, 8L, RESIDENT, changeTypes, LocalDate.of(2030, 3, 9)));
+    }
+
+    /** Q-523: phụ lục thêm, bớt dịch vụ được áp dụng thì báo Bác sĩ bổ sung kế hoạch, kể cả đã sửa kế hoạch sau đánh giá lại. */
+    @Test
+    void Q523_serviceAddendum_reviewedWithOwnSource() {
+        when(plans.list(RESIDENT, false))
+                .thenReturn(List.of(plan(CarePlanStatus.EFFECTIVE, ASSESSED.plusSeconds(3600))));
+        applyAddendum(Set.of("SERVICE"));
+        assertThat(reviewNotices()).isNotEmpty().allSatisfy(n -> {
+            assertThat(n.source()).isEqualTo("M02.SERVICE_ADDENDUM");
+            assertThat(n.reference()).isEqualTo("7");
+        });
+    }
+
+    @Test
+    void Q523_careLevelAlreadyReviewed_serviceStillReviewed() {
+        when(plans.list(RESIDENT, false))
+                .thenReturn(List.of(plan(CarePlanStatus.EFFECTIVE, ASSESSED.plusSeconds(3600))));
+        applyAddendum(Set.of("CARE_LEVEL", "SERVICE"));
+        assertThat(reviewNotices())
+                .isNotEmpty()
+                .allSatisfy(n -> assertThat(n.source()).isEqualTo("M02.SERVICE_ADDENDUM"));
+    }
+
+    @Test
+    void Q523_otherChangeTypes_noReview() {
+        applyAddendum(Set.of("DURATION", "ROOM_TYPE", "RESIDENCE_TYPE", "ARRIVAL_SCHEDULE"));
+        assertThat(reviews()).isZero();
+    }
+
     @Test
     void R2_cancelledVersionDoesNotCount() {
         when(plans.list(RESIDENT, false))
