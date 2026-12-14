@@ -267,8 +267,6 @@ public class PostPublicationService {
         Objects.requireNonNull(basis);
         var s = lock(id, List.of());
         ongoing(s);
-        if (shifts.members(id, true).stream().anyMatch(m -> eligible(s, m.staffId())))
-            throw conflict("REPLACEMENT_LEAD_REQUIRED", "Vẫn còn người đủ điều kiện phụ trách ca");
         replace(s, null, "SHIFT_SWAP_015", null);
         log("SHIFT_LEAD_MISSING", "M09.SHIFT", id, s, null, Map.of(), "ROLE", basis);
     }
@@ -340,8 +338,7 @@ public class PostPublicationService {
                 if (!choices.contains(replacement))
                     throw conflict("INVALID_SHIFT_LEAD", "Người thay không đủ điều kiện phụ trách ca");
                 next = replacement;
-            } else if (!choices.isEmpty())
-                throw conflict("REPLACEMENT_LEAD_REQUIRED", "Cần chọn Người phụ trách thay thế trong cùng lệnh");
+            } // Q-527: không chọn người thay thì ca thiếu người phụ trách
         } else if (replacement != null)
             throw conflict("INVALID_SHIFT_LEAD", "Chỉ chọn người phụ trách thay khi ghi vắng Người phụ trách hiện tại");
         store.absent(id, person, now, reason.value(), users.getObject().accountId());

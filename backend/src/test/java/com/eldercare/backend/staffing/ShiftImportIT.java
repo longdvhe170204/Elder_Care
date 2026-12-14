@@ -401,18 +401,21 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_513_publishedLeadRemovedWithoutNewLead_reportedAsError() throws Exception {
+    void Q_527_publishedLeadRemovedWithoutNewLead_andNewShiftWithoutLead_accepted() throws Exception {
         long nurse = staff(Role.NURSING_STAFF), carer = staff(Role.CAREGIVER);
         confirm("a.xlsx", file(List.of(List.of(nurse, 3, morning + "*"), List.of(carer, 3, morning))), false, null);
         publishDirectly();
+        byte[] bytes = file(List.of(List.of(carer, 3, morning, 5, morning)));
 
-        var preview = preview("b.xlsx", file(List.of(List.of(carer, 3, morning))));
+        var preview = preview("b.xlsx", bytes);
 
-        assertThat(preview.canConfirm()).isFalse();
-        assertThat(preview.errors())
-                .singleElement()
-                .satisfies(e -> assertThat(e.reason()).contains("phụ trách"));
-        assertThat(activeMembers(3)).containsExactlyInAnyOrder(nurse, carer);
+        assertThat(preview.errors()).isEmpty();
+        assertThat(preview.canConfirm()).isTrue();
+        confirm("b.xlsx", bytes, true, Reason.of("Không cần người phụ trách"));
+        assertThat(activeMembers(3)).containsExactly(carer);
+        assertThat(shiftOf(3)).containsEntry("status", "PUBLISHED");
+        assertThat(shiftOf(3).get("lead_staff_id")).isNull();
+        assertThat(shiftOf(5).get("lead_staff_id")).isNull();
     }
 
     @Test

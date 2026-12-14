@@ -51,14 +51,17 @@ public class AlertResponsibility {
                 .map(row -> row.location().floorId()));
     }
 
-    /** Điều dưỡng phụ trách người cao tuổi tại thời điểm, không có thì Người phụ trách ca của tầng (FR-031, FR-037). */
+    /**
+     * Điều dưỡng phụ trách người cao tuổi tại thời điểm, không có thì Người phụ trách ca của tầng (FR-031, FR-037); ca
+     * không có Người phụ trách (Q-527) thì Trưởng tầng được giao.
+     */
     public Optional<Long> initialAssignee(Long residentId, Long floorAreaId, Instant at) {
         if (residentId != null) {
             var nurse =
                     staff.flatMap(port -> port.assignedNurse(residentId, at)).flatMap(this::accountOfStaff);
             if (nurse.isPresent()) return nurse;
         }
-        return shiftLead(floorAreaId, at);
+        return floorAreaId == null ? Optional.empty() : provisionalAssignee(floorAreaId, at);
     }
 
     /** Người tạm nhận khi bàn giao chưa xác nhận: Người phụ trách ca sau, không có thì Trưởng tầng (FR-037, Q-94). */

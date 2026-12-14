@@ -396,9 +396,8 @@ public class SwapService {
                     "Chuỗi giờ làm liên tục vượt ngưỡng; cần xác nhận cảnh báo",
                     Map.of("warnings", checks.continuousHours()));
         }
-        Long leadX = resolveLead(x, d.giverStaffId(), d.recipientStaffId(), decision.newLeadXId(), true);
-        Long leadY =
-                y == null ? null : resolveLead(y, d.recipientStaffId(), d.giverStaffId(), decision.newLeadYId(), false);
+        Long leadX = resolveLead(x, d.giverStaffId(), d.recipientStaffId(), decision.newLeadXId());
+        Long leadY = y == null ? null : resolveLead(y, d.recipientStaffId(), d.giverStaffId(), decision.newLeadYId());
         Basis basis = new Basis("BR-M09-10", id, null, null);
         Reason entryReason =
                 decision.reason() == null || decision.reason().isBlank() ? null : new Reason(decision.reason());
@@ -454,6 +453,8 @@ public class SwapService {
                 .filter(a -> a.staffId() == from && "SCHEDULED".equals(a.status()))
                 .toList();
         shiftPort.leaveShift(shift.id(), from, new ShiftDepartureBasis(ShiftDepartureBasis.Kind.SWAPPED, requestId));
+        // Q-527: người phụ trách rời mà không có người thay thì ca thiếu người phụ trách, không chặn duyệt
+        if (newLead == null && Objects.equals(shift.leadStaffId(), from)) shiftPort.markMissingLead(shift.id(), basis);
         for (StaffAssignment a : future) {
             AssignmentInput input = new AssignmentInput(
                     to,
@@ -861,7 +862,7 @@ public class SwapService {
     }
 
     /** FR-024 (c): người nhận làm người phụ trách nếu đủ điều kiện, không thì người duyệt chọn một người đủ điều kiện có tên trong ca. */
-    private Long resolveLead(WorkShift shift, long leaving, long arriving, Long chosen, boolean first) {
+    private Long resolveLead(WorkShift shift, long leaving, long arriving, Long chosen) {
         if (!Objects.equals(shift.leadStaffId(), leaving)) {
             return null;
         }
@@ -878,14 +879,8 @@ public class SwapService {
             }
             return chosen;
         }
-        if (eligibleLead(arriving)) {
-            return arriving;
-        }
-        throw new BusinessException(
-                HttpStatus.CONFLICT,
-                "LEAD_REQUIRED",
-                "Cần chọn người phụ trách mới cho ca " + (first ? "X" : "Y"),
-                Map.of("shiftId", shift.id()));
+        // Q-527: không chọn ai và người nhận không đủ điều kiện thì ca thiếu người phụ trách
+        return eligibleLead(arriving) ? arriving : null;
     }
 
     private boolean eligibleLead(long staffId) {

@@ -242,7 +242,7 @@ public class ShiftImportService {
             String[] lines = {
                 "Mỗi dòng là một nhân viên, mỗi cột là một ngày của tháng " + schedule.month() + ".",
                 "Ô ghi tên mẫu ca (trang MauCa, không phân biệt hoa thường); ô trống là không xếp ca ngày đó.",
-                "Thêm * sau tên mẫu ca để giao người phụ trách ca (ví dụ: Ca sáng*); mỗi ca một người phụ trách.",
+                "Thêm * sau tên mẫu ca để giao người phụ trách ca (ví dụ: Ca sáng*); không bắt buộc, mỗi ca tối đa một người phụ trách.",
                 "Thêm # sau tên mẫu ca để ghi Bác sĩ trực (chỉ lịch toàn viện, nhân viên có vai trò Bác sĩ).",
                 "Hai ca cùng ngày ghi chung một ô, ngăn bằng dấu chấm phẩy (ví dụ: Ca ngày; Ca đêm*).",
                 "Cột Mã NV bắt buộc: giữ như file mẫu. Không đổi tên trang LichCa và dòng tiêu đề.",
@@ -564,11 +564,7 @@ public class ShiftImportService {
             Long lead = leadOf(group);
             try {
                 if (shift == null) {
-                    if (!facility && lead == null)
-                        throw new BusinessException(
-                                org.springframework.http.HttpStatus.CONFLICT,
-                                "SHIFT_LEAD_REQUIRED",
-                                "Ca mới của lịch đã công bố cần một người phụ trách (thêm * sau tên mẫu ca)");
+                    // Q-527: ca mới không bắt buộc người phụ trách
                     var members = new LinkedHashMap<Long, Boolean>();
                     group.forEach(c -> members.put(c.staffId(), c.doctor()));
                     var mutation = schedules.addPublishedShift(
@@ -610,12 +606,7 @@ public class ShiftImportService {
                     if (now.leadStaffId() != null) changedLead.add(now.leadStaffId());
                     published.importLead(shift.id(), lead, reason);
                     changedLead.add(lead);
-                } else if (lead == null && now.leadStaffId() == null && shift.leadStaffId() != null && !facility)
-                    // chỉ khi lần import này gỡ người phụ trách; ca vốn chưa có người phụ trách thì để nguyên
-                    throw new BusinessException(
-                            org.springframework.http.HttpStatus.CONFLICT,
-                            "SHIFT_LEAD_REQUIRED",
-                            "Người phụ trách ca bị gỡ; đánh dấu * cho người phụ trách mới của ca");
+                }
                 if (joined.isEmpty() && changedLead.isEmpty()) continue;
                 tally.updated.add(shift.id());
                 tally.touch(shift.id(), joined);

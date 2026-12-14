@@ -987,16 +987,29 @@ class SwapServiceBranchTest {
     }
 
     @Test
-    void approve_whenTheGiverWasLeadTheRecipientTakesOverOnlyIfEligible() {
+    void approve_whenTheGiverWasLeadAnEligibleRecipientTakesOver() {
+        openRow(SwapStatus.PENDING_APPROVAL, SwapKind.TAKE_OVER);
+        actAsApprover();
+        useShiftX("PUBLISHED", X_START, GIVER, FLOOR);
+        accountOf.put(RECIPIENT, account(RECIPIENT, AccountStatus.ACTIVE, Role.NURSING_STAFF));
+
+        service.approve(ID, new SwapService.Decision(null, null, null, false));
+
+        verify(shiftPort).changeLead(eq(X), eq(RECIPIENT), any());
+        verify(shiftPort, never()).markMissingLead(anyLong(), any());
+    }
+
+    @Test
+    void approve_Q527_whenTheGiverWasLeadAndTheRecipientIsNotEligibleTheLeadGoesMissing() {
         openRow(SwapStatus.PENDING_APPROVAL, SwapKind.TAKE_OVER);
         actAsApprover();
         useShiftX("PUBLISHED", X_START, GIVER, FLOOR);
         accountOf.put(RECIPIENT, account(RECIPIENT, AccountStatus.ACTIVE, Role.CAREGIVER));
 
-        assertCode(() -> service.approve(ID, new SwapService.Decision(null, null, null, false)), "LEAD_REQUIRED");
-        accountOf.put(RECIPIENT, account(RECIPIENT, AccountStatus.ACTIVE, Role.NURSING_STAFF));
         service.approve(ID, new SwapService.Decision(null, null, null, false));
-        verify(shiftPort).changeLead(eq(X), eq(RECIPIENT), any());
+
+        verify(shiftPort, never()).changeLead(anyLong(), anyLong(), any());
+        verify(shiftPort).markMissingLead(eq(X), any());
     }
 
     @Test
@@ -1038,27 +1051,15 @@ class SwapServiceBranchTest {
     }
 
     @Test
-    void approve_theSecondShiftOfAMutualSwapAlsoNeedsALead() {
+    void approve_Q527_theSecondShiftOfAMutualSwapWithoutAnEligibleLeadGoesWithoutLead() {
         openRow(SwapStatus.PENDING_APPROVAL, SwapKind.MUTUAL);
         actAsApprover();
         setShift(shift(Y, X_START.plus(Duration.ofHours(1)), "PUBLISHED", RECIPIENT, FLOOR));
         accountOf.put(GIVER, account(GIVER, AccountStatus.ACTIVE, Role.CAREGIVER));
 
-        assertThatThrownBy(() -> service.approve(ID, new SwapService.Decision(null, null, null, false)))
-                .isInstanceOfSatisfying(
-                        BusinessException.class, e -> assertThat(e.getMessage()).contains("ca Y"));
-    }
+        service.approve(ID, new SwapService.Decision(null, null, null, false));
 
-    @Test
-    void approve_theFirstShiftWithoutAnEligibleLeadMentionsShiftX() {
-        openRow(SwapStatus.PENDING_APPROVAL, SwapKind.TAKE_OVER);
-        actAsApprover();
-        useShiftX("PUBLISHED", X_START, GIVER, FLOOR);
-        accountOf.put(RECIPIENT, account(RECIPIENT, AccountStatus.ACTIVE, Role.CAREGIVER));
-
-        assertThatThrownBy(() -> service.approve(ID, new SwapService.Decision(null, null, null, false)))
-                .isInstanceOfSatisfying(
-                        BusinessException.class, e -> assertThat(e.getMessage()).contains("ca X"));
+        verify(shiftPort).markMissingLead(eq(Y), any());
     }
 
     // ---- đồng bộ, hết hạn, nhắc

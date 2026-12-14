@@ -345,7 +345,7 @@ paths:
     post:
       tags: [shift-schedules]
       summary: Ghi nhận vắng ca (Trưởng tầng; Người phụ trách ca của chính ca đó)
-      description: 'Chỉ trong [giờ bắt đầu − CFG-M15-07, giờ kết thúc]; ngoài khoảng 409 OUTSIDE_ABSENCE_REPORTING_WINDOW (dùng nghỉ đột xuất của 015). Người vắng là người phụ trách: bắt buộc replacementLeadStaffId hoặc ca gắn dấu thiếu người phụ trách.'
+      description: 'Chỉ trong [giờ bắt đầu − CFG-M15-07, giờ kết thúc]; ngoài khoảng 409 OUTSIDE_ABSENCE_REPORTING_WINDOW (dùng nghỉ đột xuất của 015). Người vắng là người phụ trách: replacementLeadStaffId không bắt buộc, không chọn thì ca gắn dấu thiếu người phụ trách (Q-527).'
       x-fr: [FR-020]
       x-br: [BR-M04-13]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -860,7 +860,7 @@ components:
       description: Lỗi theo RFC 9457 (research R-03 của 000)
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     BlockingProblem:
-      description: 'CONDITION_NOT_MET, SHIFT_OVERLAP, WARNING_CONFIRMATION_REQUIRED, SHIFT_LEAD_REQUIRED, FLOOR_MANAGER_REQUIRED, INVALID_ASSIGNMENTS, PRIMARY_STAFF_OVERLAP, REQUIRED_CREDENTIAL_MISSING, FLOOR_MANAGER_ASSIGNMENT_OVERLAP, OUTSIDE_ABSENCE_REPORTING_WINDOW, SHIFT_ALREADY_STARTED, HANDOVER_ALREADY_EXISTS, BEFORE_HANDOVER_PREPARATION_WINDOW, HANDOVER_ITEM_REMOVAL_NOT_ALLOWED, CRITICAL_ITEM_NOTE_REQUIRED, STATE_CHANGED, OUTSIDE_SHIFT_SCOPE, REPLACEMENT_LEAD_REQUIRED…'
+      description: 'CONDITION_NOT_MET, SHIFT_OVERLAP, WARNING_CONFIRMATION_REQUIRED, FLOOR_MANAGER_REQUIRED, INVALID_ASSIGNMENTS, PRIMARY_STAFF_OVERLAP, REQUIRED_CREDENTIAL_MISSING, FLOOR_MANAGER_ASSIGNMENT_OVERLAP, OUTSIDE_ABSENCE_REPORTING_WINDOW, SHIFT_ALREADY_STARTED, HANDOVER_ALREADY_EXISTS, BEFORE_HANDOVER_PREPARATION_WINDOW, HANDOVER_ITEM_REMOVAL_NOT_ALLOWED, CRITICAL_ITEM_NOTE_REQUIRED, STATE_CHANGED, OUTSIDE_SHIFT_SCOPE, REPLACEMENT_LEAD_REQUIRED…'
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     VersionMismatch:
       description: |
