@@ -74,16 +74,22 @@ class FR_029_ShiftLeaveIT extends SwapTestBase {
     }
 
     @Test
-    void FR_029_d_leadMustBeChosenWhenAnotherEligibleMemberIsPresent() throws Exception {
+    void FR_029_d_Q539_withoutAChosenLeadTheShiftGoesWithoutLead() throws Exception {
+        long x = shift(base.plus(Duration.ofHours(7)), 8, giver.staffId(), giver, recipient);
+        long id = createByShift(giver, null, x);
+        send("/api/v1/leave-requests/" + id + "/approve", head, null).andExpect(status().isOk());
+        Long lead = jdbc.queryForObject("SELECT lead_staff_id FROM work_shift WHERE id=?", Long.class, x);
+        assertThat(lead).isNull();
+    }
+
+    @Test
+    void FR_029_d_aChosenLeadTakesOver() throws Exception {
         long x = shift(base.plus(Duration.ofHours(7)), 8, giver.staffId(), giver, recipient);
         long id = createByShift(giver, null, x);
         // FR-027, 015 T002: tác động trước khi duyệt có tỷ lệ phục vụ trước/sau của ca.
         fetch("/api/v1/leave-requests/" + id + "/pre-approval", head)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].staffingRatioBeforeAfter.shiftId").value(x));
-        send("/api/v1/leave-requests/" + id + "/approve", head, null)
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("LEAD_REQUIRED"));
         send(
                         "/api/v1/leave-requests/" + id + "/approve",
                         head,

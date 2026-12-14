@@ -291,10 +291,11 @@ class ShiftController {
         Map<Long, Instant> scopeEnds =
                 staff.map(id -> assignments.scopeEndsAt(id, shifts)).orElse(Map.of());
         return shifts.stream()
-                .filter(shift -> staff.map(id -> schedules.members(shift.id()).stream()
+                .filter(shift -> staff.map(id -> schedules.personalScheduleMembers(shift.id()).stream()
                                 .anyMatch(m -> m.staffId() == id && stillOn(shift, m)))
                         .orElse(true))
-                .map(shift -> ShiftResponses.MyShift.of(body(shift), scopeEnds.get(shift.id())))
+                .map(shift -> ShiftResponses.MyShift.of(
+                        body(shift, schedules.personalScheduleMembers(shift.id())), scopeEnds.get(shift.id())))
                 .toList();
     }
 
@@ -359,7 +360,9 @@ class ShiftController {
                 shift.startsAt(),
                 shift.endsAt(),
                 shift.status(),
-                shift.leadStaffId(),
+                shiftMembers.stream().anyMatch(m -> Objects.equals(m.staffId(), shift.leadStaffId()))
+                        ? shift.leadStaffId()
+                        : null,
                 shift.missingLead(),
                 members,
                 latestRatio.map(ShiftResponses.StaffingRatio::of).orElse(null),

@@ -139,6 +139,7 @@ public class ShiftImportService {
     private final BusinessTime time;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final ShiftScopeStaff scopeStaff;
 
     public ShiftImportService(
             ShiftScheduleService schedules,
@@ -151,7 +152,8 @@ public class ShiftImportService {
             ObjectProvider<CurrentUser> users,
             BusinessTime time,
             ApplicationEventPublisher events,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            ShiftScopeStaff scopeStaff) {
         this.schedules = schedules;
         this.store = store;
         this.staff = staff;
@@ -163,26 +165,33 @@ public class ShiftImportService {
         this.time = time;
         this.events = events;
         tx = new TransactionTemplate(transactions);
+        this.scopeStaff = scopeStaff;
     }
 
-    /** File mẫu của lịch nhận import: nhân viên đủ điều kiện xếp ca và nhân viên đã có trong lịch, ô điền sẵn ca đang có. */
+    private enum WorkbookType {
+        IMPORT_TEMPLATE,
+        EXPORT
+    }
+
+    /** File mẫu chỉ liệt kê người đủ điều kiện xếp ca và điền sẵn ca của họ. */
     @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.UPDATE)
     public byte[] template(long scheduleId, Target target) {
-        return workbook(schedules.requireImport(scheduleId));
+        return workbook(schedules.requireImport(scheduleId), WorkbookType.IMPORT_TEMPLATE);
     }
 
     /** Q-513: xuất Excel lịch tháng để xem, cùng dạng file import (lịch nào xem được cũng xuất được). */
     @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.VIEW)
     public byte[] export(long scheduleId, Target target) {
-        return workbook(schedules.requireExport(scheduleId));
+        return workbook(schedules.requireExport(scheduleId), WorkbookType.EXPORT);
     }
 
-    private byte[] workbook(ShiftSchedule schedule) {
+    private byte[] workbook(ShiftSchedule schedule, WorkbookType type) {
         long scheduleId = schedule.id();
         var shifts = store.scheduleShifts(scheduleId).stream()
                 .filter(s -> !"CANCELLED".equals(s.status()))
                 .toList();
-        var members = store.scheduleMembers(scheduleId);
+        var members =
+                scopeStaff.visibleMembers(schedule.scopeType(), schedule.scopeId(), store.scheduleMembers(scheduleId));
         var names = new HashMap<Long, String>();
         store.templates().forEach(t -> names.put(t.id(), t.name()));
         // ô sẵn có: nhân viên → ngày → tên mẫu ca kèm dấu phụ trách, bác sĩ trực
@@ -193,14 +202,21 @@ public class ShiftImportService {
                 if (!current(m)) continue;
                 String text = names.getOrDefault(shift.shiftTemplateId(), "")
                         + (Objects.equals(shift.leadStaffId(), m.staffId()) ? "*" : "")
-                        // # chỉ hợp lệ ở lịch toàn viện: file xuất phải nhập lại được (dữ liệu cũ có thể sai luật)
+                        // # chỉ hợp lệ ở lịch toàn viện
                         + (m.onDutyDoctor() && facility ? "#" : "");
                 filled.computeIfAbsent(m.staffId(), k -> new HashMap<>())
                         // hai ca cùng ngày (ca ngày nối ca đêm) ghi chung một ô, ngăn bằng ;
                         .merge(day(shift.startsAt()), text, (a, b) -> a + CELL_SEPARATOR + " " + b);
             }
         var people = staff.all().stream()
-                .filter(p -> filled.containsKey(p.id()) || eligible(p))
+                .filter(p -> switch (type) {
+                    case EXPORT -> filled.containsKey(p.id());
+                    case IMPORT_TEMPLATE ->
+                        eligible(p)
+                                && scopeStaff
+                                        .problem(schedule.scopeType(), schedule.scopeId(), p.id())
+                                        .isEmpty();
+                })
                 .sorted(Comparator.comparing(StaffProfile::fullName, Comparator.nullsLast(String::compareTo)))
                 .toList();
         int days = schedule.month().lengthOfMonth();
@@ -242,7 +258,7 @@ public class ShiftImportService {
             String[] lines = {
                 "Mỗi dòng là một nhân viên, mỗi cột là một ngày của tháng " + schedule.month() + ".",
                 "Ô ghi tên mẫu ca (trang MauCa, không phân biệt hoa thường); ô trống là không xếp ca ngày đó.",
-                "Thêm * sau tên mẫu ca để giao người phụ trách ca (ví dụ: Ca sáng*); mỗi ca một người phụ trách.",
+                "Thêm * sau tên mẫu ca để giao người phụ trách ca (ví dụ: Ca sáng*); không bắt buộc, mỗi ca tối đa một người phụ trách.",
                 "Thêm # sau tên mẫu ca để ghi Bác sĩ trực (chỉ lịch toàn viện, nhân viên có vai trò Bác sĩ).",
                 "Hai ca cùng ngày ghi chung một ô, ngăn bằng dấu chấm phẩy (ví dụ: Ca ngày; Ca đêm*).",
                 "Cột Mã NV bắt buộc: giữ như file mẫu. Không đổi tên trang LichCa và dòng tiêu đề.",
@@ -564,11 +580,7 @@ public class ShiftImportService {
             Long lead = leadOf(group);
             try {
                 if (shift == null) {
-                    if (!facility && lead == null)
-                        throw new BusinessException(
-                                org.springframework.http.HttpStatus.CONFLICT,
-                                "SHIFT_LEAD_REQUIRED",
-                                "Ca mới của lịch đã công bố cần một người phụ trách (thêm * sau tên mẫu ca)");
+                    // Q-539: ca mới không bắt buộc người phụ trách
                     var members = new LinkedHashMap<Long, Boolean>();
                     group.forEach(c -> members.put(c.staffId(), c.doctor()));
                     var mutation = schedules.addPublishedShift(
@@ -610,12 +622,7 @@ public class ShiftImportService {
                     if (now.leadStaffId() != null) changedLead.add(now.leadStaffId());
                     published.importLead(shift.id(), lead, reason);
                     changedLead.add(lead);
-                } else if (lead == null && now.leadStaffId() == null && shift.leadStaffId() != null && !facility)
-                    // chỉ khi lần import này gỡ người phụ trách; ca vốn chưa có người phụ trách thì để nguyên
-                    throw new BusinessException(
-                            org.springframework.http.HttpStatus.CONFLICT,
-                            "SHIFT_LEAD_REQUIRED",
-                            "Người phụ trách ca bị gỡ; đánh dấu * cho người phụ trách mới của ca");
+                }
                 if (joined.isEmpty() && changedLead.isEmpty()) continue;
                 tally.updated.add(shift.id());
                 tally.touch(shift.id(), joined);
@@ -780,7 +787,7 @@ public class ShiftImportService {
                         errors.add(new Error(rowNumber, STAFF_ID, "Cần ghi mã nhân viên (số)"));
                         continue;
                     }
-                    var problem = people.computeIfAbsent(staffId, this::ineligible);
+                    var problem = people.computeIfAbsent(staffId, id -> ineligible(id, schedule));
                     if (problem.isPresent()) {
                         errors.add(new Error(rowNumber, STAFF_ID, problem.get()));
                         continue;
@@ -850,12 +857,12 @@ public class ShiftImportService {
     }
 
     /** Lý do nhân viên không xếp ca được; đủ điều kiện thì rỗng. */
-    private Optional<String> ineligible(long staffId) {
+    private Optional<String> ineligible(long staffId, ShiftSchedule schedule) {
         var profile = staff.find(staffId);
         if (profile.isEmpty()) return Optional.of("Không có nhân viên mã " + staffId);
         if (accounts.byStaff(staffId).isEmpty()) return Optional.of("Nhân viên chưa có tài khoản liên kết");
         if (!eligible(profile.get())) return Optional.of("Nhân viên không còn đủ điều kiện xếp ca");
-        return Optional.empty();
+        return scopeStaff.problem(schedule.scopeType(), schedule.scopeId(), staffId);
     }
 
     private boolean eligible(StaffProfile p) {

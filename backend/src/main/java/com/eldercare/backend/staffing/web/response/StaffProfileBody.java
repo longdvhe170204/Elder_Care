@@ -32,6 +32,7 @@ public record StaffProfileBody(
 
         @Schema(accessMode = Schema.AccessMode.READ_ONLY) Long importBatchId,
         Long departmentId,
+        Long workFloorId,
         List<String> hiddenFields)
         implements VisibilityTarget {
     public Target visibilityTarget() {
@@ -52,6 +53,7 @@ public record StaffProfileBody(
                 s.source(),
                 s.importBatchId(),
                 s.departmentId(),
+                s.workFloorId(),
                 List.of());
     }
 }

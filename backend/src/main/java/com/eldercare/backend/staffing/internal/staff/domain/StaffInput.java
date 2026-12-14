@@ -10,4 +10,5 @@ public record StaffInput(
         LocalDate startDate,
         String phoneNumber,
         String email,
-        Long departmentId) {}
+        Long departmentId,
+        Long workFloorId) {}

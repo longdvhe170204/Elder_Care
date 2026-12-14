@@ -2102,6 +2102,7 @@ Các trường dùng cùng tên logic giữ cùng bản dịch. `dong` trong k�
 | `dienThoai` | `phoneNumber` |
 | `taiKhoanId` | `accountId` |
 | `boPhanId` | `departmentId` |
+| `tangLamViecId` (Q-540) | `workFloorId` |
 | `lyDo` | `reason` |
 | `hieuLuc của Cho nghỉ việc (date-time)` | `effectiveAt` |
 | `nguoiThayId của Cho nghỉ việc, Đổi bộ phận` | `replacementStaffId` |
