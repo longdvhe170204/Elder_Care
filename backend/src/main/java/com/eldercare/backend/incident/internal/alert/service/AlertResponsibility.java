@@ -53,7 +53,7 @@ public class AlertResponsibility {
 
     /**
      * Điều dưỡng phụ trách người cao tuổi tại thời điểm, không có thì Người phụ trách ca của tầng (FR-031, FR-037); ca
-     * không có Người phụ trách (Q-527) thì Trưởng tầng được giao.
+     * không có Người phụ trách (Q-539) thì Trưởng tầng được giao.
      */
     public Optional<Long> initialAssignee(Long residentId, Long floorAreaId, Instant at) {
         if (residentId != null) {

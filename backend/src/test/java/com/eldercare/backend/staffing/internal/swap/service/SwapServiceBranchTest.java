@@ -1002,7 +1002,7 @@ class SwapServiceBranchTest {
     }
 
     @Test
-    void approve_Q527_whenTheGiverWasLeadAndTheRecipientIsNotEligibleTheLeadGoesMissing() {
+    void approve_Q539_whenTheGiverWasLeadAndTheRecipientIsNotEligibleTheLeadGoesMissing() {
         openRow(SwapStatus.PENDING_APPROVAL, SwapKind.TAKE_OVER);
         actAsApprover();
         useShiftX("PUBLISHED", X_START, GIVER, FLOOR);
@@ -1053,7 +1053,7 @@ class SwapServiceBranchTest {
     }
 
     @Test
-    void approve_Q527_theSecondShiftOfAMutualSwapWithoutAnEligibleLeadGoesWithoutLead() {
+    void approve_Q539_theSecondShiftOfAMutualSwapWithoutAnEligibleLeadGoesWithoutLead() {
         openRow(SwapStatus.PENDING_APPROVAL, SwapKind.MUTUAL);
         actAsApprover();
         setShift(shift(Y, X_START.plus(Duration.ofHours(1)), "PUBLISHED", RECIPIENT, FLOOR));

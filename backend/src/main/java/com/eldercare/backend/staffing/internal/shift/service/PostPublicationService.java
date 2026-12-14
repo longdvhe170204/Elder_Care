@@ -338,7 +338,7 @@ public class PostPublicationService {
                 if (!choices.contains(replacement))
                     throw conflict("INVALID_SHIFT_LEAD", "Người thay không đủ điều kiện phụ trách ca");
                 next = replacement;
-            } // Q-527: không chọn người thay thì ca thiếu người phụ trách
+            } // Q-539: không chọn người thay thì ca thiếu người phụ trách
         } else if (replacement != null)
             throw conflict("INVALID_SHIFT_LEAD", "Chỉ chọn người phụ trách thay khi ghi vắng Người phụ trách hiện tại");
         store.absent(id, person, now, reason.value(), users.getObject().accountId());

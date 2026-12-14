@@ -21,5 +21,9 @@ public enum WorkFlow {
     /** BF-03: thực đơn tuần chờ người duyệt công bố hoặc trả lại (Q-521) */
     WEEKLY_MENU,
     /** Người cao tuổi cần Bác sĩ lập hoặc sửa kế hoạch chăm sóc (hàng chờ FR-059, 2026-12-11) */
-    CARE_PLAN_REVIEW
+    CARE_PLAN_REVIEW,
+    /** BF-08: yêu cầu điều chỉnh hợp đồng chờ Hành chính hoàn thiện, sửa lại hoặc ghi nhận phụ lục đã ký */
+    RESIDENCY_CHANGE,
+    /** BF-08 bước 1: đánh giá lại ra mức khác, Hành chính chưa lập yêu cầu đổi mức (kiểm thử 2026-12-17) */
+    CARE_LEVEL_CHANGE
 }

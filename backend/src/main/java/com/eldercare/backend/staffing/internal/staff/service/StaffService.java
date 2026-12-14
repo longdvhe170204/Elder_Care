@@ -267,7 +267,7 @@ public class StaffService {
                 .anyMatch(a -> theirs.stream().anyMatch(b -> a.id() == b.id()));
     }
 
-    /** Q-528: tầng làm việc phải là tầng đang hoạt động của 003. */
+    /** Q-540: tầng làm việc phải là tầng đang hoạt động của 003. */
     private void validateWorkFloor(Long floorId) {
         if (floorId == null) return;
         var api = structures == null ? null : structures.getIfAvailable();

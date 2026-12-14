@@ -24,6 +24,23 @@ class BR_66_VisitRegistrationIT extends VisitTestBase {
     @Autowired
     List<TimetableSourcePort> timetables;
 
+    // Q-538: chỉ ghi Vào đúng ngày của lượt thăm
+    @Test
+    void Q_538_arrivalIsRecordedOnlyOnTheVisitDay() throws Exception {
+        long visit = json(register(family(mMember), null, MORNING_START, MORNING_END)
+                        .andExpect(status().isCreated()))
+                .get("id")
+                .asLong();
+
+        moveTo(at(day.minusDays(1), MORNING_START));
+        visitCommand(office, visit, "check-in", "{}").andExpect(status().isConflict());
+        assertThat(visitStatus(visit)).isEqualTo("APPROVED");
+
+        moveTo(at(day, MORNING_START.minusMinutes(30)));
+        visitCommand(office, visit, "check-in", "{}").andExpect(status().isOk());
+        assertThat(visitStatus(visit)).isEqualTo("CHECKED_IN");
+    }
+
     @Test
     void Q21_portalRegistration_isApprovedAtOnce_andHoldsSeats() throws Exception {
         JsonNode visit = json(register(family(mMember), null, MORNING_START, MORNING_END, "Lê Hoa", "Lê Nam")

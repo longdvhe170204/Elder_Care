@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
-/** Q-528: nhân viên có xếp được vào ca của một phạm vi (tầng, khu vực, toàn viện) hay không. */
+/** Q-540: nhân viên có xếp được vào ca của một phạm vi (tầng, khu vực, toàn viện) hay không. */
 @Component
 public class ShiftScopeStaff {
     private final StaffStore staff;

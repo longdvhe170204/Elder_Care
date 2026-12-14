@@ -26,6 +26,11 @@ public interface BedAllocationApi {
     }
 
     /** Tầng/khu vực của người cao tuổi tại thời điểm đã cho: tầng của giường, không có giường thì tầng khu nghỉ bán trú. */
+    /** Tầng của giường gần nhất đã đóng; dùng cho việc còn lại sau khi người cao tuổi rời viện (Q-536). */
+    default Optional<Long> lastFloorOf(long residentId) {
+        return Optional.empty();
+    }
+
     static Optional<Long> floorAt(BedAllocationApi beds, long residentId, Instant at) {
         return beds.openAt(residentId, at)
                 .map(BedAllocationView::floorAreaId)

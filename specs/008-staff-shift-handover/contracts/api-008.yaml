@@ -345,7 +345,7 @@ paths:
     post:
       tags: [shift-schedules]
       summary: Ghi nhận vắng ca (Trưởng tầng; Người phụ trách ca của chính ca đó)
-      description: 'Chỉ trong [giờ bắt đầu − CFG-M15-07, giờ kết thúc]; ngoài khoảng 409 OUTSIDE_ABSENCE_REPORTING_WINDOW (dùng nghỉ đột xuất của 015). Người vắng là người phụ trách: replacementLeadStaffId không bắt buộc, không chọn thì ca gắn dấu thiếu người phụ trách (Q-527).'
+      description: 'Chỉ trong [giờ bắt đầu − CFG-M15-07, giờ kết thúc]; ngoài khoảng 409 OUTSIDE_ABSENCE_REPORTING_WINDOW (dùng nghỉ đột xuất của 015). Người vắng là người phụ trách: replacementLeadStaffId không bắt buộc, không chọn thì ca gắn dấu thiếu người phụ trách (Q-539).'
       x-fr: [FR-020]
       x-br: [BR-M04-13]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -911,7 +911,7 @@ components:
         source: { type: string, enum: [MANUAL, IMPORT], readOnly: true, description: 'Bổ sung 2026-10-22 (FR-001b)' }
         importBatchId: { type: [integer, 'null'], format: int64, readOnly: true }
         departmentId: { type: integer, format: int64 }
-        workFloorId: { type: integer, format: int64, description: 'Q-528: tầng làm việc (id tầng của 003); lịch ca tầng chỉ nhận Điều dưỡng, Nhân viên chăm sóc của tầng. Không có tầng hoặc tầng đã ngừng → 422 INVALID_WORK_FLOOR' }
+        workFloorId: { type: integer, format: int64, description: 'Q-540: tầng làm việc (id tầng của 003); lịch ca tầng chỉ nhận Điều dưỡng, Nhân viên chăm sóc của tầng. Không có tầng hoặc tầng đã ngừng → 422 INVALID_WORK_FLOOR' }
         hiddenFields: { type: array, items: { type: string } }
     StaffCreateInput:
       type: object
@@ -925,7 +925,7 @@ components:
         phoneNumber: { type: string }
         email: { type: string }
         departmentId: { type: integer, format: int64 }
-        workFloorId: { type: integer, format: int64, description: 'Q-528: tầng làm việc (id tầng của 003); lịch ca tầng chỉ nhận Điều dưỡng, Nhân viên chăm sóc của tầng. Không có tầng hoặc tầng đã ngừng → 422 INVALID_WORK_FLOOR' }
+        workFloorId: { type: integer, format: int64, description: 'Q-540: tầng làm việc (id tầng của 003); lịch ca tầng chỉ nhận Điều dưỡng, Nhân viên chăm sóc của tầng. Không có tầng hoặc tầng đã ngừng → 422 INVALID_WORK_FLOOR' }
         createAccount: { type: boolean, description: 'Q-493: true thì tạo luôn tài khoản, tên đăng nhập và mật khẩu tạm do hệ thống sinh; không gửi thì chỉ tạo hồ sơ' }
         sendSms: { type: boolean, description: "Q-474: gửi tên đăng nhập, mật khẩu tạm qua tin nhắn sau khi lưu; không gửi thì false" }
     StaffCreated:

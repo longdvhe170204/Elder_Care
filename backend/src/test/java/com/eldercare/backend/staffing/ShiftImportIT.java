@@ -129,7 +129,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
                 "INSERT INTO staff_profile(id,full_name,position,account_id,work_floor_id) VALUES (?, '[Nhân viên nhập lịch]', 'Chức danh mô tả', ?, ?)",
                 user.staffId(),
                 user.accountId(),
-                floor); // Q-528: người của tầng lịch
+                floor); // Q-540: người của tầng lịch
         return user.staffId();
     }
 
@@ -225,7 +225,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         long otherFloor = TestUsers.nextId();
         var otherManager = floorManagerOf(otherFloor);
         current.set(otherManager.user());
-        // Q-528: carer chuyển tầng sau khi đã có ca ở tầng cũ
+        // Q-540: carer chuyển tầng sau khi đã có ca ở tầng cũ
         jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", otherFloor, carer);
         var otherTarget = new Target("M09.SCHEDULE", null, null, otherFloor);
         long other =
@@ -405,7 +405,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_528_floorExportAndMembersOnlyIncludeAssignedStaffOfThatFloor() throws Exception {
+    void Q_540_floorExportAndMembersOnlyIncludeAssignedStaffOfThatFloor() throws Exception {
         long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR);
         staff(Role.NURSING_STAFF);
         assertThat(workbookStaff(imports.export(scheduleId, target))).isEmpty();
@@ -424,7 +424,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_528_templateExcludesAssignedStaffWhoMovedToAnotherFloor() throws Exception {
+    void Q_540_templateExcludesAssignedStaffWhoMovedToAnotherFloor() throws Exception {
         long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF), moved = staff(Role.CAREGIVER);
         staff(Role.DOCTOR);
         confirm("a.xlsx", file(List.of(List.of(nurse, 6, morning), List.of(moved, 6, morning))), false, null);
@@ -447,7 +447,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_528_floorScheduleOnlyTakesNursesAndCaregiversOfThatFloor() throws Exception {
+    void Q_540_floorScheduleOnlyTakesNursesAndCaregiversOfThatFloor() throws Exception {
         long nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR), elsewhere = staff(Role.CAREGIVER);
         jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, elsewhere);
 
@@ -464,7 +464,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_527_publishedLeadRemovedWithoutNewLead_andNewShiftWithoutLead_accepted() throws Exception {
+    void Q_539_publishedLeadRemovedWithoutNewLead_andNewShiftWithoutLead_accepted() throws Exception {
         long nurse = staff(Role.NURSING_STAFF), carer = staff(Role.CAREGIVER);
         confirm("a.xlsx", file(List.of(List.of(nurse, 3, morning + "*"), List.of(carer, 3, morning))), false, null);
         publishDirectly();

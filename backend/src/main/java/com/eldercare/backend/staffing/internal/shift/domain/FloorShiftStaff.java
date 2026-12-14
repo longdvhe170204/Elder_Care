@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Q-528: ca của tầng, khu vực chỉ nhận Điều dưỡng, Nhân viên chăm sóc có tầng làm việc thuộc phạm vi ca. Lịch toàn viện
+ * Q-540: ca của tầng, khu vực chỉ nhận Điều dưỡng, Nhân viên chăm sóc có tầng làm việc thuộc phạm vi ca. Lịch toàn viện
  * không giới hạn (Bác sĩ, bếp, hành chính xếp ở lịch toàn viện).
  */
 public final class FloorShiftStaff {

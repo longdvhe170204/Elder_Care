@@ -630,7 +630,7 @@ class LeaveServiceBranchTest {
     }
 
     @Test
-    void approve_Q527_aLeadLeavingWithoutAChosenLeadLeavesTheLeadMissingEvenWhenSomeoneEligibleRemains() {
+    void approve_Q539_aLeadLeavingWithoutAChosenLeadLeavesTheLeadMissingEvenWhenSomeoneEligibleRemains() {
         shiftById.put(X, shift(X, X_START, "PUBLISHED", GIVER, "FLOOR", FLOOR));
         addCandidate();
         openShiftLeave(X);

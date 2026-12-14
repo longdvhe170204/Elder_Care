@@ -456,7 +456,7 @@ public class SwapService {
                 .filter(a -> a.staffId() == from && "SCHEDULED".equals(a.status()))
                 .toList();
         shiftPort.leaveShift(shift.id(), from, new ShiftDepartureBasis(ShiftDepartureBasis.Kind.SWAPPED, requestId));
-        // Q-527: người phụ trách rời mà không có người thay thì ca thiếu người phụ trách, không chặn duyệt
+        // Q-539: người phụ trách rời mà không có người thay thì ca thiếu người phụ trách, không chặn duyệt
         if (newLead == null && Objects.equals(shift.leadStaffId(), from)) shiftPort.markMissingLead(shift.id(), basis);
         for (StaffAssignment a : future) {
             AssignmentInput input = new AssignmentInput(
@@ -885,7 +885,7 @@ public class SwapService {
             }
             return chosen;
         }
-        // Q-527: không chọn ai và người nhận không đủ điều kiện thì ca thiếu người phụ trách
+        // Q-539: không chọn ai và người nhận không đủ điều kiện thì ca thiếu người phụ trách
         return eligibleLead(arriving) ? arriving : null;
     }
 

@@ -580,7 +580,7 @@ public class ShiftImportService {
             Long lead = leadOf(group);
             try {
                 if (shift == null) {
-                    // Q-527: ca mới không bắt buộc người phụ trách
+                    // Q-539: ca mới không bắt buộc người phụ trách
                     var members = new LinkedHashMap<Long, Boolean>();
                     group.forEach(c -> members.put(c.staffId(), c.doctor()));
                     var mutation = schedules.addPublishedShift(

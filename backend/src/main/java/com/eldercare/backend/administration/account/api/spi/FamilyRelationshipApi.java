@@ -46,6 +46,11 @@ public interface FamilyRelationshipApi {
     /** Họ tên trên hồ sơ người thân, cho {@code AccountApi.fullName} (002 T032a). */
     Optional<String> familyMemberName(long familyMemberId);
 
+    /** Người thân còn quan hệ Hiệu lực với người cao tuổi (người có thể nhận lại thuốc, Q-536). */
+    default List<Long> activeMembersOf(long residentId) {
+        return List.of();
+    }
+
     /** Như {@link #familyMemberName} cho nhiều người thân, dùng cho danh sách (NFR-03). */
     default Map<Long, String> familyMemberNames(Collection<Long> familyMemberIds) {
         Map<Long, String> names = new HashMap<>();

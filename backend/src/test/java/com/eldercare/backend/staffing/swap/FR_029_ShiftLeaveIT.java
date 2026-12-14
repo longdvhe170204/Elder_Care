@@ -74,7 +74,7 @@ class FR_029_ShiftLeaveIT extends SwapTestBase {
     }
 
     @Test
-    void FR_029_d_Q527_withoutAChosenLeadTheShiftGoesWithoutLead() throws Exception {
+    void FR_029_d_Q539_withoutAChosenLeadTheShiftGoesWithoutLead() throws Exception {
         long x = shift(base.plus(Duration.ofHours(7)), 8, giver.staffId(), giver, recipient);
         long id = createByShift(giver, null, x);
         send("/api/v1/leave-requests/" + id + "/approve", head, null).andExpect(status().isOk());

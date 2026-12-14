@@ -463,7 +463,7 @@ public class LeaveService implements ApprovedLeaveDayPort {
                             HttpStatus.CONFLICT, "LEAD_REQUIRED", "Người phụ trách được chọn không đủ điều kiện");
                 }
                 newLead = chosenLead;
-            } // Q-527: không chọn người thay thì ca thiếu người phụ trách, không chặn duyệt
+            } // Q-539: không chọn người thay thì ca thiếu người phụ trách, không chặn duyệt
         }
         shiftPort.leaveShift(
                 s.id(), d.staffId(), new ShiftDepartureBasis(ShiftDepartureBasis.Kind.APPROVED_LEAVE, requestId));

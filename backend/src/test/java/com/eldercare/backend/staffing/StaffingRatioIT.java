@@ -184,7 +184,7 @@ class StaffingRatioIT extends MySqlIntegrationTestBase {
                 "INSERT INTO staff_profile(id,full_name,position,account_id,work_floor_id) VALUES (?,'[Nhân viên tỷ lệ]','Chăm sóc',?,?)",
                 u.staffId(),
                 u.accountId(),
-                floor); // Q-528
+                floor); // Q-540
         return u.staffId();
     }
 

@@ -57,4 +57,12 @@ public interface ApprovalRequestApi {
      * sau ngày đang có thì không làm gì; yêu cầu không ở Đã duyệt thì 409 {@code INVALID_STATE}. Ghi nhật ký kèm lý do.
      */
     void postponeEffectiveDate(long requestId, LocalDate newDate, Reason reason);
+
+    /**
+     * Áp dụng ngay yêu cầu Đã duyệt sau khi transaction của lệnh hiện tại commit, kèm lệnh của actor ở module khác làm
+     * yêu cầu đủ điều kiện áp dụng (Propagation.MANDATORY; bổ sung theo 004 Q-534: ghi nhận phụ lục đã ký). Áp dụng ở
+     * transaction riêng như lúc duyệt (FR-037, FR-037b): chưa đến ngày hiệu lực hoặc handler chưa sẵn sàng thì không làm
+     * gì, job áp dụng yêu cầu đến hạn xử lý sau; lỗi khi áp dụng thì giữ Đã duyệt.
+     */
+    void applyAfterCommit(long requestId);
 }

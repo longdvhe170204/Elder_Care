@@ -76,6 +76,19 @@ class FR_043d_AddendumSignatureIT extends ChangeTestBase {
     }
 
     @Test
+    void Q_534_signOnEffectiveDate_appliedRightAfterSigning_withoutJob() throws Exception {
+        Setup s = activeSetup();
+        long id = approvedNonMinor(s, today());
+        assertThat(addendumStatus(id)).isEqualTo("PENDING_SIGNATURE");
+
+        sign(id, today()).andExpect(status().isOk());
+
+        assertThat(requestStatus(id)).isEqualTo("APPLIED");
+        assertThat(addendumStatus(id)).isEqualTo("APPLIED");
+        assertThat(versionCount(s.contractId())).isEqualTo(2);
+    }
+
+    @Test
     void R6_signedAfterEffectiveDate_effectiveDateMovesToSigningDay() throws Exception {
         Setup s = activeSetup();
         LocalDate effective = today().plusDays(1);

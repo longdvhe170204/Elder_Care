@@ -543,7 +543,7 @@ class ResidencyChangeHandlerFlowBranchTest {
         String summary = handler.submittedNoticeSummary(request(ApprovalStatus.PENDING_APPROVAL, 50, content, null))
                 .orElseThrow();
         assertThat(summary)
-                .isEqualTo("Điều chỉnh hợp đồng HD-1 của Nguyễn Văn A: Thời hạn, Loại phòng;"
+                .isEqualTo("Điều chỉnh hợp đồng HD-1 của Nguyễn Văn A: Ngày kết thúc, Loại phòng;"
                         + " ngày hiệu lực mong muốn 20/12/2026.");
     }
 
@@ -553,7 +553,7 @@ class ResidencyChangeHandlerFlowBranchTest {
         when(contracts.find(1L)).thenReturn(Optional.empty());
         String summary = handler.submittedNoticeSummary(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null))
                 .orElseThrow();
-        assertThat(summary).startsWith("Điều chỉnh hợp đồng của Nguyễn Văn A: Thời hạn;");
+        assertThat(summary).startsWith("Điều chỉnh hợp đồng của Nguyễn Văn A: Ngày kết thúc;");
     }
 
     @Test

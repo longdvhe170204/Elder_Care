@@ -46,6 +46,11 @@ public class AllocationQueries implements BedAllocationApi, ResidentLocationApi,
         this.contracts = contracts;
     }
 
+    @Override
+    public Optional<Long> lastFloorOf(long residentId) {
+        return store.lastFloor(residentId);
+    }
+
     /** Q-403: không chọn tùy ý một tầng khi khu nghỉ nằm trong khu vực có nhiều tầng. */
     @Override
     public Optional<Long> dayCareFloorAt(long residentId, Instant at) {

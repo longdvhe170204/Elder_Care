@@ -93,7 +93,7 @@ abstract class SwapTestBase extends MySqlIntegrationTestBase {
                 "INSERT INTO staff_profile(id,full_name,position,account_id,status,work_floor_id) VALUES (?,'[Nhân viên kiểm thử đổi ca]','Chăm sóc',?,'WORKING',?)",
                 user.staffId(),
                 user.accountId(),
-                floor); // Q-528: người của tầng thử
+                floor); // Q-540: người của tầng thử
         return user;
     }
 
