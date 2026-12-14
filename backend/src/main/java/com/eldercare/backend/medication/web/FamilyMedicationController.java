@@ -100,6 +100,10 @@ public class FamilyMedicationController {
         }
     }
 
+    private long residentOf(long batchId) {
+        return familyMedicationService.getBatch(batchId).getResidentId();
+    }
+
     @GetMapping("/api/v1/residents/{residentId}/family-medications")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<FamilyMedicationBatchBody> listBatches(@PathVariable("residentId") Long residentId) {
@@ -121,6 +125,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReceiveFamilyMedicationRequest body) {
         requireNursingIntake(Operation.CREATE, "Chỉ Điều dưỡng có quyền tiếp nhận thuốc gia đình gửi (11.4)");
+        access.requireFamilyIntake(MedicationAccess.resident(residentId));
         ReceiveBatchBody command = new ReceiveBatchBody();
         command.setMedicationId(body.medicationId());
         command.setCustomName(body.customName());
@@ -227,6 +232,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ConfirmUseRequest body) {
         requireClinicalDecision("Chỉ Bác sĩ hoặc Điều dưỡng xác nhận sử dụng thuốc gia đình gửi (11.4)");
+        access.requireFamilyDecision(access.leftover(residentOf(id)));
         ConfirmBatchUseBody command = new ConfirmBatchUseBody();
         command.setPrescriptionIds(body.prescriptionIds());
         command.setMedicationId(body.medicationId());
@@ -243,6 +249,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReasonRequest body) {
         requireClinicalDecision("Chỉ Bác sĩ hoặc Điều dưỡng chuyển giữ hộ thuốc gia đình gửi (11.4)");
+        access.requireFamilyDecision(access.leftover(residentOf(id)));
         familyMedicationService.holdOnly(id, body.reason(), currentUser.accountId());
         return ResponseEntity.ok().build();
     }
@@ -254,6 +261,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReasonRequest body) {
         requireClinicalDecision("Chỉ Bác sĩ hoặc Điều dưỡng ngừng sử dụng thuốc gia đình gửi (11.4)");
+        access.requireFamilyDecision(access.leftover(residentOf(id)));
         familyMedicationService.stopUse(id, body.reason(), currentUser.accountId());
         return ResponseEntity.ok().build();
     }
@@ -269,6 +277,7 @@ public class FamilyMedicationController {
             @PathVariable("id") Long id,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         requireNursingIntake(Operation.UPDATE, "Chỉ Điều dưỡng ghi dùng hết thuốc gia đình gửi (11.4)");
+        access.requireFamilyHandling(access.leftover(residentOf(id)));
         familyMedicationService.markDepleted(id, currentUser.accountId());
         return ResponseEntity.ok().build();
     }
@@ -285,6 +294,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody(required = false) NotifyRunningLowRequest body) {
         requireNursingIntake(Operation.UPDATE, "Chỉ Điều dưỡng báo gia đình sắp hết thuốc (11.4)");
+        access.requireFamilyHandling(access.leftover(residentOf(id)));
         familyMedicationService.notifyRunningLow(id, body == null ? null : body.note(), currentUser.accountId());
         return ResponseEntity.ok().build();
     }
@@ -301,6 +311,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReturnFamilyMedicationRequest body) {
         requireNursingIntake(Operation.UPDATE, "Chỉ Điều dưỡng hoàn trả thuốc gia đình gửi (11.4)");
+        access.requireFamilyHandling(access.leftover(residentOf(id)));
         ReturnBatchBody command = new ReturnBatchBody();
         command.setQuantity(body.quantity());
         command.setRecipientName(body.recipient().fullName());
@@ -323,6 +334,7 @@ public class FamilyMedicationController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody DisposeRequest body) {
         requireNursingIntake(Operation.UPDATE, "Chỉ Điều dưỡng hủy thuốc gia đình gửi (11.4)");
+        access.requireFamilyHandling(access.leftover(residentOf(id)));
         DisposeBatchBody command = new DisposeBatchBody();
         command.setQuantity(body.quantity());
         command.setKind(body.kind() == null ? null : body.kind().name());

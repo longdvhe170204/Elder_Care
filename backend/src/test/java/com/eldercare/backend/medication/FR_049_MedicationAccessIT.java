@@ -274,6 +274,30 @@ class FR_049_MedicationAccessIT extends MySqlIntegrationTestBase {
         assertThat(body(leftovers, nurseInScope)).doesNotContain("\"residentId\":" + residentId);
     }
 
+    // 11.4: hoàn trả, hủy, ngừng, dùng hết, báo sắp hết và tiếp nhận chỉ trong phạm vi của Điều dưỡng
+    @Test
+    void FR_049_familyMedicationCommands_onlyForANurseInScope() throws Exception {
+        String batch = "/api/v1/family-medications/" + batchId;
+        String person = "{\"type\":\"FREE\",\"fullName\":\"[Người nhận]\",\"relationship\":\"con\"}";
+        var commands = java.util.Map.of(
+                batch + "/return",
+                        "{\"quantity\":1,\"returnedAt\":\"" + time.now() + "\",\"recipient\":" + person
+                                + ",\"witness\":\"[Người chứng kiến]\"}",
+                batch + "/dispose",
+                        "{\"quantity\":1,\"kind\":\"EXPIRED\",\"witness\":\"[Người chứng kiến]\",\"reason\":\"[lý do]\"}",
+                batch + "/stop-use", "{\"reason\":\"[lý do]\"}",
+                batch + "/mark-depleted", "{}",
+                batch + "/notify-running-low", "{}");
+        for (var command : commands.entrySet()) {
+            assertThat(post(command.getKey(), command.getValue(), nurseOutOfScope))
+                    .as(command.getKey())
+                    .isIn(403, 404);
+            assertThat(post(command.getKey(), command.getValue(), nurseInScope))
+                    .as(command.getKey())
+                    .isNotIn(403, 404);
+        }
+    }
+
     @Test
     void Q_536_aResidentStillInStayWithoutABed_isNotOpenedByTheLastBedFloor() throws Exception {
         profile(residentId, "IN_RESIDENCE");

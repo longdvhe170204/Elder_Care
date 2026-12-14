@@ -271,6 +271,9 @@ class FamilyMedicationTest {
                 mock(com.eldercare.backend.resident.api.ResidentApi.class),
                 mock(com.eldercare.backend.administration.account.api.spi.FamilyRelationshipApi.class));
         when(user.accountId()).thenReturn(9L);
+        // Lệnh trên lô đọc người cao tuổi của lô để kiểm phạm vi
+        var ofBatch = mock(com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchResponse.class);
+        when(service.getBatch(1L)).thenReturn(ofBatch);
         when(permissionApi.permissions(user))
                 .thenReturn(Set.of(
                         new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.CREATE),

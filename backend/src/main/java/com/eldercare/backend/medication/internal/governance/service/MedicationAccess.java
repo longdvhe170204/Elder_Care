@@ -78,6 +78,16 @@ public class MedicationAccess {
     @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.VIEW)
     public void requireFamilyMedications(Target resident) {}
 
+    /** Lệnh trên thuốc gia đình gửi: tiếp nhận, xử lý vật lý, quyết định chuyên môn đều trong phạm vi (FR-049, 11.4). */
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.CREATE)
+    public void requireFamilyIntake(Target resident) {}
+
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.UPDATE)
+    public void requireFamilyHandling(Target resident) {}
+
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.CONFIRM)
+    public void requireFamilyDecision(Target resident) {}
+
     /** Giao thuốc mang theo, Không mang thuốc. */
     @RequiresPermission(function = Function.MEDICATION_ADMINISTRATION, operation = Operation.CREATE)
     public void requireHandoverRecording(Target resident) {}
