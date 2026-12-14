@@ -41,6 +41,31 @@ class BR_51_ShiftSwapIT extends SwapTestBase {
         assertThat(inShift(y, recipient)).isFalse();
     }
 
+    /** Người nhường rời ca trước giờ bắt đầu thì không còn hiện trong ca và trong "ca của tôi". */
+    @Test
+    void FR_024_afterATakeOverTheGiverIsNoLongerListedOnTheShift() throws Exception {
+        long x = shift(base.plus(Duration.ofHours(7)), 8, null, giver);
+        send(
+                        "/api/v1/shift-swaps",
+                        giver,
+                        Map.of("kind", "TAKE_OVER", "shiftXId", x, "recipientId", recipient.staffId(), "reason", "Bận"))
+                .andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM approval_request", Long.class);
+        send("/api/v1/shift-swaps/" + id + "/accept", recipient, null).andExpect(status().isOk());
+        send("/api/v1/shift-swaps/" + id + "/approve", head, null).andExpect(status().isOk());
+
+        fetch("/api/v1/shifts/" + x, head)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff.length()").value(1))
+                .andExpect(jsonPath("$.staff[0].staffId").value(recipient.staffId()));
+        String day = java.time.LocalDate.ofInstant(base, java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+                .toString();
+        String next = java.time.LocalDate.parse(day).plusDays(2).toString();
+        fetch("/api/v1/me/shifts?from=" + day + "&to=" + next, giver)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + x + ")]").isEmpty());
+    }
+
     @Test
     void FR_019_recipientNeedsASharedSystemRole() throws Exception {
         TestUsers.TestUser chef = person(Role.KITCHEN_STAFF);
