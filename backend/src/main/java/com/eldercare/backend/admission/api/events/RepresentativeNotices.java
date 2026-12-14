@@ -26,7 +26,7 @@ final class RepresentativeNotices {
             "RESIDENCE_TYPE", "loại lưu trú",
             "CARE_LEVEL", "mức chăm sóc",
             "SERVICE", "dịch vụ",
-            "DURATION", "thời hạn",
+            "DURATION", "ngày kết thúc",
             "BED", "giường",
             "ARRIVAL_SCHEDULE", "lịch đến");
 

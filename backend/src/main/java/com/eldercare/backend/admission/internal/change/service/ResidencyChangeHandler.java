@@ -876,7 +876,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ChangeType.RESIDENCE_TYPE, "Loại lưu trú",
             ChangeType.CARE_LEVEL, "Mức chăm sóc",
             ChangeType.SERVICE, "Dịch vụ",
-            ChangeType.DURATION, "Thời hạn",
+            ChangeType.DURATION, "Ngày kết thúc",
             ChangeType.BED, "Loại phòng",
             ChangeType.ARRIVAL_SCHEDULE, "Lịch đến");
 
