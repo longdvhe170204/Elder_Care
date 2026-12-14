@@ -265,7 +265,7 @@ interface NguonCongViecPort {               // 007 (LAN_DO, THEO_DOI_SAU_NGA, TH
 }
 
 interface ChiSoPort {                       // 007 cài; MANDATORY
-  KetQuaGhiChiSo ghi(long nctId, String loaiChiSo, BigDecimal giaTri, Instant thoiDiemDo,
+  KetQuaGhiChiSo ghi(long nctId, String loaiChiSo, BigDecimal giaTri, Map<String, BigDecimal> thanhPhan, Instant thoiDiemDo,
                      long nguoiDoId, long congViecId, Optional<Instant> thoiDiemThietBi);
       // DA_LUU(banGhiChiSoId) | BI_CHAN(lyDo, CFG-M06-03) | CHO_DO_LAI(phienId) (FR-034, FR-041, BR-M04-10)
 }

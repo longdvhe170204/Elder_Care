@@ -33,7 +33,7 @@ public record AdjustmentsPending(
                 null,
                 recipients,
                 (reminder ? "Còn " + count + " phát sinh chưa được bếp xác nhận" : count + " phát sinh mới")
-                        + " ở bữa ngày " + date,
+                        + " ở bữa ngày " + MenuNotices.day(date),
                 reminder ? "Phát sinh chưa xác nhận" : "Phát sinh sau chốt",
                 null,
                 at));

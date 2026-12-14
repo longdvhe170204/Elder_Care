@@ -10,6 +10,7 @@ import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.administration.shared.api.CatalogApi;
 import com.eldercare.backend.administration.shared.api.dto.CatalogItem;
+import com.eldercare.backend.care.api.VitalSignTaskApi;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.ConditionNotMetException;
 import com.eldercare.backend.common.error.NotFoundException;
@@ -39,6 +40,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,7 @@ public class VitalSignMeasurementService {
     private final ApplicationEventPublisher publisher;
     private final PermissionApi permissions;
     private final AuditLogApi audit;
+    private final ObjectProvider<VitalSignTaskApi> careTasks;
 
     public VitalSignMeasurementService(
             VitalSignRecordStore records,
@@ -68,7 +71,8 @@ public class VitalSignMeasurementService {
             BusinessTime businessTime,
             ApplicationEventPublisher publisher,
             PermissionApi permissions,
-            AuditLogApi audit) {
+            AuditLogApi audit,
+            ObjectProvider<VitalSignTaskApi> careTasks) {
         this.records = records;
         this.catalogs = catalogs;
         this.parameters = parameters;
@@ -77,6 +81,7 @@ public class VitalSignMeasurementService {
         this.publisher = publisher;
         this.permissions = permissions;
         this.audit = audit;
+        this.careTasks = careTasks;
     }
 
     @Transactional
@@ -232,6 +237,15 @@ public class VitalSignMeasurementService {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_VALUES", "Bản ghi chỉ số phải có ít nhất một giá trị");
         }
+        // Bỏ trống giờ đo lại thì lấy giờ ghi, như lần đo đầu (trước đây NullPointerException, trả 500)
+        if (command.measuredAt() == null) {
+            command = new RemeasureVitalSignCommand(
+                    command.originalRecordId(),
+                    businessTime.now(),
+                    command.measuredBy(),
+                    command.values(),
+                    command.note());
+        }
         if (command.measuredAt().isAfter(businessTime.now())) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
@@ -305,6 +319,7 @@ public class VitalSignMeasurementService {
                 eventKey,
                 now,
                 newRecord.createdBy()));
+        closeCareTask(newRecord.taskId(), newRecord.id(), newRecord.measuredAt(), newRecord.measuredBy());
 
         return newRecord;
     }
@@ -343,7 +358,14 @@ public class VitalSignMeasurementService {
                 "VITAL_SIGN:" + recordId,
                 confirmedAt,
                 original.createdBy()));
+        closeCareTask(original.taskId(), original.id(), original.measuredAt(), original.measuredBy());
         return true;
+    }
+
+    /** Công việc đo đang chờ xác nhận thì đóng theo bản ghi đã xác nhận (005 FR-034, BR-M06-04). */
+    private void closeCareTask(Long taskId, long recordId, Instant measuredAt, long measuredBy) {
+        VitalSignTaskApi tasks = careTasks.getIfAvailable();
+        if (taskId != null && tasks != null) tasks.confirmed(taskId, recordId, measuredAt, measuredBy);
     }
 
     /** Đối tượng kiểm quyền theo người cao tuổi (phạm vi được giao của 002); controller không có đối tượng nên không kiểm thay. */
@@ -358,13 +380,16 @@ public class VitalSignMeasurementService {
         if (indicatorId != null && from != null && to != null) {
             return records.withinRange(residentId, indicatorId, from, to);
         }
-        var confirmed = records.confirmedForResident(residentId);
+        var history = records.historyForResident(residentId);
         if (indicatorId != null) {
-            return confirmed.stream()
-                    .filter(r -> r.indicatorId() == indicatorId)
-                    .toList();
+            return history.stream().filter(r -> r.indicatorId() == indicatorId).toList();
         }
-        return confirmed;
+        return history;
+    }
+
+    @Transactional(readOnly = true)
+    public String thresholdScope(long thresholdVersionId) {
+        return records.thresholdScope(thresholdVersionId).orElse(null);
     }
 
     private PermissionResult checkPermission(CurrentUser user, long residentId, Instant deviceTime) {

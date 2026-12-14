@@ -103,7 +103,7 @@ class CarePlanReviewListener implements CarePlanReviewApi {
     /**
      * Phụ lục đổi mức được áp dụng (BR-M04-20, Q-423): Điều dưỡng đã được báo ngay khi Bác sĩ xác nhận lần đánh giá lại ra
      * mức khác ({@link #onAssessment}); đã có phiên bản kế hoạch (không tính bản Đã hủy) lập sau lần xác nhận đó thì không
-     * báo lần nữa, chưa có thì báo như cũ. Phụ lục thêm, bớt dịch vụ (Q-523) luôn báo, nguồn riêng: trước đó Bác sĩ chưa được
+     * báo lần nữa, chưa có thì báo như cũ. Phụ lục thêm, bớt dịch vụ (Q-526) luôn báo, nguồn riêng: trước đó Bác sĩ chưa được
      * báo ở bước nào của yêu cầu.
      */
     @EventListener

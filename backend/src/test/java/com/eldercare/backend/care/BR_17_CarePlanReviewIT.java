@@ -139,9 +139,9 @@ class BR_17_CarePlanReviewIT extends MySqlIntegrationTestBase {
         assertThat(notices()).isNotEmpty();
     }
 
-    /** Q-523: phụ lục thêm, bớt dịch vụ được áp dụng mở yêu cầu xem xét, báo Bác sĩ; áp dụng lại không mở thêm. */
+    /** Q-526: phụ lục thêm, bớt dịch vụ được áp dụng mở yêu cầu xem xét, báo Bác sĩ; áp dụng lại không mở thêm. */
     @Test
-    void Q523_serviceAddendumOpensReview() {
+    void Q526_serviceAddendumOpensReview() {
         long addendum = TestUsers.nextId();
         var applied = new AddendumApplied(addendum, TestUsers.nextId(), resident, Set.of("SERVICE"), time.today());
 

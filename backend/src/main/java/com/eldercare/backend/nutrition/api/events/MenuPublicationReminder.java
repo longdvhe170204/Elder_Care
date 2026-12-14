@@ -35,8 +35,8 @@ public record MenuPublicationReminder(LocalDate weekStart, boolean awaitingPubli
 
     private NotificationRequest request(Role role, NotificationLevel level) {
         String text = awaitingPublication
-                ? "Thực đơn tuần " + weekStart + " đang chờ Bác sĩ duyệt"
-                : "Tuần " + weekStart + " chưa có thực đơn Công bố";
+                ? "Thực đơn tuần " + MenuNotices.day(weekStart) + " đang chờ Bác sĩ duyệt"
+                : "Tuần " + MenuNotices.day(weekStart) + " chưa có thực đơn Công bố";
         return new NotificationRequest(
                 "M08",
                 "MENU_PUBLICATION_REMINDER",

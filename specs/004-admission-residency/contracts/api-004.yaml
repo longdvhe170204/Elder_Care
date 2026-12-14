@@ -813,16 +813,6 @@ paths:
       x-fr: [FR-071, FR-072]
       parameters: [ { name: residentId, in: path, required: true, schema: { type: integer, format: int64 } } ]
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PostDeathTaskList' } } } } }
-  /residents/{residentId}/post-death-tasks/request-settlement-exception:
-    post:
-      tags: [death]
-      summary: Lập yêu cầu ngoại lệ cho mục quyết toán số dư và tiền cọc khi gia đình còn nợ (Hành chính, Kế toán; bổ sung 2026-10-22, Q-387)
-      description: 'Yêu cầu M02.ENDING_EXCEPTION mã END_H_SETTLEMENT, căn cứ là danh sách việc sau qua đời đang mở; Quản lý viện duyệt. Chỉ thay ba ý về tiền; Kế toán vẫn phải xác nhận quyết toán (017 FR-023, FR-034). Mục khác không có ngoại lệ.'
-      x-fr: [FR-071a]
-      parameters: [ { name: residentId, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { $ref: '#/components/requestBodies/ReasonBody' }
-      responses: { '201': { description: Đã lập yêu cầu, content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalRequestRef' } } } }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' } }
-
 components:
   securitySchemes:
     session: { type: http, scheme: bearer, description: 'Token phiên opaque của 002 (A-02)' }

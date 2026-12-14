@@ -28,6 +28,10 @@ public record ClosingResultResponse(
     public record GroupPortion(
             @Schema(allowableValues = {"FLOOR", "STAFF"}) String group,
             @Schema(description = "Vắng khi group = STAFF") Long floorAreaId,
+
+            @Schema(description = "Tên tầng/khu; vắng khi group = STAFF")
+            String floorArea,
+
             Integer portionCount) {}
 
     public static ClosingResultResponse of(ClosingView view) {
@@ -35,8 +39,12 @@ public record ClosingResultResponse(
                 view.dailyMealId(),
                 view.portions().stream()
                         .map(p -> p.floorAreaId() == PortionContent.STAFF_GROUP
-                                ? new GroupPortion("STAFF", null, p.portionCount())
-                                : new GroupPortion("FLOOR", p.floorAreaId(), p.portionCount()))
+                                ? new GroupPortion("STAFF", null, null, p.portionCount())
+                                : new GroupPortion(
+                                        "FLOOR",
+                                        p.floorAreaId(),
+                                        view.floorNames().get(p.floorAreaId()),
+                                        p.portionCount()))
                         .toList(),
                 view.portions().stream()
                         .filter(p -> p.floorAreaId() == PortionContent.STAFF_GROUP)

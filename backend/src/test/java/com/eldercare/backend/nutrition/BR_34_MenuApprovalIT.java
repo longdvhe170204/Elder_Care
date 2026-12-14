@@ -2,6 +2,7 @@ package com.eldercare.backend.nutrition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -79,6 +80,23 @@ class BR_34_MenuApprovalIT extends MenuTestBase {
         mvc.perform(get(MENUS).param("status", "PUBLISHED"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem((int) menu)));
+    }
+
+    @Test
+    void FR_075b_pendingMenu_isWorkItemOfDoctorOnly() throws Exception {
+        LocalDate week = futureWeek();
+        long menu = createMenu(week);
+        putContent(menu, fullWeek(week, defaultDiet, plain)).andExpect(status().isOk());
+        submit(menu, List.of()).andExpect(status().isOk());
+        String mine = "$.items[?(@.subject.type == 'WEEKLY_MENU' && @.subject.id == " + menu + ")]";
+
+        f.asManager();
+        mvc.perform(get("/api/v1/me/work-items")).andExpect(jsonPath(mine, hasSize(0)));
+        f.asDoctor();
+        mvc.perform(get("/api/v1/me/work-items")).andExpect(jsonPath(mine, hasSize(1)));
+        publish(menu, List.of()).andExpect(status().isOk());
+        f.asDoctor();
+        mvc.perform(get("/api/v1/me/work-items")).andExpect(jsonPath(mine, hasSize(0)));
     }
 
     @Test

@@ -13,5 +13,8 @@ public enum WorkSubjectType {
     FEEDBACK,
     INVENTORY_CHECK,
     SHIFT,
-    MEDICATION_RECONCILIATION
+    MEDICATION_RECONCILIATION,
+    WEEKLY_MENU,
+    /** Kế hoạch chăm sóc của một người cao tuổi; mã đối tượng là mã người cao tuổi */
+    CARE_PLAN
 }

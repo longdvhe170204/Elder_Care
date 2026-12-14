@@ -196,3 +196,8 @@ spring:
     out-of-order: true
   jpa:
     show-sql: true
+# demo: áp dụng yêu cầu Đã duyệt đến hạn mỗi phút để trình diễn không phải chờ lịch 15 phút mặc định; chạy thật giữ mặc định
+eldercare:
+  jobs:
+    apply-due-requests:
+      cron: "0 * * * * *"

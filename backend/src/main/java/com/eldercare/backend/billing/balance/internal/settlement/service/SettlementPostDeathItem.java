@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Bản cài {@code MucViecSauQuaDoiPort} của 017 ({@code ma() = QUYET_TOAN}; T031, FR-023, Q-387; research E-08): Không áp
- * dụng khi hai sổ chưa từng có giao dịch khác 0 đồng; Hoàn thành khi đã xác nhận quyết toán và ba ý tiền đạt hoặc có
- * ngoại lệ đã duyệt; tính lúc hỏi.
+ * dụng khi hai sổ chưa từng có giao dịch khác 0 đồng; Hoàn thành khi đã xác nhận quyết toán và ba ý tiền đạt (không có
+ * ngoại lệ, Q-522); tính lúc hỏi.
  */
 @Component
 class SettlementPostDeathItem implements PostDeathItemPort {
@@ -43,6 +43,6 @@ class SettlementPostDeathItem implements PostDeathItemPort {
                     PostDeathItemStatus.NOT_APPLICABLE, "Sổ số dư, sổ tiền cọc chưa từng có giao dịch khác 0 đồng");
         }
         var evaluation = settlement.evaluate(residentId);
-        return SettlementRules.postDeathItem(true, evaluation.result(), evaluation.exceptionApproved());
+        return SettlementRules.postDeathItem(true, evaluation.result());
     }
 }

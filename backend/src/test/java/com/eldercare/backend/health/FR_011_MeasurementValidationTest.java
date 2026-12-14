@@ -43,7 +43,15 @@ class FR_011_MeasurementValidationTest {
     private final CurrentUser user = mock(CurrentUser.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final VitalSignMeasurementService service = new VitalSignMeasurementService(
-            records, catalogs, parameters, thresholds, time, events, permissions, audit);
+            records,
+            catalogs,
+            parameters,
+            thresholds,
+            time,
+            events,
+            permissions,
+            audit,
+            org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class));
 
     @BeforeEach
     void setup() {

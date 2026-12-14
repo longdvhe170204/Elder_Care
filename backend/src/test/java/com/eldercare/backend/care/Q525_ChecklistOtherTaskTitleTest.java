@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** Q-522: việc loại "Việc khác" lấy Nội dung làm tên dòng checklist; loại khác giữ tên mốc sinh hoạt hoặc tên loại. */
-class Q522_ChecklistOtherTaskTitleTest {
+/** Q-525: việc loại "Việc khác" lấy Nội dung làm tên dòng checklist; loại khác giữ tên mốc sinh hoạt hoặc tên loại. */
+class Q525_ChecklistOtherTaskTitleTest {
     private static final Instant AT = Instant.parse("2026-12-14T00:00:00Z");
     private static final long OTHER = 9901L;
     private static final long SUPPLEMENT = 9902L;

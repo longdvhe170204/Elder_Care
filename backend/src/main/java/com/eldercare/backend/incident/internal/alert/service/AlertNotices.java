@@ -10,6 +10,7 @@ import com.eldercare.backend.common.notification.SourceGroup;
 import com.eldercare.backend.common.notification.SourceRecord;
 import com.eldercare.backend.common.notification.Substitution;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
+import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -24,6 +25,7 @@ import java.util.Set;
  */
 final class AlertNotices {
     static final String SOURCE_TYPE = "M05.ALERT";
+    private static final Set<String> CARE_REMINDER_TYPES = Set.of("LOW_WATER_INTAKE", "OVERDUE_CARE_TASK");
 
     private AlertNotices() {}
 
@@ -86,6 +88,14 @@ final class AlertNotices {
                 groups.add(new RecipientGroup.AssignedNurse(alert.residentId(), new Substitution.Default()));
                 level = NotificationLevel.LOW;
             }
+        }
+        // BF-06: Nhân viên chăm sóc xử lý được nhắc việc chăm sóc nên cũng được báo
+        if (alert.level() != IncidentLevel.CRITICAL && CARE_REMINDER_TYPES.contains(alert.type())) {
+            groups.add(new RecipientGroup.AssignedStaff(
+                    Optional.of(alert.residentId()),
+                    Optional.empty(),
+                    Optional.of(Role.CAREGIVER),
+                    new Substitution.NoSubstitute()));
         }
         return List.of(request(
                 alert,

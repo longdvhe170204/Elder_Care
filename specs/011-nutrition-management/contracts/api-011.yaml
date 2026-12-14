@@ -537,14 +537,14 @@ components:
       type: object
       properties:
         dailyMealId: { type: integer, format: int64 }
-        portionsByGroup: { type: array, items: { type: object, properties: { group: { type: string, enum: [FLOOR, STAFF] }, floorAreaId: { type: integer, format: int64, description: 'Vắng khi group = STAFF' }, portionCount: { type: integer } } } }
+        portionsByGroup: { type: array, items: { type: object, properties: { group: { type: string, enum: [FLOOR, STAFF] }, floorAreaId: { type: integer, format: int64, description: 'Vắng khi group = STAFF' }, floorArea: { type: string, description: 'Tên tầng/khu; vắng khi group = STAFF' }, portionCount: { type: integer } } } }
         staffPortions: { type: integer }
         familyMealPortions: { type: integer }
         flags: { type: array, items: { type: string, enum: [NO_MENU, CLOSED_AFTER_MEAL_TIME] } }
         missingData: { type: array, items: { type: string, enum: [STAY, TRIP, SHIFT] } }
     Adjustment:
       type: object
-      properties: { id: { type: integer, format: int64 }, group: { type: string, enum: [FLOOR, STAFF] }, floorAreaId: { type: integer, format: int64 }, portionCount: { type: integer }, changeType: { type: string }, needsDelivery: { type: boolean }, kitchenConfirmedAt: { type: string, format: date-time } }
+      properties: { id: { type: integer, format: int64 }, group: { type: string, enum: [FLOOR, STAFF] }, floorAreaId: { type: integer, format: int64 }, floorArea: { type: string }, portionCount: { type: integer }, changeType: { type: string }, needsDelivery: { type: boolean }, kitchenConfirmedAt: { type: string, format: date-time } }
     KitchenMealSlip:
       type: object
       description: 'Chỉ trường FR-046; không có tên, dị ứng, chế độ ăn, bệnh lý (sửa 2026-11-24, Q-454)'
@@ -552,6 +552,7 @@ components:
         id: { type: integer, format: int64 }
         group: { type: string, enum: [FLOOR, STAFF] }
         floorArea: { type: string, description: 'Vắng khi group = STAFF' }
+        floorAreaId: { type: integer, format: int64, description: 'Vắng khi group = STAFF; người nhận tại tầng dùng khi yêu cầu suất bổ sung (FR-040)' }
         meal: { type: string }
         dishes: { type: array, items: { type: string } }
         portionCount: { type: integer }

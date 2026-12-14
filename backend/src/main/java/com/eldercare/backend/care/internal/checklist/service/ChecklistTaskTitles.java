@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Tên chính của việc trên checklist ca. Việc theo mốc sinh hoạt lấy tên mốc (vd. "Luyện tập xoa bóp buổi sáng"). Q-522:
+ * Tên chính của việc trên checklist ca. Việc theo mốc sinh hoạt lấy tên mốc (vd. "Luyện tập xoa bóp buổi sáng"). Q-525:
  * việc loại "Việc khác" (nhóm Khác, không gắn dịch vụ phụ phí) lấy dòng đầu của Nội dung, vì tên loại không cho biết
  * việc gì; người không xem được thông tin sức khỏe thì không lấy Nội dung (Nội dung vốn bị ẩn với họ). Không có tên
  * riêng thì null, client hiện tên loại công việc.

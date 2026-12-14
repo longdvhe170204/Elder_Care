@@ -340,6 +340,9 @@ class ResidencyChangeRulesBranchTest {
         assertThat(codes(services(remove(99)))).containsExactly("SERVICE_NOT_IN_CONTRACT");
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(new ServiceKind("CARE", null, null, null, true)));
         assertThat(codes(services(remove(5)))).containsExactly("CARE_SERVICE_NOT_ALLOWED");
+        when(contracts.serviceKind(5L))
+                .thenReturn(Optional.of(new ServiceKind("RESIDENCY_FEE", null, null, null, true)));
+        assertThat(codes(services(remove(5)))).containsExactly("RESIDENCY_FEE_NOT_ALLOWED");
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(new ServiceKind("EXTRA", null, null, null, true)));
         assertThat(services(remove(5))).isEmpty();
         when(contracts.serviceKind(5L)).thenReturn(Optional.empty());
@@ -496,6 +499,18 @@ class ResidencyChangeRulesBranchTest {
         assertThat(items.get(3).get("newUnitPrice").asInt()).isZero();
         assertThat(items.get(4).get("previousUnitPrice").asInt()).isEqualTo(1000);
         assertThat(items.get(5).get("previousUnitPrice").asInt()).isZero();
+    }
+
+    @Test
+    void costImpact_removingAFixedFeeKeepsItsPriceEvenWhenMarkedInPackage() {
+        // Q-464 (8): phí lưu trú, buổi bán trú, phí chăm sóc, phụ phí chăm sóc luôn thu; dấu thuộc gói không làm bằng 0
+        when(contracts.serviceKind(6L))
+                .thenReturn(Optional.of(new ServiceKind("RESIDENCY_FEE", null, null, null, true)));
+        ResidencyChangeContent c =
+                change(types(ChangeType.SERVICE), null, null, List.of(remove(6)), null, null, List.of());
+        JsonNode item = rules.costImpact(base(), c, EFFECTIVE).get(0);
+        assertThat(item.get("previousUnitPrice").asInt()).isEqualTo(500);
+        assertThat(item.get("newUnitPrice").asInt()).isZero();
     }
 
     @Test

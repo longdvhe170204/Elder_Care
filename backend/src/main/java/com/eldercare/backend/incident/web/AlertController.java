@@ -6,13 +6,16 @@ import com.eldercare.backend.incident.internal.alert.domain.AlertStatus;
 import com.eldercare.backend.incident.internal.alert.service.AlertCommandService;
 import com.eldercare.backend.incident.internal.alert.service.AlertHandlingService;
 import com.eldercare.backend.incident.internal.alert.service.AlertQueryService;
+import com.eldercare.backend.incident.internal.alert.service.AlertRoomResidents;
 import com.eldercare.backend.incident.internal.alert.service.ManualAlertService;
 import com.eldercare.backend.incident.web.request.AlertFollowUpRequest;
 import com.eldercare.backend.incident.web.request.AssignAlertRequest;
+import com.eldercare.backend.incident.web.request.AttachAlertResidentRequest;
 import com.eldercare.backend.incident.web.request.ChangeAlertLevelRequest;
 import com.eldercare.backend.incident.web.request.CloseAlertRequest;
 import com.eldercare.backend.incident.web.request.CreateAlertRequest;
 import com.eldercare.backend.incident.web.response.AlertResponse;
+import com.eldercare.backend.incident.web.response.IncidentResidentResponse;
 import com.eldercare.backend.incident.web.response.M05ProblemBody;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -41,6 +44,7 @@ public class AlertController {
     private final AlertHandlingService handling;
     private final ManualAlertService manual;
     private final AlertQueryService queries;
+    private final AlertRoomResidents roomResidents;
     private final CurrentUser currentUser;
 
     public AlertController(
@@ -48,11 +52,13 @@ public class AlertController {
             AlertHandlingService handling,
             ManualAlertService manual,
             AlertQueryService queries,
+            AlertRoomResidents roomResidents,
             CurrentUser currentUser) {
         this.alerts = alerts;
         this.handling = handling;
         this.manual = manual;
         this.queries = queries;
+        this.roomResidents = roomResidents;
         this.currentUser = currentUser;
     }
 
@@ -197,7 +203,40 @@ public class AlertController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody CloseAlertRequest request) {
         handling.close(
-                id, request.resolution(), request.reason(), Boolean.TRUE.equals(request.falseAlarm()), currentUser);
+                id,
+                request.resolution(),
+                request.reason(),
+                Boolean.TRUE.equals(request.falseAlarm()),
+                request.residentId(),
+                currentUser);
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{id}/room-residents")
+    @ApiResponses({
+        @ApiResponse(
+                responseCode = "200",
+                description = "Người cao tuổi đang ở phòng đặt nút; rỗng nếu nút không gắn phòng"),
+        @ApiResponse(responseCode = "404", description = "Không xem được cảnh báo", content = @Content)
+    })
+    public java.util.List<IncidentResidentResponse> roomResidents(@PathVariable long id) {
+        return roomResidents.forAlert(id, currentUser).stream()
+                .map(IncidentResidentResponse::of)
+                .toList();
+    }
+
+    @PostMapping("/{id}/resident")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OK"),
+        @ApiResponse(
+                responseCode = "409",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = M05ProblemBody.class)))
+    })
+    public ResponseEntity<Void> attachResident(
+            @PathVariable long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody AttachAlertResidentRequest request) {
+        handling.attachResident(id, request.residentId(), currentUser);
         return ResponseEntity.ok().build();
     }
 

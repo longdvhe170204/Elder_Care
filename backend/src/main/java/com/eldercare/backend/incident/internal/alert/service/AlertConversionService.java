@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AlertConversionService {
     private static final Set<Role> ROLES = Set.of(Role.NURSING_STAFF, Role.FLOOR_MANAGER, Role.DOCTOR);
     private static final int LOCATION_MAX = 500;
+    private static final String FIXED_BUTTON_PREFIX = "Nút khẩn cấp: ";
     private static final Set<AlertStatus> ACTIVATABLE =
             Set.of(AlertStatus.NEW, AlertStatus.ESCALATED, AlertStatus.RECEIVED);
 
@@ -172,7 +173,7 @@ public class AlertConversionService {
                                 alert.firstAt(),
                                 alert.firstAt(),
                                 alert.floorAreaId(),
-                                request.location(),
+                                locationOf(alert, request),
                                 null,
                                 text,
                                 level.name(),
@@ -182,6 +183,17 @@ public class AlertConversionService {
                         user,
                         alert.id())
                 .incidentId();
+    }
+
+    /** Nơi xảy ra do người xử lý nhập; để trống thì lấy chỗ của nút khẩn cấp cố định (cảnh báo từ nút ESP32). */
+    private static String locationOf(AlertRecord alert, ConversionRequest request) {
+        if (request.location() != null && !request.location().isBlank()) return request.location();
+        String description = alert.description();
+        if (description != null && description.startsWith(FIXED_BUTTON_PREFIX)) {
+            String place = description.substring(FIXED_BUTTON_PREFIX.length()).trim();
+            return place.isEmpty() || place.length() > LOCATION_MAX ? null : place;
+        }
+        return request.location();
     }
 
     /** FR-047i: lệnh đặt luôn người cao tuổi của cảnh báo chưa gắn; trả phiên bản kế tiếp của cảnh báo. */

@@ -136,6 +136,9 @@ public class VitalSignController {
 
     private VitalSignRecordResponse response(VitalSignRecord record) {
         String name = accounts.fullName(record.measuredBy()).orElse("#" + record.measuredBy());
-        return VitalSignRecordResponse.from(record, name);
+        String scope = record.thresholdVersionId() == null
+                ? null
+                : measurementService.thresholdScope(record.thresholdVersionId());
+        return VitalSignRecordResponse.from(record, name, scope);
     }
 }

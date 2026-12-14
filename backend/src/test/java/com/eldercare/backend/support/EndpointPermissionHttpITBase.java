@@ -55,6 +55,12 @@ public abstract class EndpointPermissionHttpITBase extends MySqlIntegrationTestB
         assertThat(statusOf(path, manager)).as("GET %s as manager", path).isNotIn(401, 403);
     }
 
+    protected void assertStaffNotForbidden(String path, Role role) throws Exception {
+        var users = new TestUsers(jdbc, time);
+        var token = TestUsers.bearer(users.session(users.staff(role).accountId()));
+        assertThat(statusOf(path, token)).as("GET %s as %s", path, role).isNotIn(401, 403);
+    }
+
     private int statusOf(String path, String token) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.get(path).header("Authorization", token))
                 .andReturn()

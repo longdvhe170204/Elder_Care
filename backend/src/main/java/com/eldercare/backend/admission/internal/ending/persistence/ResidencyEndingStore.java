@@ -5,7 +5,6 @@ import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
 import com.eldercare.backend.administration.shared.api.dto.RecordEvent;
 import com.eldercare.backend.admission.api.dto.EndCase;
-import com.eldercare.backend.admission.internal.ending.domain.EndingConditionCode;
 import com.eldercare.backend.admission.internal.ending.domain.EndingExceptionRecord;
 import com.eldercare.backend.admission.internal.ending.domain.EndingStatus;
 import com.eldercare.backend.admission.internal.ending.domain.ExceptionContent;
@@ -254,35 +253,12 @@ public class ResidencyEndingStore {
 
     // ---- Ngoại lệ ---------------------------------------------------------------------------------------------------
 
-    public long insertException(Long endingId, long residentId, EndingConditionCode code, long requestId, Instant at) {
-        return events.add(
-                        ExceptionContent.KIND,
-                        new EntityRef(RESIDENT_ENTITY, residentId),
-                        new NewRecordEvent<>(
-                                new ExceptionContent(endingId, code, requestId),
-                                null,
-                                null,
-                                true,
-                                at,
-                                null,
-                                at,
-                                null,
-                                "M02.ENDING_EXCEPTION:" + requestId))
-                .id();
-    }
-
     /** Ngoại lệ đã duyệt của hồ sơ, theo thứ tự duyệt. */
     public List<EndingExceptionRecord> exceptionsOf(long endingId) {
         long residentId = find(endingId).orElseThrow().residentId();
         return exceptionRecords(residentId).stream()
                 .filter(e -> Objects.equals(e.endingId(), endingId))
                 .toList();
-    }
-
-    /** Có ngoại lệ đã duyệt của mục quyết toán sau qua đời, không gắn hồ sơ kết thúc (FR-071a, Q-387). */
-    public boolean hasPostDeathSettlementException(long residentId) {
-        return exceptionRecords(residentId).stream()
-                .anyMatch(e -> e.endingId() == null && e.conditionCode() == EndingConditionCode.END_H_SETTLEMENT);
     }
 
     private List<EndingExceptionRecord> exceptionRecords(long residentId) {

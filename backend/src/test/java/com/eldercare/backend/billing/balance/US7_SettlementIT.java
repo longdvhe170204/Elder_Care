@@ -100,11 +100,11 @@ class US7_SettlementIT extends BalanceTestBase {
         tx.executeWithoutResult(s -> publisher.publishEvent(new ResidencyEndingCreated(1, a, time.today())));
         assertThat(changed(a)).as("FR-022: báo 004 khi lập hồ sơ kết thúc").isPositive();
 
-        // US7 #1: hai mã, ba ý tiền miễn được, ý xác nhận không
+        // US7 #1: hai mã, không mã nào miễn được (Q-522 bỏ ngoại lệ ý tiền)
         assertThat(conditions(a))
                 .extracting(Condition::code, Condition::waivable)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("END_H_SETTLEMENT", true),
+                        org.assertj.core.groups.Tuple.tuple("END_H_SETTLEMENT", false),
                         org.assertj.core.groups.Tuple.tuple("END_H_SETTLEMENT_CONFIRMATION", false));
         assertThat(conditions(a).get(0).description()).contains("Bảng kỳ cuối chưa chốt");
         getAs(manager, "/api/v1/residents/" + a + "/settlement")
@@ -213,18 +213,22 @@ class US7_SettlementIT extends BalanceTestBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("NOT_CURRENT_VERSION"));
 
-        // US10 #5, Q-387: người qua đời còn nợ, Quản lý viện duyệt ngoại lệ, Kế toán xác nhận → mục Hoàn thành
+        // US10 #5, Q-522: người qua đời còn nợ không xác nhận quyết toán được; gia đình nộp đủ rồi mới xác nhận → mục
+        // Hoàn thành
         long b = signedContract(TestUsers.nextId(), null);
         finalized(b, 3_000_000);
         finalPeriods.condition(b, new FinalPeriodConditionView(true, List.of()));
         endings.settlementInfo(b, new SettlementInfoView(null, null, null, time.today(), EndCase.DEATH, time.today()));
         assertThat(item(b)).isEqualTo(PostDeathItemStatus.NOT_COMPLETED);
-        confirm(b).andExpect(status().isConflict());
-        endings.approvedException(b);
+        confirm(b)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("SETTLEMENT_CONDITIONS_NOT_MET"));
+        assertThat(item(b)).isEqualTo(PostDeathItemStatus.NOT_COMPLETED);
+        cash(b, "BALANCE", 3_000_000);
         confirm(b)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.hasException").value(true))
-                .andExpect(jsonPath("$.debtOrRefundAmount").value(-3_000_000));
+                .andExpect(jsonPath("$.hasException").value(false))
+                .andExpect(jsonPath("$.debtOrRefundAmount").value(0));
         assertThat(item(b)).isEqualTo(PostDeathItemStatus.COMPLETED);
         long c = signedContract(TestUsers.nextId(), null);
         assertThat(item(c)).as("sổ chưa từng có giao dịch khác 0").isEqualTo(PostDeathItemStatus.NOT_APPLICABLE);

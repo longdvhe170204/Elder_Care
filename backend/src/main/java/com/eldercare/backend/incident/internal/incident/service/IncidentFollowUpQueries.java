@@ -12,6 +12,7 @@ import com.eldercare.backend.care.api.dto.SourceTaskView;
 import com.eldercare.backend.care.api.spi.TaskSourcePort.SourceType;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.incident.internal.incident.domain.IncidentHealthPart;
 import com.eldercare.backend.incident.internal.incident.persistence.IncidentStore;
 import java.util.List;
 import java.util.Optional;
@@ -52,6 +53,8 @@ public class IncidentFollowUpQueries {
             if (result.failedLayer().orElse(null) == FailedLayer.SCOPE) throw new NotFoundException();
             throw new PermissionDeniedException("Không có quyền xem sự cố");
         }
+        // Nội dung, kết quả việc tiếp theo là phần sức khỏe của sự cố (FR-082)
+        if (IncidentHealthPart.hiddenFrom(user.roles(), incident.residentId())) return List.of();
         return tasks.map(api -> api.bySource(TYPES, incidentId)).orElse(List.of());
     }
 }

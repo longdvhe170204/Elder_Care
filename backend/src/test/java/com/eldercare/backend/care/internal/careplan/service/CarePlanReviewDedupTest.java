@@ -118,9 +118,9 @@ class CarePlanReviewDedupTest {
         listener.onAddendum(new AddendumApplied(7L, 8L, RESIDENT, changeTypes, LocalDate.of(2030, 3, 9)));
     }
 
-    /** Q-523: phụ lục thêm, bớt dịch vụ được áp dụng thì báo Bác sĩ bổ sung kế hoạch, kể cả đã sửa kế hoạch sau đánh giá lại. */
+    /** Q-526: phụ lục thêm, bớt dịch vụ được áp dụng thì báo Bác sĩ bổ sung kế hoạch, kể cả đã sửa kế hoạch sau đánh giá lại. */
     @Test
-    void Q523_serviceAddendum_reviewedWithOwnSource() {
+    void Q526_serviceAddendum_reviewedWithOwnSource() {
         when(plans.list(RESIDENT, false))
                 .thenReturn(List.of(plan(CarePlanStatus.EFFECTIVE, ASSESSED.plusSeconds(3600))));
         applyAddendum(Set.of("SERVICE"));
@@ -131,7 +131,7 @@ class CarePlanReviewDedupTest {
     }
 
     @Test
-    void Q523_careLevelAlreadyReviewed_serviceStillReviewed() {
+    void Q526_careLevelAlreadyReviewed_serviceStillReviewed() {
         when(plans.list(RESIDENT, false))
                 .thenReturn(List.of(plan(CarePlanStatus.EFFECTIVE, ASSESSED.plusSeconds(3600))));
         applyAddendum(Set.of("CARE_LEVEL", "SERVICE"));
@@ -141,7 +141,7 @@ class CarePlanReviewDedupTest {
     }
 
     @Test
-    void Q523_otherChangeTypes_noReview() {
+    void Q526_otherChangeTypes_noReview() {
         applyAddendum(Set.of("DURATION", "ROOM_TYPE", "RESIDENCE_TYPE", "ARRIVAL_SCHEDULE"));
         assertThat(reviews()).isZero();
     }

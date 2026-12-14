@@ -88,7 +88,7 @@ public class CareChecklistController {
                 .collect(java.util.stream.Collectors.toSet()));
         var performerNames = new HashMap<Long, String>();
         // Tên mốc sinh hoạt làm tên chính của việc (vd. "Luyện tập xoa bóp buổi sáng" thay cho "Xoa bóp, tập nhẹ");
-        // việc "Việc khác" lấy Nội dung (Q-522)
+        // việc "Việc khác" lấy Nội dung (Q-525)
         var titles = taskTitles.titles();
         var taskRows = data.tasks().stream()
                 .map(task -> {

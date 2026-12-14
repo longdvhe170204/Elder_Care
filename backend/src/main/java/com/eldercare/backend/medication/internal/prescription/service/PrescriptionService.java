@@ -1116,6 +1116,44 @@ public class PrescriptionService
         }
     }
 
+    /**
+     * FR-043: lô gia đình gửi đang dùng của đơn cũ chuyển sang đơn thay thế cùng thuốc, cùng hàm lượng, nguồn gia đình
+     * gửi; không thì Chỉ giữ hộ. Đơn thay thế hiệu lực sau thì đơn cũ còn dùng lô tới lúc đó, chưa chuyển giữ hộ.
+     */
+    private void moveFamilyBatches(
+            Long oldId, Prescription replacement, Medication med, boolean takesEffectLater, Instant now) {
+        if (familyBatchRepository == null || familyBatchPrescriptionRepository == null) {
+            return;
+        }
+        for (FamilyMedicationPrescription link :
+                familyBatchPrescriptionRepository.findByPrescriptionIdAndBoundToIsNull(oldId)) {
+            FamilyMedicationBatch batch =
+                    familyBatchRepository.findById(link.getBatchId()).orElse(null);
+            if (batch == null || batch.getStatus() != FamilyMedicationBatchStatus.IN_USE) {
+                continue;
+            }
+            if (replacement.getMedicationSource() == MedicationSource.FAMILY_SENT
+                    && Objects.equals(batch.getMedicationId(), replacement.getMedicationId())
+                    && concentrationMatches(batch.getCustomConcentration(), med.getConcentration())) {
+                familyBatchPrescriptionRepository.save(
+                        new FamilyMedicationPrescription(batch.getId(), replacement.getId(), now));
+            } else if (!takesEffectLater && !usedByAnotherOpenPrescription(batch.getId(), oldId)) {
+                batch.markHoldOnly("Đơn đã được thay thế khi đổi liều, đổi thuốc (FR-043)", now);
+                familyBatchRepository.save(batch);
+            }
+        }
+    }
+
+    private boolean usedByAnotherOpenPrescription(Long batchId, Long replacedId) {
+        return familyBatchPrescriptionRepository.findByBatchIdAndBoundToIsNull(batchId).stream()
+                .filter(l -> !Objects.equals(l.getPrescriptionId(), replacedId))
+                .map(l -> prescriptionRepository.findById(l.getPrescriptionId()).orElse(null))
+                .anyMatch(p -> p != null
+                        && (p.getStatus() == PrescriptionStatus.ACTIVE
+                                || p.getStatus() == PrescriptionStatus.PENDING_EFFECTIVE
+                                || p.getStatus() == PrescriptionStatus.SUSPENDED));
+    }
+
     private static boolean concentrationMatches(String batchConc, String medConc) {
         if (batchConc == null || batchConc.isBlank() || medConc == null || medConc.isBlank()) {
             return true;
@@ -1515,6 +1553,7 @@ public class PrescriptionService
                 criticalityOf(cmd.timeCriticality()), measurementsJson(cmd.requiredMeasurements()), cmd.indication());
         newPrescription.markReplaces(oldPrescription.getId());
         Prescription savedNew = prescriptionRepository.save(newPrescription);
+        moveFamilyBatches(oldPrescription.getId(), savedNew, med, effectiveFrom.isAfter(now), now);
 
         // Lưu các vấn đề đã xác nhận vào prescription_issue
         if (!checkResult.issues().isEmpty()) {
