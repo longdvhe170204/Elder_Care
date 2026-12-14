@@ -16,5 +16,7 @@ public enum WorkSubjectType {
     MEDICATION_RECONCILIATION,
     WEEKLY_MENU,
     /** Kế hoạch chăm sóc của một người cao tuổi; mã đối tượng là mã người cao tuổi */
-    CARE_PLAN
+    CARE_PLAN,
+    /** Yêu cầu điều chỉnh hợp đồng (BF-08); mã đối tượng là mã yêu cầu phê duyệt */
+    RESIDENCY_CHANGE_REQUEST
 }
