@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.eldercare.backend.administration.account.api.spi.*;
+import com.eldercare.backend.admission.api.dto.AttendanceScheduleView;
 import com.eldercare.backend.care.api.spi.ShiftStaffPort.*;
 import com.eldercare.backend.care.api.spi.TaskSourcePort.*;
 import com.eldercare.backend.common.Role;
@@ -13,6 +14,7 @@ import com.eldercare.backend.resident.api.dto.*;
 import com.eldercare.backend.support.*;
 import com.eldercare.backend.support.SwitchableUserConfig;
 import com.eldercare.backend.support.fake.administration.*;
+import com.eldercare.backend.support.fake.admission.*;
 import com.eldercare.backend.support.fake.care.*;
 import com.eldercare.backend.support.fake.resident.*;
 import java.time.*;
@@ -33,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 @WithMockUser
 @Transactional
 @org.springframework.test.context.event.RecordApplicationEvents
-@Import({SwitchableUserConfig.class, FakeM15Config.class, FakeM01Config.class, FakeM04Config.class})
+@Import({SwitchableUserConfig.class, FakeM15Config.class, FakeM01Config.class, FakeM04Config.class, FakeM02Config.class
+})
 class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     @Autowired
     org.springframework.context.ApplicationContext context;
@@ -69,6 +72,9 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
     FakeBedAllocations beds;
 
     @Autowired
+    FakeContractSchedules schedules;
+
+    @Autowired
     FakeShiftStaff shifts;
 
     @Autowired
@@ -87,6 +93,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         if (lastTask != null && !lastTask.toLocalDate().isBefore(date.minusDays(1)))
             date = lastTask.toLocalDate().plusDays(2);
         clock.setTo(date.atTime(8, 0).atZone(BusinessTime.ZONE).toInstant());
+        schedules.clear();
         residentId = TestUsers.nextId();
         floor = TestUsers.nextId();
         shiftId = TestUsers.nextId();
@@ -550,13 +557,28 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
 
     @Test
     void Q403_dayCareResidentWithoutBedBelongsToShiftOfRestAreaFloor() throws Exception {
-        // Người bán trú không có giường: thuộc ca của tầng khu nghỉ bán trú, kể cả khi chưa có phân công
+        // Người bán trú không có giường: thuộc ca của tầng khu nghỉ bán trú khi lịch đến trùng giờ ca (07:00–12:00),
+        // kể cả khi chưa có phân công
         beds.release(residentId).dayCare(residentId, floor);
+        schedules.schedule(
+                residentId, new AttendanceScheduleView(time.today(), LocalTime.of(7, 30), LocalTime.of(16, 30)));
         shifts.assignments(residentId, shiftId, List.of());
         mvc.perform(get("/api/v1/shifts/" + shiftId + "/source-data"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.residents.length()").value(1))
                 .andExpect(jsonPath("$.residents[0].residentId").value(residentId));
+    }
+
+    @Test
+    void Q286_dayCareResidentIsNotInShiftOutsideAttendanceSchedule() throws Exception {
+        // Bán trú không qua đêm: lịch đến 13:00–16:30 không trùng ca 07:00–12:00 nên không có trong ca
+        beds.release(residentId).dayCare(residentId, floor);
+        schedules.schedule(
+                residentId, new AttendanceScheduleView(time.today(), LocalTime.of(13, 0), LocalTime.of(16, 30)));
+        shifts.assignments(residentId, shiftId, List.of());
+        mvc.perform(get("/api/v1/shifts/" + shiftId + "/source-data"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.residents.length()").value(0));
     }
 
     @Test

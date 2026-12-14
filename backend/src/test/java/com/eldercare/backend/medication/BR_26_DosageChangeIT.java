@@ -9,6 +9,10 @@ import com.eldercare.backend.medication.internal.dose.domain.DoseCancellationRea
 import com.eldercare.backend.medication.internal.dose.domain.DoseStatus;
 import com.eldercare.backend.medication.internal.dose.domain.MedicationDose;
 import com.eldercare.backend.medication.internal.dose.persistence.MedicationDoseRepository;
+import com.eldercare.backend.medication.internal.family.domain.DelivererType;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatch;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchStatus;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationPrescription;
 import com.eldercare.backend.medication.internal.prescription.domain.ChangeDosageBody;
 import com.eldercare.backend.medication.internal.prescription.domain.CreatePrescriptionBody;
 import com.eldercare.backend.medication.internal.prescription.domain.FrequencyBody;
@@ -218,5 +222,137 @@ class BR_26_DosageChangeIT extends M07IntegrationTestBase {
         // Old prescription is discontinued with reason REPLACED
         Prescription reloadedOld = prescriptionRepository.findById(oldId).orElseThrow();
         assertThat(reloadedOld.getStatus()).isEqualTo(PrescriptionStatus.DISCONTINUED);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository batches;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationPrescriptionRepository links;
+
+    @Test
+    @DisplayName("FR-043: đổi liều cùng thuốc gia đình gửi thì lô chuyển sang đơn thay thế")
+    void changeDosage_sameFamilyMedication_movesBatchToReplacement() {
+        Long oldId = familyPrescription(medId);
+        Long batchId = familyBatchLinkedTo(oldId);
+
+        Long newId = changeTo(oldId, medId);
+
+        assertThat(links.findByPrescriptionIdAndBoundToIsNull(newId))
+                .extracting(l -> l.getBatchId())
+                .containsExactly(batchId);
+        assertThat(batches.findById(batchId).orElseThrow().getStatus()).isEqualTo(FamilyMedicationBatchStatus.IN_USE);
+    }
+
+    @Test
+    @DisplayName("FR-043: đổi sang thuốc khác thì lô cũ chuyển Chỉ giữ hộ")
+    void changeDosage_otherMedication_putsBatchOnHold() {
+        Long oldId = familyPrescription(medId);
+        Long batchId = familyBatchLinkedTo(oldId);
+        Medication other = new Medication(
+                "Amlodipin " + TestUsers.nextId(), "5mg", "Viên nén", "Oral", "viên", 30, 30, false, Set.of(103L));
+        medicationRepository.save(other);
+
+        Long newId = changeTo(oldId, other.getId());
+
+        assertThat(links.findByPrescriptionIdAndBoundToIsNull(newId)).isEmpty();
+        assertThat(batches.findById(batchId).orElseThrow().getStatus())
+                .isEqualTo(FamilyMedicationBatchStatus.HOLD_ONLY);
+    }
+
+    private Long familyPrescription(Long medication) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Prescription p = new Prescription(
+                residentId,
+                medication,
+                new BigDecimal("500"),
+                "mg",
+                "Oral",
+                PrescriptionType.PERIODIC,
+                FrequencyType.TIMED_SLOTS,
+                "[\"08:00\"]",
+                null,
+                null,
+                null,
+                null,
+                null,
+                now.minus(1, ChronoUnit.DAYS),
+                null,
+                MedicationSource.FAMILY_SENT,
+                com.eldercare.backend.medication.internal.prescription.domain.PrescriberType.INTERNAL,
+                null,
+                null,
+                10L,
+                null,
+                null,
+                "Sau ăn",
+                PrescriptionStatus.ACTIVE,
+                false,
+                null,
+                null,
+                10L,
+                now.minus(1, ChronoUnit.DAYS),
+                Set.of(102L),
+                Instant.now());
+        return prescriptionRepository.save(p).getId();
+    }
+
+    private Long familyBatchLinkedTo(Long prescriptionId) {
+        Instant now = Instant.now();
+        Long batchId = batches.save(new FamilyMedicationBatch(
+                        residentId,
+                        medId,
+                        "Metformin",
+                        "Metformin",
+                        "500mg",
+                        new BigDecimal("30"),
+                        "viên",
+                        java.time.LocalDate.now().plusMonths(6),
+                        "Nguyên vẹn",
+                        true,
+                        null,
+                        DelivererType.FAMILY_MEMBER,
+                        200L,
+                        "Con trai",
+                        "Con",
+                        null,
+                        1L,
+                        now,
+                        FamilyMedicationBatchStatus.IN_USE,
+                        null,
+                        now))
+                .getId();
+        links.save(new FamilyMedicationPrescription(batchId, prescriptionId, now));
+        return batchId;
+    }
+
+    private Long changeTo(Long oldId, Long medication) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        CreatePrescriptionBody body = new CreatePrescriptionBody();
+        body.setMedicationId(medication);
+        body.setDosage(new BigDecimal("1000"));
+        body.setDosageUnit("mg");
+        body.setRoute("Oral");
+        body.setPrescriptionType("PERIODIC");
+        FrequencyBody frequency = new FrequencyBody();
+        frequency.setType("TIMED_SLOTS");
+        frequency.setTimedSlots(List.of("08:00"));
+        body.setFrequency(frequency);
+        body.setStartedAt(now);
+        body.setMedicationSource("FAMILY_SENT");
+        PrescriberBody prescriber = new PrescriberBody();
+        prescriber.setType("EXTERNAL");
+        prescriber.setFacilityName("Bệnh viện A");
+        prescriber.setPrescriberName("BS. B");
+        prescriber.setPrescribedAt(java.time.LocalDate.now());
+        prescriber.setPrescriberId(10L);
+        body.setPrescriber(prescriber);
+        ChangeDosageBody command = new ChangeDosageBody();
+        command.setNewPrescription(body);
+        command.setEffectiveFrom(now);
+        command.setReason("Đổi liều theo toa mới");
+        return prescriptionService
+                .changeDosage(prescriptionService.targetOf(oldId), oldId, command, 10L, true)
+                .id();
     }
 }

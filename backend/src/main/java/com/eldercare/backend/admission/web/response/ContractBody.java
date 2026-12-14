@@ -49,6 +49,10 @@ public record ContractBody(
         boolean awaitingTermsApproval,
         LocalDate overdueSince,
         LocalDate signedDate,
+
+        @Schema(description = "Bản scan hợp đồng đã ký; tải qua /files/{id} khi được xem hợp đồng")
+        Long scanFileId,
+
         String terminationReason,
         List<String> hiddenFields,
         List<String> allowedCommands,
@@ -83,6 +87,7 @@ public record ContractBody(
                 contract.awaitingTermsApproval(),
                 contract.overdueSince(),
                 contract.signedDate(),
+                contract.scanFileId(),
                 contract.terminationReason(),
                 List.of(),
                 allowedCommands(contract),

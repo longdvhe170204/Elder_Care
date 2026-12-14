@@ -243,11 +243,18 @@ class IncidentRecordBranchTest {
             return this;
         }
 
+        String context;
+
+        Cmd context(String value) {
+            context = value;
+            return this;
+        }
+
         RecordIncidentCommand build() {
             return new RecordIncidentCommand(
                     resident,
                     typeId,
-                    null,
+                    context,
                     occurredAt,
                     detectedAt,
                     floor,
@@ -329,6 +336,17 @@ class IncidentRecordBranchTest {
                 .isInstanceOf(InvalidValueException.class);
 
         service.record(new Cmd().description("a".repeat(2000)).build(), user);
+        verify(incidents).insert(any());
+    }
+
+    @Test
+    void record_theContextMustBeKnown() {
+        assertThatThrownBy(() -> service.record(new Cmd().context("INDOOR").build(), user))
+                .isInstanceOf(InvalidValueException.class);
+        assertThatThrownBy(() -> service.record(new Cmd().context("").build(), user))
+                .isInstanceOf(InvalidValueException.class);
+
+        service.record(new Cmd().context("EATING").build(), user);
         verify(incidents).insert(any());
     }
 

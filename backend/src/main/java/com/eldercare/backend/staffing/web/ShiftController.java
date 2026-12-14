@@ -291,6 +291,9 @@ class ShiftController {
         Map<Long, Instant> scopeEnds =
                 staff.map(id -> assignments.scopeEndsAt(id, shifts)).orElse(Map.of());
         return shifts.stream()
+                .filter(shift -> staff.map(id -> schedules.members(shift.id()).stream()
+                                .anyMatch(m -> m.staffId() == id && stillOn(shift, m)))
+                        .orElse(true))
                 .map(shift -> ShiftResponses.MyShift.of(body(shift), scopeEnds.get(shift.id())))
                 .toList();
     }
@@ -299,6 +302,11 @@ class ShiftController {
     @ApiResponse(responseCode = "200", description = "OK", content = @Content)
     List<Long> doctors(@RequestParam(required = false) Instant at) {
         return query.doctors(at == null ? time.now() : at);
+    }
+
+    /** Người rời ca trước giờ bắt đầu (đổi ca, nhường ca) không còn là người của ca. */
+    private static boolean stillOn(WorkShift shift, ShiftMember member) {
+        return member.leftAt() == null || member.leftAt().isAfter(shift.startsAt());
     }
 
     private ShiftResponses.Shift body(WorkShift shift) {
@@ -313,6 +321,7 @@ class ShiftController {
             WorkShift shift,
             List<ShiftMember> shiftMembers,
             Optional<com.eldercare.backend.staffing.internal.ratio.domain.StaffingRatioCalculation> latestRatio) {
+        shiftMembers = shiftMembers.stream().filter(m2 -> stillOn(shift, m2)).toList();
         List<String> commands = List.of();
         // sửa, xóa ca Nháp theo luật vai trò của lịch (lịch tầng chỉ Trưởng tầng được giao, quyết định 2026-12-08)
         if ("DRAFT".equals(shift.status())

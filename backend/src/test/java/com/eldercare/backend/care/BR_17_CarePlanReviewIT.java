@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eldercare.backend.administration.account.api.ApproverApi;
 import com.eldercare.backend.administration.account.api.dto.*;
+import com.eldercare.backend.admission.api.events.AddendumApplied;
 import com.eldercare.backend.care.api.CarePlanReviewApi;
 import com.eldercare.backend.care.api.events.CarePlanReviewNeeded;
 import com.eldercare.backend.common.Role;
@@ -136,6 +137,23 @@ class BR_17_CarePlanReviewIT extends MySqlIntegrationTestBase {
             assertThat(r).containsEntry("source_id", assessment);
         });
         assertThat(notices()).isNotEmpty();
+    }
+
+    /** Q-526: phụ lục thêm, bớt dịch vụ được áp dụng mở yêu cầu xem xét, báo Bác sĩ; áp dụng lại không mở thêm. */
+    @Test
+    void Q526_serviceAddendumOpensReview() {
+        long addendum = TestUsers.nextId();
+        var applied = new AddendumApplied(addendum, TestUsers.nextId(), resident, Set.of("SERVICE"), time.today());
+
+        publisher.publishEvent(applied);
+        publisher.publishEvent(applied);
+
+        assertThat(reviews()).singleElement().satisfies(r -> {
+            assertThat(r).containsEntry("source", "M02.SERVICE_ADDENDUM");
+            assertThat(r).containsEntry("source_id", addendum);
+        });
+        assertThat(notices().stream().flatMap(n -> n.context().recipients().stream()))
+                .contains(new RecipientGroup.Approvers("M04.CARE_PLAN", List.of(doctorAccount)));
     }
 
     private List<Map<String, Object>> reviews() {

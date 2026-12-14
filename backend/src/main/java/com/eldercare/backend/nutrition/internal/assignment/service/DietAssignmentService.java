@@ -67,7 +67,7 @@ public class DietAssignmentService {
     private static final AuditAction CANCELLED = new AuditAction("DIET_ASSIGNMENT_CANCELLED", true);
     /** Phụ lục 27 dòng "Chế độ ăn": bếp chỉ xem danh mục, không xem bản gán (FR-063; chủ dự án chọn 2026-11-06). */
     private static final Set<Role> ASSIGNMENT_VIEWERS =
-            Set.of(Role.DOCTOR, Role.NURSING_STAFF, Role.NURSING_HOME_MANAGER);
+            Set.of(Role.DOCTOR, Role.NURSING_STAFF, Role.NURSING_HOME_MANAGER, Role.CAREGIVER);
 
     private final DietAssignmentStore store;
     private final ResidentNutritionLock lock;
@@ -125,7 +125,7 @@ public class DietAssignmentService {
         return target(row.residentId(), id);
     }
 
-    /** Bản gán hiện hành và lịch sử (Bác sĩ, Điều dưỡng, Quản lý viện); chưa có bản Hiệu lực thì kèm chế độ mặc định. */
+    /** Bản gán hiện hành và lịch sử (Bác sĩ, Điều dưỡng, Quản lý viện; Nhân viên chăm sóc theo phân công, Q-523); chưa có bản Hiệu lực thì kèm chế độ mặc định. */
     @RequiresPermission(function = Function.DIET, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public List<AssignmentRow> list(Target target, long residentId) {
