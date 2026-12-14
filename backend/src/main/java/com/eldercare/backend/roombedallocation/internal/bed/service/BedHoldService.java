@@ -120,7 +120,7 @@ public class BedHoldService {
         if (!store.heldAbsent(active.bedId(), residentId))
             throw new ConditionNotMetException(
                     List.of(new UnmetCondition("FR-015", "Giường không giữ cho người vắng này")));
-        store.close(active.allocationId(), at, user.isScheduler() ? null : user.accountId());
+        store.close(active.allocationId(), at, "RELEASE_WHEN_ABSENT", user.isScheduler() ? null : user.accountId());
         state.transition(
                 active.bedId(),
                 command(
@@ -141,6 +141,42 @@ public class BedHoldService {
                 .build());
         events.publishEvent(
                 new BedAllocationClosed(active.allocationId(), residentId, active.bedId(), at, "RELEASE_WHEN_ABSENT"));
+    }
+
+    /**
+     * Q-529 (004 FR-042, bổ sung 2026-12-14): phụ lục đổi nội trú sang bán trú được áp dụng thì kết thúc phân bổ giường
+     * đang Hiệu lực; giường sang Chờ sẵn sàng như khi kết thúc lưu trú (BF-05). Không có phân bổ Hiệu lực thì bỏ qua.
+     */
+    public void releaseForDayCare(long residentId, Instant at, Basis basis) {
+        locks.lock(residentId, List.of());
+        ActiveBedAllocation active;
+        try {
+            active = store.active(residentId);
+        } catch (com.eldercare.backend.common.error.NotFoundException none) {
+            return;
+        }
+        locks.lock(residentId, List.of(active.bedId()));
+        store.close(active.allocationId(), at, "DAY_CARE_SWITCH", user.isScheduler() ? null : user.accountId());
+        state.transition(
+                active.bedId(),
+                command(
+                        BedEvent.RESIDENCY_ENDED,
+                        null,
+                        basis,
+                        "BED_ALLOCATION",
+                        active.allocationId(),
+                        null,
+                        null,
+                        active.allocationId()));
+        audit.write(AuditLogEntry.builder()
+                .action(new AuditAction("M03_ALLOCATION_CLOSED", false))
+                .entity("M03.BED_ALLOCATION", active.allocationId())
+                .before(Map.of("status", "ACTIVE"))
+                .after(Map.of("status", "CLOSED", "endAt", at.toString()))
+                .basis(basis)
+                .build());
+        events.publishEvent(
+                new BedAllocationClosed(active.allocationId(), residentId, active.bedId(), at, "DAY_CARE_SWITCH"));
     }
 
     /** Nguồn trạng thái đã biết người: tra chỉ mục hiện hành sau khóa vị trí, rồi khóa giường tăng dần. */

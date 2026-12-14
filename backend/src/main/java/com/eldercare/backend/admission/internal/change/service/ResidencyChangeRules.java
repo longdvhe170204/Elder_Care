@@ -3,6 +3,7 @@ package com.eldercare.backend.admission.internal.change.service;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
+import com.eldercare.backend.admission.api.dto.ServiceType;
 import com.eldercare.backend.admission.api.dto.ServiceView;
 import com.eldercare.backend.admission.api.dto.UnitPriceView;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
@@ -425,7 +426,52 @@ class ResidencyChangeRules {
                     .orElse(BigDecimal.ZERO);
             items.add(item("RESIDENCY_FEE", previous, next));
         }
+        if (change.has(ChangeType.RESIDENCE_TYPE)) {
+            dayCareFee(items, base, change, effective);
+        }
         return items;
+    }
+
+    /**
+     * Q-530: đổi giữa nội trú và bán trú thì dòng phí cố định của loại cũ thôi thu (giá đã ghi → 0) và, khi sang bán trú,
+     * phí buổi bán trú theo kỳ tính bắt đầu thu (0 → đơn giá). Phí lưu trú theo giường mới đã có ở khoản {@code
+     * RESIDENCY_FEE} khi có giường mới.
+     */
+    private void dayCareFee(ArrayNode items, JsonNode base, ResidencyChangeContent change, LocalDate effective) {
+        ResidenceType baseType =
+                ResidenceType.valueOf(base.path("residenceType").asString());
+        ResidenceType nextType = change.residenceType() != null ? change.residenceType() : baseType;
+        boolean toDayCare = nextType == ResidenceType.DAY_CARE && baseType != ResidenceType.DAY_CARE;
+        boolean fromDayCare = baseType == ResidenceType.DAY_CARE && nextType != ResidenceType.DAY_CARE;
+        if (!toDayCare && !fromDayCare) {
+            return;
+        }
+        String dropped = toDayCare ? "RESIDENCY_FEE" : "DAY_CARE_SESSION";
+        for (JsonNode line : base.path("services")) {
+            long id = line.path("serviceId").asLong();
+            boolean fixed =
+                    contracts.serviceKind(id).map(k -> dropped.equals(k.type())).orElse(false);
+            if (fixed) {
+                JsonNode recorded = line.path("recordedUnitPrice");
+                items.add(item(
+                        "SERVICE:" + id,
+                        recorded.isNumber() ? recorded.decimalValue() : BigDecimal.ZERO,
+                        BigDecimal.ZERO));
+            }
+        }
+        if (toDayCare) {
+            BillingPeriod period = change.residencyFeeBillingPeriod() != null
+                    ? change.residencyFeeBillingPeriod()
+                    : BillingPeriod.valueOf(
+                            base.path("residencyFeeBillingPeriod").asString(BillingPeriod.MONTH.name()));
+            prices.activeServicesOf(ServiceType.DAY_CARE_SESSION).stream()
+                    .filter(v -> v.billingPeriod() == period)
+                    .findFirst()
+                    .ifPresent(v -> items.add(item(
+                            "SERVICE:" + v.id(),
+                            BigDecimal.ZERO,
+                            priceAt(v.id(), effective).orElse(BigDecimal.ZERO))));
+        }
     }
 
     private BigDecimal residencyFeeAt(long roomTypeId, BillingPeriod period, LocalDate date) {

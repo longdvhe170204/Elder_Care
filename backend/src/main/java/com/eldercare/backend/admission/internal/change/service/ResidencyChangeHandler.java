@@ -21,6 +21,7 @@ import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
+import com.eldercare.backend.admission.api.dto.ServiceType;
 import com.eldercare.backend.admission.api.dto.ServiceView;
 import com.eldercare.backend.admission.api.dto.UnitPriceView;
 import com.eldercare.backend.admission.api.events.AddendumApplied;
@@ -329,6 +330,39 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
+     * Kiểm thử BF-08 2026-12-14: phần bắt buộc kèm đổi loại lưu trú (FR-041: sang bán trú kèm lịch đến, bán trú sang nội trú
+     * kèm giường mới, nội trú ngắn ngày kèm ngày kết thúc) kiểm ngay khi gửi duyệt (409), không đợi Quản lý viện duyệt mới
+     * thấy. Không kiểm lúc lập, sửa vì người đại diện gửi qua cổng không chọn giường; Hành chính hoàn thiện ở Nháp.
+     */
+    List<UnmetCondition> residenceTypeCompleteness(ResidencyChangeContent change) {
+        if (!change.has(ChangeType.RESIDENCE_TYPE) || change.residenceType() == null) {
+            return List.of();
+        }
+        Optional<ContractVersion> base = base(change.contractId());
+        if (base.isEmpty() || baseType(base.get()) == change.residenceType()) {
+            return List.of();
+        }
+        List<UnmetCondition> unmet = new ArrayList<>();
+        if (change.residenceType() == ResidenceType.SHORT_TERM_RESIDENTIAL && change.endDate() == null) {
+            unmet.add(new UnmetCondition(
+                    "END_DATE_REQUIRED", "Hợp đồng nội trú ngắn ngày bắt buộc phải có ngày kết thúc."));
+        }
+        if (change.residenceType() == ResidenceType.DAY_CARE
+                && change.arrivalSchedule().isEmpty()) {
+            unmet.add(new UnmetCondition(
+                    "ARRIVAL_SCHEDULE_REQUIRED",
+                    "Chuyển sang hình thức bán trú bắt buộc phải thiết lập lịch đến trong tuần."));
+        }
+        if (baseType(base.get()) == ResidenceType.DAY_CARE
+                && change.residenceType() != ResidenceType.DAY_CARE
+                && change.newBedId() == null) {
+            unmet.add(new UnmetCondition(
+                    "BED_REQUIRED", "Chuyển từ bán trú sang nội trú bắt buộc phải chọn giường mới."));
+        }
+        return unmet;
+    }
+
+    /**
      * Q-462 (FR-037): đổi loại lưu trú thì kỳ tính phí sau thay đổi (kỳ mới nếu nêu, không thì kỳ hiện hành) phải hợp loại
      * mới. Kiểm khi lập, sửa (422 qua {@link #validateContent}) và gửi duyệt (409 qua {@link #checkOnSubmit}).
      */
@@ -600,6 +634,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         content.addAll(supplementLevelConditions(change));
         content.addAll(roomTypeConditions(change));
         content.addAll(residenceTypeConditions(change));
+        content.addAll(residenceTypeCompleteness(change));
         content.addAll(billingPeriodConditions(change));
         content.addAll(arrivalScheduleConditions(change));
         if (!content.isEmpty()) {
@@ -841,7 +876,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ChangeType.RESIDENCE_TYPE, "Loại lưu trú",
             ChangeType.CARE_LEVEL, "Mức chăm sóc",
             ChangeType.SERVICE, "Dịch vụ",
-            ChangeType.DURATION, "Thời hạn",
+            ChangeType.DURATION, "Ngày kết thúc",
             ChangeType.BED, "Loại phòng",
             ChangeType.ARRIVAL_SCHEDULE, "Lịch đến");
 
@@ -956,6 +991,18 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (change.has(ChangeType.CARE_LEVEL)) {
             careLevels.applyChange(contract.residentId(), change.careLevel(), effective, request.id());
         }
+        // Chuyển giường trước rồi mới dời ngày dự kiến kết thúc, để ngày mới nằm ở phân bổ của giường mới (kiểm thử
+        // BF-08
+        // 2026-12-14: làm ngược lại thì ngày mới ghi vào phân bổ cũ sắp đóng, phân bổ mới giữ ngày cũ)
+        if ((change.has(ChangeType.BED) || change.firstBed(baseType(base)))
+                && change.newBedId() != null
+                && !change.afterUrgentTransfer()) {
+            // Mốc dự kiến là 00:00 ngày hiệu lực; 003 ghi thời điểm thực hiện và dấu trễ (003 FR-016a)
+            beds.getObject()
+                    .applyScheduledTransfer(
+                            request.id(),
+                            effective.atStartOfDay(BusinessTime.ZONE).toInstant());
+        }
         LocalDate newEnd = built.content().hasNonNull("endDate")
                 ? LocalDate.parse(built.content().get("endDate").asString())
                 : null;
@@ -966,15 +1013,6 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     .extendExpectedEnd(
                             contract.residentId(),
                             newEnd.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant());
-        }
-        if ((change.has(ChangeType.BED) || change.firstBed(baseType(base)))
-                && change.newBedId() != null
-                && !change.afterUrgentTransfer()) {
-            // Mốc dự kiến là 00:00 ngày hiệu lực; 003 ghi thời điểm thực hiện và dấu trễ (003 FR-016a)
-            beds.getObject()
-                    .applyScheduledTransfer(
-                            request.id(),
-                            effective.atStartOfDay(BusinessTime.ZONE).toInstant());
         }
         BigDecimal before = deposit(base.content());
         BigDecimal after = deposit(built.content());
@@ -996,6 +1034,12 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         events.publishEvent(new AddendumAppliedNotice(
                 addendum.id(), contract.residentId(), names(change.changeTypes()), effective, time.now()));
         if (names(change.changeTypes()).contains("RESIDENCE_TYPE")) {
+            // Q-529: sang bán trú thì kết thúc phân bổ giường (không có phân bổ thì 003 bỏ qua)
+            if (change.residenceType() == ResidenceType.DAY_CARE) {
+                beds.getObject()
+                        .releaseForDayCare(
+                                contract.residentId(), time.now(), new Basis(null, request.id(), contract.id(), null));
+            }
             beds.getObject().residenceTypeChanged(contract.residentId());
             events.publishEvent(new ResidenceTypeChanged(contract.residentId()));
         }
@@ -1133,6 +1177,29 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     .serviceKind(serviceId)
                     .map(k -> "CARE".equals(k.type()))
                     .orElse(false);
+        }
+
+        @Override
+        public Optional<String> serviceType(long serviceId) {
+            return prices.service(serviceId).map(v -> v.type().name());
+        }
+
+        @Override
+        public Optional<Long> fixedFeeServiceOf(String residenceType, Long roomTypeId, String billingPeriod) {
+            if (billingPeriod == null) {
+                return Optional.empty();
+            }
+            if ("DAY_CARE".equals(residenceType)) {
+                return prices.activeServicesOf(ServiceType.DAY_CARE_SESSION).stream()
+                        .filter(v -> v.billingPeriod() != null
+                                && v.billingPeriod().name().equals(billingPeriod))
+                        .map(ServiceView::id)
+                        .findFirst();
+            }
+            return roomTypeId == null
+                    ? Optional.empty()
+                    : prices.residencyFeeServiceOf(roomTypeId, BillingPeriod.valueOf(billingPeriod))
+                            .map(ServiceView::id);
         }
     }
 

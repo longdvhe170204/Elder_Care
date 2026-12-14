@@ -70,6 +70,18 @@ public class ContractReadService implements ContractReadApi, ContractApi {
         return store.versionAt(contractId, date).map(this::view).orElseThrow(NotFoundException::new);
     }
 
+    /**
+     * Nội dung phiên bản đang hiệu lực tại ngày của một hợp đồng đã ký, không kiểm quyền (người gọi đã có hợp đồng trong
+     * phạm vi xem, ví dụ danh sách hợp đồng); rỗng khi chưa ký hoặc ngày trước ngày bắt đầu (kiểm thử BF-08 2026-12-14).
+     */
+    @Transactional(readOnly = true)
+    public Optional<ContractContentView> currentContent(Contract contract, LocalDate date) {
+        if (!SIGNED.contains(contract.status())) {
+            return Optional.empty();
+        }
+        return store.versionAt(contract.id(), date).map(this::view);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<ContractContentView> contentAtDate(long residentId, LocalDate date) {
