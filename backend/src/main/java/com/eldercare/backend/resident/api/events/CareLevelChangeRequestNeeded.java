@@ -25,7 +25,8 @@ public record CareLevelChangeRequestNeeded(long residentId, long assessmentId, C
                 residentId,
                 null,
                 List.of(Notices.OFFICE),
-                Notices.general("Đánh giá lại cho mức chăm sóc mới (" + newLevel + "): cần lập yêu cầu đổi mức."),
+                Notices.general(
+                        "Đánh giá lại cho mức chăm sóc mới (" + newLevel.label() + "): cần lập yêu cầu đổi mức."),
                 "Cần lập yêu cầu đổi mức chăm sóc",
                 "Có người cao tuổi cần lập yêu cầu đổi mức chăm sóc.",
                 at));

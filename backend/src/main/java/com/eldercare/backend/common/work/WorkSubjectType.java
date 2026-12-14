@@ -18,5 +18,7 @@ public enum WorkSubjectType {
     /** Kế hoạch chăm sóc của một người cao tuổi; mã đối tượng là mã người cao tuổi */
     CARE_PLAN,
     /** Yêu cầu điều chỉnh hợp đồng (BF-08); mã đối tượng là mã yêu cầu phê duyệt */
-    RESIDENCY_CHANGE_REQUEST
+    RESIDENCY_CHANGE_REQUEST,
+    /** Cần lập yêu cầu đổi mức chăm sóc; mã đối tượng là mã người cao tuổi */
+    CARE_LEVEL_CHANGE
 }

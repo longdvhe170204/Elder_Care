@@ -14,6 +14,9 @@ import com.eldercare.backend.resident.internal.domain.DueReminder;
 import com.eldercare.backend.resident.internal.persistence.PeriodicReminderStore;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -78,23 +81,50 @@ public class CareLevelChangeRequestReminderService {
         CareLevelChangeRequestApi api = requests.getIfAvailable();
         int reminded = 0;
         for (DueReminder row : reminders.due(TYPE, now.minus(period))) {
-            long residentId = row.residentId();
-            long assessmentId = row.milestoneId();
-            var latest = assessments.findFirstByResidentIdAndStatusOrderByConfirmedAtDescIdDesc(
-                    residentId, AssessmentStatus.CONFIRMED);
-            if (latest.isEmpty() || latest.get().getId() != assessmentId || decisions.existsFor(assessmentId)) {
-                continue;
-            }
-            CareLevel newLevel = contents.of(latest.get()).careLevel();
-            if (history.current(residentId).map(current -> current == newLevel).orElse(false)
-                    || (api != null && api.hasOpenRequest(residentId))) {
+            Optional<PendingChange> pending = stillNeeded(row, api);
+            if (pending.isEmpty()) {
                 continue;
             }
             int number = row.reminderCount() + 1;
-            reminders.markReminded(TYPE, residentId, assessmentId, number);
-            events.publishEvent(new CareLevelChangeRequestReminder(residentId, assessmentId, newLevel, number, now));
+            reminders.markReminded(TYPE, row.residentId(), row.milestoneId(), number);
+            events.publishEvent(new CareLevelChangeRequestReminder(
+                    row.residentId(), row.milestoneId(), pending.get().newLevel(), number, now));
             reminded++;
         }
         return reminded;
+    }
+
+    /** Lần đánh giá lại còn chờ Hành chính lập yêu cầu đổi mức; cùng điều kiện dừng nhắc như {@link #run()}. */
+    public record PendingChange(long residentId, long assessmentId, CareLevel newLevel, Instant since) {}
+
+    /**
+     * Kiểm thử 2026-12-17: mọi người cao tuổi còn cần lập yêu cầu đổi mức (chưa tới lượt nhắc cũng tính), để hiện ở "Việc
+     * của tôi" của Hành chính. Chỉ đọc.
+     */
+    @Transactional(readOnly = true)
+    public List<PendingChange> pending() {
+        CareLevelChangeRequestApi api = requests.getIfAvailable();
+        List<PendingChange> result = new ArrayList<>();
+        for (DueReminder row : reminders.due(TYPE, time.now().plusSeconds(1))) {
+            stillNeeded(row, api).ifPresent(result::add);
+        }
+        return result;
+    }
+
+    private Optional<PendingChange> stillNeeded(DueReminder row, CareLevelChangeRequestApi api) {
+        long residentId = row.residentId();
+        long assessmentId = row.milestoneId();
+        var latest = assessments.findFirstByResidentIdAndStatusOrderByConfirmedAtDescIdDesc(
+                residentId, AssessmentStatus.CONFIRMED);
+        if (latest.isEmpty() || latest.get().getId() != assessmentId || decisions.existsFor(assessmentId)) {
+            return Optional.empty();
+        }
+        CareLevel newLevel = contents.of(latest.get()).careLevel();
+        if (history.current(residentId).map(current -> current == newLevel).orElse(false)
+                || (api != null && api.hasOpenRequest(residentId))) {
+            return Optional.empty();
+        }
+        return Optional.of(new PendingChange(
+                residentId, assessmentId, newLevel, latest.get().getConfirmedAt()));
     }
 }
