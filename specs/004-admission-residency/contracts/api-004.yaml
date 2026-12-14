@@ -994,6 +994,7 @@ components:
             awaitingTermsApproval: { type: boolean }
             overdueSince: { type: string, format: date }
             signedDate: { type: string, format: date }
+            scanFileId: { type: integer, format: int64, description: 'Bản scan hợp đồng đã ký, tải qua /files/{id} (bổ sung 2026-12-10)' }
             terminationReason: { type: string }
             hiddenFields: { type: array, items: { type: string } }
             allowedCommands: { type: array, items: { type: string } }

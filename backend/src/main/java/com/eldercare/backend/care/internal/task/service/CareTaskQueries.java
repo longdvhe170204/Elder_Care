@@ -3,6 +3,8 @@ package com.eldercare.backend.care.internal.task.service;
 import com.eldercare.backend.administration.account.api.*;
 import com.eldercare.backend.administration.account.api.dto.*;
 import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
+import com.eldercare.backend.administration.account.api.spi.BedAllocationView;
+import com.eldercare.backend.admission.api.ContractReadApi;
 import com.eldercare.backend.care.api.*;
 import com.eldercare.backend.care.api.dto.CarePlanItemView;
 import com.eldercare.backend.care.api.dto.CarePlanView;
@@ -32,6 +34,7 @@ public class CareTaskQueries {
     private final PermissionApi permissions;
     private final CurrentUser user;
     private final BusinessTime time;
+    private final ContractReadApi contracts;
 
     public CareTaskQueries(
             CareTaskStore tasks,
@@ -42,7 +45,8 @@ public class CareTaskQueries {
             List<TaskSourcePort> sources,
             PermissionApi permissions,
             CurrentUser user,
-            BusinessTime time) {
+            BusinessTime time,
+            ContractReadApi contracts) {
         this.tasks = tasks;
         this.commands = commands;
         this.residents = residents;
@@ -52,6 +56,7 @@ public class CareTaskQueries {
         this.permissions = permissions;
         this.user = user;
         this.time = time;
+        this.contracts = contracts;
     }
 
     @RequiresPermission(function = Function.SHIFT_TASK_PLANNING, operation = Operation.VIEW)
@@ -121,13 +126,33 @@ public class CareTaskQueries {
 
     /**
      * Người cao tuổi có giường ở tầng của ca tại giờ bắt đầu ca; ca đang diễn ra thì xét cả tại bây giờ (BF-02 bước 1:
-     * người tiếp nhận giữa ca có công việc từ lúc nhận giường).
+     * người tiếp nhận giữa ca có công việc từ lúc nhận giường). Người bán trú không có giường thuộc ca của tầng khu nghỉ
+     * bán trú (Q-403) khi lịch đến trùng giờ ca (bán trú không qua đêm, Q-286).
      */
     private boolean inFloorDuring(long resident, ShiftStaffPort.ShiftView s) {
-        var floor = BedAllocationApi.floorAt(beds, resident, s.startsAt());
+        var floor = beds.openAt(resident, s.startsAt()).map(BedAllocationView::floorAreaId);
         var now = time.now();
         if (floor.isEmpty() && now.isAfter(s.startsAt()) && now.isBefore(s.endsAt()))
-            floor = BedAllocationApi.floorAt(beds, resident, now);
-        return floor.map(f -> f == s.floorAreaId()).orElse(false);
+            floor = beds.openAt(resident, now).map(BedAllocationView::floorAreaId);
+        if (floor.isPresent()) return floor.get() == s.floorAreaId();
+        return beds.dayCareFloorAt(resident, s.startsAt())
+                        .map(f -> f == s.floorAreaId())
+                        .orElse(false)
+                && visitsDuring(resident, s);
+    }
+
+    private boolean visitsDuring(long resident, ShiftStaffPort.ShiftView s) {
+        var last = s.endsAt().minusNanos(1).atZone(BusinessTime.ZONE).toLocalDate();
+        for (var day = s.startsAt().atZone(BusinessTime.ZONE).toLocalDate(); !day.isAfter(last); day = day.plusDays(1))
+            for (var visit : contracts.attendanceOn(resident, day)) {
+                var arrival = day.atTime(visit.arrivalTime())
+                        .atZone(BusinessTime.ZONE)
+                        .toInstant();
+                var departure = day.atTime(visit.departureTime())
+                        .atZone(BusinessTime.ZONE)
+                        .toInstant();
+                if (arrival.isBefore(s.endsAt()) && departure.isAfter(s.startsAt())) return true;
+            }
+        return false;
     }
 }

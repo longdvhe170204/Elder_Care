@@ -253,6 +253,15 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     }
 
     @Test
+    void huy_khiChoDuyet_truongTangKhongPhanCongDuoc() {
+        var given = service.give(shift);
+        service.cancel(shift);
+        current.set(manager);
+        assertThat(service.visible()).extracting(PersonalHandoverView::key).doesNotContain(given.key());
+        assertThatThrownBy(() -> service.approve(given.key(), staff(mate))).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     void banGiaoCuoiCa_hienNhanChoNhan() {
         var given = service.give(shift);
         assertThat(service.pendingSources()).contains("TASK:" + t1, "INCIDENT:" + incident);
