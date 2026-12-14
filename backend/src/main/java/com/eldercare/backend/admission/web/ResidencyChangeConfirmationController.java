@@ -1,5 +1,6 @@
 package com.eldercare.backend.admission.web;
 
+import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.internal.change.service.RepresentativeChangeConfirmationService;
 import com.eldercare.backend.admission.web.request.ResidencyChangeDeclineBody;
 import com.eldercare.backend.admission.web.response.ResidencyChangeConfirmationBody;
@@ -9,7 +10,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,9 +34,20 @@ class ResidencyChangeConfirmationController {
     private static final String PROBLEM = "application/problem+json";
 
     private final RepresentativeChangeConfirmationService confirmations;
+    private final UnitPriceApi prices;
 
-    ResidencyChangeConfirmationController(RepresentativeChangeConfirmationService confirmations) {
+    ResidencyChangeConfirmationController(RepresentativeChangeConfirmationService confirmations, UnitPriceApi prices) {
         this.confirmations = confirmations;
+        this.prices = prices;
+    }
+
+    /** Tên dịch vụ theo mã cho các dịch vụ trong đề nghị (kiểm thử BF-08 2026-12-14: người đại diện thấy mã, không thấy tên). */
+    private Map<String, String> serviceNames(RepresentativeChangeConfirmationService.PortalView view) {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (long id : ResidencyChangeConfirmationBody.serviceIds(view)) {
+            prices.service(id).ifPresent(service -> names.put(String.valueOf(id), service.name()));
+        }
+        return names;
     }
 
     @GetMapping
@@ -46,7 +60,7 @@ class ResidencyChangeConfirmationController {
     })
     List<ResidencyChangeConfirmationBody> pending() {
         return confirmations.pending().stream()
-                .map(ResidencyChangeConfirmationBody::of)
+                .map(view -> ResidencyChangeConfirmationBody.of(view, serviceNames(view)))
                 .toList();
     }
 

@@ -113,4 +113,31 @@ class FR_045_BedChangeApplyIT extends ChangeTestBase {
                         b.newBed()))
                 .isTrue();
     }
+
+    /**
+     * Kiểm thử BF-08 2026-12-14: một phụ lục đổi cả loại phòng và ngày kết thúc thì ngày dự kiến kết thúc mới nằm ở phân bổ
+     * của giường mới (chuyển giường trước rồi mới dời ngày), không ở phân bổ cũ đã đóng.
+     */
+    @Test
+    void FR_045_bedAndEndDateTogether_newAllocationGetsNewExpectedEnd() throws Exception {
+        Beds b = setup();
+        LocalDate effective = today().plusDays(2);
+        LocalDate newEnd = effective.plusDays(400);
+        long requestId = createAndApprove(request(
+                b.contractId(),
+                "[\"BED\", \"DURATION\"]",
+                "{\"newBedId\": %d, \"endDate\": \"%s\"}".formatted(b.newBed(), newEnd),
+                effective));
+
+        applyDueOn(effective);
+
+        assertThat(requestStatus(requestId)).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject(
+                                "SELECT expected_end FROM bed_allocation WHERE resident_id=? AND bed_id=? AND status='ACTIVE'",
+                                Timestamp.class,
+                                b.residentId(),
+                                b.newBed())
+                        .toInstant())
+                .isEqualTo(newEnd.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant());
+    }
 }

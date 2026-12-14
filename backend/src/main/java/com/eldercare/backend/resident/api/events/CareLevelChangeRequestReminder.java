@@ -23,8 +23,8 @@ public record CareLevelChangeRequestReminder(
                 residentId,
                 null,
                 List.of(Notices.OFFICE),
-                Notices.general(
-                        "Nhắc lần " + reminderNumber + ": còn thiếu yêu cầu đổi mức chăm sóc (" + newLevel + ")."),
+                Notices.general("Nhắc lần " + reminderNumber + ": còn thiếu yêu cầu đổi mức chăm sóc ("
+                        + newLevel.label() + ")."),
                 "Nhắc lập yêu cầu đổi mức chăm sóc",
                 "Nhắc lập yêu cầu đổi mức chăm sóc cho người cao tuổi.",
                 at));

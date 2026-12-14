@@ -41,7 +41,23 @@ final class AddendumContent {
 
         /** Loại phòng của giường (003 {@code LocationStructureApi.roomTypeOfBed}). */
         Optional<Long> roomTypeOfBed(long bedId);
+
+        /** Mã loại dịch vụ ({@code ServiceType}); rỗng khi không tra được. */
+        default Optional<String> serviceType(long serviceId) {
+            return Optional.empty();
+        }
+
+        /**
+         * Q-530: dịch vụ phí cố định Hiệu lực hợp với loại lưu trú: bán trú là phí buổi bán trú theo kỳ tính, nội trú là
+         * phí lưu trú của loại phòng theo kỳ tính (Q-462); rỗng khi không có dịch vụ phù hợp.
+         */
+        default Optional<Long> fixedFeeServiceOf(String residenceType, Long roomTypeId, String billingPeriod) {
+            return Optional.empty();
+        }
     }
+
+    /** Loại dịch vụ là phí cố định theo loại lưu trú (phí lưu trú, buổi bán trú); phí chăm sóc đổi theo mức (Q-297). */
+    private static final Set<String> FIXED_FEE_TYPES = Set.of("RESIDENCY_FEE", "DAY_CARE_SESSION");
 
     record Built(ObjectNode content, ObjectNode before, ObjectNode after) {}
 
@@ -114,7 +130,60 @@ final class AddendumContent {
         if (change.has(ChangeType.CARE_LEVEL) || change.has(ChangeType.SERVICE)) {
             services(base, content, before, after, change, pricing);
         }
+        if (change.has(ChangeType.RESIDENCE_TYPE) || change.has(ChangeType.BED)) {
+            fixedFee(content, before, after, pricing);
+        }
         return new Built(content, before, after);
+    }
+
+    /**
+     * Q-530 (FR-042, bổ sung 2026-12-14): đổi loại lưu trú, loại phòng hoặc kỳ tính thì thay dòng phí cố định (phí lưu trú,
+     * buổi bán trú) bằng dịch vụ hợp với nội dung mới, trong cùng lần áp dụng như Q-297. Không tìm được dịch vụ phù hợp
+     * thì giữ nguyên dòng cũ (điều kiện đơn giá kiểm ở {@code ResidencyChangeRules}). Dòng bỏ, dòng thêm ghi vào phần
+     * {@code services} của hai bản diff.
+     */
+    private static void fixedFee(ObjectNode content, ObjectNode before, ObjectNode after, Pricing pricing) {
+        String type = content.path("residenceType").asString();
+        Long roomType = content.path("roomTypeId").isNumber()
+                ? content.get("roomTypeId").asLong()
+                : null;
+        String period = content.path("residencyFeeBillingPeriod").isString()
+                ? content.get("residencyFeeBillingPeriod").asString()
+                : null;
+        Optional<Long> wanted = pricing.fixedFeeServiceOf(type, roomType, period);
+        if (wanted.isEmpty()) {
+            return;
+        }
+        List<ObjectNode> lines = new ArrayList<>();
+        content.path("services").forEach(line -> lines.add((ObjectNode) line.deepCopy()));
+        List<ObjectNode> current = lines.stream()
+                .filter(line -> pricing.serviceType(line.get("serviceId").asLong())
+                        .map(FIXED_FEE_TYPES::contains)
+                        .orElse(false))
+                .toList();
+        if (current.size() == 1 && current.getFirst().get("serviceId").asLong() == wanted.get()) {
+            return;
+        }
+        ArrayNode removed = before.has("services") ? (ArrayNode) before.get("services") : F.arrayNode();
+        ArrayNode added = after.has("services") ? (ArrayNode) after.get("services") : F.arrayNode();
+        for (ObjectNode line : current) {
+            lines.remove(line);
+            removed.add(describe(line));
+        }
+        ObjectNode fee = F.objectNode();
+        fee.put("serviceId", wanted.get());
+        fee.put("inPackage", false);
+        fee.put("quantity", 1);
+        fee.set("customUnitPrice", F.nullNode());
+        fee.set("recordedUnitPrice", price(pricing.unitPrice(wanted.get())));
+        lines.add(fee);
+        added.add(describe(fee));
+        lines.sort(Comparator.comparingLong(line -> line.get("serviceId").asLong()));
+        ArrayNode array = F.arrayNode();
+        lines.forEach(array::add);
+        content.set("services", array);
+        before.set("services", removed);
+        after.set("services", added);
     }
 
     /**

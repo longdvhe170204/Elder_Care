@@ -26,7 +26,7 @@ final class RepresentativeNotices {
             "RESIDENCE_TYPE", "loại lưu trú",
             "CARE_LEVEL", "mức chăm sóc",
             "SERVICE", "dịch vụ",
-            "DURATION", "thời hạn",
+            "DURATION", "ngày kết thúc",
             "BED", "giường",
             "ARRIVAL_SCHEDULE", "lịch đến");
 
@@ -66,7 +66,9 @@ final class RepresentativeNotices {
                 at,
                 Map.of(),
                 false,
-                Optional.of(InformationSubject.ABOUT_RESIDENT),
+                // Q-532: điều chỉnh hợp đồng là việc của chính người đại diện (một bên hợp đồng), gửi bất kể bản đồng ý
+                // "nhận tin" về người cao tuổi (Q-353)
+                Optional.of(InformationSubject.ABOUT_FAMILY_MATTER),
                 Optional.empty());
     }
 }

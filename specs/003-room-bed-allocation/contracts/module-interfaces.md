@@ -59,6 +59,7 @@ void daLapYeuCauSauChuyenGap(long phanBoId, long yeuCauId);                     
 void ketQuaYeuCauSauChuyenGap(long phanBoId, boolean duocDuyet);                   // FR-030: từ chối → dấu chờ chuyển về phòng cùng giá
 void yeuCauSauChuyenGapDaRut(long phanBoId);                                       // FR-030: yêu cầu bị hủy, Áp dụng không thành, không còn yêu cầu khác → đặt lại dấu chờ lập yêu cầu và mốc nhắc (chủ dự án chốt 2026-11-12)
 void daDoiLoaiLuuTru(long nctId);                                                  // BR-M03-23, FR-034: 004 gọi khi phụ lục đổi loại lưu trú áp dụng (bổ sung 2026-11-11, T035)
+void traGiuongKhiSangBanTru(long nctId, Instant thoiDiem, CanCu canCu);           // Q-529, 004 FR-042 (releaseForDayCare): 004 gọi khi phụ lục đổi nội trú sang bán trú áp dụng; kết thúc phân bổ Hiệu lực, giường sang Chờ sẵn sàng; không có phân bổ thì không làm gì (bổ sung 2026-12-14)
 ```
 
 #### 1.4a. Đặt trước phân bổ đầu tiên cho người chưa có giường *(bổ sung 2026-11-17, "Đổi api", chủ dự án duyệt 2026-11-17; đã cài)*

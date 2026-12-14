@@ -251,6 +251,21 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                 null);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void applyAfterCommit(long requestId) {
+        applyAfterCommitted(requestId);
+    }
+
+    private void applyAfterCommitted(long id) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                applier.applySafely(id, null);
+            }
+        });
+    }
+
     // ---- Lệnh qua HTTP ------------------------------------------------------------------------------------------
 
     @BusinessCommand(requiresReason = true)
@@ -423,12 +438,7 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                 time.now()));
         if (!actual.isAfter(today)) {
             // Áp dụng ngay ở transaction riêng sau khi quyết định đã commit; lỗi thì giữ Đã duyệt (FR-037, FR-037b)
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    applier.applySafely(id, null);
-                }
-            });
+            applyAfterCommitted(id);
         }
         return decided;
     }

@@ -18,7 +18,10 @@ import com.eldercare.backend.admission.web.response.ContractResultBody;
 import com.eldercare.backend.admission.web.response.DepositBody;
 import com.eldercare.backend.admission.web.response.NonStandardTermBody;
 import com.eldercare.backend.common.error.web.ProblemBody;
+import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.web.VersionEtag;
+import com.eldercare.backend.resident.api.dto.CareLevel;
+import com.eldercare.backend.resident.api.dto.ResidenceType;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -59,16 +62,34 @@ class ContractController {
     private final ContractReadService reads;
     private final DepositViewService deposits;
     private final ResidencyChangeService changes;
+    private final BusinessTime time;
 
     ContractController(
             ContractService contracts,
             ContractReadService reads,
             DepositViewService deposits,
-            ResidencyChangeService changes) {
+            ResidencyChangeService changes,
+            BusinessTime time) {
         this.contracts = contracts;
         this.reads = reads;
         this.deposits = deposits;
         this.changes = changes;
+        this.time = time;
+    }
+
+    /** Kèm loại lưu trú, mức chăm sóc theo phiên bản đang hiệu lực hôm nay (kiểm thử BF-08 2026-12-14). */
+    private ContractBody withCurrent(Contract contract) {
+        ContractBody body = ContractBody.of(contract);
+        return reads.currentContent(contract, time.today())
+                .map(v -> body.withCurrent(
+                        v.content().path("residenceType").isString()
+                                ? ResidenceType.valueOf(
+                                        v.content().get("residenceType").asString())
+                                : null,
+                        v.content().path("careLevel").isString()
+                                ? CareLevel.valueOf(v.content().get("careLevel").asString())
+                                : null))
+                .orElse(body);
     }
 
     @GetMapping("/contracts")
@@ -77,7 +98,7 @@ class ContractController {
             @RequestParam(name = "status", required = false) Set<ContractStatus> status,
             @RequestParam(name = "overdue", required = false) Boolean overdue) {
         return contracts.list(Target.UNSPECIFIED, residentId, status, overdue).stream()
-                .map(ContractBody::of)
+                .map(this::withCurrent)
                 .toList();
     }
 
@@ -102,7 +123,7 @@ class ContractController {
     @GetMapping("/contracts/{id}")
     ResponseEntity<ContractBody> get(@PathVariable long id) {
         Contract contract = contracts.get(contracts.targetOf(id), id);
-        return ResponseEntity.ok().eTag(VersionEtag.of(contract.version())).body(ContractBody.of(contract));
+        return ResponseEntity.ok().eTag(VersionEtag.of(contract.version())).body(withCurrent(contract));
     }
 
     @PutMapping("/contracts/{id}")
