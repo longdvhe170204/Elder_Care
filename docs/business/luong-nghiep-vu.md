@@ -201,7 +201,7 @@ Hệ thống không quản lý vệ sinh. Việc dọn giường, phòng và kh�
 | 10 | Điều dưỡng, Bác sĩ | Cần chuyển viện: xem nguyện vọng khi điều trị, thực hiện lệnh Chuyển viện; chọn thời điểm ("ngay bây giờ" hoặc giờ) và người đi cùng; lệnh tạo bản tóm tắt chuyển viện và in phiếu tóm tắt chuyển viện (PDF) gửi kèm; đính kèm được giấy tờ của bệnh viện (Q-383, Q-384, Q-463) | Người cao tuổi: Điều trị tại bệnh viện | BR-M05-14, Q-307 |
 | 10a | Điều dưỡng, Trưởng tầng; Hệ thống | Người cao tuổi về viện: Ghi nhận trở về; sự cố nhận diễn biến hệ thống "Đã về viện", người xử lý sự cố được báo | Người cao tuổi: Đang lưu trú | 5.6, BR-M05-14, Q-463 |
 | 10b | Trưởng tầng, Điều dưỡng | Giao việc tiếp theo cho sự cố đang mở bằng công việc phát sinh có căn cứ sự cố; bàn giao ca hiện "Chưa ghi việc tiếp theo" khi chưa có việc nào chưa đóng | — | 9.4, Q-463 |
-| 11 | Điều dưỡng hoặc Bác sĩ | Đóng sự cố kèm kết quả. Sự cố mức Trung bình do Điều dưỡng hoặc Bác sĩ xác nhận đóng. Sự cố Khẩn cấp do Bác sĩ đóng; chỉ khi không có Bác sĩ trực thì Điều dưỡng được đóng | Sự cố: Đã đóng | BR-M05-09 |
+| 11 | Điều dưỡng, Trưởng tầng hoặc Bác sĩ | Đóng sự cố kèm kết quả. Sự cố mức Nhẹ, Trung bình do Điều dưỡng, Trưởng tầng hoặc Bác sĩ đóng (Q-524). Sự cố Khẩn cấp do Bác sĩ đóng; chỉ khi không có Bác sĩ trực thì Điều dưỡng, Trưởng tầng được đóng | Sự cố: Đã đóng | BR-M05-09 |
 
 **Nhánh ngoại lệ**
 

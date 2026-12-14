@@ -46,6 +46,7 @@ import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -114,7 +115,7 @@ public class DoseAdministrationService {
     /**
      * Xác nhận Đã dùng liều thuốc (FR-020, FR-026, FR-033).
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView administerDose(
             String doseKey, AdministerDoseRequest request, Long recorderId, Long floorAreaId, Instant now) {
 
@@ -240,7 +241,7 @@ public class DoseAdministrationService {
     /**
      * Xác nhận Từ chối liều thuốc (FR-021, FR-032, BR-M07-13).
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView refuseDose(
             String doseKey, RefuseDoseRequest request, Long recorderId, Long floorAreaId, Instant now) {
 
@@ -293,7 +294,7 @@ public class DoseAdministrationService {
     /**
      * Xác nhận Không thực hiện liều thuốc (FR-021).
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoseDetailView skipDose(
             String doseKey, SkipDoseRequest request, Long recorderId, Long floorAreaId, Instant now) {
 
