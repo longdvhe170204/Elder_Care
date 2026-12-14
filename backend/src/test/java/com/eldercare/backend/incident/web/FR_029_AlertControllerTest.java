@@ -14,6 +14,7 @@ import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
 import com.eldercare.backend.incident.internal.alert.service.AlertCommandService;
 import com.eldercare.backend.incident.internal.alert.service.AlertHandlingService;
 import com.eldercare.backend.incident.internal.alert.service.AlertQueryService;
+import com.eldercare.backend.incident.internal.alert.service.AlertRoomResidents;
 import com.eldercare.backend.incident.internal.alert.service.ManualAlertService;
 import java.time.Instant;
 import java.util.List;
@@ -32,7 +33,7 @@ class FR_029_AlertControllerTest {
     private final AlertQueryService queries = mock(AlertQueryService.class);
     private final CurrentUser user = mock(CurrentUser.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-                    new AlertController(receive, handling, manual, queries, user))
+                    new AlertController(receive, handling, manual, queries, mock(AlertRoomResidents.class), user))
             .build();
 
     @Test

@@ -105,7 +105,10 @@ public class DailyRoutineTaskSync {
                 time.startOfDay(java.time.LocalDate.ofInstant(from, com.eldercare.backend.common.time.BusinessTime.ZONE)
                         .minusDays(1));
         for (long shiftId : tasks.sentShifts(dayBefore, to)) {
-            var shift = commands.shift(shiftId);
+            // Việc trỏ tới ca không còn (dữ liệu lệch) thì bỏ qua ca đó, không làm hỏng lệnh lưu mốc sinh hoạt
+            var found = commands.staff().shift(shiftId);
+            if (found.isEmpty()) continue;
+            var shift = found.get();
             if (!shift.published()
                     || !shift.endsAt().isAfter(from)
                     || !shift.startsAt().isBefore(to)) continue;

@@ -53,6 +53,11 @@ public final class TypeLock {
         return "STAFF_ASSIST_REQUEST:" + accountId;
     }
 
+    /** Nút bấm cố định tại chỗ: {@code FIXED_BUTTON:<nút>}, gộp mọi lần bấm của một nút khi còn mở. */
+    public static String forFixedButton(long buttonId) {
+        return "FIXED_BUTTON:" + buttonId;
+    }
+
     /** Xung đột dị ứng của món trong thực đơn (011): {@code DIET_ALLERGY_CONFLICT:<món>}. */
     public static String forDietAllergy(long dishId) {
         return "DIET_ALLERGY_CONFLICT:" + dishId;

@@ -32,8 +32,8 @@ class ParameterCodeTest {
 
         // 123 sau khi thêm CFG-M02-19 (Q-479, 2026-11-30); 124 sau khi thêm CFG-M07-12 (Q-489, BR-M07-34);
         // 125 sau khi thêm CFG-M05-10 (tự hủy SOS, BR-M05-28); 126 sau khi thêm CFG-M07-13 (dùng thuốc khi cần liên
-        // tiếp, Q-512).
-        assertThat(codes).hasSize(126).isEqualTo(source);
+        // tiếp, Q-512); 127 sau khi thêm CFG-M05-11 (gộp nút khẩn cấp cố định, BR-47).
+        assertThat(codes).hasSize(127).isEqualTo(source);
     }
 
     @Test

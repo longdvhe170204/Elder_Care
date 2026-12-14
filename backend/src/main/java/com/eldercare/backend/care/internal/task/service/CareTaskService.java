@@ -127,8 +127,61 @@ public class CareTaskService {
         // FR-025 (007 FR-045b): việc tiếp theo của sự cố là công việc phát sinh có căn cứ sự cố
         if (row.basisType() != SourceType.AD_HOC && row.basisType() != SourceType.INCIDENT_FOLLOW_UP)
             throw new InvalidValueException("Công việc phát sinh phải có căn cứ AD_HOC hoặc INCIDENT_FOLLOW_UP");
-        var s = staff().shiftContaining(target.floorAreaId(), row.plannedAt()).orElseThrow(NotFoundException::new);
+        var s = shiftAt(target.floorAreaId(), row.plannedAt());
         return saveRows(List.of(row), s, null, Function.TASK_CHECKLIST).getFirst();
+    }
+
+    /**
+     * Bác sĩ giao việc tiếp theo cho sự cố (BR-M05, Q-463 sửa 2026-12-10): chỉ có căn cứ sự cố, quyền theo dòng
+     * xử lý sự cố của Phụ lục 27 (Bác sĩ có ở phạm vi cơ sở); các kiểm tra còn lại (ca, người làm, phạm vi tầng) như
+     * Điều dưỡng và Trưởng tầng.
+     */
+    @RequiresPermission(function = Function.INCIDENT_EMERGENCY, operation = Operation.UPDATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CareTask doctorIncidentFollowUp(Target target, CareTaskDraft row) {
+        if (!user.roles().contains(Role.DOCTOR))
+            throw new PermissionDeniedException("Chỉ Bác sĩ dùng lệnh này; vai trò khác giao việc phát sinh như cũ");
+        if (row.basisType() != SourceType.INCIDENT_FOLLOW_UP)
+            throw new InvalidValueException("Bác sĩ chỉ giao việc có căn cứ là sự cố (INCIDENT_FOLLOW_UP)");
+        var s = shiftAt(target.floorAreaId(), row.plannedAt());
+        return saveRows(List.of(row), s, null, Function.INCIDENT_EMERGENCY).getFirst();
+    }
+
+    private ShiftStaffPort.ShiftView shiftAt(long floorAreaId, Instant at) {
+        return staff().shiftContaining(floorAreaId, at)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.CONFLICT, "OUTSIDE_SHIFT", "Giờ này tầng chưa có ca làm việc. Chọn giờ khác."));
+    }
+
+    /**
+     * Người có thể nhận việc tiếp theo của sự cố: được phân công chăm sóc cụ trong ca chứa giờ làm và đang có mặt trong ca
+     * lúc đó. Giờ sang ca sau thì lấy người của ca sau; chưa có ai thì trả rỗng (giao việc chung).
+     */
+    @RequiresPermission(function = Function.INCIDENT_EMERGENCY, operation = Operation.VIEW)
+    @Transactional(readOnly = true)
+    public List<Long> followUpPerformers(Target target, long residentId, Instant plannedAt) {
+        return staff().shiftContaining(target.floorAreaId(), plannedAt)
+                .map(shift -> staff().assignments(residentId, shift.id()).stream()
+                        .map(ShiftStaffPort.CareAssignmentView::staffId)
+                        .filter(id -> staff().onShift(id, plannedAt))
+                        .distinct()
+                        .toList())
+                .orElse(List.of());
+    }
+
+    /** Lời báo dễ hiểu khi lô chỉ có một dòng (việc phát sinh); nhiều dòng thì giữ lời chung. */
+    private static String rowMessage(List<Map<String, Object>> errors, int rows) {
+        if (rows != 1 || errors.size() != 1) return "Có dòng chưa đủ điều kiện, chưa lưu lô công việc";
+        Object codes = errors.getFirst().get("codes");
+        String first = codes instanceof List<?> list && !list.isEmpty() ? String.valueOf(list.getFirst()) : "";
+        return switch (first) {
+            case "INVALID_PERFORMER" ->
+                "Người này chưa được phân công cho cụ trong ca đó. Chọn người khác hoặc để trống (việc chung).";
+            case "MISSING_CERTIFICATE" -> "Người này chưa đủ chứng chỉ cho loại việc này. Chọn người khác.";
+            case "OUTSIDE_SHIFT" -> "Giờ này nằm ngoài ca làm việc. Chọn giờ khác.";
+            default -> "Chưa giao được việc: dữ liệu chưa đủ điều kiện. Kiểm tra lại giờ và người làm.";
+        };
     }
 
     @RequiresPermission(function = Function.QUALITY_CHECK, operation = Operation.CREATE)
@@ -211,7 +264,7 @@ public class CareTaskService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "UNMET_CONDITIONS",
-                    "Có dòng chưa đủ điều kiện, chưa lưu lô công việc",
+                    rowMessage(errors, rows.size()),
                     Map.of("rowErrors", errors));
         var result = new ArrayList<CareTask>();
         for (int i = 0; i < validated.size(); i++) {

@@ -5,8 +5,8 @@ import java.util.List;
 
 /**
  * Hai điều kiện kết thúc lưu trú do 017 trả cho 004 (FR-022, BR-M11-22; research E-08). {@code END_H_SETTLEMENT} gồm ba ý
- * về tiền (bảng kỳ cuối đã chốt và có giao dịch thanh toán, số dư cọc 0, số dư 0), miễn được bằng ngoại lệ đã duyệt của
- * 004. {@code END_H_SETTLEMENT_CONFIRMATION}: không còn giao dịch Chờ duyệt, có phiên bản bảng quyết toán hiện hành và
+ * về tiền (bảng kỳ cuối đã chốt và có giao dịch thanh toán, số dư cọc 0, số dư 0); không còn ngoại lệ, kể cả khi qua đời
+ * (Q-522). {@code END_H_SETTLEMENT_CONFIRMATION}: không còn giao dịch Chờ duyệt, có phiên bản bảng quyết toán hiện hành và
  * không có giao dịch Đã xác nhận nào sau lần xác nhận đó; không miễn được. Bảng bổ sung chưa chốt không làm Chưa đạt (Q-134).
  */
 public final class SettlementConditions {
@@ -50,10 +50,9 @@ public final class SettlementConditions {
 
     public record Result(Condition settlement, Condition confirmation) {
 
-        /** Cả hai điều kiện đều qua; ngoại lệ đã duyệt chỉ thay cho {@code END_H_SETTLEMENT}. */
-        public boolean satisfied(boolean exceptionApproved) {
-            boolean settlementOk = settlement.status() == Status.MET || (exceptionApproved && settlement.waivable());
-            return settlementOk && confirmation.status() == Status.MET;
+        /** Cả hai điều kiện đều qua. */
+        public boolean satisfied() {
+            return settlement.status() == Status.MET && confirmation.status() == Status.MET;
         }
     }
 
@@ -80,7 +79,7 @@ public final class SettlementConditions {
             confirmation.add(Reason.TRANSACTION_AFTER_CONFIRMATION);
         }
         return new Result(
-                condition(Code.END_H_SETTLEMENT, true, money),
+                condition(Code.END_H_SETTLEMENT, false, money),
                 condition(Code.END_H_SETTLEMENT_CONFIRMATION, false, confirmation));
     }
 

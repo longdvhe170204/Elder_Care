@@ -13,4 +13,9 @@ public record CloseAlertRequest(
         @Schema(
                 description =
                         "Chỉ cảnh báo SOS: đóng là báo nhầm, người cao tuổi bình thường; điều dưỡng, trưởng tầng đóng được và bác sĩ được báo")
-        Boolean falseAlarm) {}
+        Boolean falseAlarm,
+
+        @Schema(
+                types = {"integer", "null"},
+                description = "Cảnh báo chưa gắn người cao tuổi: người liên quan, ghi khi đóng; không bắt buộc")
+        Long residentId) {}

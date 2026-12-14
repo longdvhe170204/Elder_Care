@@ -112,6 +112,23 @@ public class AlertService {
             }
         }
 
+        // Nút bấm cố định: không có người cao tuổi, người gửi, gộp theo nút
+        if (cmd.residentId() == null
+                && cmd.requesterId() == null
+                && cmd.typeLock().startsWith("FIXED_BUTTON:")) {
+            // Chỉ gộp các lần bấm liền nhau: lần bấm sau lâu (có thể là cụ khác) phải thành cảnh báo mới
+            var openAlert = alertStore
+                    .findOpenByTypeLock(cmd.typeLock())
+                    .filter(a -> a.latestAt() == null
+                            || a.latestAt()
+                                    .isAfter(now.minus(parameterApi
+                                            .read(ParameterCode.CFG_M05_11)
+                                            .asDuration())));
+            if (openAlert.isPresent()) {
+                return Optional.of(mergeAlert(openAlert.get(), cmd, now));
+            }
+        }
+
         return Optional.of(createNewAlert(cmd, now, createdNotices));
     }
 

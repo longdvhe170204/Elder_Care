@@ -74,7 +74,7 @@ public class CareTaskStore {
 
     public List<CareTask> checklist(long shiftId, long floor, long staffId, Instant from) {
         return jdbc.query(
-                "SELECT * FROM care_task WHERE status<>'DRAFT' AND floor_area_id=? AND ((planned_at>=? AND shift_id=?) OR carryover IS NOT NULL) AND (performer_id=? OR (performer_id IS NULL AND status IN('NOT_YET_DUE','DUE','OVERDUE'))) ORDER BY (status='OVERDUE') DESC,planned_at,id",
+                "SELECT * FROM care_task WHERE status<>'DRAFT' AND floor_area_id=? AND ((planned_at>=? AND shift_id=?) OR carryover IS NOT NULL) AND (performer_id=? OR performer_id IS NULL) ORDER BY (status='OVERDUE') DESC,planned_at,id",
                 this::row,
                 floor,
                 local(from),
