@@ -1,8 +1,11 @@
 package com.eldercare.backend.nutrition.internal.catalog.service;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.administration.account.api.RequiresPermission;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
@@ -11,6 +14,7 @@ import com.eldercare.backend.common.data.BusinessCommand;
 import com.eldercare.backend.common.data.TechnicalLocks;
 import com.eldercare.backend.common.error.ConditionNotMetException;
 import com.eldercare.backend.common.error.InvalidValueException;
+import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.nutrition.internal.assignment.persistence.DietAssignmentStore;
@@ -47,27 +51,40 @@ public class DietService {
     private final AuditLogApi audit;
     private final TechnicalLocks locks;
     private final DietAssignmentStore assignments;
+    private final PermissionApi permissions;
+    private final CurrentUser user;
 
     public DietService(
             NutritionCatalogStore store,
             AllergenApi allergens,
             AuditLogApi audit,
             TechnicalLocks locks,
-            DietAssignmentStore assignments) {
+            DietAssignmentStore assignments,
+            PermissionApi permissions,
+            CurrentUser user) {
         this.store = store;
         this.allergens = allergens;
         this.audit = audit;
         this.locks = locks;
         this.assignments = assignments;
+        this.permissions = permissions;
+        this.user = user;
     }
 
     /** Thân lệnh tạo, sửa chế độ ăn (api-011 {@code DietCommand}). */
     public record DietInput(
             String name, String description, boolean treatmentRelated, boolean isDefault, List<Long> restrictions) {}
 
-    @RequiresPermission(function = Function.DIET, operation = Operation.VIEW)
+    /**
+     * Danh mục không gắn người cao tuổi, nên nhân viên có quyền xem chế độ ăn ở phạm vi nào cũng đọc được: Nhân viên chăm
+     * sóc chỉ xem theo phân công (Q-523) vẫn cần tên chế độ và hạn chế. Người thân không phải nhân viên nên không đọc.
+     */
     @Transactional(readOnly = true)
     public List<Diet> list() {
+        if (user.staffId().isEmpty()
+                || !permissions.permissions(user).contains(new PermissionKey(Function.DIET, Operation.VIEW))) {
+            throw new PermissionDeniedException("PERMISSION_DENIED", "Không có quyền", Map.of("failedLayer", "ROLE"));
+        }
         return store.diets();
     }
 
