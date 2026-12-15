@@ -35,7 +35,7 @@ public class CostStatusParticipant implements StatusTransitionParticipant {
         var result = costs.finalPeriodCondition(context.residentId());
         return result.satisfied()
                 ? List.of()
-                : List.of(new Condition("END_A_COSTS", String.join("; ", result.reasons()), "010.FR-034a", true));
+                : List.of(new Condition("END_A_COSTS", String.join("; ", result.reasons()), "010.FR-034a", false));
     }
 
     @Override

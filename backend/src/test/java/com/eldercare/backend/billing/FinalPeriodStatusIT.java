@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.eldercare.backend.administration.shared.api.ResidentModuleStateApi;
 import com.eldercare.backend.admission.api.spi.FinalPeriodPort;
 import com.eldercare.backend.billing.internal.period.persistence.CostStatementStore;
+import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.resident.StatusTestBase;
 import com.eldercare.backend.resident.api.dto.*;
 import java.util.Map;
@@ -37,15 +38,20 @@ class FinalPeriodStatusIT extends StatusTestBase {
                 .isEqualTo(ResidentStatus.RESIDENCY_ENDED);
     }
 
+    /** Q-536: điều kiện chi phí kỳ cuối không có ngoại lệ, ngoại lệ đã duyệt cũng không miễn được. */
     @Test
-    void KT_A_CHI_PHI_approvedWaiverUsesTheSharedEnglishConditionCode() {
+    void Q_536_approvedWaiverDoesNotWaiveFinalPeriodCosts() {
         long resident = residentIn(ResidentStatus.IN_RESIDENCE);
         user.set(office.user());
         inTransaction(() -> finalPeriods.createDraft(resident, time.today()));
         two.waive(new ConditionWaiver(501L, java.util.Set.of("END_A_COSTS")));
-        assertThat(statusService
-                        .endResidency(target(resident), reason(), noDetails())
-                        .status())
-                .isEqualTo(ResidentStatus.RESIDENCY_ENDED);
+        assertThatThrownBy(() -> statusService.endResidency(target(resident), reason(), noDetails()))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat((java.util.List<?>) e.properties().get("unmetConditions"))
+                                .map(Condition.class::cast)
+                                .filteredOn(c -> c.code().equals("END_A_COSTS"))
+                                .singleElement()
+                                .satisfies(c -> assertThat(c.waivable()).isFalse()));
     }
 }
