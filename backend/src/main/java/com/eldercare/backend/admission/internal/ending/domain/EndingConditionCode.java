@@ -5,7 +5,7 @@ package com.eldercare.backend.admission.internal.ending.domain;
  * mục 10.3). (f) hợp đồng được xử lý và (g) giường được giải phóng do hệ thống làm khi lệnh chạy nên chỉ hiển thị "Tự động".
  * {@code END_E_HANDOVER} do 004 cài. Dòng (h) gộp {@code END_H_SETTLEMENT} (ba ý về tiền) và
  * {@code END_H_SETTLEMENT_CONFIRMATION} (không còn giao dịch Chờ duyệt, Kế toán đã xác nhận quyết toán). Không điều kiện
- * nào có ngoại lệ (Q-536 cho (a) → (d), Q-522 cho (h)); ngoại lệ đã duyệt trước đây chỉ còn để tra cứu.
+ * nào có ngoại lệ (Q-541 cho (a) → (d), Q-522 cho (h)); ngoại lệ đã duyệt trước đây chỉ còn để tra cứu.
  */
 public enum EndingConditionCode {
     END_A_COSTS(false),
@@ -22,7 +22,7 @@ public enum EndingConditionCode {
         this.waivable = waivable;
     }
 
-    /** Luôn false từ Q-536, Q-522 (FR-064 đã bỏ). */
+    /** Luôn false từ Q-541, Q-522 (FR-064 đã bỏ). */
     public boolean waivable() {
         return waivable;
     }

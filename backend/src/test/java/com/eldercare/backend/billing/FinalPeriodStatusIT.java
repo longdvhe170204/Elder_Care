@@ -38,9 +38,9 @@ class FinalPeriodStatusIT extends StatusTestBase {
                 .isEqualTo(ResidentStatus.RESIDENCY_ENDED);
     }
 
-    /** Q-536: điều kiện chi phí kỳ cuối không có ngoại lệ, ngoại lệ đã duyệt cũng không miễn được. */
+    /** Q-541: điều kiện chi phí kỳ cuối không có ngoại lệ, ngoại lệ đã duyệt cũng không miễn được. */
     @Test
-    void Q_536_approvedWaiverDoesNotWaiveFinalPeriodCosts() {
+    void Q_541_approvedWaiverDoesNotWaiveFinalPeriodCosts() {
         long resident = residentIn(ResidentStatus.IN_RESIDENCE);
         user.set(office.user());
         inTransaction(() -> finalPeriods.createDraft(resident, time.today()));
