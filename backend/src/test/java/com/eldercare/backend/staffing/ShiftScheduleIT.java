@@ -109,7 +109,7 @@ class ShiftScheduleIT extends MySqlIntegrationTestBase {
     /** {@code GET /shift-schedules} đọc nhân viên của cả lịch một lần, kết quả như đọc từng ca. */
     @Test
     void scheduleMembers_sameAsPerShiftMembers() {
-        long first = staff(Role.CAREGIVER), second = staff(Role.CAREGIVER);
+        long first = staff(Role.DOCTOR), second = staff(Role.CAREGIVER);
         long template = template("FACILITY", false, LocalTime.of(7, 0), LocalTime.of(15, 0));
         long schedule = schedule("FACILITY", null);
         long a = service.addShift(
@@ -122,6 +122,7 @@ class ShiftScheduleIT extends MySqlIntegrationTestBase {
         var members = service.scheduleMembers(schedule);
 
         assertThat(members).containsOnlyKeys(a, b);
+        assertThat(members.get(a)).extracting(m -> m.staffId()).containsExactly(first);
         assertThat(members.get(a)).isEqualTo(service.members(a));
         assertThat(members.get(b)).isEqualTo(service.members(b));
     }

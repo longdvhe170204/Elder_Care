@@ -181,9 +181,10 @@ class StaffingRatioIT extends MySqlIntegrationTestBase {
     private long staff(Role... roles) {
         var u = user(roles);
         jdbc.update(
-                "INSERT INTO staff_profile(id,full_name,position,account_id) VALUES (?,'[Nhân viên tỷ lệ]','Chăm sóc',?)",
+                "INSERT INTO staff_profile(id,full_name,position,account_id,work_floor_id) VALUES (?,'[Nhân viên tỷ lệ]','Chăm sóc',?,?)",
                 u.staffId(),
-                u.accountId());
+                u.accountId(),
+                floor); // Q-540
         return u.staffId();
     }
 

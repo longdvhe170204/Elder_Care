@@ -1,5 +1,7 @@
 package com.eldercare.backend.roombedallocation.web;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.common.data.CatalogStatus;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.*;
@@ -26,10 +28,15 @@ import org.springframework.web.bind.annotation.*;
 public class FloorController {
     private final StructureService service;
     private final StructureQueries queries;
+    private final CurrentUser currentUser;
+    private final PermissionApi permissions;
 
-    public FloorController(StructureService service, StructureQueries queries) {
+    public FloorController(
+            StructureService service, StructureQueries queries, CurrentUser currentUser, PermissionApi permissions) {
         this.service = service;
         this.queries = queries;
+        this.currentUser = currentUser;
+        this.permissions = permissions;
     }
 
     @GetMapping
@@ -44,7 +51,10 @@ public class FloorController {
     })
     public List<FloorResponse> list(
             @RequestParam(required = false) Long areaId, @RequestParam(required = false) CatalogStatus status) {
-        return service.list(StructureKind.FLOOR).stream()
+        var entries = service.configures(currentUser, permissions)
+                ? service.list(StructureKind.FLOOR)
+                : service.listContainmentScopes(StructureKind.FLOOR);
+        return entries.stream()
                 .filter(e -> areaId == null || ((Floor) e).areaId() == areaId)
                 .filter(e -> status == null || e.getStatus() == status)
                 .map(e -> FloorResponse.of((Floor) e))

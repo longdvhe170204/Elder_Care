@@ -126,9 +126,10 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     private long staff(Role role) {
         var user = users.staff(role);
         jdbc.update(
-                "INSERT INTO staff_profile(id,full_name,position,account_id) VALUES (?, '[Nhân viên nhập lịch]', 'Chức danh mô tả', ?)",
+                "INSERT INTO staff_profile(id,full_name,position,account_id,work_floor_id) VALUES (?, '[Nhân viên nhập lịch]', 'Chức danh mô tả', ?, ?)",
                 user.staffId(),
-                user.accountId());
+                user.accountId(),
+                floor); // Q-540: người của tầng lịch
         return user.staffId();
     }
 
@@ -224,11 +225,14 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         long otherFloor = TestUsers.nextId();
         var otherManager = floorManagerOf(otherFloor);
         current.set(otherManager.user());
+        // Q-540: carer chuyển tầng sau khi đã có ca ở tầng cũ
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", otherFloor, carer);
         var otherTarget = new Target("M09.SCHEDULE", null, null, otherFloor);
         long other =
                 service.createSchedule(month, "FLOOR", otherFloor, otherTarget).id();
         imports.confirm(other, "a.xlsx", MIME, file(List.of(List.of(carer, 5, morning))), false, null, otherTarget);
         current.set(floorManager.user());
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor, carer);
 
         var preview = preview("b.xlsx", file(List.of(List.of(carer, 5, evening))));
 
@@ -401,18 +405,80 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_513_publishedLeadRemovedWithoutNewLead_reportedAsError() throws Exception {
-        long nurse = staff(Role.NURSING_STAFF), carer = staff(Role.CAREGIVER);
-        confirm("a.xlsx", file(List.of(List.of(nurse, 3, morning + "*"), List.of(carer, 3, morning))), false, null);
-        publishDirectly();
+    void Q_540_floorExportAndMembersOnlyIncludeAssignedStaffOfThatFloor() throws Exception {
+        long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR);
+        staff(Role.NURSING_STAFF);
+        assertThat(workbookStaff(imports.export(scheduleId, target))).isEmpty();
+        confirm("a.xlsx", file(List.of(List.of(carer, 6, morning), List.of(nurse, 6, morning))), false, null);
+        long shift = service.scheduleShifts(scheduleId).getFirst().id();
+        // Dữ liệu cũ có Bác sĩ trực ở ca tầng và người đã chuyển tầng.
+        jdbc.update("INSERT INTO shift_staff(shift_id,staff_id,on_duty_doctor) VALUES (?,?,true)", shift, doctor);
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, carer);
 
-        var preview = preview("b.xlsx", file(List.of(List.of(carer, 3, morning))));
+        assertThat(workbookStaff(imports.export(scheduleId, target))).containsExactly(nurse);
+        assertThat(service.scheduleMembers(scheduleId).get(shift))
+                .extracting(m -> m.staffId())
+                .containsExactly(nurse);
+        assertThat(service.members(shift)).extracting(m -> m.staffId()).containsExactly(nurse);
+        assertThat(members(6)).containsExactlyInAnyOrder(nurse, doctor, carer);
+    }
+
+    @Test
+    void Q_540_templateExcludesAssignedStaffWhoMovedToAnotherFloor() throws Exception {
+        long carer = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF), moved = staff(Role.CAREGIVER);
+        staff(Role.DOCTOR);
+        confirm("a.xlsx", file(List.of(List.of(nurse, 6, morning), List.of(moved, 6, morning))), false, null);
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, moved);
+
+        byte[] template = imports.template(scheduleId, target);
+        assertThat(workbookStaff(template)).containsExactlyInAnyOrder(nurse, carer);
+        var result = preview("mau.xlsx", template);
+        assertThat(result.errors()).isEmpty();
+        assertThat(result.removedStaffCount()).isEqualTo(1);
+    }
+
+    private static List<Long> workbookStaff(byte[] bytes) throws Exception {
+        try (var wb = new ReadableWorkbook(new ByteArrayInputStream(bytes))) {
+            return wb.getFirstSheet().read().stream()
+                    .skip(1)
+                    .map(row -> Long.valueOf(row.getCellText(0)))
+                    .toList();
+        }
+    }
+
+    @Test
+    void Q_540_floorScheduleOnlyTakesNursesAndCaregiversOfThatFloor() throws Exception {
+        long nurse = staff(Role.NURSING_STAFF), doctor = staff(Role.DOCTOR), elsewhere = staff(Role.CAREGIVER);
+        jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor + 1, elsewhere);
+
+        var preview = preview(
+                "a.xlsx",
+                file(List.of(List.of(nurse, 3, morning), List.of(doctor, 3, morning), List.of(elsewhere, 3, morning))));
 
         assertThat(preview.canConfirm()).isFalse();
         assertThat(preview.errors())
-                .singleElement()
-                .satisfies(e -> assertThat(e.reason()).contains("phụ trách"));
-        assertThat(activeMembers(3)).containsExactlyInAnyOrder(nurse, carer);
+                .extracting(e -> e.reason())
+                .containsExactlyInAnyOrder(
+                        "Ca của tầng chỉ xếp Điều dưỡng hoặc Nhân viên chăm sóc",
+                        "Nhân viên không thuộc tầng của lịch (tầng làm việc trong hồ sơ nhân viên)");
+    }
+
+    @Test
+    void Q_539_publishedLeadRemovedWithoutNewLead_andNewShiftWithoutLead_accepted() throws Exception {
+        long nurse = staff(Role.NURSING_STAFF), carer = staff(Role.CAREGIVER);
+        confirm("a.xlsx", file(List.of(List.of(nurse, 3, morning + "*"), List.of(carer, 3, morning))), false, null);
+        publishDirectly();
+        byte[] bytes = file(List.of(List.of(carer, 3, morning, 5, morning)));
+
+        var preview = preview("b.xlsx", bytes);
+
+        assertThat(preview.errors()).isEmpty();
+        assertThat(preview.canConfirm()).isTrue();
+        confirm("b.xlsx", bytes, true, Reason.of("Không cần người phụ trách"));
+        assertThat(activeMembers(3)).containsExactly(carer);
+        assertThat(shiftOf(3)).containsEntry("status", "PUBLISHED");
+        assertThat(shiftOf(3).get("lead_staff_id")).isNull();
+        assertThat(shiftOf(5).get("lead_staff_id")).isNull();
     }
 
     @Test

@@ -53,7 +53,7 @@ class ResidenceTypesOfManyTest {
         when(store.versions(10)).thenReturn(versions);
         when(store.ofResidents(List.of(1L, 2L, 3L))).thenReturn(Map.of(1L, List.of(signed), 2L, List.of(draft)));
         when(store.versions(List.of(10L))).thenReturn(Map.of(10L, versions));
-        var service = new ContractReadService(store, mock(AdmissionApplicationStore.class), null);
+        var service = new ContractReadService(store, mock(AdmissionApplicationStore.class), null, null, null);
 
         var many = service.currentResidenceTypes(List.of(1L, 2L, 3L), D0);
 

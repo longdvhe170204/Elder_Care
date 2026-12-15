@@ -8,6 +8,8 @@ import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogRecord;
 import com.eldercare.backend.admission.api.ContractReadApi;
 import com.eldercare.backend.admission.api.dto.AttendanceScheduleView;
+import com.eldercare.backend.admission.api.dto.ContractAddendumView;
+import com.eldercare.backend.admission.api.dto.ContractServiceLineView;
 import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.care.api.PublicCareResultApi;
 import com.eldercare.backend.common.Role;
@@ -109,7 +111,11 @@ public class PortalService {
     /** Một phần sức khỏe; {@code available} sai khi nguồn chưa có, kèm {@code note}. */
     public record HealthPart(String section, boolean available, String note, List<Map<String, Object>> items) {}
 
-    public record Contracts(List<ContractView> contracts) {}
+    public record Contracts(List<ContractView> contracts, List<ContractDetail> details) {}
+
+    /** Dịch vụ đang áp dụng và phụ lục của một hợp đồng (FR-046). */
+    public record ContractDetail(
+            long contractId, List<ContractServiceLineView> services, List<ContractAddendumView> addenda) {}
 
     public record HealthViewLog(long familyMemberId, long residentId, String section, String source, Instant at) {}
 
@@ -349,7 +355,16 @@ public class PortalService {
             throw denied();
         }
         ContractReadApi reads = contracts.getIfAvailable();
-        return new Contracts(reads == null ? List.of() : reads.ofResident(residentId));
+        if (reads == null) {
+            return new Contracts(List.of(), List.of());
+        }
+        List<ContractView> signed = reads.ofResident(residentId);
+        return new Contracts(
+                signed,
+                signed.stream()
+                        .map(c -> new ContractDetail(
+                                c.id(), reads.servicesAt(c.id(), time.today()), reads.addenda(c.id())))
+                        .toList());
     }
 
     /** Tra cứu nhật ký lượt xem sức khỏe (FR-048): chỉ Quản lý viện. */

@@ -100,7 +100,10 @@ class MedicationScheduleControllerTest {
                 new BusinessTime(Clock.fixed(now, ZoneOffset.UTC)),
                 calculator,
                 new com.eldercare.backend.medication.internal.governance.service.MedicationAccess(
-                        provider(perms), provider(nurse)));
+                        provider(perms),
+                        provider(nurse),
+                        provider(mock(
+                                com.eldercare.backend.medication.internal.family.service.LeftoverMedications.class))));
 
         controller.getMedicationRound(null, now, now.plusSeconds(3600));
 

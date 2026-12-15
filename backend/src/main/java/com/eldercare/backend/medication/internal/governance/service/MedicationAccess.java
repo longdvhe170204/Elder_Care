@@ -10,6 +10,7 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.medication.internal.dose.domain.DoseDetailView;
+import com.eldercare.backend.medication.internal.family.service.LeftoverMedications;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,9 +33,37 @@ public class MedicationAccess {
     private final ObjectProvider<PermissionApi> permissions;
     private final ObjectProvider<CurrentUser> currentUser;
 
-    public MedicationAccess(ObjectProvider<PermissionApi> permissions, ObjectProvider<CurrentUser> currentUser) {
+    private final ObjectProvider<LeftoverMedications> leftovers;
+
+    public MedicationAccess(
+            ObjectProvider<PermissionApi> permissions,
+            ObjectProvider<CurrentUser> currentUser,
+            ObjectProvider<LeftoverMedications> leftovers) {
         this.permissions = permissions;
         this.currentUser = currentUser;
+        this.leftovers = leftovers;
+    }
+
+    /**
+     * Như {@link #resident}, cho phần thuốc còn lại (lô gia đình gửi, thuốc mang theo): người đã ở trạng thái cuối được xét
+     * theo tầng của giường gần nhất, chỉ với Điều dưỡng (Q-536).
+     */
+    public Target leftover(long residentId) {
+        Long floor = currentUser.getObject().roles().contains(Role.NURSING_STAFF)
+                ? leftovers.getObject().formerFloor(residentId).orElse(null)
+                : null;
+        return new Target(MedicationScopeAssignment.TYPE, null, residentId, floor);
+    }
+
+    /** Điều dưỡng xem được thuốc còn lại của người này (danh sách chờ hoàn trả, Q-536). */
+    public boolean seesLeftover(long residentId) {
+        return permissions
+                .getObject()
+                .hasPermission(
+                        currentUser.getObject(),
+                        new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.VIEW),
+                        leftover(residentId))
+                .allowed();
     }
 
     /** Đối tượng kiểm quyền: dữ liệu thuốc của một người cao tuổi. */
@@ -48,6 +77,16 @@ public class MedicationAccess {
 
     @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.VIEW)
     public void requireFamilyMedications(Target resident) {}
+
+    /** Lệnh trên thuốc gia đình gửi: tiếp nhận, xử lý vật lý, quyết định chuyên môn đều trong phạm vi (FR-049, 11.4). */
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.CREATE)
+    public void requireFamilyIntake(Target resident) {}
+
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.UPDATE)
+    public void requireFamilyHandling(Target resident) {}
+
+    @RequiresPermission(function = Function.MEDICATION_RECONCILIATION, operation = Operation.CONFIRM)
+    public void requireFamilyDecision(Target resident) {}
 
     /** Giao thuốc mang theo, Không mang thuốc. */
     @RequiresPermission(function = Function.MEDICATION_ADMINISTRATION, operation = Operation.CREATE)

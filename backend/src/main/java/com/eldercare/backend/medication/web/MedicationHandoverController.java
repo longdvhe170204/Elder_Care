@@ -71,7 +71,7 @@ public class MedicationHandoverController {
     @GetMapping("/api/v1/residents/{residentId}/medication-handovers")
     @ApiResponse(responseCode = "200", description = "OK")
     public List<MedicationHandoverBody> listHandovers(@PathVariable("residentId") Long residentId) {
-        access.requireDoses(MedicationAccess.resident(residentId));
+        access.requireDoses(access.leftover(residentId));
         return handoverService.listHandovers(residentId).stream()
                 .map(MedicationHandoverBody::of)
                 .toList();
@@ -124,7 +124,7 @@ public class MedicationHandoverController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReturnHandoverRequest body) {
         access.requireHandoverReturn(
-                MedicationAccess.resident(handoverService.getHandover(id).getResidentId()));
+                access.leftover(handoverService.getHandover(id).getResidentId()));
         ReturnHandoverBody command = new ReturnHandoverBody();
         command.setItems(body.items().stream()
                 .map(i -> {

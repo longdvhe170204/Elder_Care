@@ -56,6 +56,7 @@ public class ShiftScheduleService {
     private final com.eldercare.backend.staffing.internal.assignment.service.AssignmentReminders assignmentReminders;
     private final com.eldercare.backend.staffing.internal.ratio.service.StaffingRatioService ratios;
     private final ObjectProvider<com.eldercare.backend.staffing.internal.swap.service.ApprovedLeaveDayPort> leaveDays;
+    private final ShiftScopeStaff scopeStaff;
 
     public ShiftScheduleService(
             ShiftStore store,
@@ -72,7 +73,8 @@ public class ShiftScheduleService {
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentService staffAssignments,
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentReminders assignmentReminders,
             com.eldercare.backend.staffing.internal.ratio.service.StaffingRatioService ratios,
-            ObjectProvider<com.eldercare.backend.staffing.internal.swap.service.ApprovedLeaveDayPort> leaveDays) {
+            ObjectProvider<com.eldercare.backend.staffing.internal.swap.service.ApprovedLeaveDayPort> leaveDays,
+            ShiftScopeStaff scopeStaff) {
         this.store = store;
         this.staff = staff;
         this.credentials = credentials;
@@ -88,6 +90,7 @@ public class ShiftScheduleService {
         this.assignmentReminders = assignmentReminders;
         this.ratios = ratios;
         this.leaveDays = leaveDays;
+        this.scopeStaff = scopeStaff;
     }
 
     public List<ShiftTemplate> templates() {
@@ -287,6 +290,14 @@ public class ShiftScheduleService {
     }
 
     public List<ShiftMember> members(long id) {
+        var shift = detail(id);
+        return scopeStaff
+                .visibleMembers(shift.scopeType(), shift.scopeId(), Map.of(id, store.members(id)))
+                .get(id);
+    }
+
+    /** Lịch cá nhân vẫn dựa trên phân công gốc, kể cả khi nhân viên đã chuyển tầng. */
+    public List<ShiftMember> personalScheduleMembers(long id) {
         detail(id);
         return store.members(id);
     }
@@ -301,8 +312,9 @@ public class ShiftScheduleService {
      * {@link #scheduleShifts}: ca mang phạm vi của lịch nên xem được lịch là xem được ca.
      */
     public Map<Long, List<ShiftMember>> scheduleMembers(long id) {
-        require(Operation.VIEW, targetOfSchedule(id));
-        return store.scheduleMembers(id);
+        var schedule = store.schedule(id, false);
+        require(Operation.VIEW, target(schedule.scopeType(), schedule.scopeId()));
+        return scopeStaff.visibleMembers(schedule.scopeType(), schedule.scopeId(), store.scheduleMembers(id));
     }
 
     public boolean canRead(WorkShift shift) {
@@ -347,9 +359,6 @@ public class ShiftScheduleService {
         var conditions = new ArrayList<UnmetCondition>();
         var warnings = new ArrayList<PublicationWarning>();
         var shifts = store.scheduleShifts(schedule.id());
-        if (shifts.stream().anyMatch(s -> !"FACILITY".equals(s.scopeType()) && s.leadStaffId() == null))
-            conditions.add(
-                    condition("SHIFT_LEAD_REQUIRED", "Có ca của tầng/khu vực chưa có người phụ trách", "FR-015"));
         if (!"FACILITY".equals(schedule.scopeType()) && !floorCovered(schedule))
             conditions.add(condition(
                     "FLOOR_MANAGER_REQUIRED",
@@ -504,6 +513,8 @@ public class ShiftScheduleService {
                     .orElseThrow(() -> invalid("Nhân viên chưa có tài khoản liên kết"));
             if (!"WORKING".equals(profile.status()) || account.status() == AccountStatus.LOCKED)
                 throw invalid("Nhân viên không còn đủ điều kiện xếp ca");
+            var outOfScope = scopeStaff.problem(schedule.scopeType(), schedule.scopeId(), member.staffId());
+            if (outOfScope.isPresent()) throw invalid(outOfScope.get());
             if (member.onDutyDoctor()
                     && (!"FACILITY".equals(schedule.scopeType())
                             || !account.roles().contains(Role.DOCTOR)))

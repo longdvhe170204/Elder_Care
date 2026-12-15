@@ -101,6 +101,7 @@ public class SwapService {
     private final SwapNotices notices;
     private final JsonMapper json;
     private final StaffingRatioService ratios;
+    private final com.eldercare.backend.staffing.internal.shift.service.ShiftScopeStaff scopeStaff;
 
     public SwapService(
             ShiftStore shifts,
@@ -121,7 +122,8 @@ public class SwapService {
             AuditLogApi audit,
             SwapNotices notices,
             JsonMapper json,
-            StaffingRatioService ratios) {
+            StaffingRatioService ratios,
+            com.eldercare.backend.staffing.internal.shift.service.ShiftScopeStaff scopeStaff) {
         this.shifts = shifts;
         this.staff = staff;
         this.assignments = assignments;
@@ -141,6 +143,7 @@ public class SwapService {
         this.notices = notices;
         this.json = json;
         this.ratios = ratios;
+        this.scopeStaff = scopeStaff;
     }
 
     /** Lệnh duyệt gửi kèm: lý do, người phụ trách chọn, xác nhận cảnh báo. */
@@ -396,9 +399,8 @@ public class SwapService {
                     "Chuỗi giờ làm liên tục vượt ngưỡng; cần xác nhận cảnh báo",
                     Map.of("warnings", checks.continuousHours()));
         }
-        Long leadX = resolveLead(x, d.giverStaffId(), d.recipientStaffId(), decision.newLeadXId(), true);
-        Long leadY =
-                y == null ? null : resolveLead(y, d.recipientStaffId(), d.giverStaffId(), decision.newLeadYId(), false);
+        Long leadX = resolveLead(x, d.giverStaffId(), d.recipientStaffId(), decision.newLeadXId());
+        Long leadY = y == null ? null : resolveLead(y, d.recipientStaffId(), d.giverStaffId(), decision.newLeadYId());
         Basis basis = new Basis("BR-M09-10", id, null, null);
         Reason entryReason =
                 decision.reason() == null || decision.reason().isBlank() ? null : new Reason(decision.reason());
@@ -454,6 +456,8 @@ public class SwapService {
                 .filter(a -> a.staffId() == from && "SCHEDULED".equals(a.status()))
                 .toList();
         shiftPort.leaveShift(shift.id(), from, new ShiftDepartureBasis(ShiftDepartureBasis.Kind.SWAPPED, requestId));
+        // Q-539: người phụ trách rời mà không có người thay thì ca thiếu người phụ trách, không chặn duyệt
+        if (newLead == null && Objects.equals(shift.leadStaffId(), from)) shiftPort.markMissingLead(shift.id(), basis);
         for (StaffAssignment a : future) {
             AssignmentInput input = new AssignmentInput(
                     to,
@@ -821,6 +825,9 @@ public class SwapService {
                     "ROLE_MISMATCH",
                     "Người nhận không có vai trò hệ thống chung với người nhường");
         }
+        var outOfScope = scopeStaff.problem(x.scopeType(), x.scopeId(), recipient);
+        if (outOfScope.isPresent())
+            throw new BusinessException(HttpStatus.CONFLICT, "INVALID_RECIPIENT", outOfScope.get());
     }
 
     /** Dữ liệu hiện tại còn thỏa điều kiện cơ bản của FR-019 (dùng lúc đồng ý, duyệt). */
@@ -861,7 +868,7 @@ public class SwapService {
     }
 
     /** FR-024 (c): người nhận làm người phụ trách nếu đủ điều kiện, không thì người duyệt chọn một người đủ điều kiện có tên trong ca. */
-    private Long resolveLead(WorkShift shift, long leaving, long arriving, Long chosen, boolean first) {
+    private Long resolveLead(WorkShift shift, long leaving, long arriving, Long chosen) {
         if (!Objects.equals(shift.leadStaffId(), leaving)) {
             return null;
         }
@@ -878,14 +885,8 @@ public class SwapService {
             }
             return chosen;
         }
-        if (eligibleLead(arriving)) {
-            return arriving;
-        }
-        throw new BusinessException(
-                HttpStatus.CONFLICT,
-                "LEAD_REQUIRED",
-                "Cần chọn người phụ trách mới cho ca " + (first ? "X" : "Y"),
-                Map.of("shiftId", shift.id()));
+        // Q-539: không chọn ai và người nhận không đủ điều kiện thì ca thiếu người phụ trách
+        return eligibleLead(arriving) ? arriving : null;
     }
 
     private boolean eligibleLead(long staffId) {

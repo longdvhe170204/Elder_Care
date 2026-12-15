@@ -96,6 +96,22 @@ public class ActivitySessionService {
         return new Target(ENTITY, null, null, floorAreaId);
     }
 
+    /**
+     * Tầng người dùng được xem khi màn không nêu tầng; {@code null} là không giới hạn (vai trò toàn viện). Người theo tầng
+     * chỉ xem tầng của mình kèm hoạt động toàn viện (FR-002, FR-011).
+     */
+    public java.util.Set<Long> viewFloors() {
+        var scope = scopes.filter(user, new PermissionKey(Function.ACTIVITY_OUTING, Operation.VIEW));
+        return scope.facilityWide() ? null : scope.floorAreaIds();
+    }
+
+    /** Đối tượng kiểm quyền xem danh sách: tầng được nêu, không nêu thì một tầng của chính người xem. */
+    public Long viewFloor(Long floorAreaId) {
+        if (floorAreaId != null) return floorAreaId;
+        var floors = viewFloors();
+        return floors == null ? null : floors.stream().sorted().findFirst().orElse(null);
+    }
+
     public Target target(long id) {
         var s = store.find(id).orElseThrow(() -> new com.eldercare.backend.common.error.NotFoundException());
         return new Target(ENTITY, Long.toString(id), null, s.floorAreaId());
@@ -126,7 +142,13 @@ public class ActivitySessionService {
         var start = from == null ? time.today() : from;
         var end = to == null ? start.plusDays(6) : to;
         if (end.isBefore(start)) throw new InvalidValueException("Khoảng ngày không hợp lệ");
-        return store.list(start, end, floorAreaId);
+        var rows = store.list(start, end, floorAreaId);
+        var floors = floorAreaId == null ? viewFloors() : null;
+        if (floors == null) return rows;
+        return rows.stream()
+                .filter(r -> r.session().floorAreaId() == null
+                        || floors.contains(r.session().floorAreaId()))
+                .toList();
     }
 
     public record Detail(Session session, List<Registration> registrations) {}

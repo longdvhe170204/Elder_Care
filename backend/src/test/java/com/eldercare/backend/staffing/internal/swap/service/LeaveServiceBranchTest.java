@@ -230,7 +230,7 @@ class LeaveServiceBranchTest {
 
     private static StaffProfile profile(long id, String status) {
         return new StaffProfile(
-                id, "Tên " + id, "Điều dưỡng", null, null, null, null, status, null, null, null, null, 0);
+                id, "Tên " + id, "Điều dưỡng", null, null, null, null, status, null, null, null, null, null, 0);
     }
 
     private static AccountView account(long staffId, AccountStatus status, Role... roles) {
@@ -613,13 +613,12 @@ class LeaveServiceBranchTest {
     }
 
     @Test
-    void approve_aLeadLeavingNeedsANewLeadWhenSomeoneEligibleRemains() {
+    void approve_aChosenNewLeadMustBeEligible() {
         shiftById.put(X, shift(X, X_START, "PUBLISHED", GIVER, "FLOOR", FLOOR));
         addCandidate();
         openShiftLeave(X);
         actAsApprover();
 
-        assertCode(() -> service.approve(ID, decision(null)), "LEAD_REQUIRED");
         assertCode(
                 () -> service.approve(ID, decision(null, new LeaveService.ItemDecision(X, null, true, 99L))),
                 "LEAD_REQUIRED");
@@ -628,6 +627,19 @@ class LeaveServiceBranchTest {
 
         verify(shiftPort).changeLead(eq(X), eq(RECIPIENT), any());
         verify(shiftPort, never()).markMissingLead(anyLong(), any());
+    }
+
+    @Test
+    void approve_Q539_aLeadLeavingWithoutAChosenLeadLeavesTheLeadMissingEvenWhenSomeoneEligibleRemains() {
+        shiftById.put(X, shift(X, X_START, "PUBLISHED", GIVER, "FLOOR", FLOOR));
+        addCandidate();
+        openShiftLeave(X);
+        actAsApprover();
+
+        service.approve(ID, decision(null));
+
+        verify(shiftPort).markMissingLead(eq(X), any());
+        verify(shiftPort, never()).changeLead(anyLong(), anyLong(), any());
     }
 
     @Test
@@ -670,7 +682,9 @@ class LeaveServiceBranchTest {
         openShiftLeave(X);
         actAsApprover();
 
-        assertCode(() -> service.approve(ID, decision(null)), "LEAD_REQUIRED");
+        service.approve(ID, decision(null, new LeaveService.ItemDecision(X, null, true, RECIPIENT)));
+
+        verify(shiftPort).changeLead(eq(X), eq(RECIPIENT), any());
     }
 
     @Test

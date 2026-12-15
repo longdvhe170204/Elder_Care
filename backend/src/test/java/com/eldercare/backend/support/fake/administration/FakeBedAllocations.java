@@ -18,6 +18,7 @@ public class FakeBedAllocations implements BedAllocationApi {
     private final Map<Long, InvalidPermissionDataException> invalid = new HashMap<>();
     private final Map<Long, Long> dayCareFloors = new HashMap<>();
     private final Map<Long, Instant> openFrom = new HashMap<>();
+    private final Map<Long, Long> lastFloors = new HashMap<>();
 
     public FakeBedAllocations allocate(long residentId, BedAllocationView allocation) {
         allocations.put(residentId, allocation);
@@ -47,7 +48,8 @@ public class FakeBedAllocations implements BedAllocationApi {
     }
 
     public FakeBedAllocations release(long residentId) {
-        allocations.remove(residentId);
+        var released = allocations.remove(residentId);
+        if (released != null) lastFloors.put(residentId, released.floorAreaId());
         openFrom.remove(residentId);
         return this;
     }
@@ -66,6 +68,11 @@ public class FakeBedAllocations implements BedAllocationApi {
         var from = openFrom.get(residentId);
         if (from != null && at.isBefore(from)) return Optional.empty();
         return Optional.ofNullable(allocations.get(residentId));
+    }
+
+    @Override
+    public Optional<Long> lastFloorOf(long residentId) {
+        return Optional.ofNullable(lastFloors.get(residentId));
     }
 
     @Override

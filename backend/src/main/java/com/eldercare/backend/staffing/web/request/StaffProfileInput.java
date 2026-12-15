@@ -12,8 +12,9 @@ public record StaffProfileInput(
         LocalDate startDate,
         String phoneNumber,
         String email,
-        Long departmentId) {
+        Long departmentId,
+        Long workFloorId) {
     public StaffInput input() {
-        return new StaffInput(fullName, position, specialty, startDate, phoneNumber, email, departmentId);
+        return new StaffInput(fullName, position, specialty, startDate, phoneNumber, email, departmentId, workFloorId);
     }
 }
