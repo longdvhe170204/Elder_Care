@@ -62,9 +62,26 @@ class CareStaffDietViewIT extends MySqlIntegrationTestBase {
         assertThat(status(TestUsers.nextId(), token)).isIn(403, 404);
     }
 
+    /** R55-D49: màn chế độ ăn còn cần tên chế độ và chất dị ứng, không gắn với người cao tuổi nào. */
+    @Test
+    void BR_M08_14_careStaffReadsTheDietNamesTheirDietScreenNeeds() throws Exception {
+        var users = new TestUsers(jdbc, time);
+        String caregiver =
+                TestUsers.bearer(users.session(users.staff(Role.CAREGIVER).accountId()));
+        String accountant =
+                TestUsers.bearer(users.session(users.staff(Role.ACCOUNTANT).accountId()));
+
+        assertThat(statusOf("/api/v1/nutrition/diets", caregiver)).isEqualTo(200);
+        assertThat(statusOf("/api/v1/catalogs/allergens", caregiver)).isEqualTo(200);
+        assertThat(statusOf("/api/v1/nutrition/diets", accountant)).isEqualTo(403);
+    }
+
     private int status(long resident, String token) throws Exception {
-        return mvc.perform(get("/api/v1/residents/" + resident + "/diet-assignments")
-                        .header(HttpHeaders.AUTHORIZATION, token))
+        return statusOf("/api/v1/residents/" + resident + "/diet-assignments", token);
+    }
+
+    private int statusOf(String url, String token) throws Exception {
+        return mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, token))
                 .andReturn()
                 .getResponse()
                 .getStatus();
