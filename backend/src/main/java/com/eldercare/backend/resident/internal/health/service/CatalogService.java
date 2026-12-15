@@ -1,9 +1,12 @@
 package com.eldercare.backend.resident.internal.health.service;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.administration.account.api.RequiresPermission;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
@@ -18,6 +21,7 @@ import com.eldercare.backend.common.data.CatalogStatus;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.error.NotFoundException;
+import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.web.VersionEtag;
 import com.eldercare.backend.resident.api.dto.AllergenGroup;
 import com.eldercare.backend.resident.internal.health.domain.AllergenAttributes;
@@ -74,11 +78,17 @@ public class CatalogService {
     private final CatalogApi catalog;
     private final AuditLogApi auditLog;
     private final ObjectProvider<CurrentUser> currentUser;
+    private final ObjectProvider<PermissionApi> permissions;
 
-    CatalogService(CatalogApi catalog, AuditLogApi auditLog, ObjectProvider<CurrentUser> currentUser) {
+    CatalogService(
+            CatalogApi catalog,
+            AuditLogApi auditLog,
+            ObjectProvider<CurrentUser> currentUser,
+            ObjectProvider<PermissionApi> permissions) {
         this.catalog = catalog;
         this.auditLog = auditLog;
         this.currentUser = currentUser;
+        this.permissions = permissions;
         kinds.put("allergens", new AllergenKind());
         kinds.put("allergy-severities", new SharedCatalogKind(M01Catalogs.ALLERGY_SEVERITY, true));
         kinds.put("information-sources", new SharedCatalogKind(M01Catalogs.INFORMATION_SOURCE, false));
@@ -87,12 +97,13 @@ public class CatalogService {
 
     /**
      * {@code group} chỉ lọc dị nguyên; {@code status} rỗng là mọi trạng thái. Hành chính (chỉ có quyền theo chú thích ⁵⁰
-     * của Phụ lục 27) chỉ thấy mục Hiệu lực, để chọn khi ghi tự khai (Q-400, BR-M01-17).
+     * của Phụ lục 27) chỉ thấy mục Hiệu lực, để chọn khi ghi tự khai (Q-400, BR-M01-17). Nhân viên chỉ có quyền xem chế độ
+     * ăn (Q-523) đọc được riêng dị nguyên thực phẩm, để hiện hạn chế của chế độ ăn.
      */
-    @RequiresPermission(function = Function.HEALTH_CATALOGS, operation = Operation.VIEW)
     @Transactional(readOnly = true)
-    public List<CatalogItemView> list(String type, String group, Optional<CatalogStatus> requested) {
+    public List<CatalogItemView> list(String type, String requestedGroup, Optional<CatalogStatus> requested) {
         CurrentUser user = currentUser.getObject();
+        String group = permittedGroup(user, type, requestedGroup);
         Optional<CatalogStatus> status =
                 SelfReportedHealth.isOfficeOnly(user) && !user.roles().contains(Role.NURSING_HOME_MANAGER)
                         ? Optional.of(CatalogStatus.ACTIVE)
@@ -107,6 +118,20 @@ public class CatalogService {
                 .filter(i -> status.isEmpty() || i.status() == status.get())
                 .filter(i -> group == null || group.equals(i.group()))
                 .toList();
+    }
+
+    private String permittedGroup(CurrentUser user, String type, String requested) {
+        PermissionApi api = permissions.getObject();
+        PermissionKey catalogs = new PermissionKey(Function.HEALTH_CATALOGS, Operation.VIEW);
+        if (api.hasPermission(user, catalogs, Target.UNSPECIFIED).allowed()) {
+            return requested;
+        }
+        if ("allergens".equals(type)
+                && user.staffId().isPresent()
+                && api.permissions(user).contains(new PermissionKey(Function.DIET, Operation.VIEW))) {
+            return AllergenGroup.FOOD.name();
+        }
+        throw new PermissionDeniedException("PERMISSION_DENIED", "Không có quyền", Map.of("failedLayer", "ROLE"));
     }
 
     @RequiresPermission(function = Function.HEALTH_CATALOGS, operation = Operation.CREATE)
