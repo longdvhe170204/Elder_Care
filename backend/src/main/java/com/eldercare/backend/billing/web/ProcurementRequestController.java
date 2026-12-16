@@ -103,13 +103,8 @@ public class ProcurementRequestController {
                                                 "record-purchased",
                                                 "confirm-match",
                                                 "return-for-reconciliation",
-                                                "record-discrepancy",
-                                                "resolve-discrepancy",
-                                                "approve-excess",
-                                                "confirm-refund",
                                                 "record-advance",
-                                                "record-urgent-purchase",
-                                                "confirm-reimbursement"
+                                                "record-urgent-purchase"
                                             }))
                     String command,
             @RequestHeader("Idempotency-Key") String key,
@@ -123,15 +118,10 @@ public class ProcurementRequestController {
             case "approve" -> requests.approve(target, id, input);
             case "reject" -> requests.reject(target, id, input);
             case "record-purchased" -> requests.recordPurchased(target, id, input);
-            case "confirm-match" -> requests.confirmMatch(target, id);
+            case "confirm-match" -> requests.confirmMatch(target, id, input);
             case "return-for-reconciliation" -> requests.returnForReconciliation(target, id, input);
-            case "record-discrepancy" -> requests.recordDiscrepancy(target, id, input);
-            case "resolve-discrepancy" -> requests.resolveDiscrepancy(target, id, input);
-            case "approve-excess" -> requests.approveExcess(target, id, input);
-            case "confirm-refund" -> requests.confirmRefund(target, id);
             case "record-advance" -> requests.recordAdvance(target, id, input);
             case "record-urgent-purchase" -> requests.recordUrgentPurchase(target, id, input);
-            case "confirm-reimbursement" -> requests.confirmReimbursement(target, id, input);
             default -> throw new NotFoundException();
         }
     }

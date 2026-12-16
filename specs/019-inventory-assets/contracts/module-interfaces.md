@@ -95,7 +95,7 @@ Khoảng của `ProcurementStatisticsApi` tính theo ngày lập yêu cầu (ng�
 | `HoSoNhanVienApi` (`administration.taikhoan.api`); `TaiKhoanApi.theoNhanVien` | 002/008 | Người lái; báo người lái có tài khoản (Q-298) |
 | `DiNguyenApi` | 001 | FR-001 |
 | `DonThuocApi.donNguonVienChuaKetThuc`, `TiepNhanThuocCungUngApi.theoYeuCau` (`medication.api`) *(bổ sung 2026-10-11)* | 006 | FR-008d: gắn dòng loại `THUOC` với đơn nguồn viện; hiển thị "Đã nhận" |
-| `NhatKyApi`, `ThamSoApi` (CFG-M03-02, 09, CFG-M11-07 → 09), kho tệp | 000 | Chung |
+| `NhatKyApi`, `ThamSoApi` (CFG-M03-02, 09, CFG-M11-08, 09; CFG-M11-07 bỏ theo Q-543), kho tệp | 000 | Chung |
 
 Sự kiện 019 phát: thông báo (cài `CoYeuCauThongBao`) theo FR-021, gồm Khẩn cấp cho báo hỏng giường có người mức "mất an toàn"; `TaiSanDaDoiTrangThai`, `YeuCauMuaSamDaDoi` cho 016.
 

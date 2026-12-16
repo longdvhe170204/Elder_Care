@@ -46,7 +46,7 @@ class ProcurementWorkItemsTest {
         var a = row(1);
         var b = row(2);
         when(requests.list(null, null)).thenReturn(List.of(a, b));
-        when(requests.allowedCommands(a)).thenReturn(List.of("confirm-match", "record-discrepancy"));
+        when(requests.allowedCommands(a)).thenReturn(List.of("confirm-match", "return-for-reconciliation"));
         when(requests.allowedCommands(b)).thenReturn(List.of("withdraw"));
 
         var items = new ProcurementWorkItems(requests, permissions, provider(user)).items();

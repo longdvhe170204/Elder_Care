@@ -2,6 +2,8 @@
 
 > **Sửa 2026-10-29 (Q-392):** hệ thống không quản lý kho nguyên liệu. Bỏ gói `nutrition.kho`, `nutrition.api.KhoThongKeApi`, port `TonKhoNguyenLieuPort`, `LichBuaApi` cho 019, bảng kho, DBR-31, BR-M08-17 → 20, CFG-M08-08, 09 và job kho. Các dòng còn nhắc kho trong plan này (Constitution Check, NFR, Complexity) không còn hiệu lực; mua nguyên liệu chỉ qua yêu cầu mua sắm, Kế toán so chứng từ với số tiền thực tế.
 
+> **Sửa 2026-12-16 (Q-543, rút gọn BF-18):** bỏ CFG-M11-07 và `ApprovedAmountCheck`, lệnh `approve-excess`, `record-discrepancy`, `resolve-discrepancy`, `confirm-refund`, `confirm-reimbursement`, dấu `selfAdvanced` khi ghi đã mua và nhắc phần vượt, hoàn tiền, chờ thanh toán. `confirm-match` nhận `settledOn`, `method`, `supplierPaidDirectly`: phần chênh = thực tế − tạm ứng, dương ghi `reimbursed_*`, âm ghi `refunded_*` (migration V019_12). Trạng thái Lệch, Chờ thanh toán cho người mua không còn lối vào; yêu cầu cũ ở hai trạng thái này đóng bằng `confirm-match`. Các dòng còn nhắc CFG-M11-07, Lệch trong plan này không còn hiệu lực.
+
 **Branch**: `019-inventory-assets` | **Date**: 2026-10-10 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/019-inventory-assets/spec.md`

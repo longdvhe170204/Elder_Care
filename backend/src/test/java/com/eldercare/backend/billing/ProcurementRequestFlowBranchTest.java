@@ -22,9 +22,6 @@ import com.eldercare.backend.administration.account.api.dto.PermissionResult;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.account.api.spi.DutyApi;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
-import com.eldercare.backend.administration.parameter.api.ParameterApi;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterValue;
 import com.eldercare.backend.billing.api.dto.ProcurementStatus;
 import com.eldercare.backend.billing.api.events.ProcurementRequestChanged;
 import com.eldercare.backend.billing.api.spi.ProcurementIntakePort;
@@ -65,7 +62,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * 019 (FR-008 → FR-008e; BR-M11-17 → 19, 24): nhánh của vòng đời yêu cầu mua sắm còn lại: lập, sửa, gửi duyệt, rút, duyệt,
- * từ chối, đối chiếu, xử lý lệch, mua gấp, đọc và lệnh được phép.
+ * từ chối, đối chiếu, mua gấp, đọc và lệnh được phép.
  */
 @SuppressWarnings("unchecked")
 class ProcurementRequestFlowBranchTest {
@@ -82,7 +79,6 @@ class ProcurementRequestFlowBranchTest {
     private final ObjectProvider<DutyApi> duties = mock(ObjectProvider.class);
     private final CurrentUser user = mock(CurrentUser.class);
     private final BusinessTime time = mock(BusinessTime.class);
-    private final ParameterApi parameters = mock(ParameterApi.class);
     private final FileApi files = mock(FileApi.class);
     private final AuditLogApi audit = mock(AuditLogApi.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
@@ -100,9 +96,6 @@ class ProcurementRequestFlowBranchTest {
         when(user.staffId()).thenReturn(Optional.of(ME));
         when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
         when(duty.departmentLead(DEPARTMENT)).thenReturn(Optional.of(ME));
-        var percent = mock(ParameterValue.class);
-        when(percent.asPercent()).thenReturn(BigDecimal.TEN);
-        when(parameters.read(ParameterCode.CFG_M11_07)).thenReturn(percent);
         var allowed = mock(PermissionResult.class);
         when(allowed.allowed()).thenReturn(true);
         when(permissions.hasPermission(any(), any(), any())).thenReturn(allowed);
@@ -111,7 +104,6 @@ class ProcurementRequestFlowBranchTest {
                 duties,
                 user,
                 time,
-                parameters,
                 files,
                 audit,
                 events,
@@ -215,7 +207,9 @@ class ProcurementRequestFlowBranchTest {
                     selfAdvanced,
                     advance,
                     null,
-                    null);
+                    null,
+                    null,
+                    false);
         }
     }
 
@@ -254,20 +248,18 @@ class ProcurementRequestFlowBranchTest {
     }
 
     private static ProcurementCommandInput input(String reason) {
-        return new ProcurementCommandInput(
-                reason, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new ProcurementCommandInput(reason, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static ProcurementCommandInput urgentPurchase(
             Long actual, LocalDate on, String supplier, List<Long> receipts) {
         return new ProcurementCommandInput(
-                "Hết gạo", null, actual, on, supplier, receipts, null, null, null, null, null, null, null, null);
+                "Hết gạo", null, actual, on, supplier, receipts, null, null, null, null, null);
     }
 
-    private static ProcurementCommandInput resolution(String resolution, String reason) {
-        return new ProcurementCommandInput(
-                reason, null, null, null, null, null, null, resolution, null, null, null, null, null, null);
-    }
+    /** Q-543: đối chiếu khớp có phần chênh thì kèm ngày, hình thức trả hoặc hoàn tiền. */
+    private static final ProcurementCommandInput SETTLE =
+            new ProcurementCommandInput(null, null, null, null, null, null, null, null, "CASH", TODAY, null);
 
     private void assertConflict(Runnable call, String code) {
         assertThatThrownBy(call::run)
@@ -659,16 +651,15 @@ class ProcurementRequestFlowBranchTest {
     @Test
     void approve_reducedAmountNeedsAReason() {
         lock(r().status(PENDING_APPROVAL));
-        var reduced = new ProcurementCommandInput(
-                null, 600L, null, null, null, null, null, null, null, null, null, null, null, null);
+        var reduced = new ProcurementCommandInput(null, 600L, null, null, null, null, null, null, null, null, null);
         assertThatThrownBy(() -> service.approve(null, ID, reduced)).isInstanceOf(ReasonRequiredException.class);
     }
 
     @Test
     void approve_reducedAmountWithAReasonIsKept() {
         lock(r().status(PENDING_APPROVAL));
-        var reduced = new ProcurementCommandInput(
-                " Giảm bớt ", 600L, null, null, null, null, null, null, null, null, null, null, null, null);
+        var reduced =
+                new ProcurementCommandInput(" Giảm bớt ", 600L, null, null, null, null, null, null, null, null, null);
         service.approve(null, ID, reduced);
         assertThat(columns(APPROVED))
                 .containsEntry("approved_amount", 600L)
@@ -678,8 +669,7 @@ class ProcurementRequestFlowBranchTest {
     @Test
     void approve_theFullEstimateNeedsNoReason() {
         lock(r().status(PENDING_APPROVAL));
-        var full = new ProcurementCommandInput(
-                null, 1_000L, null, null, null, null, null, null, null, null, null, null, null, null);
+        var full = new ProcurementCommandInput(null, 1_000L, null, null, null, null, null, null, null, null, null);
         service.approve(null, ID, full);
         verify(store).transition(eq(ID), eq(APPROVED), any(), any(), any());
     }
@@ -688,12 +678,10 @@ class ProcurementRequestFlowBranchTest {
     void approve_zeroOrNegativeOrAboveTheEstimateIsInvalid() {
         lock(r().status(PENDING_APPROVAL));
         for (long amount : new long[] {0, -5, 1_001}) {
-            var bad = new ProcurementCommandInput(
-                    "r", amount, null, null, null, null, null, null, null, null, null, null, null, null);
+            var bad = new ProcurementCommandInput("r", amount, null, null, null, null, null, null, null, null, null);
             assertThatThrownBy(() -> service.approve(null, ID, bad)).isInstanceOf(InvalidValueException.class);
         }
-        var one = new ProcurementCommandInput(
-                "r", 1L, null, null, null, null, null, null, null, null, null, null, null, null);
+        var one = new ProcurementCommandInput("r", 1L, null, null, null, null, null, null, null, null, null);
         service.approve(null, ID, one);
     }
 
@@ -723,23 +711,26 @@ class ProcurementRequestFlowBranchTest {
     void confirmMatch_matchedRequestIsReconciled() {
         accountant();
         lock(r().status(PENDING_RECONCILIATION));
-        service.confirmMatch(null, ID);
+        service.confirmMatch(null, ID, SETTLE);
         assertThat(columns(RECONCILED)).containsEntry("reconciliation_result", "MATCHED");
     }
 
     @Test
-    void confirmMatch_selfAdvancedRequestWaitsForReimbursement() {
+    void Q543_confirmMatch_selfAdvancedRequestIsPaidBackInTheSameCommand() {
         accountant();
         lock(r().status(PENDING_RECONCILIATION).self());
-        service.confirmMatch(null, ID);
-        assertThat(columns(AWAITING_REIMBURSEMENT)).containsKey("awaiting_reimbursement_at");
+        service.confirmMatch(null, ID, SETTLE);
+        assertThat(columns(RECONCILED))
+                .containsEntry("reimbursed_amount", 1_000L)
+                .containsEntry("reimbursed_on", TODAY)
+                .containsEntry("reimbursement_method", "CASH");
     }
 
     @Test
     void confirmMatch_onlyWhilePendingReconciliation() {
         accountant();
         lock(r());
-        assertConflict(() -> service.confirmMatch(null, ID), "STATE_CHANGED");
+        assertConflict(() -> service.confirmMatch(null, ID, SETTLE), "STATE_CHANGED");
     }
 
     @Test
@@ -748,33 +739,13 @@ class ProcurementRequestFlowBranchTest {
         var own = r().status(PENDING_RECONCILIATION);
         own.recorder = ME;
         lock(own);
-        assertConflict(() -> service.confirmMatch(null, ID), "PURCHASE_RECORDER_CANNOT_RECONCILE");
+        assertConflict(() -> service.confirmMatch(null, ID, SETTLE), "PURCHASE_RECORDER_CANNOT_RECONCILE");
     }
 
     @Test
     void confirmMatch_onlyAnAccountantReconciles() {
         lock(r().status(PENDING_RECONCILIATION));
-        assertThatThrownBy(() -> service.confirmMatch(null, ID)).isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void confirmMatch_excessNotYetApprovedBlocks() {
-        accountant();
-        var excess = r().status(PENDING_RECONCILIATION);
-        excess.excessReason = "Giá tăng";
-        lock(excess);
-        assertConflict(() -> service.confirmMatch(null, ID), "EXCESS_NOT_APPROVED");
-    }
-
-    @Test
-    void confirmMatch_approvedExcessDoesNotBlock() {
-        accountant();
-        var excess = r().status(PENDING_RECONCILIATION);
-        excess.excessReason = "Giá tăng";
-        excess.excessApprovedAt = NOW;
-        lock(excess);
-        service.confirmMatch(null, ID);
-        verify(store).transition(eq(ID), eq(RECONCILED), any(), any(), any());
+        assertThatThrownBy(() -> service.confirmMatch(null, ID, SETTLE)).isInstanceOf(PermissionDeniedException.class);
     }
 
     @Test
@@ -783,14 +754,14 @@ class ProcurementRequestFlowBranchTest {
         var asset = r().status(PENDING_RECONCILIATION).type(ProcurementType.ASSET);
         asset.linked = List.of(new LinkedSource(ProcurementSourceType.ASSET, 1L, 900, NOW));
         lock(asset);
-        assertConflict(() -> service.confirmMatch(null, ID), "RECEIPT_MISMATCH");
+        assertConflict(() -> service.confirmMatch(null, ID, SETTLE), "RECEIPT_MISMATCH");
         asset.linked = List.of(new LinkedSource(ProcurementSourceType.ASSET, 1L, 1_000, NOW));
         lock(asset);
-        service.confirmMatch(null, ID);
+        service.confirmMatch(null, ID, SETTLE);
         verify(store).transition(eq(ID), eq(RECONCILED), any(), any(), any());
     }
 
-    // ---- returnForReconciliation, recordDiscrepancy ------------------------------------------------------------
+    // ---- returnForReconciliation ----------------------------------------------------------------------------
 
     @Test
     void returnForReconciliation_clearsThePurchaseAndGoesBackToApproved() {
@@ -825,175 +796,6 @@ class ProcurementRequestFlowBranchTest {
         lock(own);
         assertConflict(
                 () -> service.returnForReconciliation(null, ID, input("r")), "PURCHASE_RECORDER_CANNOT_RECONCILE");
-    }
-
-    @Test
-    void recordDiscrepancy_movesToDiscrepancyAndNotifiesTheManager() {
-        accountant();
-        lock(r().status(PENDING_RECONCILIATION));
-        var lech = new ProcurementCommandInput(
-                "Lệch hóa đơn", null, null, null, null, null, -200L, null, null, null, null, null, null, null);
-        service.recordDiscrepancy(null, ID, lech);
-        assertThat(columns(DISCREPANCY))
-                .containsEntry("discrepancy_amount", -200L)
-                .containsEntry("reconciliation_result", "DISCREPANCY");
-        assertThat(lastEvent().notificationRequests()).hasSize(1);
-    }
-
-    @Test
-    void recordDiscrepancy_needsAReasonAndANonZeroAmount() {
-        accountant();
-        lock(r().status(PENDING_RECONCILIATION));
-        var noReason = new ProcurementCommandInput(
-                null, null, null, null, null, null, 5L, null, null, null, null, null, null, null);
-        assertThatThrownBy(() -> service.recordDiscrepancy(null, ID, noReason))
-                .isInstanceOf(ReasonRequiredException.class);
-        for (Long amount : new Long[] {null, 0L}) {
-            var bad = new ProcurementCommandInput(
-                    "r", null, null, null, null, null, amount, null, null, null, null, null, null, null);
-            assertThatThrownBy(() -> service.recordDiscrepancy(null, ID, bad))
-                    .isInstanceOf(InvalidValueException.class);
-        }
-    }
-
-    @Test
-    void recordDiscrepancy_rules() {
-        accountant();
-        lock(r());
-        assertConflict(() -> service.recordDiscrepancy(null, ID, input("r")), "STATE_CHANGED");
-        var own = r().status(PENDING_RECONCILIATION);
-        own.recorder = ME;
-        lock(own);
-        var lech = new ProcurementCommandInput(
-                "r", null, null, null, null, null, 5L, null, null, null, null, null, null, null);
-        assertConflict(() -> service.recordDiscrepancy(null, ID, lech), "PURCHASE_RECORDER_CANNOT_RECONCILE");
-    }
-
-    // ---- resolveDiscrepancy, confirmRefund ---------------------------------------------------------------------
-
-    private R discrepancy() {
-        var d = r().status(DISCREPANCY);
-        d.reconciledBy = 60L;
-        return d;
-    }
-
-    @Test
-    void resolveDiscrepancy_acceptingClosesTheRequestAndNotifiesTheReconciler() {
-        lock(discrepancy());
-        service.resolveDiscrepancy(null, ID, resolution("ACCEPT_DISCREPANCY", "Chấp nhận"));
-        assertThat(columns(RECONCILED)).containsEntry("discrepancy_resolution", "ACCEPT_DISCREPANCY");
-        assertThat(lastEvent().notificationRequests()).hasSize(1);
-    }
-
-    @Test
-    void resolveDiscrepancy_acceptingASelfAdvancedRequestWaitsForReimbursement() {
-        lock(discrepancy().self());
-        service.resolveDiscrepancy(null, ID, resolution("ACCEPT_DISCREPANCY", "Chấp nhận"));
-        assertThat(columns(AWAITING_REIMBURSEMENT)).containsKey("awaiting_reimbursement_at");
-    }
-
-    @Test
-    void resolveDiscrepancy_requestingARefundKeepsTheDiscrepancy() {
-        lock(discrepancy());
-        service.resolveDiscrepancy(null, ID, resolution("REQUEST_REFUND", "Hoàn tiền"));
-        assertThat(columns(DISCREPANCY)).containsKey("refund_requested_at");
-    }
-
-    @Test
-    void resolveDiscrepancy_withoutAReconcilerNotifiesOnlyTheCreator() {
-        var d = r().status(DISCREPANCY);
-        lock(d);
-        service.resolveDiscrepancy(null, ID, resolution("ACCEPT_DISCREPANCY", "ok"));
-        var event = lastEvent();
-        assertThat(event.notificationRequests()).hasSize(1);
-        assertThat(event.notificationRequests().get(0).recipientGroups()).hasSize(1);
-    }
-
-    @Test
-    void resolveDiscrepancy_rules() {
-        lock(r());
-        assertConflict(
-                () -> service.resolveDiscrepancy(null, ID, resolution("ACCEPT_DISCREPANCY", "r")), "STATE_CHANGED");
-        var decided = discrepancy();
-        decided.resolution = "ACCEPT_DISCREPANCY";
-        lock(decided);
-        assertConflict(
-                () -> service.resolveDiscrepancy(null, ID, resolution("ACCEPT_DISCREPANCY", "r")), "STATE_CHANGED");
-        lock(discrepancy());
-        assertThatThrownBy(() -> service.resolveDiscrepancy(null, ID, resolution("ACCEPT_DISCREPANCY", null)))
-                .isInstanceOf(ReasonRequiredException.class);
-        assertThatThrownBy(() -> service.resolveDiscrepancy(null, ID, resolution("OTHER", "r")))
-                .isInstanceOf(InvalidValueException.class);
-        assertThatThrownBy(() -> service.resolveDiscrepancy(null, ID, resolution(null, "r")))
-                .isInstanceOf(InvalidValueException.class);
-    }
-
-    @Test
-    void resolveDiscrepancy_selfAdvancedRequestCannotAskForARefund() {
-        lock(discrepancy().self());
-        assertConflict(
-                () -> service.resolveDiscrepancy(null, ID, resolution("REQUEST_REFUND", "r")),
-                "SELF_ADVANCED_NO_REFUND");
-    }
-
-    @Test
-    void confirmRefund_accountantClosesARefundRequest() {
-        accountant();
-        var d = discrepancy();
-        d.resolution = "REQUEST_REFUND";
-        lock(d);
-        service.confirmRefund(null, ID);
-        assertThat(columns(RECONCILED))
-                .containsEntry("refund_confirmed_by_staff_id", ME)
-                .containsKey("refund_confirmed_at");
-    }
-
-    @Test
-    void confirmRefund_rules() {
-        accountant();
-        lock(r());
-        assertConflict(() -> service.confirmRefund(null, ID), "STATE_CHANGED");
-        lock(discrepancy());
-        assertConflict(() -> service.confirmRefund(null, ID), "STATE_CHANGED");
-        var accepted = discrepancy();
-        accepted.resolution = "ACCEPT_DISCREPANCY";
-        lock(accepted);
-        assertConflict(() -> service.confirmRefund(null, ID), "STATE_CHANGED");
-        var refund = discrepancy();
-        refund.resolution = "REQUEST_REFUND";
-        lock(refund);
-        when(user.roles()).thenReturn(Set.of(Role.NURSING_HOME_MANAGER));
-        assertThatThrownBy(() -> service.confirmRefund(null, ID)).isInstanceOf(PermissionDeniedException.class);
-    }
-
-    // ---- approveExcess -----------------------------------------------------------------------------------------
-
-    @Test
-    void approveExcess_managerAcceptsTheExcess() {
-        var excess = r().status(PENDING_RECONCILIATION);
-        excess.excessReason = "Giá tăng";
-        lock(excess);
-        service.approveExcess(null, ID, input("Chấp nhận"));
-        assertThat(columns(PENDING_RECONCILIATION))
-                .containsEntry("excess_approved_by_staff_id", ME)
-                .containsKey("excess_approved_at");
-        assertThat(lastEvent().notificationRequests()).hasSize(1);
-    }
-
-    @Test
-    void approveExcess_rules() {
-        lock(r());
-        assertConflict(() -> service.approveExcess(null, ID, input("r")), "STATE_CHANGED");
-        lock(r().status(PENDING_RECONCILIATION));
-        assertConflict(() -> service.approveExcess(null, ID, input("r")), "STATE_CHANGED");
-        var excess = r().status(PENDING_RECONCILIATION);
-        excess.excessReason = "x";
-        lock(excess);
-        assertThatThrownBy(() -> service.approveExcess(null, ID, input(null)))
-                .isInstanceOf(ReasonRequiredException.class);
-        excess.excessApprovedAt = NOW;
-        lock(excess);
-        assertConflict(() -> service.approveExcess(null, ID, input("r")), "STATE_CHANGED");
     }
 
     // ---- recordUrgentPurchase ----------------------------------------------------------------------------------
@@ -1054,8 +856,8 @@ class ProcurementRequestFlowBranchTest {
     @Test
     void recordUrgentPurchase_needsAReason() {
         lock(urgentRequest());
-        var noReason = new ProcurementCommandInput(
-                null, null, 1L, TODAY, "A", List.of(5L), null, null, null, null, null, null, null, null);
+        var noReason =
+                new ProcurementCommandInput(null, null, 1L, TODAY, "A", List.of(5L), null, null, null, null, null);
         assertThatThrownBy(() -> service.recordUrgentPurchase(null, ID, noReason))
                 .isInstanceOf(ReasonRequiredException.class);
     }
@@ -1103,13 +905,11 @@ class ProcurementRequestFlowBranchTest {
     }
 
     @Test
-    void recordUrgentPurchase_actualAmountIsLimitedByTheEstimatePlusTolerance() {
+    void Q543_recordUrgentPurchase_anyActualAmountIsAccepted() {
         urgentItem();
         lock(urgentRequest());
-        assertConflict(
-                () -> service.recordUrgentPurchase(null, ID, urgentPurchase(1_101L, TODAY, "A", List.of(5L))),
-                "ACTUAL_ABOVE_ESTIMATE");
-        service.recordUrgentPurchase(null, ID, urgentPurchase(1_100L, TODAY, "A", List.of(5L)));
+        service.recordUrgentPurchase(null, ID, urgentPurchase(5_000L, TODAY, "A", List.of(5L)));
+        assertThat(columns(PENDING_RECONCILIATION)).containsEntry("actual_amount", 5_000L);
     }
 
     @Test
@@ -1274,9 +1074,9 @@ class ProcurementRequestFlowBranchTest {
     }
 
     @Test
-    void allowedCommands_awaitingReimbursementForAReconcilingAccountant() {
+    void allowedCommands_oldAwaitingReimbursementIsClosedByConfirmMatch() {
         accountant();
-        assertThat(commands(r().status(AWAITING_REIMBURSEMENT), UPDATE)).containsExactly("confirm-reimbursement");
+        assertThat(commands(r().status(AWAITING_REIMBURSEMENT), UPDATE)).containsExactly("confirm-match");
         var own = r().status(AWAITING_REIMBURSEMENT);
         own.recorder = ME;
         assertThat(commands(own, UPDATE)).isEmpty();
@@ -1287,27 +1087,16 @@ class ProcurementRequestFlowBranchTest {
     void allowedCommands_pendingReconciliation() {
         accountant();
         assertThat(commands(r().status(PENDING_RECONCILIATION), UPDATE))
-                .containsExactly("confirm-match", "return-for-reconciliation", "record-discrepancy");
-        var excess = r().status(PENDING_RECONCILIATION);
-        excess.excessReason = "x";
-        assertThat(commands(excess, BOTH))
-                .containsExactly("approve-excess", "return-for-reconciliation", "record-discrepancy");
-        assertThat(commands(excess, APPROVE)).containsExactly("approve-excess");
+                .containsExactly("confirm-match", "return-for-reconciliation");
         assertThat(commands(r().status(PENDING_RECONCILIATION), APPROVE)).isEmpty();
     }
 
     @Test
-    void allowedCommands_discrepancy() {
-        assertThat(commands(r().status(DISCREPANCY), APPROVE)).containsExactly("resolve-discrepancy");
-        assertThat(commands(r().status(DISCREPANCY), UPDATE)).isEmpty();
-        var refund = r().status(DISCREPANCY);
-        refund.resolution = "REQUEST_REFUND";
-        assertThat(commands(refund, APPROVE)).isEmpty();
+    void allowedCommands_oldDiscrepancyIsClosedByConfirmMatch() {
+        assertThat(commands(r().status(DISCREPANCY), BOTH)).isEmpty();
         accountant();
-        assertThat(commands(refund, APPROVE)).containsExactly("confirm-refund");
-        var accepted = r().status(DISCREPANCY);
-        accepted.resolution = "ACCEPT_DISCREPANCY";
-        assertThat(commands(accepted, APPROVE)).isEmpty();
+        assertThat(commands(r().status(DISCREPANCY), UPDATE)).containsExactly("confirm-match");
+        assertThat(commands(r().status(DISCREPANCY), APPROVE)).isEmpty();
     }
 
     @Test

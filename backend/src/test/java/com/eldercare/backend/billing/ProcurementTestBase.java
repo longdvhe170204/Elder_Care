@@ -153,6 +153,15 @@ abstract class ProcurementTestBase extends MySqlIntegrationTestBase {
                 + "\"receiptFileIds\":[" + receipt(uploader) + "]}";
     }
 
+    /** Q-543: phần chênh giữa số thực tế và số đã tạm ứng trả hoặc hoàn ngay trong lệnh đối chiếu khớp. */
+    String settlement(java.time.LocalDate on, String method) {
+        return "{\"settledOn\":\"" + on + "\",\"method\":\"" + method + "\"}";
+    }
+
+    String settlement() {
+        return settlement(time.today(), "BANK_TRANSFER");
+    }
+
     /** Đã ghi đã mua (Chờ đối chiếu) với số thực tế đã cho. */
     long purchased(long approvedAmount, long actual) throws Exception {
         long id = approved(approvedAmount);

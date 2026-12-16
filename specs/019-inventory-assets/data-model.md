@@ -134,5 +134,5 @@ Không còn bảng kho: `nguyen_lieu`, `nguyen_lieu_di_nguyen`, `lo_nguyen_lieu`
 | DBR-32 | `giuong_id` `UNIQUE`; tài sản giường tạo kèm lệnh Tạo giường; trạng thái giường ↔ tài sản đổi cùng transaction qua port 003 |
 | DBR-36 | `mua_sam_gan_nguon` `UNIQUE (loai_nguon, nguon_id)`; tài sản mua, bảo trì thuê ngoài kiểm yêu cầu Đã duyệt cùng bộ phận trong lệnh *(R-15: `mua_sam_gan_nguon` → cột `JSON` của yêu cầu mua sắm)* |
 | BR-M03-16 | `KiemTraDatLich` dưới khóa xe |
-| BR-M11-18 | `KiemTraVuot` theo CFG-M11-07 |
+| BR-M11-18 | *(Bỏ `KiemTraVuot`, CFG-M11-07 theo Q-543, 2026-12-16: số thực tế vượt số được duyệt vẫn ghi, không lý do; Kế toán trả, thu phần chênh khi đối chiếu. Thêm cột `refunded_amount`, `refunded_on`, `refund_method`, `supplier_paid_directly` ở V019_12)* |
 | BR-M11-19 | Người đối chiếu ≠ người ghi đã mua; Kế toán không lập |
