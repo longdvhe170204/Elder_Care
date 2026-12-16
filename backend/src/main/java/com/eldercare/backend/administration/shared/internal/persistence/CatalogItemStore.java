@@ -5,6 +5,7 @@ import static com.eldercare.backend.administration.shared.internal.persistence.R
 
 import com.eldercare.backend.administration.shared.internal.domain.CatalogRow;
 import com.eldercare.backend.common.data.CatalogStatus;
+import com.eldercare.backend.common.data.ReadCache;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -41,9 +42,12 @@ public class CatalogItemStore {
         return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-16: {@code source-data} của một ca đọc 75 lần). */
     public Optional<CatalogRow> find(String type, long id) {
-        return jdbc.query(COLUMNS + " WHERE id = ? AND catalog_type = ?", (rs, i) -> row(rs), id, type).stream()
-                .findFirst();
+        return ReadCache.once(
+                "CatalogItemStore.find:" + type + ":" + id,
+                () -> jdbc.query(COLUMNS + " WHERE id = ? AND catalog_type = ?", (rs, i) -> row(rs), id, type).stream()
+                        .findFirst());
     }
 
     public Optional<CatalogRow> findByCode(String type, Long parentId, String code) {
@@ -73,7 +77,14 @@ public class CatalogItemStore {
                 .findFirst();
     }
 
+    /** Đọc một lần trong yêu cầu đọc, như {@link #find} (đo 2026-12-16: 55 lần). */
     public List<CatalogRow> list(String type, Long parentId, boolean activeOnly) {
+        return ReadCache.once(
+                "CatalogItemStore.list:" + type + ":" + parentId + ":" + activeOnly,
+                () -> List.copyOf(readList(type, parentId, activeOnly)));
+    }
+
+    private List<CatalogRow> readList(String type, Long parentId, boolean activeOnly) {
         return jdbc.query(
                 COLUMNS + " WHERE catalog_type = ? AND (? IS NULL OR parent_id = ?)"
                         + (activeOnly ? " AND status = 'ACTIVE'" : "") + " ORDER BY sort_order, name, id",

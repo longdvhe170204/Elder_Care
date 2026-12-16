@@ -109,7 +109,7 @@ public class CareLevelChangeDecisionService {
         }
         var latest = assessments.findFirstByResidentIdAndStatusOrderByConfirmedAtDescIdDesc(
                 residentId, AssessmentStatus.CONFIRMED);
-        if (latest.isEmpty() || latest.get().getId() != input.assessmentId()) {
+        if (latest.isEmpty() || !latest.get().getId().equals(input.assessmentId())) {
             throw conflict(
                     "NOT_LATEST_ASSESSMENT",
                     "Quyết định chỉ ghi cho lần đánh giá gần nhất đã xác nhận của người cao tuổi");

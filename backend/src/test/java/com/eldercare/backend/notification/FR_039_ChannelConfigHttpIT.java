@@ -12,6 +12,7 @@ import com.eldercare.backend.support.MySqlIntegrationTestBase;
 import com.eldercare.backend.support.TestUsers;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,13 @@ class FR_039_ChannelConfigHttpIT extends MySqlIntegrationTestBase {
                 users.session(users.staff(Role.NURSING_HOME_MANAGER).accountId()));
         officeStaff =
                 TestUsers.bearer(users.session(users.staff(Role.OFFICE_STAFF).accountId()));
+    }
+
+    /** Trả kênh SMS về mặc định tắt: để bật thì test chạy sau trên cùng schema có thêm một lần gửi qua SMS. */
+    @AfterEach
+    void disableSmsAgain() {
+        jdbc.update("UPDATE catalog_item SET attributes = JSON_SET(attributes, '$.enabled', CAST('false' AS JSON))"
+                + " WHERE catalog_type = 'M13.NOTIFICATION_CHANNEL' AND code = 'SMS'");
     }
 
     @Test

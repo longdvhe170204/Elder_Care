@@ -10,12 +10,14 @@ import com.eldercare.backend.administration.shared.api.SimpleRecordApi;
 import com.eldercare.backend.administration.shared.api.dto.NewSimpleRecord;
 import com.eldercare.backend.administration.shared.api.dto.RecordChange;
 import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -95,13 +97,25 @@ public class PermissionDataErrors {
      * (tra cứu nhật ký, báo cáo).
      */
     /**
-     * Bản ghi còn lỗi dữ liệu đang mở không: đọc ngoài transaction của nơi gọi (thấy lỗi vừa ghi ở transaction riêng của
-     * {@link #record}), để chỉ mở transaction riêng của {@link #markFixed} khi có lỗi cần đóng (đo 2026-12-02).
+     * Bản ghi còn lỗi dữ liệu đang mở không, để chỉ mở transaction riêng của {@link #markFixed} khi có lỗi cần đóng (đo
+     * 2026-12-02). Đọc chung kết nối với nơi gọi: tách khỏi transaction của nơi gọi (NOT_SUPPORTED) thì mỗi yêu cầu giữ
+     * một kết nối và chờ thêm một, nhiều yêu cầu cùng lúc làm cạn pool, cả hệ thống đứng 30 giây (2026-12-16). Lỗi vừa
+     * ghi ở transaction khác mà nơi gọi chưa thấy thì lần kiểm sau đóng.
      */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.SUPPORTS)
     public boolean hasOpen(long recordId) {
-        return records.listByStatus(PermissionDataErrorContent.KIND, Set.of(PermissionDataErrorContent.OPEN)).stream()
-                .anyMatch(open -> Objects.equals(open.content().recordId(), recordId));
+        // Danh sách lỗi đang mở đọc một lần trong yêu cầu đọc (đo 2026-12-16: mỗi lần kiểm phạm vi một câu)
+        return ReadCache.once(
+                        "PermissionDataErrors.open",
+                        () ->
+                                records
+                                        .listByStatus(
+                                                PermissionDataErrorContent.KIND,
+                                                Set.of(PermissionDataErrorContent.OPEN))
+                                        .stream()
+                                        .map(open -> open.content().recordId())
+                                        .collect(Collectors.toSet()))
+                .contains(recordId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

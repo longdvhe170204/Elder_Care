@@ -3,6 +3,7 @@ package com.eldercare.backend.nutrition.internal.closing.persistence;
 import com.eldercare.backend.administration.shared.api.RecordEventApi;
 import com.eldercare.backend.administration.shared.api.dto.EntityRef;
 import com.eldercare.backend.administration.shared.api.dto.NewRecordEvent;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.nutrition.internal.closing.domain.PortionClosing;
 import com.eldercare.backend.nutrition.internal.closing.domain.PortionClosingContent;
 import java.sql.ResultSet;
@@ -75,9 +76,12 @@ public class PortionClosingStore {
                 .id();
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-16: mỗi người cao tuổi, mỗi bữa một lần). */
     public Optional<PortionClosing> ofDailyMeal(long dailyMealId) {
-        return jdbc.query(SELECT + " AND entity_id = ?", this::row, dailyMealId).stream()
-                .findFirst();
+        return ReadCache.once(
+                "PortionClosingStore.ofDailyMeal:" + dailyMealId,
+                () -> jdbc.query(SELECT + " AND entity_id = ?", this::row, dailyMealId).stream()
+                        .findFirst());
     }
 
     /** Lần chốt của các bữa ngày trong ngày. */

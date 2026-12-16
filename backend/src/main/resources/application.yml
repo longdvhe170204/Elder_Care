@@ -194,5 +194,3 @@ spring:
     # cả thư mục con: đặt ở đó thì tài khoản demo được tạo ở mọi profile, kể cả khi chạy thật. Test không nạp.
     locations: classpath:db/migration,classpath:db/demo
     out-of-order: true
-  jpa:
-    show-sql: true

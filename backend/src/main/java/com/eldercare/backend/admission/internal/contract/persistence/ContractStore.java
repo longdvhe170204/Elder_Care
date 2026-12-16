@@ -14,6 +14,7 @@ import com.eldercare.backend.admission.internal.contract.domain.ExpiringContract
 import com.eldercare.backend.admission.internal.contract.domain.ServiceKind;
 import com.eldercare.backend.admission.internal.domain.ServiceAttributes;
 import com.eldercare.backend.common.data.CatalogStatus;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
@@ -350,8 +351,44 @@ public class ContractStore {
         return result;
     }
 
-    /** Hợp đồng của người theo thứ tự ngày bắt đầu, id; không lọc trạng thái. */
+    private static String ofResidentKey(long residentId) {
+        return "ContractStore.ofResident:" + residentId;
+    }
+
+    private static String versionAtKey(long contractId, LocalDate date) {
+        return "ContractStore.versionAt:" + contractId + ":" + date;
+    }
+
+    /**
+     * Đọc trước hợp đồng của nhiều người và phiên bản tại {@code date} vào bộ nhớ đọc của {@link #ofResident}, {@link
+     * #versionAt}; không có bộ nhớ ({@link ReadCache}) thì không làm gì (đo 2026-12-16: {@code GET /me/work-items} ba câu
+     * cho mỗi người, mỗi ngày).
+     */
+    public void prefetch(Collection<Long> residentIds, LocalDate date) {
+        Map<String, Object> rows = ReadCache.rows();
+        if (rows == null) return;
+        var missing = residentIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey(ofResidentKey(id)))
+                .toList();
+        var read = ofResidents(missing);
+        for (long id : missing) rows.put(ofResidentKey(id), List.copyOf(read.getOrDefault(id, List.of())));
+        var contracts = residentIds.stream()
+                .distinct()
+                .flatMap(id -> ofResident(id).stream())
+                .map(Contract::id)
+                .filter(id -> !rows.containsKey(versionAtKey(id, date)))
+                .toList();
+        var versions = versionsAt(contracts, date);
+        for (long id : contracts) rows.put(versionAtKey(id, date), Optional.ofNullable(versions.get(id)));
+    }
+
+    /** Hợp đồng của người theo thứ tự ngày bắt đầu, id; không lọc trạng thái. Đọc một lần trong yêu cầu đọc. */
     public List<Contract> ofResident(long residentId) {
+        return ReadCache.once(ofResidentKey(residentId), () -> readOfResident(residentId));
+    }
+
+    private List<Contract> readOfResident(long residentId) {
         return jdbc
                 .query(
                         "SELECT * FROM contract WHERE resident_id = ? ORDER BY start_date, id",
@@ -419,7 +456,12 @@ public class ContractStore {
                         item.status() == CatalogStatus.ACTIVE));
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}). */
     public Optional<ContractVersion> versionAt(long contractId, LocalDate date) {
+        return ReadCache.once(versionAtKey(contractId, date), () -> readVersionAt(contractId, date));
+    }
+
+    private Optional<ContractVersion> readVersionAt(long contractId, LocalDate date) {
         return jdbc
                 .query(
                         "SELECT * FROM contract_version WHERE kind = 'CONTENT' AND contract_id = ? AND effective_from <= ?"
@@ -484,11 +526,14 @@ public class ContractStore {
                 to);
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}). */
     public List<ContractVersion> versions(long contractId) {
-        return jdbc.query(
-                "SELECT * FROM contract_version WHERE kind = 'CONTENT' AND contract_id = ? ORDER BY sequence_no",
-                (rs, i) -> version(rs),
-                contractId);
+        return ReadCache.once(
+                "ContractStore.versions:" + contractId,
+                () -> List.copyOf(jdbc.query(
+                        "SELECT * FROM contract_version WHERE kind = 'CONTENT' AND contract_id = ? ORDER BY sequence_no",
+                        (rs, i) -> version(rs),
+                        contractId)));
     }
 
     /** Như {@link #versions(long)} cho nhiều hợp đồng trong một câu; hợp đồng không có phiên bản thì không có khóa. */

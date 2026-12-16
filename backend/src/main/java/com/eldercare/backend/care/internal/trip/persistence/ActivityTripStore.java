@@ -1,6 +1,7 @@
 package com.eldercare.backend.care.internal.trip.persistence;
 
 import com.eldercare.backend.care.internal.trip.domain.*;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.sql.ResultSet;
@@ -276,10 +277,13 @@ public class ActivityTripStore {
                 == 1;
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-16: mỗi người cao tuổi một lần). */
     public List<Trip> active() {
-        return jdbc.query(
-                "SELECT * FROM activity_session WHERE trip_status IN ('SCHEDULED','IN_PROGRESS') ORDER BY id",
-                ActivityTripStore::row);
+        return ReadCache.once(
+                "ActivityTripStore.active",
+                () -> List.copyOf(jdbc.query(
+                        "SELECT * FROM activity_session WHERE trip_status IN ('SCHEDULED','IN_PROGRESS') ORDER BY id",
+                        ActivityTripStore::row)));
     }
 
     public Optional<Long> missingIncident(long registrationId) {
