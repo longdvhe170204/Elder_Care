@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.eldercare.backend.billing.api.dto.BalanceStatus;
 import com.eldercare.backend.billing.api.dto.CostType;
-import com.eldercare.backend.billing.api.dto.ProcurementStatus;
 import com.eldercare.backend.billing.balance.internal.document.domain.AmountInWords;
 import com.eldercare.backend.billing.balance.internal.document.domain.CostTypeLabels;
 import com.eldercare.backend.billing.balance.internal.document.domain.DocumentFormat;
@@ -27,7 +26,6 @@ import com.eldercare.backend.billing.balance.internal.transaction.domain.Transac
 import com.eldercare.backend.billing.balance.internal.transaction.domain.TransactionType;
 import com.eldercare.backend.billing.internal.period.domain.CostJobCadence;
 import com.eldercare.backend.billing.internal.period.domain.StatementSubmitWindow;
-import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow;
 import com.eldercare.backend.billing.internal.procurement.domain.UrgentItem;
 import com.eldercare.backend.billing.internal.purchase.domain.PurchaseConsent;
 import com.eldercare.backend.billing.internal.source.domain.CostSourceCandidate;
@@ -35,7 +33,6 @@ import com.eldercare.backend.billing.internal.source.domain.IndexedBillingSource
 import com.eldercare.backend.billing.internal.source.domain.ResidencyPackageFee;
 import com.eldercare.backend.billing.internal.source.domain.ResidencyPackageFee.Package;
 import com.eldercare.backend.billing.internal.source.domain.ResidencyPackageFee.Term;
-import com.eldercare.backend.roombedallocation.api.dto.ProcurementType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -480,63 +477,6 @@ class BillingRemainingDomainBranchTest {
 
         assertThat(CostJobCadence.DAILY.next(slot, ZONE)).isEqualTo(slot.plusSeconds(86_400));
         assertThat(CostJobCadence.HOURLY.next(slot, ZONE)).isEqualTo(slot.plusSeconds(3_600));
-    }
-
-    private static ProcurementRequestRow procurement(String excessReason, Instant excessApprovedAt) {
-        return new ProcurementRequestRow(
-                1L,
-                2L,
-                9L,
-                ProcurementType.OTHER,
-                "NORMAL",
-                null,
-                List.of(),
-                List.of(),
-                100,
-                "Cần mua",
-                null,
-                null,
-                null,
-                100L,
-                null,
-                null,
-                T0,
-                null,
-                null,
-                null,
-                List.of(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                excessReason,
-                excessApprovedAt,
-                null,
-                null,
-                null,
-                null,
-                List.of(),
-                ProcurementStatus.APPROVED,
-                null,
-                T0,
-                null,
-                1,
-                null,
-                null,
-                false,
-                null,
-                null,
-                null);
-    }
-
-    @Test
-    void excessAwaitingApproval_isTrueOnlyWhenThereIsAnExcessReasonWithoutApproval() {
-        assertThat(procurement(null, null).excessAwaitingApproval()).isFalse();
-        assertThat(procurement(null, T0).excessAwaitingApproval()).isFalse();
-        assertThat(procurement("vượt dự toán", null).excessAwaitingApproval()).isTrue();
-        assertThat(procurement("vượt dự toán", T0).excessAwaitingApproval()).isFalse();
     }
 
     @Test

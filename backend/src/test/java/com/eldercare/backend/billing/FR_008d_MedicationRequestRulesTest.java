@@ -16,7 +16,6 @@ import com.eldercare.backend.administration.account.api.dto.PermissionResult;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.account.api.spi.DutyApi;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
-import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.billing.api.dto.ProcurementStatus;
 import com.eldercare.backend.billing.api.spi.ProcurementIntakePort;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementCommandInput;
@@ -66,7 +65,6 @@ class FR_008d_MedicationRequestRulesTest {
             dutyProvider,
             user,
             mock(BusinessTime.class),
-            mock(ParameterApi.class),
             mock(FileApi.class),
             mock(AuditLogApi.class),
             mock(ApplicationEventPublisher.class),

@@ -11,15 +11,11 @@ public record ProcurementCommandInput(
         LocalDate purchasedOn,
         String supplier,
         List<Long> receiptFileIds,
-        Long discrepancyAmount,
-        String resolution,
-        Boolean selfAdvanced,
         Long advanceAmount,
         LocalDate advancedOn,
         String method,
-        Long reimbursedAmount,
-        LocalDate reimbursedOn) {
+        LocalDate settledOn) {
 
-    public static final ProcurementCommandInput EMPTY = new ProcurementCommandInput(
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    public static final ProcurementCommandInput EMPTY =
+            new ProcurementCommandInput(null, null, null, null, null, null, null, null, null, null);
 }

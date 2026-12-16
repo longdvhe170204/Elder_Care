@@ -17,8 +17,6 @@ import com.eldercare.backend.administration.account.api.spi.DutyApi;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
-import com.eldercare.backend.administration.parameter.api.ParameterApi;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
 import com.eldercare.backend.billing.api.dto.ProcurementStatus;
 import com.eldercare.backend.billing.api.events.ProcurementRequestChanged;
 import com.eldercare.backend.billing.api.spi.ProcurementIntakePort;
@@ -69,7 +67,6 @@ public class ProcurementRequestService {
     private final ObjectProvider<DutyApi> duties;
     private final CurrentUser user;
     private final BusinessTime time;
-    private final ParameterApi parameters;
     private final FileApi files;
     private final AuditLogApi audit;
     private final ApplicationEventPublisher events;
@@ -86,7 +83,6 @@ public class ProcurementRequestService {
             ObjectProvider<DutyApi> duties,
             CurrentUser user,
             BusinessTime time,
-            ParameterApi parameters,
             FileApi files,
             AuditLogApi audit,
             ApplicationEventPublisher events,
@@ -101,7 +97,6 @@ public class ProcurementRequestService {
         this.duties = duties;
         this.user = user;
         this.time = time;
-        this.parameters = parameters;
         this.files = files;
         this.audit = audit;
         this.events = events;
@@ -211,14 +206,16 @@ public class ProcurementRequestService {
             throw conflict(
                     "HAS_LINKED_SOURCES", "Yêu cầu đã có tài sản hoặc kết quả bảo trì gắn; ghi đã mua phần đã làm");
         if (row.advance() != null) {
+            // Q-543: đã tạm ứng thì chờ Kế toán xác nhận bộ phận đã nộp lại tiền rồi mới Đã hủy (confirm-settlement)
             move(
                     row,
-                    CANCELLED,
+                    AWAITING_REIMBURSEMENT,
                     "cancel",
                     reason.value(),
                     Map.of(),
                     List.of(ProcurementNotices.accountant()),
-                    "đã hủy sau khi đã đưa tiền, Kế toán cần thu lại số tiền đã đưa");
+                    "đã hủy sau khi đã đưa tiền, chờ bộ phận nộp lại "
+                            + vnd(row.advance().amount()));
             return;
         }
         move(row, CANCELLED, "cancel", reason.value(), Map.of(), List.of());
@@ -267,7 +264,7 @@ public class ProcurementRequestService {
 
     // ---- Ghi đã mua ----------------------------------------------------------------------------------------------
 
-    /** FR-008a: chứng từ bắt buộc; vượt số được duyệt quá CFG-M11-07 bị chặn; chỉ Phụ trách bộ phận. */
+    /** FR-008a: chứng từ bắt buộc; chỉ Phụ trách bộ phận; không kiểm mức vượt số được duyệt (Q-543). */
     @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
@@ -275,12 +272,6 @@ public class ProcurementRequestService {
         var row = locked(id);
         requireStatus(row, APPROVED);
         requireDepartmentLead(row.departmentId());
-        // BR-M11-25 (Q-470): tự ứng tiền túi chỉ khi chưa ghi đã đưa tiền; yêu cầu mua gấp theo bảng luôn tự ứng
-        boolean selfAdvanced = Boolean.TRUE.equals(input.selfAdvanced());
-        if (selfAdvanced && row.advance() != null)
-            throw conflict(
-                    "ADVANCE_ALREADY_RECORDED", "Đã ghi đã đưa tiền cho yêu cầu này, không đánh dấu tự ứng tiền túi");
-        selfAdvanced = selfAdvanced || row.urgentList();
         if (input.actualAmount() == null
                 || input.actualAmount() < 0
                 || input.purchasedOn() == null
@@ -293,12 +284,6 @@ public class ProcurementRequestService {
         // BF-18 (2026-12-04): như mua gấp, ngày mua không sau hôm nay
         if (input.purchasedOn().isAfter(time.today()))
             throw conflict("PURCHASE_DATE_IN_FUTURE", "Ngày mua không sau hôm nay");
-        // BR-M11-18 (Q-468): vượt quá CFG-M11-07 vẫn ghi được, bắt buộc lý do; Quản lý viện chấp nhận phần vượt trước
-        // khi
-        // Kế toán đối chiếu (giống mua hộ, BR-M11-07).
-        var percent = parameters.read(ParameterCode.CFG_M11_07).asPercent();
-        boolean excess = !ApprovedAmountCheck.withinLimit(row.approvedAmount(), input.actualAmount(), percent);
-        String excessReason = excess ? new Reason(input.reason()).value() : null;
         for (long file : receipts) files.attach(file, RECEIPT, id);
         var columns = new LinkedHashMap<String, Object>();
         columns.put("actual_amount", input.actualAmount());
@@ -307,54 +292,105 @@ public class ProcurementRequestService {
         columns.put("receipt_file_ids", receipts);
         columns.put("purchase_recorded_by_staff_id", staff());
         columns.put("purchase_recorded_at", time.now());
-        columns.put("excess_reason", excessReason);
-        columns.put("excess_approved_at", null);
-        columns.put("excess_approved_by_staff_id", null);
-        columns.put("self_advanced", selfAdvanced);
-        move(
-                row,
-                PENDING_RECONCILIATION,
-                "record-purchased",
-                excessReason,
-                columns,
-                excess
-                        ? List.of(ProcurementNotices.accountant(), ProcurementNotices.manager())
-                        : List.of(ProcurementNotices.accountant()));
+        move(row, PENDING_RECONCILIATION, "record-purchased", null, columns, List.of(ProcurementNotices.accountant()));
     }
 
     // ---- Đối chiếu -----------------------------------------------------------------------------------------------
 
-    /** FR-008b: Kế toán, khác người ghi đã mua; loại tài sản thì tổng nguyên giá phải bằng số thực tế. */
+    /**
+     * FR-008b, FR-008f (BR-M11-19, BR-M11-25, Q-543): Kế toán, khác người ghi đã mua, xác nhận chứng từ khớp; loại tài sản
+     * thì tổng nguyên giá phải bằng số thực tế. Người đi mua là người trả tiền hàng; phần chênh = số thực tế − số đã tạm ứng
+     * (không tạm ứng là 0). Bằng 0 thì Đã đối chiếu; khác 0 thì sang Chờ quyết toán để Kế toán xác nhận đã trả người mua
+     * hoặc bộ phận đã nộp lại ({@link #confirmSettlement}). Yêu cầu cũ ở Lệch đóng bằng lệnh này.
+     */
     @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public void confirmMatch(Target target, long id) {
+    public void confirmMatch(Target target, long id, ProcurementCommandInput input) {
         var row = locked(id);
-        requireStatus(row, PENDING_RECONCILIATION);
+        requireStatus(row, PENDING_RECONCILIATION, DISCREPANCY);
         requireReconciler(row);
-        if (row.excessAwaitingApproval())
-            throw conflict("EXCESS_NOT_APPROVED", "Phần vượt số được duyệt chưa được Quản lý viện chấp nhận");
         if (!ReceiptMatch.matches(row.type(), row.actualAmount(), row.linkedSourceTotal()))
             throw conflict(
                     "RECEIPT_MISMATCH",
-                    "Tổng nguyên giá tài sản gắn (" + row.linkedSourceTotal() + ") khác số tiền thực tế ("
-                            + row.actualAmount() + ")");
+                    "Tổng nguyên giá tài sản đã gắn (" + vnd(row.linkedSourceTotal()) + ") khác số tiền thực tế ("
+                            + vnd(row.actualAmount())
+                            + "). Dùng Trả lại để bộ phận ghi tăng đủ tài sản rồi ghi đã mua lại");
+        long difference = settlement(row);
         var columns = new LinkedHashMap<String, Object>();
         columns.put("reconciliation_result", "MATCHED");
         columns.put("reconciled_by_staff_id", staff());
-        // BR-M11-25: yêu cầu tự ứng chưa đóng cho tới khi Kế toán thanh toán cho người mua
-        if (row.selfAdvanced()) {
-            columns.put("awaiting_reimbursement_at", time.now());
+        if (difference == 0) {
             move(
                     row,
-                    AWAITING_REIMBURSEMENT,
+                    RECONCILED,
                     "confirm-match",
                     null,
                     columns,
                     List.of(ProcurementNotices.creator(row.createdByStaffId())));
             return;
         }
-        move(row, RECONCILED, "confirm-match", null, columns, List.of());
+        move(
+                row,
+                AWAITING_REIMBURSEMENT,
+                "confirm-match",
+                null,
+                columns,
+                List.of(ProcurementNotices.creator(row.createdByStaffId())),
+                difference > 0
+                        ? "đã đối chiếu, chờ Kế toán trả người mua " + vnd(difference)
+                        : "đã đối chiếu, chờ bộ phận nộp lại " + vnd(-difference));
+    }
+
+    /**
+     * Q-543: Chờ quyết toán. Kế toán xác nhận đã trả người mua phần chênh dương, hoặc bộ phận đã nộp lại phần chênh âm (cả
+     * yêu cầu bị hủy sau khi tạm ứng: nộp lại toàn bộ tạm ứng), kèm ngày (không trước ngày mua, không sau hôm nay) và hình
+     * thức. Xong thì Đã đối chiếu, hoặc Đã hủy với yêu cầu đã hủy.
+     */
+    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
+    @BusinessCommand(requiresReason = false)
+    @Transactional
+    public void confirmSettlement(Target target, long id, ProcurementCommandInput input) {
+        var row = locked(id);
+        requireStatus(row, AWAITING_REIMBURSEMENT);
+        requireAccountant("Chỉ Kế toán xác nhận đã trả hoặc đã nhận lại tiền");
+        long difference = settlement(row);
+        String method = method(input.method());
+        LocalDate on = input.settledOn();
+        if (on == null || on.isAfter(time.today()))
+            throw new InvalidValueException("Cần ngày trả hoặc nhận lại tiền, không sau hôm nay");
+        if (row.purchasedOn() != null && on.isBefore(row.purchasedOn()))
+            throw conflict("SETTLEMENT_DATE_BEFORE_PURCHASE", "Ngày trả hoặc nhận lại tiền không trước ngày mua");
+        var columns = new LinkedHashMap<String, Object>();
+        if (difference > 0) {
+            columns.put("reimbursed_amount", difference);
+            columns.put("reimbursed_on", on);
+            columns.put("reimbursement_method", method);
+            columns.put("reimbursed_by_staff_id", staff());
+        } else if (difference < 0) {
+            columns.put("refunded_amount", -difference);
+            columns.put("refunded_on", on);
+            columns.put("refund_method", method);
+            columns.put("refund_confirmed_at", time.now());
+            columns.put("refund_confirmed_by_staff_id", staff());
+        }
+        boolean cancelled = row.actualAmount() == null;
+        move(
+                row,
+                cancelled ? CANCELLED : RECONCILED,
+                "confirm-settlement",
+                null,
+                columns,
+                List.of(ProcurementNotices.creator(row.createdByStaffId())),
+                difference > 0
+                        ? "Kế toán đã trả người mua " + vnd(difference)
+                        : "Kế toán đã nhận lại " + vnd(-difference) + (cancelled ? ", yêu cầu đã hủy" : ""));
+    }
+
+    // Phần chênh = số thực tế − số đã tạm ứng; yêu cầu hủy sau khi tạm ứng thì số thực tế là 0
+    private static long settlement(ProcurementRequestRow row) {
+        long actual = row.actualAmount() == null ? 0 : row.actualAmount();
+        return actual - (row.advance() == null ? 0 : row.advance().amount());
     }
 
     /** Thiếu hoặc sai chứng từ: về Đã duyệt để Phụ trách bộ phận ghi đã mua lại. */
@@ -383,99 +419,6 @@ public class ProcurementRequestService {
                 APPROVED,
                 "return-for-reconciliation",
                 reason.value(),
-                columns,
-                List.of(ProcurementNotices.creator(row.createdByStaffId())));
-    }
-
-    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional
-    public void recordDiscrepancy(Target target, long id, ProcurementCommandInput input) {
-        var row = locked(id);
-        requireStatus(row, PENDING_RECONCILIATION);
-        var reason = new Reason(input.reason());
-        if (input.discrepancyAmount() == null || input.discrepancyAmount() == 0)
-            throw new InvalidValueException("Cần số tiền lệch");
-        requireReconciler(row);
-        var columns = new LinkedHashMap<String, Object>();
-        columns.put("reconciliation_result", "DISCREPANCY");
-        columns.put("discrepancy_amount", input.discrepancyAmount());
-        columns.put("reconciled_by_staff_id", staff());
-        move(row, DISCREPANCY, "record-discrepancy", reason.value(), columns, List.of(ProcurementNotices.manager()));
-    }
-
-    /**
-     * Quản lý viện chấp nhận lệch (đóng yêu cầu) hoặc yêu cầu bộ phận hoàn tiền (yêu cầu ở lại Lệch cho tới khi Kế toán xác
-     * nhận đã hoàn, Q-468).
-     */
-    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.APPROVE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional
-    public void resolveDiscrepancy(Target target, long id, ProcurementCommandInput input) {
-        var row = locked(id);
-        requireStatus(row, DISCREPANCY);
-        if (row.discrepancyResolution() != null)
-            throw conflict("STATE_CHANGED", "Yêu cầu đã có cách xử lý lệch: " + row.discrepancyResolution());
-        var reason = new Reason(input.reason());
-        if (!"ACCEPT_DISCREPANCY".equals(input.resolution()) && !"REQUEST_REFUND".equals(input.resolution()))
-            throw new InvalidValueException("Cần cách xử lý: ACCEPT_DISCREPANCY hoặc REQUEST_REFUND");
-        if ("REQUEST_REFUND".equals(input.resolution()) && row.selfAdvanced())
-            throw conflict(
-                    "SELF_ADVANCED_NO_REFUND",
-                    "Yêu cầu tự ứng không có tiền của viện để hoàn; chấp nhận lệch để Kế toán thanh toán theo chứng từ");
-        var columns = new LinkedHashMap<String, Object>();
-        columns.put("discrepancy_resolution", input.resolution());
-        if ("REQUEST_REFUND".equals(input.resolution())) columns.put("refund_requested_at", time.now());
-        var recipients = new ArrayList<RecipientGroup>(List.of(ProcurementNotices.creator(row.createdByStaffId())));
-        if (row.reconciledByStaffId() != null) recipients.add(ProcurementNotices.reconciler(row.reconciledByStaffId()));
-        var next = "REQUEST_REFUND".equals(input.resolution())
-                ? DISCREPANCY
-                : row.selfAdvanced() ? AWAITING_REIMBURSEMENT : RECONCILED;
-        if (next == AWAITING_REIMBURSEMENT) columns.put("awaiting_reimbursement_at", time.now());
-        move(row, next, "resolve-discrepancy", reason.value(), columns, recipients);
-    }
-
-    /** Quản lý viện chấp nhận phần vượt số được duyệt (BR-M11-18, Q-468); Kế toán đối chiếu được sau lệnh này. */
-    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.APPROVE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional
-    public void approveExcess(Target target, long id, ProcurementCommandInput input) {
-        var row = locked(id);
-        requireStatus(row, PENDING_RECONCILIATION);
-        if (!row.excessAwaitingApproval())
-            throw conflict("STATE_CHANGED", "Yêu cầu không có phần vượt đang chờ chấp nhận");
-        var reason = new Reason(input.reason());
-        var columns = new LinkedHashMap<String, Object>();
-        columns.put("excess_approved_at", time.now());
-        columns.put("excess_approved_by_staff_id", staff());
-        move(
-                row,
-                PENDING_RECONCILIATION,
-                "approve-excess",
-                reason.value(),
-                columns,
-                List.of(ProcurementNotices.accountant(), ProcurementNotices.creator(row.createdByStaffId())));
-    }
-
-    /** Kế toán xác nhận bộ phận đã hoàn tiền theo yêu cầu của Quản lý viện; yêu cầu mới đóng (BR-M11-19, Q-468). */
-    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional
-    public void confirmRefund(Target target, long id) {
-        var row = locked(id);
-        requireStatus(row, DISCREPANCY);
-        if (!"REQUEST_REFUND".equals(row.discrepancyResolution()))
-            throw conflict("STATE_CHANGED", "Yêu cầu không ở trạng thái chờ hoàn tiền");
-        if (!user.roles().contains(Role.ACCOUNTANT))
-            throw new PermissionDeniedException("PERMISSION_DENIED", "Chỉ Kế toán xác nhận đã hoàn tiền", Map.of());
-        var columns = new LinkedHashMap<String, Object>();
-        columns.put("refund_confirmed_at", time.now());
-        columns.put("refund_confirmed_by_staff_id", staff());
-        move(
-                row,
-                RECONCILED,
-                "confirm-refund",
-                null,
                 columns,
                 List.of(ProcurementNotices.creator(row.createdByStaffId())));
     }
@@ -529,7 +472,7 @@ public class ProcurementRequestService {
     /**
      * BR-M11-24 (Q-469): Phụ trách bộ phận ghi đã mua trước khi Quản lý viện duyệt, chỉ khi mọi dòng chọn từ bảng Hàng được
      * phép mua gấp của đúng bộ phận (còn Hiệu lực, cùng loại, trong hạn mức), không phải tài sản, có lý do, chứng từ, số
-     * thực tế không quá tổng dự kiến cộng CFG-M11-07, ngày mua không trước ngày lập, không sau hôm nay. Thỏa thì yêu cầu mặc
+     * ngày mua không trước ngày lập, không sau hôm nay. Thỏa thì yêu cầu mặc
      * nhiên được duyệt theo bảng, là tự ứng, sang thẳng Chờ đối chiếu; Quản lý viện và Kế toán được báo.
      */
     @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
@@ -558,10 +501,6 @@ public class ProcurementRequestService {
                         "Mọi dòng phải chọn từ bảng Hàng được phép mua gấp; dòng \"" + line.name() + "\" chưa chọn");
             checkUrgentLine(row.departmentId(), row.type(), line);
         }
-        var percent = parameters.read(ParameterCode.CFG_M11_07).asPercent();
-        if (!ApprovedAmountCheck.withinLimit(row.estimatedTotal(), input.actualAmount(), percent))
-            throw conflict(
-                    "ACTUAL_ABOVE_ESTIMATE", "Số thực tế vượt tổng dự kiến quá mức cho phép; chờ Quản lý viện duyệt");
         if (input.purchasedOn().isBefore(LocalDate.ofInstant(row.createdAt(), BusinessTime.ZONE)))
             throw conflict("PURCHASE_DATE_BEFORE_REQUEST", "Ngày mua không trước ngày lập yêu cầu");
         if (input.purchasedOn().isAfter(time.today()))
@@ -587,48 +526,6 @@ public class ProcurementRequestService {
                 reason,
                 columns,
                 List.of(ProcurementNotices.accountant(), ProcurementNotices.manager()));
-    }
-
-    /**
-     * Đường tự ứng: Kế toán (không phải người ghi đã mua) xác nhận đã thanh toán cho người mua. Số tiền lớn hơn 0 và không
-     * quá số đã ghi mua, ít hơn thì bắt buộc lý do; ngày không trước ngày mua, không sau hôm nay. Yêu cầu sang Đã đối chiếu.
-     */
-    @RequiresPermission(function = Function.PURCHASE_REQUEST, operation = Operation.UPDATE)
-    @BusinessCommand(requiresReason = false)
-    @Transactional
-    public void confirmReimbursement(Target target, long id, ProcurementCommandInput input) {
-        var row = locked(id);
-        requireStatus(row, AWAITING_REIMBURSEMENT);
-        requireAccountant("Chỉ Kế toán xác nhận đã thanh toán cho người mua");
-        requireReconciler(row);
-        if (input.reimbursedAmount() == null || input.reimbursedAmount() <= 0)
-            throw new InvalidValueException("Số tiền thanh toán phải lớn hơn 0");
-        String method = method(input.method());
-        LocalDate on = input.reimbursedOn();
-        if (on == null || on.isAfter(time.today()))
-            throw new InvalidValueException("Cần ngày thanh toán, không sau hôm nay");
-        if (input.reimbursedAmount() > row.actualAmount())
-            throw conflict("REIMBURSEMENT_ABOVE_ACTUAL", "Số tiền thanh toán không quá số đã ghi mua");
-        if (on.isBefore(row.purchasedOn()))
-            throw conflict("REIMBURSEMENT_DATE_BEFORE_PURCHASE", "Ngày thanh toán không trước ngày mua");
-        String reason = input.reimbursedAmount() < row.actualAmount()
-                ? new Reason(input.reason()).value()
-                : input.reason() == null || input.reason().isBlank()
-                        ? null
-                        : input.reason().strip();
-        var columns = new LinkedHashMap<String, Object>();
-        columns.put("reimbursed_amount", input.reimbursedAmount());
-        columns.put("reimbursed_on", on);
-        columns.put("reimbursement_method", method);
-        columns.put("reimbursement_reason", reason);
-        columns.put("reimbursed_by_staff_id", staff());
-        move(
-                row,
-                RECONCILED,
-                "confirm-reimbursement",
-                reason,
-                columns,
-                List.of(ProcurementNotices.creator(row.createdByStaffId())));
     }
 
     /** Dòng chọn từ bảng ở lúc lập, sửa: mục phải tồn tại, đúng bộ phận, còn Hiệu lực, cùng loại, trong hạn mức. */
@@ -747,20 +644,16 @@ public class ProcurementRequestService {
                     commands.add("record-advance");
             }
             case AWAITING_REIMBURSEMENT -> {
-                if (update && reconciler) commands.add("confirm-reimbursement");
+                if (update && accountantRole) commands.add("confirm-settlement");
             }
-            case PENDING_RECONCILIATION -> {
-                if (approve && row.excessAwaitingApproval()) commands.add("approve-excess");
-                if (update && reconciler) {
-                    if (!row.excessAwaitingApproval()) commands.add("confirm-match");
-                    commands.addAll(List.of("return-for-reconciliation", "record-discrepancy"));
-                }
-            }
-            case DISCREPANCY -> {
-                if (row.discrepancyResolution() == null) {
-                    if (approve) commands.add("resolve-discrepancy");
-                } else if ("REQUEST_REFUND".equals(row.discrepancyResolution())
-                        && user.roles().contains(Role.ACCOUNTANT)) commands.add("confirm-refund");
+            case PENDING_RECONCILIATION, DISCREPANCY -> {
+                if (update
+                        && reconciler
+                        && row.actualAmount() != null
+                        && ReceiptMatch.matches(row.type(), row.actualAmount(), row.linkedSourceTotal()))
+                    commands.add("confirm-match");
+                if (update && reconciler && row.status() == PENDING_RECONCILIATION)
+                    commands.add("return-for-reconciliation");
             }
             default -> {}
         }
@@ -778,6 +671,11 @@ public class ProcurementRequestService {
     }
 
     // ---- Dùng chung ----------------------------------------------------------------------------------------------
+
+    private static String vnd(long amount) {
+        return java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
+                        .format(amount) + " đ";
+    }
 
     /** Tổng dự kiến = tổng thành tiền các dòng, thành tiền làm tròn tới đồng (FR-008). */
     private ProcurementContent normalize(ProcurementContent draft) {
@@ -937,7 +835,23 @@ public class ProcurementRequestService {
     private static void requireStatus(ProcurementRequestRow row, ProcurementStatus... allowed) {
         if (!Arrays.asList(allowed).contains(row.status()))
             throw conflict(
-                    "STATE_CHANGED", "Yêu cầu đang ở trạng thái " + row.status() + ", không thực hiện được lệnh");
+                    "STATE_CHANGED",
+                    "Yêu cầu đang ở trạng thái " + label(row.status()) + ", không thực hiện được lệnh");
+    }
+
+    // Tên trạng thái trên màn (web procurementLabels), để thông báo không lộ mã tiếng Anh (000 FR-075b)
+    private static String label(ProcurementStatus status) {
+        return switch (status) {
+            case DRAFT -> "Nháp";
+            case PENDING_APPROVAL -> "Chờ duyệt";
+            case APPROVED -> "Đã duyệt";
+            case PENDING_RECONCILIATION -> "Chờ đối chiếu";
+            case DISCREPANCY -> "Lệch";
+            case AWAITING_REIMBURSEMENT -> "Chờ quyết toán";
+            case RECONCILED -> "Đã đối chiếu";
+            case REJECTED -> "Từ chối";
+            case CANCELLED -> "Đã hủy";
+        };
     }
 
     private long staff() {
@@ -977,21 +891,17 @@ public class ProcurementRequestService {
     }
 
     private static String title(ProcurementStatus to, String command) {
-        if ("resolve-discrepancy".equals(command) && to == DISCREPANCY)
-            return "Quản lý viện yêu cầu bộ phận hoàn tiền, Kế toán xác nhận khi đã hoàn";
-        if ("approve-excess".equals(command))
-            return "phần vượt số được duyệt đã được chấp nhận, chờ đối chiếu chứng từ";
         if ("record-urgent-purchase".equals(command))
             return "đã mua gấp theo bảng Hàng được phép mua gấp, chờ đối chiếu chứng từ";
         if ("record-advance".equals(command)) return "Kế toán đã ghi đã đưa tiền cho bộ phận";
-        if ("confirm-reimbursement".equals(command)) return "đã thanh toán cho người mua, đã đối chiếu";
+        if ("confirm-match".equals(command)) return "Kế toán đã đối chiếu";
         return switch (to) {
             case DRAFT -> "đã rút lại về Nháp";
             case PENDING_APPROVAL -> "chờ duyệt chi phí";
             case APPROVED -> "đã duyệt, cần ghi đã mua";
             case PENDING_RECONCILIATION -> "chờ đối chiếu chứng từ";
             case DISCREPANCY -> "lệch chứng từ, cần xử lý";
-            case AWAITING_REIMBURSEMENT -> "đã đối chiếu, chờ Kế toán thanh toán cho người mua";
+            case AWAITING_REIMBURSEMENT -> "chờ quyết toán tiền";
             case RECONCILED -> "đã đối chiếu";
             case REJECTED -> "bị từ chối";
             case CANCELLED -> "đã hủy";

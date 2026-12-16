@@ -68,14 +68,22 @@ public record ProcurementRequestResponse(
         @Schema(description = "Lý do không chờ duyệt được; chỉ khi approvalBasis = URGENT_LIST")
         String urgentReason,
 
-        @Schema(description = "Người mua tự ứng tiền túi (Q-470)")
+        @Schema(description = "Người mua tự bỏ tiền: mua gấp theo bảng, hoặc yêu cầu đánh dấu tự ứng trước Q-543")
         Boolean selfAdvanced,
 
         @Schema(description = "Đã đưa tiền cho bộ phận (Q-470); chỉ có khi đã ghi")
         AdvanceBody advance,
 
-        @Schema(description = "Đã thanh toán cho người mua (Q-470); chỉ có khi đã ghi")
+        @Schema(
+                description =
+                        "Đã trả cho người mua (Q-470; từ Q-543 ghi ở confirm-match: phần chênh dương); chỉ có khi đã ghi")
         ReimbursementBody reimbursement,
+
+        @Schema(description = "Bộ phận đã hoàn lại phần tạm ứng thừa khi đối chiếu (Q-543); chỉ có khi đã ghi")
+        RefundBody refund,
+
+        @Schema(description = "Kế toán ghi viện đã trả thẳng nhà cung cấp khi đối chiếu (Q-543)")
+        Boolean supplierPaidDirectly,
 
         @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "Chỉ để hiện nút")
         List<String> allowedCommands) {
@@ -99,6 +107,14 @@ public record ProcurementRequestResponse(
             String method,
 
             String reason) {}
+
+    @Schema(name = "ProcurementRefund")
+    public record RefundBody(
+            Long amount,
+            LocalDate date,
+
+            @Schema(allowableValues = {"CASH", "BANK_TRANSFER"})
+            String method) {}
 
     public static ProcurementRequestResponse of(
             ProcurementRequestRow row, Boolean received, List<String> allowedCommands) {
@@ -148,6 +164,13 @@ public record ProcurementRequestResponse(
                                 row.reimbursement().on(),
                                 row.reimbursement().method(),
                                 row.reimbursement().reason()),
+                row.refund() == null
+                        ? null
+                        : new RefundBody(
+                                row.refund().amount(),
+                                row.refund().on(),
+                                row.refund().method()),
+                row.supplierPaidDirectly(),
                 allowedCommands);
     }
 }

@@ -8,6 +8,7 @@ import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequ
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Advance;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Line;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.LinkedSource;
+import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Refund;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow.Reimbursement;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.roombedallocation.api.dto.ProcurementSourceType;
@@ -41,7 +42,7 @@ public class ProcurementRequestStore {
             + " status_reason, created_at, locked_at, version, approval_basis, urgent_reason, self_advanced,"
             + " advance_amount, advance_on, advance_method, advance_recorded_by_staff_id, advance_recipient_staff_id,"
             + " reimbursed_amount, reimbursed_on, reimbursement_method, reimbursement_reason, reimbursed_by_staff_id,"
-            + " awaiting_reimbursement_at";
+            + " awaiting_reimbursement_at, refunded_amount, refunded_on, refund_method, supplier_paid_directly";
     private static final Set<String> TRANSITION_COLUMNS = Set.of(
             "approved_amount",
             "reduction_reason",
@@ -77,6 +78,10 @@ public class ProcurementRequestStore {
             "reimbursement_reason",
             "reimbursed_by_staff_id",
             "awaiting_reimbursement_at",
+            "refunded_amount",
+            "refunded_on",
+            "refund_method",
+            "supplier_paid_directly",
             "submitted_at");
     private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
     private static final TypeReference<List<LinkedSource>> SOURCES = new TypeReference<>() {};
@@ -377,7 +382,14 @@ public class ProcurementRequestStore {
                                 rs.getString("reimbursement_method"),
                                 rs.getString("reimbursement_reason"),
                                 rs.getObject("reimbursed_by_staff_id", Long.class)),
-                instant(rs, "awaiting_reimbursement_at"));
+                instant(rs, "awaiting_reimbursement_at"),
+                rs.getObject("refunded_amount", Long.class) == null
+                        ? null
+                        : new Refund(
+                                rs.getLong("refunded_amount"),
+                                rs.getObject("refunded_on", LocalDate.class),
+                                rs.getString("refund_method")),
+                rs.getBoolean("supplier_paid_directly"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

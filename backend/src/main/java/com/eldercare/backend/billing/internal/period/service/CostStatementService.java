@@ -181,7 +181,7 @@ public class CostStatementService {
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Bảng chưa được gửi chốt", List.of());
         var all = items.lockItems(id);
-        // BF-09 bước 7 (Q-467, mở rộng cho mọi bảng 2026-12-03): Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã
+        // BF-09 bước 4 (Q-467, mở rộng cho mọi bảng 2026-12-03): Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã
         // kiểm tra được duyệt cùng lệnh (ghi người duyệt, lịch sử, nhật ký như lệnh Duyệt); khoản nhập tay, mua hộ,
         // điều
         // chỉnh vẫn phải duyệt riêng trước (BR-M11-04, BR-M11-08); người kiểm tra không tự duyệt khoản mình kiểm tra.
