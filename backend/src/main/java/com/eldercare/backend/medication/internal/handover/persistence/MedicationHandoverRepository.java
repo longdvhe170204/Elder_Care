@@ -22,4 +22,7 @@ public interface MedicationHandoverRepository extends JpaRepository<MedicationHa
                     + " AND CAST(:doseId AS UNSIGNED) MEMBER OF (`lines`->'$.doses[*].doseId')",
             nativeQuery = true)
     Optional<MedicationHandover> findByDoseId(@Param("doseId") Long doseId);
+
+    @Query("select distinct e.residentId from MedicationHandover e where e.status in :statuses")
+    List<Long> residentIdsWithStatusIn(@Param("statuses") List<HandoverStatus> statuses);
 }

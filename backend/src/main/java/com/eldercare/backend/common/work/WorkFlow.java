@@ -25,5 +25,9 @@ public enum WorkFlow {
     /** BF-08: yêu cầu điều chỉnh hợp đồng chờ Hành chính hoàn thiện, sửa lại hoặc ghi nhận phụ lục đã ký */
     RESIDENCY_CHANGE,
     /** BF-08 bước 1: đánh giá lại ra mức khác, Hành chính chưa lập yêu cầu đổi mức (kiểm thử 2026-12-17) */
-    CARE_LEVEL_CHANGE
+    CARE_LEVEL_CHANGE,
+    /** BF-10 qua đời: danh sách việc sau qua đời còn mục Chưa hoàn thành (Q-542) */
+    POST_DEATH,
+    /** BF-09, BF-10: bảng chi phí Chờ chốt của Quản lý viện (Q-542) */
+    COST_CLOSING
 }

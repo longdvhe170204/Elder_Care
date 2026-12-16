@@ -1,8 +1,11 @@
 package com.eldercare.backend.roombedallocation.internal.structure.service;
 
+import com.eldercare.backend.administration.account.api.CurrentUser;
+import com.eldercare.backend.administration.account.api.PermissionApi;
 import com.eldercare.backend.administration.account.api.RequiresPermission;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
+import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
@@ -213,6 +216,20 @@ public class StructureService {
     @Transactional(readOnly = true)
     public List<CatalogBase> list(StructureKind kind) {
         return store.list(kind);
+    }
+
+    /** Khu vực, tầng cho người được khoanh vùng lây nhiễm chọn phạm vi (UC-37), dù không có quyền cấu hình. */
+    @RequiresPermission(function = Function.INFECTION_CONTAINMENT, operation = Operation.CREATE)
+    @Transactional(readOnly = true)
+    public List<CatalogBase> listContainmentScopes(StructureKind kind) {
+        return store.list(kind);
+    }
+
+    /** Khu vực, tầng: người cấu hình theo quyền xem; người khác phải được khoanh vùng (không thì 403). */
+    public boolean configures(CurrentUser user, PermissionApi permissions) {
+        return permissions
+                .permissions(user)
+                .contains(new PermissionKey(Function.ROOM_BED_CONFIGURATION, Operation.VIEW));
     }
 
     @RequiresPermission(function = Function.ROOM_BED_CONFIGURATION, operation = Operation.UPDATE)

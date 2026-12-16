@@ -665,6 +665,12 @@ paths:
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiveFamilyMedication' } } } }
       responses: { '201': { description: Chờ đối chiếu }, '409': { $ref: '#/components/responses/Blocked' } }
+  /family-medications/leftovers:
+    get:
+      tags: [family-medication]
+      summary: Người đã rời viện còn thuốc chưa hoàn trả, trong tầng của Điều dưỡng, kèm người có thể nhận (Q-536)
+      x-fr: [FR-047]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LeftoverMedicationResident' } } } } }, '403': { $ref: '#/components/responses/Problem' } }
   /family-medications/{id}:
     get:
       tags: [family-medication]
@@ -1273,6 +1279,16 @@ components:
             - $ref: '#/components/schemas/NewPrescription'
           writeOnly: true
           description: 'Q-512: thuốc dùng khi cần (hasPrescription=false) chưa có đơn thì lập luôn đơn theo hướng dẫn của gia đình (prescriber.type=FAMILY) trong cùng lệnh tiếp nhận; lô đạt kiểm tra gắn ngay vào đơn, Được sử dụng. Thuốc lấy theo lô, loại đơn PRN, nguồn gia đình gửi. Trùng hoạt chất, dị ứng chưa có lý do trả 409 ISSUES_REQUIRE_CONFIRMATION, không lưu gì (BR-M07-06, BR-M07-33)'
+    LeftoverMedicationResident:
+      type: object
+      required: [residentId, profileCode, fullName, recipients]
+      properties:
+        residentId: { type: integer, format: int64 }
+        profileCode: { type: string }
+        fullName: { type: string }
+        recipients:
+          type: array
+          items: { type: object, required: [familyMemberId, fullName], properties: { familyMemberId: { type: integer, format: int64 }, fullName: { type: string } } }
     FamilyMedicationBatch:
       allOf:
         - $ref: '#/components/schemas/ReceiveFamilyMedication'

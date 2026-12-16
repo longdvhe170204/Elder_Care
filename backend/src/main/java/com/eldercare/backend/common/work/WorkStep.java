@@ -33,5 +33,7 @@ public enum WorkStep {
     COMPLETE_CHANGE_REQUEST,
     REVISE_CHANGE_REQUEST,
     SIGN_ADDENDUM,
-    CREATE_CARE_LEVEL_CHANGE_REQUEST
+    CREATE_CARE_LEVEL_CHANGE_REQUEST,
+    /** Quản lý viện duyệt và chốt bảng chi phí (Q-542) */
+    FINALIZE_STATEMENT
 }

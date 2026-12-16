@@ -4,6 +4,8 @@ import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationB
 import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchStatus;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -17,4 +19,7 @@ public interface FamilyMedicationBatchRepository extends JpaRepository<FamilyMed
 
     List<FamilyMedicationBatch> findByResidentIdAndMedicationIdAndStatus(
             Long residentId, Long medicationId, FamilyMedicationBatchStatus status);
+
+    @Query("select distinct e.residentId from FamilyMedicationBatch e where e.status in :statuses")
+    List<Long> residentIdsWithStatusIn(@Param("statuses") List<FamilyMedicationBatchStatus> statuses);
 }

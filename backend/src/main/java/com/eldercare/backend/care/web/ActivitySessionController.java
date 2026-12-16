@@ -52,7 +52,9 @@ public class ActivitySessionController {
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false) Long floorAreaId) {
-        return sessions.list(ActivitySessionService.target(floorAreaId), from, to, floorAreaId).stream()
+        return sessions
+                .list(ActivitySessionService.target(sessions.viewFloor(floorAreaId)), from, to, floorAreaId)
+                .stream()
                 .map(ActivitySessionResponse::of)
                 .toList();
     }

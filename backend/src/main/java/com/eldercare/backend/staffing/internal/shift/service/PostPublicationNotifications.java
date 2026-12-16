@@ -48,7 +48,7 @@ public class PostPublicationNotifications {
             case "CANCELLED" -> "Ca đã được hủy";
             case "SHIFT_SWAP_015" -> "Ca đã thay đổi theo yêu cầu";
             case "HANDOVER_REASSIGNED" -> "Bạn tiếp nhận bàn giao đang dở";
-            default -> "Ca thiếu Người phụ trách; cần chỉ định người thay";
+            default -> "Ca không còn Người phụ trách; chỉ định người thay nếu cần";
         };
         String scope = "FLOOR".equals(s.scopeType())
                 ? "tầng #" + s.scopeId()

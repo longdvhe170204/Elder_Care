@@ -47,6 +47,13 @@ class FamilyRelationshipLookup implements FamilyRelationshipApi {
     }
 
     @Override
+    public List<Long> activeMembersOf(long residentId) {
+        return queries.activeOfResident(residentId).stream()
+                .map(FamilyRelationship::familyMemberId)
+                .toList();
+    }
+
+    @Override
     public boolean belongsToResident(long familyMemberId, long residentId) {
         return queries.active(familyMemberId, residentId).isPresent();
     }

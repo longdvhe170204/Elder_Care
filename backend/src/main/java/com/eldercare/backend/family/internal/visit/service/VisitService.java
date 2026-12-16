@@ -326,6 +326,10 @@ public class VisitService {
                     "Số người thực tế vào vượt số đã đăng ký (" + visit.visitorCount() + ")");
         }
         Instant now = time.now();
+        // Q-538: chỉ ghi Vào đúng ngày của lượt; đến sớm hay muộn trong ngày vẫn ghi được
+        if (!visit.date().equals(time.today())) {
+            throw new BusinessException(HttpStatus.CONFLICT, "NOT_VISIT_DAY", "Chỉ ghi vào đúng ngày của lượt thăm");
+        }
         if (presence.isolated(current.residentId(), now)) {
             throw blocked(VisitRegistrationCheck.Reason.ISOLATION_ACTIVE);
         }

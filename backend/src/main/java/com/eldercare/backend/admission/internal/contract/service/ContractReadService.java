@@ -5,13 +5,17 @@ import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.admission.api.ContractReadApi;
+import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.AttendanceScheduleView;
+import com.eldercare.backend.admission.api.dto.ContractAddendumView;
 import com.eldercare.backend.admission.api.dto.ContractContentView;
+import com.eldercare.backend.admission.api.dto.ContractServiceLineView;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositAmountView;
 import com.eldercare.backend.admission.internal.application.domain.AdmissionApplication;
 import com.eldercare.backend.admission.internal.application.persistence.AdmissionApplicationStore;
+import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
@@ -32,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -50,10 +55,20 @@ public class ContractReadService implements ContractReadApi, ContractApi {
             Set.of(ContractStatus.ACTIVE, ContractStatus.ENDED, ContractStatus.TERMINATED);
 
     private final ContractStore store;
+    private final AddendumStore addendums;
+    // ObjectProvider: bảng giá đọc lại hợp đồng nên không tiêm thẳng
+    private final ObjectProvider<UnitPriceApi> prices;
     private final AdmissionApplicationStore applications;
     private final ContractAdvance advances;
 
-    ContractReadService(ContractStore store, AdmissionApplicationStore applications, ContractAdvance advances) {
+    ContractReadService(
+            ContractStore store,
+            AdmissionApplicationStore applications,
+            ContractAdvance advances,
+            AddendumStore addendums,
+            ObjectProvider<UnitPriceApi> prices) {
+        this.addendums = addendums;
+        this.prices = prices;
         this.store = store;
         this.applications = applications;
         this.advances = advances;
@@ -100,6 +115,39 @@ public class ContractReadService implements ContractReadApi, ContractApi {
     @Transactional(readOnly = true)
     public List<ContractView> ofResident(long residentId) {
         return store.ofResident(residentId).stream().map(this::view).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ContractAddendumView> addenda(long contractId) {
+        return addendums.ofContract(contractId).stream()
+                .map(a ->
+                        new ContractAddendumView(a.addendumNo(), a.status().name(), a.effectiveDate(), a.signedDate()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ContractServiceLineView> servicesAt(long contractId, LocalDate date) {
+        UnitPriceApi catalog = prices.getObject();
+        List<ContractServiceLineView> lines = new ArrayList<>();
+        Optional<ContractVersion> version = store.versionAt(contractId, date);
+        if (version.isEmpty()) return lines;
+        for (JsonNode line : version.get().content().get("services")) {
+            var service = catalog.service(line.get("serviceId").asLong()).orElse(null);
+            if (service == null) continue;
+            JsonNode price = line.hasNonNull("customUnitPrice")
+                    ? line.get("customUnitPrice")
+                    : line.hasNonNull("recordedUnitPrice") ? line.get("recordedUnitPrice") : null;
+            lines.add(new ContractServiceLineView(
+                    service.name(),
+                    service.unit(),
+                    service.billingPeriod(),
+                    line.hasNonNull("quantity") ? line.get("quantity").decimalValue() : null,
+                    price == null ? null : price.decimalValue(),
+                    line.path("inPackage").asBoolean(false)));
+        }
+        return lines;
     }
 
     @Override
