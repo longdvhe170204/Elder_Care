@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 000 FR-075b (BF-18): yêu cầu mua sắm đang chờ một bước mà người dùng làm được, cùng {@code allowedCommands} của
- * yêu cầu: Chờ duyệt (Quản lý viện), Đã duyệt chờ ghi đã mua (Phụ trách bộ phận), Chờ đối chiếu (Kế toán; cả yêu cầu cũ ở
- * Lệch, Chờ thanh toán cho người mua, Q-543). Chỉ đọc.
+ * yêu cầu: Chờ duyệt (Quản lý viện), Đã duyệt chờ ghi đã mua (Phụ trách bộ phận), Chờ đối chiếu, Chờ quyết toán (Kế toán; cả
+ * yêu cầu cũ ở Lệch, Q-543). Chỉ đọc.
  */
 @Component
 class ProcurementWorkItems implements WorkItemSource {
@@ -32,7 +32,11 @@ class ProcurementWorkItems implements WorkItemSource {
     private static final Map<String, WorkStep> STEP_OF_COMMAND = Map.of(
             "approve", WorkStep.APPROVE_PURCHASE,
             "record-purchased", WorkStep.RECORD_PURCHASE,
-            "confirm-match", WorkStep.RECONCILE_PURCHASE);
+            "confirm-match", WorkStep.RECONCILE_PURCHASE,
+            // Q-543: tài sản chưa khớp tổng nguyên giá chỉ còn Trả lại, vẫn là việc đối chiếu của Kế toán
+            "return-for-reconciliation", WorkStep.RECONCILE_PURCHASE,
+            // Q-543: Chờ quyết toán, Kế toán xác nhận đã trả người mua hoặc bộ phận đã trả lại
+            "confirm-settlement", WorkStep.RECONCILE_PURCHASE);
 
     private final ProcurementRequestService requests;
     private final PermissionApi permissions;

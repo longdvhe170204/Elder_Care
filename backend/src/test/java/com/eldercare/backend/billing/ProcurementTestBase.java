@@ -161,7 +161,6 @@ abstract class ProcurementTestBase extends MySqlIntegrationTestBase {
     String settlement() {
         return settlement(time.today(), "BANK_TRANSFER");
     }
-
     /** Đã ghi đã mua (Chờ đối chiếu) với số thực tế đã cho. */
     long purchased(long approvedAmount, long actual) throws Exception {
         long id = approved(approvedAmount);

@@ -33,15 +33,15 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (M03 không ph
 | Q1 | PB lập yêu cầu mua sắm nguyên liệu 2.000.000; gửi duyệt; QL duyệt giảm còn 1.800.000 có lý do | Đã duyệt, số được duyệt 1.800.000; PB được báo | US7, FR-008 |
 | Q2 | KT lập yêu cầu mua sắm; QL lập cho bộ phận Bếp | 403 | US7, Q-293, Q-299 |
 | Q3 | B2 lập phiếu nhập hàng mua không gắn yêu cầu; gắn yêu cầu Q1 | 409 `THIEU_YEU_CAU_MUA_SAM`; lưu được, dòng Không đạt không vào tồn; yêu cầu có nguồn gắn | US1, FR-002, FR-008c, SC-007 |
-| Q4 | PB ghi đã mua 2.100.000 (số được duyệt 1.800.000), không tạm ứng | Ghi được, không cần lý do; Chờ đối chiếu, chỉ KT được báo; KT xác nhận khớp kèm ngày, hình thức trả người mua 2.100.000 → Đã đối chiếu (Q-543 bỏ CFG-M11-07 và chấp nhận phần vượt) | FR-008a |
+| Q4 | PB ghi đã mua 2.100.000 (số được duyệt 1.800.000), không tạm ứng | Ghi được, không cần lý do; Chờ đối chiếu, chỉ KT được báo; KT xác nhận khớp → Chờ quyết toán; KT xác nhận đã trả người mua 2.100.000 → Đã đối chiếu (Q-543 bỏ CFG-M11-07 và chấp nhận phần vượt) | FR-008a |
 | Q5 | PB ghi đã mua 1.900.000 kèm chứng từ; KT xác nhận khớp khi tổng phiếu nhập 1.900.000 | Chờ đối chiếu → Đã đối chiếu | US7, FR-008b |
 | Q6 | Người ghi đã mua tự đối chiếu | 409 `NGUOI_GHI_MUA_KHONG_DOI_CHIEU` | FR-008b |
 | Q7 | KT gọi `record-discrepancy`, `resolve-discrepancy`, `confirm-refund`, `confirm-reimbursement`, `approve-excess` | 404 (Q-543 bỏ Lệch); chứng từ sai thì `return-for-reconciliation` về Đã duyệt | FR-008, Q-543 |
-| Q7a | KT tạm ứng 1.800.000; PB ghi đã mua 1.500.000; KT xác nhận khớp kèm ngày, hình thức | Đã đối chiếu, ghi bộ phận đã hoàn 300.000; tạm ứng 1.500.000, mua 1.800.000 thì ghi đã trả người mua 300.000; mua đúng số tạm ứng thì không cần ngày (Q-543) | FR-008f, Q-543 |
+| Q7a | KT tạm ứng 1.800.000; PB ghi đã mua 1.500.000; KT xác nhận khớp, rồi `confirm-settlement` kèm ngày, hình thức | Chờ quyết toán → Đã đối chiếu, ghi bộ phận đã trả lại 300.000; tạm ứng 1.500.000, mua 1.800.000 thì ghi đã trả người mua 300.000; mua đúng số tạm ứng thì xác nhận khớp là Đã đối chiếu (Q-543) | FR-008f, Q-543 |
 | Q7b | QL lập mục "Gas bếp" (tối đa 500.000) cho bộ phận Bếp; PB Bếp lập yêu cầu dòng chọn từ mục, 450.000; `record-urgent-purchase` kèm lý do, chứng từ, thực tế 460.000 | Yêu cầu sang Chờ đối chiếu, căn cứ `URGENT_LIST`, tự ứng; QL, KT được báo; QL không duyệt hay từ chối được nữa (409 `STATE_CHANGED`) | FR-008e, Q-469 |
 | Q7c | Mua gấp theo bảng: dòng ngoài bảng; mục ngừng hiệu lực; mục bộ phận khác; vượt hạn mức; tài sản; ngày mua trước ngày lập (thực tế quá dự kiến vẫn ghi được, Q-543) | 409 `URGENT_ITEM_REQUIRED`, `URGENT_ITEM_INACTIVE`, `URGENT_ITEM_OTHER_DEPARTMENT`, `URGENT_LIMIT_EXCEEDED`, `ASSET_NOT_URGENT`, `PURCHASE_DATE_BEFORE_REQUEST` | FR-008e, Q-469 |
 | Q7d | Yêu cầu Đã duyệt: KT `record-advance` 1.800.000 tiền mặt; ghi lần hai | Ghi được một lần (409 `ADVANCE_ALREADY_RECORDED`) | FR-008f, Q-470 |
-| Q7e | Không tạm ứng: KT xác nhận khớp với `supplierPaidDirectly`; yêu cầu đã tạm ứng hoặc mua gấp theo bảng (tự ứng) gửi `supplierPaidDirectly` | Đã đối chiếu, không ghi trả người mua; 409 `SUPPLIER_PAID_NOT_ALLOWED` | FR-008f, Q-543 |
+| Q7e | Mua thường không tạm ứng 1.800.000, mua gấp theo bảng 2.000.000: KT xác nhận khớp, rồi `confirm-settlement` thiếu ngày, rồi kèm ngày, hình thức; PB hủy yêu cầu Đã duyệt đã tạm ứng 1.800.000 | Chờ quyết toán; 422; ghi đã trả người mua toàn bộ, Đã đối chiếu; yêu cầu hủy sang Chờ quyết toán, KT xác nhận bộ phận đã trả lại 1.800.000 → Đã hủy | FR-008f, Q-543 |
 | Q7f | Có phần chênh, ngày trả trước ngày mua; sau hôm nay; thiếu hình thức | 409 `SETTLEMENT_DATE_BEFORE_PURCHASE`; 422; 422 | FR-008f, Q-543 |
 | Q8 | PB hủy yêu cầu Đã duyệt đã có phiếu nhập gắn | 409 `DA_CO_NGUON_GAN` | Q-290 |
 | Q9 | Bộ phận Kỹ thuật (chưa có Phụ trách) lập yêu cầu | Chặn `BO_PHAN_CHUA_CO_PHU_TRACH`; QL được nhắc chỉ định | Q-292 |
@@ -54,6 +54,7 @@ Kết quả mong đợi: `verify` xanh, gồm Modulith `verify()` (M03 không ph
 | Q16 | *(Bỏ theo Q-392, đánh dấu 2026-11-12: không chạy)* PB lập phiếu kiểm kê | Người duyệt là QL | FR-010 |
 | ~~Q17~~ | *(Bỏ theo Q-392)* | — | — |
 | Q18 | HC ghi tăng máy lọc nước gắn yêu cầu tài sản thiếu nguyên giá | 409 `THIEU_NGUYEN_GIA`; có nguyên giá → Sẵn sàng, kho tài sản | US4, FR-011, Q-294 |
+| Q18a | *(Q-544)* HC mở Ghi đã mua yêu cầu tài sản Đã duyệt chưa gắn tài sản (2 máy in 1.500.000) | Form điền sẵn tên, số cái, nguyên giá; chọn loại; lưu thì ghi tăng YC<id>-01, -02 rồi ghi đã mua 3.000.000; KT thấy Xác nhận khớp | FR-008a, FR-008b, Q-544 |
 | Q19 | 003 tạo giường G305 | Tài sản giường tạo cùng lệnh, Sẵn sàng, bộ phận Chăm sóc | US5, Q-238 |
 | Q20 | PC đưa vào bảo trì G201 khi giường Trống; ghi kết quả Đạt | Giường Đang bảo trì → Trống (qua 003) | US5, FR-015, SC-004 |
 | Q21 | TT2 báo hỏng G201 khi có người, mức "mất an toàn", tầng còn giường Trống | Hư hỏng ghi với dấu chờ chuyển người, giường không đổi; Khẩn cấp cho TT2, Người phụ trách ca | FR-015, Q-245 |

@@ -14,9 +14,8 @@ public record ProcurementCommandInput(
         Long advanceAmount,
         LocalDate advancedOn,
         String method,
-        LocalDate settledOn,
-        Boolean supplierPaidDirectly) {
+        LocalDate settledOn) {
 
     public static final ProcurementCommandInput EMPTY =
-            new ProcurementCommandInput(null, null, null, null, null, null, null, null, null, null, null);
+            new ProcurementCommandInput(null, null, null, null, null, null, null, null, null, null);
 }

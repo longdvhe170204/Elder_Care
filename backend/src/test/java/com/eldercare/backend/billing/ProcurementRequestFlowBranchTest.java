@@ -248,18 +248,17 @@ class ProcurementRequestFlowBranchTest {
     }
 
     private static ProcurementCommandInput input(String reason) {
-        return new ProcurementCommandInput(reason, null, null, null, null, null, null, null, null, null, null);
+        return new ProcurementCommandInput(reason, null, null, null, null, null, null, null, null, null);
     }
 
     private static ProcurementCommandInput urgentPurchase(
             Long actual, LocalDate on, String supplier, List<Long> receipts) {
-        return new ProcurementCommandInput(
-                "Hết gạo", null, actual, on, supplier, receipts, null, null, null, null, null);
+        return new ProcurementCommandInput("Hết gạo", null, actual, on, supplier, receipts, null, null, null, null);
     }
 
     /** Q-543: đối chiếu khớp có phần chênh thì kèm ngày, hình thức trả hoặc hoàn tiền. */
     private static final ProcurementCommandInput SETTLE =
-            new ProcurementCommandInput(null, null, null, null, null, null, null, null, "CASH", TODAY, null);
+            new ProcurementCommandInput(null, null, null, null, null, null, null, null, "CASH", TODAY);
 
     private void assertConflict(Runnable call, String code) {
         assertThatThrownBy(call::run)
@@ -651,15 +650,14 @@ class ProcurementRequestFlowBranchTest {
     @Test
     void approve_reducedAmountNeedsAReason() {
         lock(r().status(PENDING_APPROVAL));
-        var reduced = new ProcurementCommandInput(null, 600L, null, null, null, null, null, null, null, null, null);
+        var reduced = new ProcurementCommandInput(null, 600L, null, null, null, null, null, null, null, null);
         assertThatThrownBy(() -> service.approve(null, ID, reduced)).isInstanceOf(ReasonRequiredException.class);
     }
 
     @Test
     void approve_reducedAmountWithAReasonIsKept() {
         lock(r().status(PENDING_APPROVAL));
-        var reduced =
-                new ProcurementCommandInput(" Giảm bớt ", 600L, null, null, null, null, null, null, null, null, null);
+        var reduced = new ProcurementCommandInput(" Giảm bớt ", 600L, null, null, null, null, null, null, null, null);
         service.approve(null, ID, reduced);
         assertThat(columns(APPROVED))
                 .containsEntry("approved_amount", 600L)
@@ -669,7 +667,7 @@ class ProcurementRequestFlowBranchTest {
     @Test
     void approve_theFullEstimateNeedsNoReason() {
         lock(r().status(PENDING_APPROVAL));
-        var full = new ProcurementCommandInput(null, 1_000L, null, null, null, null, null, null, null, null, null);
+        var full = new ProcurementCommandInput(null, 1_000L, null, null, null, null, null, null, null, null);
         service.approve(null, ID, full);
         verify(store).transition(eq(ID), eq(APPROVED), any(), any(), any());
     }
@@ -678,10 +676,10 @@ class ProcurementRequestFlowBranchTest {
     void approve_zeroOrNegativeOrAboveTheEstimateIsInvalid() {
         lock(r().status(PENDING_APPROVAL));
         for (long amount : new long[] {0, -5, 1_001}) {
-            var bad = new ProcurementCommandInput("r", amount, null, null, null, null, null, null, null, null, null);
+            var bad = new ProcurementCommandInput("r", amount, null, null, null, null, null, null, null, null);
             assertThatThrownBy(() -> service.approve(null, ID, bad)).isInstanceOf(InvalidValueException.class);
         }
-        var one = new ProcurementCommandInput("r", 1L, null, null, null, null, null, null, null, null, null);
+        var one = new ProcurementCommandInput("r", 1L, null, null, null, null, null, null, null, null);
         service.approve(null, ID, one);
     }
 
@@ -708,18 +706,20 @@ class ProcurementRequestFlowBranchTest {
     // ---- confirmMatch ------------------------------------------------------------------------------------------
 
     @Test
-    void confirmMatch_matchedRequestIsReconciled() {
+    void Q543_confirmMatch_withoutAnAdvanceWaitsToPayTheBuyer() {
         accountant();
         lock(r().status(PENDING_RECONCILIATION));
         service.confirmMatch(null, ID, SETTLE);
-        assertThat(columns(RECONCILED)).containsEntry("reconciliation_result", "MATCHED");
+        assertThat(columns(AWAITING_REIMBURSEMENT))
+                .containsEntry("reconciliation_result", "MATCHED")
+                .doesNotContainKey("reimbursed_amount");
     }
 
     @Test
-    void Q543_confirmMatch_selfAdvancedRequestIsPaidBackInTheSameCommand() {
+    void Q543_confirmSettlement_paysTheBuyerTheWholeAmountWithoutAnAdvance() {
         accountant();
-        lock(r().status(PENDING_RECONCILIATION).self());
-        service.confirmMatch(null, ID, SETTLE);
+        lock(r().status(AWAITING_REIMBURSEMENT).self());
+        service.confirmSettlement(null, ID, SETTLE);
         assertThat(columns(RECONCILED))
                 .containsEntry("reimbursed_amount", 1_000L)
                 .containsEntry("reimbursed_on", TODAY)
@@ -758,7 +758,7 @@ class ProcurementRequestFlowBranchTest {
         asset.linked = List.of(new LinkedSource(ProcurementSourceType.ASSET, 1L, 1_000, NOW));
         lock(asset);
         service.confirmMatch(null, ID, SETTLE);
-        verify(store).transition(eq(ID), eq(RECONCILED), any(), any(), any());
+        verify(store).transition(eq(ID), eq(AWAITING_REIMBURSEMENT), any(), any(), any());
     }
 
     // ---- returnForReconciliation ----------------------------------------------------------------------------
@@ -856,8 +856,7 @@ class ProcurementRequestFlowBranchTest {
     @Test
     void recordUrgentPurchase_needsAReason() {
         lock(urgentRequest());
-        var noReason =
-                new ProcurementCommandInput(null, null, 1L, TODAY, "A", List.of(5L), null, null, null, null, null);
+        var noReason = new ProcurementCommandInput(null, null, 1L, TODAY, "A", List.of(5L), null, null, null, null);
         assertThatThrownBy(() -> service.recordUrgentPurchase(null, ID, noReason))
                 .isInstanceOf(ReasonRequiredException.class);
     }
@@ -1074,12 +1073,10 @@ class ProcurementRequestFlowBranchTest {
     }
 
     @Test
-    void allowedCommands_oldAwaitingReimbursementIsClosedByConfirmMatch() {
+    void allowedCommands_awaitingSettlementIsClosedByConfirmSettlement() {
+        assertThat(commands(r().status(AWAITING_REIMBURSEMENT), BOTH)).isEmpty();
         accountant();
-        assertThat(commands(r().status(AWAITING_REIMBURSEMENT), UPDATE)).containsExactly("confirm-match");
-        var own = r().status(AWAITING_REIMBURSEMENT);
-        own.recorder = ME;
-        assertThat(commands(own, UPDATE)).isEmpty();
+        assertThat(commands(r().status(AWAITING_REIMBURSEMENT), UPDATE)).containsExactly("confirm-settlement");
         assertThat(commands(r().status(AWAITING_REIMBURSEMENT), Set.of())).isEmpty();
     }
 
@@ -1097,6 +1094,25 @@ class ProcurementRequestFlowBranchTest {
         accountant();
         assertThat(commands(r().status(DISCREPANCY), UPDATE)).containsExactly("confirm-match");
         assertThat(commands(r().status(DISCREPANCY), APPROVE)).isEmpty();
+    }
+
+    @Test
+    void allowedCommands_assetNotYetMatchingItsLinkedAssetsOffersOnlyTheReturn() {
+        accountant();
+        var asset = r().status(PENDING_RECONCILIATION).type(ProcurementType.ASSET);
+        assertThat(commands(asset, UPDATE)).containsExactly("return-for-reconciliation");
+        asset.linked = List.of(new LinkedSource(ProcurementSourceType.ASSET, 1L, 1_000, NOW));
+        assertThat(commands(asset, UPDATE)).containsExactly("confirm-match", "return-for-reconciliation");
+    }
+
+    @Test
+    void confirmMatch_assetMismatchMessageShowsMoneyAndTheNextStep() {
+        accountant();
+        lock(r().status(PENDING_RECONCILIATION).type(ProcurementType.ASSET));
+        assertThatThrownBy(() -> service.confirmMatch(null, ID, SETTLE))
+                .hasMessageContaining("(0 đ)")
+                .hasMessageContaining("(1.000 đ)")
+                .hasMessageContaining("Trả lại");
     }
 
     @Test

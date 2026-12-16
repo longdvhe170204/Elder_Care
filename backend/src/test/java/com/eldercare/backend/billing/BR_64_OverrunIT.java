@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 019 T005 (US7 kịch bản 3; FR-008a, BR-M11-18, Q-543; quickstart Q4): ghi đã mua cần chứng từ; số thực tế vượt số được
- * duyệt vẫn ghi được, không cần lý do, không chờ Quản lý viện; Kế toán đối chiếu và trả phần chênh trong một lệnh.
+ * duyệt vẫn ghi được, không cần lý do, không chờ Quản lý viện; không tạm ứng thì viện trả thẳng nhà cung cấp,
+ * Kế toán xác nhận khớp không cần nhập thêm.
  */
 class BR_64_OverrunIT extends ProcurementTestBase {
 
@@ -35,7 +36,7 @@ class BR_64_OverrunIT extends ProcurementTestBase {
     }
 
     @Test
-    void Q543_overrunIsRecordedWithoutAReasonAndTheAccountantPaysTheBuyerInTheMatch() throws Exception {
+    void Q543_overrunIsRecordedWithoutAReasonAndTheAccountantMatchesDirectly() throws Exception {
         long id = approved(1_800_000);
         as(kitchenLead);
         command(id, "record-purchased", purchase(2_100_000, kitchenLead)).andExpect(status().isOk());
@@ -44,10 +45,13 @@ class BR_64_OverrunIT extends ProcurementTestBase {
                 .containsExactly(new RecipientGroup.FacilityRole(Role.ACCOUNTANT));
 
         as(accountant);
-        command(id, "confirm-match", settlement()).andExpect(status().isOk());
+        command(id, "confirm-match").andExpect(status().isOk());
+        // Q-543: người đi mua đã trả tiền hàng, Kế toán trả lại toàn bộ ở bước quyết toán
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        command(id, "confirm-settlement", settlement()).andExpect(status().isOk());
         assertThat(stateOf(id)).isEqualTo("RECONCILED");
         assertThat(jdbc.queryForObject("SELECT reimbursed_amount FROM procurement_request WHERE id=?", Long.class, id))
-                .isEqualTo(2_100_000L);
+                .isEqualTo(2_100_000);
     }
 
     @Test

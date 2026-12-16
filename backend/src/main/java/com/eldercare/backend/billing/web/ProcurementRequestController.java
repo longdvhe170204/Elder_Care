@@ -102,6 +102,7 @@ public class ProcurementRequestController {
                                                 "reject",
                                                 "record-purchased",
                                                 "confirm-match",
+                                                "confirm-settlement",
                                                 "return-for-reconciliation",
                                                 "record-advance",
                                                 "record-urgent-purchase"
@@ -119,6 +120,7 @@ public class ProcurementRequestController {
             case "reject" -> requests.reject(target, id, input);
             case "record-purchased" -> requests.recordPurchased(target, id, input);
             case "confirm-match" -> requests.confirmMatch(target, id, input);
+            case "confirm-settlement" -> requests.confirmSettlement(target, id, input);
             case "return-for-reconciliation" -> requests.returnForReconciliation(target, id, input);
             case "record-advance" -> requests.recordAdvance(target, id, input);
             case "record-urgent-purchase" -> requests.recordUrgentPurchase(target, id, input);

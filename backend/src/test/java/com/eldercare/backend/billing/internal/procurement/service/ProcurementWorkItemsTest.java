@@ -59,6 +59,38 @@ class ProcurementWorkItemsTest {
     }
 
     @Test
+    void Q543_assetNotYetMatchingIsStillAReconcileTaskForTheAccountant() {
+        CurrentUser user = FakePermissions.user(9, Role.ACCOUNTANT);
+        var permissions = mock(PermissionApi.class);
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.PURCHASE_REQUEST, Operation.VIEW)));
+        var requests = mock(ProcurementRequestService.class);
+        var asset = row(12);
+        when(requests.list(null, null)).thenReturn(List.of(asset));
+        when(requests.allowedCommands(asset)).thenReturn(List.of("return-for-reconciliation"));
+
+        assertThat(new ProcurementWorkItems(requests, permissions, provider(user)).items())
+                .singleElement()
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.RECONCILE_PURCHASE));
+    }
+
+    @Test
+    void Q543_awaitingSettlementIsATaskForTheAccountant() {
+        CurrentUser user = FakePermissions.user(9, Role.ACCOUNTANT);
+        var permissions = mock(PermissionApi.class);
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.PURCHASE_REQUEST, Operation.VIEW)));
+        var requests = mock(ProcurementRequestService.class);
+        var waiting = row(13);
+        when(requests.list(null, null)).thenReturn(List.of(waiting));
+        when(requests.allowedCommands(waiting)).thenReturn(List.of("confirm-settlement"));
+
+        assertThat(new ProcurementWorkItems(requests, permissions, provider(user)).items())
+                .singleElement()
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.RECONCILE_PURCHASE));
+    }
+
+    @Test
     void FR_075b_withoutViewPermission_noItems_listNotCalled() {
         CurrentUser user = FakePermissions.user(9, Role.CAREGIVER);
         var permissions = mock(PermissionApi.class);

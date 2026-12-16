@@ -91,15 +91,21 @@ class BR_65_AdvanceIT extends UrgentTestBase {
     }
 
     @Test
-    void cancellingAfterTheHandoverTellsTheAccountantToCollectTheMoney() throws Exception {
+    void cancellingAfterTheHandoverWaitsUntilTheAccountantGetsTheMoneyBack() throws Exception {
         long id = approved(1_800_000);
         as(accountant);
         command(id, "record-advance", advanceBody(1_800_000, time.today(), "CASH"))
                 .andExpect(status().isOk());
         as(kitchenLead);
         command(id, "cancel", "{\"reason\":\"Không cần mua nữa\"}").andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        assertThat(recipients(id, "AWAITING_REIMBURSEMENT")).contains(new RecipientGroup.FacilityRole(Role.ACCOUNTANT));
+        as(accountant);
+        assertThat(commandsOf(id)).containsExactly("confirm-settlement");
+        command(id, "confirm-settlement", settlement(time.today(), "CASH")).andExpect(status().isOk());
         assertThat(stateOf(id)).isEqualTo("CANCELLED");
-        assertThat(recipients(id, "CANCELLED")).contains(new RecipientGroup.FacilityRole(Role.ACCOUNTANT));
+        assertThat(jdbc.queryForObject("SELECT refunded_amount FROM procurement_request WHERE id=?", Long.class, id))
+                .isEqualTo(1_800_000);
     }
 
     @Test
@@ -132,24 +138,26 @@ class BR_65_AdvanceIT extends UrgentTestBase {
     }
 
     @Test
-    void Q543_withoutAnAdvanceTheBuyerIsPaidTheWholeAmountInTheMatch() throws Exception {
+    void Q543_aNormalPurchaseWithoutAnAdvanceIsPaidBackToTheBuyerAfterMatching() throws Exception {
         long id = purchased(1_800_000, 1_800_000);
         as(accountant);
-        command(id, "confirm-match").andExpect(status().isUnprocessableEntity());
-        assertThat(stateOf(id)).isEqualTo("PENDING_RECONCILIATION");
-        command(id, "confirm-match", settlement()).andExpect(status().isOk());
+        // Q-543: người đi mua đã trả tiền hàng; khớp xong chờ Kế toán trả lại toàn bộ
+        command(id, "confirm-match").andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        assertThat(row(id).get("reimbursed_amount")).isNull();
+        assertThat(recipients(id, "AWAITING_REIMBURSEMENT")).isNotEmpty();
+        command(id, "confirm-settlement", settlement()).andExpect(status().isOk());
         assertThat(stateOf(id)).isEqualTo("RECONCILED");
-        var row = row(id);
-        assertThat(((Number) row.get("reimbursed_amount")).longValue()).isEqualTo(1_800_000);
-        assertThat(row.get("reimbursement_method")).isEqualTo("BANK_TRANSFER");
-        assertThat(((Number) row.get("reimbursed_by_staff_id")).longValue()).isEqualTo(accountant.staffId());
-        assertThat(recipients(id, "RECONCILED")).isNotEmpty();
+        assertThat(((Number) row(id).get("reimbursed_amount")).longValue()).isEqualTo(1_800_000);
+        assertThat(requestJson(id).get("reimbursement").get("amount").asLong()).isEqualTo(1_800_000);
     }
 
     @Test
     void Q543_spendingMoreThanTheAdvancePaysTheBuyerTheDifference() throws Exception {
         long id = advancedAndBought(1_500_000, 1_800_000);
-        command(id, "confirm-match", settlement()).andExpect(status().isOk());
+        command(id, "confirm-match").andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        command(id, "confirm-settlement", settlement()).andExpect(status().isOk());
         assertThat(stateOf(id)).isEqualTo("RECONCILED");
         assertThat(((Number) row(id).get("reimbursed_amount")).longValue()).isEqualTo(300_000);
     }
@@ -157,7 +165,9 @@ class BR_65_AdvanceIT extends UrgentTestBase {
     @Test
     void Q543_spendingLessThanTheAdvanceRecordsTheRefund() throws Exception {
         long id = advancedAndBought(1_800_000, 1_500_000);
-        command(id, "confirm-match", settlement(time.today(), "CASH")).andExpect(status().isOk());
+        command(id, "confirm-match").andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        command(id, "confirm-settlement", settlement(time.today(), "CASH")).andExpect(status().isOk());
         assertThat(stateOf(id)).isEqualTo("RECONCILED");
         var saved = jdbc.queryForMap(
                 "SELECT refunded_amount, refund_method, refund_confirmed_by_staff_id, reimbursed_amount"
@@ -182,42 +192,30 @@ class BR_65_AdvanceIT extends UrgentTestBase {
     }
 
     @Test
-    void Q543_theInstitutionMayHavePaidTheSupplierDirectlyOnlyWithoutAnAdvance() throws Exception {
-        long id = purchased(1_800_000, 1_800_000);
-        as(accountant);
-        command(id, "confirm-match", "{\"supplierPaidDirectly\":true}").andExpect(status().isOk());
-        assertThat(stateOf(id)).isEqualTo("RECONCILED");
-        assertThat(row(id).get("reimbursed_amount")).isNull();
-        assertThat(requestJson(id).get("supplierPaidDirectly").asBoolean()).isTrue();
-
-        long advanced = advancedAndBought(1_000_000, 1_800_000);
-        command(advanced, "confirm-match", settlement().replaceFirst("\\{", "{\"supplierPaidDirectly\":true,"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("SUPPLIER_PAID_NOT_ALLOWED"));
-    }
-
-    @Test
     void Q543_theSettlementDateCannotPrecedeThePurchaseNorBeInTheFutureAndNeedsAMethod() throws Exception {
-        long id = purchased(1_800_000, 1_800_000);
-        as(accountant);
-        command(id, "confirm-match", settlement(LocalDate.of(2026, 11, 4), "BANK_TRANSFER"))
+        long id = advancedAndBought(1_500_000, 1_800_000);
+        command(id, "confirm-match").andExpect(status().isOk());
+        command(id, "confirm-settlement", settlement(LocalDate.of(2026, 11, 4), "BANK_TRANSFER"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("SETTLEMENT_DATE_BEFORE_PURCHASE"));
-        command(id, "confirm-match", settlement(time.today().plusDays(1), "BANK_TRANSFER"))
+        command(id, "confirm-settlement", settlement(time.today().plusDays(1), "BANK_TRANSFER"))
                 .andExpect(status().isUnprocessableEntity());
-        command(id, "confirm-match", settlement(time.today(), "CHEQUE")).andExpect(status().isUnprocessableEntity());
-        assertThat(stateOf(id)).isEqualTo("PENDING_RECONCILIATION");
+        command(id, "confirm-settlement", settlement(time.today(), "CHEQUE"))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
     }
 
     @Test
     void Q543_onlyAnAccountantWhoDidNotRecordThePurchaseConfirmsTheMatchOnce() throws Exception {
         long id = purchased(1_800_000, 1_800_000);
         as(manager);
-        command(id, "confirm-match", settlement()).andExpect(status().isForbidden());
+        command(id, "confirm-match").andExpect(status().isForbidden());
         as(accountant);
         assertThat(commandsOf(id)).containsExactly("confirm-match", "return-for-reconciliation");
-        command(id, "confirm-match", settlement()).andExpect(status().isOk());
-        command(id, "confirm-match", settlement()).andExpect(status().isConflict());
+        command(id, "confirm-match").andExpect(status().isOk());
+        command(id, "confirm-match").andExpect(status().isConflict());
+        assertThat(commandsOf(id)).containsExactly("confirm-settlement");
+        command(id, "confirm-settlement", settlement()).andExpect(status().isOk());
         assertThat(commandsOf(id)).isEmpty();
     }
 

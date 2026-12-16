@@ -223,4 +223,18 @@ class BR_65_UrgentPurchaseIT extends UrgentTestBase {
                 assertThat(node.get("urgentReason").asText()).isEqualTo("Bếp hết gạo, không chờ duyệt được");
             }
     }
+
+    @Test
+    void Q543_theAccountantPaysTheBuyerTheWholeActualAmountAfterMatching() throws Exception {
+        long id = urgentDraft();
+        command(id, "record-urgent-purchase", urgentPurchase(2_000_000)).andExpect(status().isOk());
+        as(accountant);
+        command(id, "confirm-match").andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        command(id, "confirm-settlement", "{}").andExpect(status().isUnprocessableEntity());
+        command(id, "confirm-settlement", settlement()).andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("RECONCILED");
+        assertThat(jdbc.queryForObject("SELECT reimbursed_amount FROM procurement_request WHERE id=?", Long.class, id))
+                .isEqualTo(2_000_000);
+    }
 }

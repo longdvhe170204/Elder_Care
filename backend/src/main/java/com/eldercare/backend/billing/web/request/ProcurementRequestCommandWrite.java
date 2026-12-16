@@ -18,16 +18,14 @@ public record ProcurementRequestCommandWrite(
 
         @Schema(
                 allowableValues = {"CASH", "BANK_TRANSFER"},
-                description = "record-advance; confirm-match khi có phần chênh")
+                description = "record-advance; confirm-settlement")
         String method,
-
-        @Schema(description = "confirm-match: ngày trả thêm cho người mua hoặc bộ phận hoàn lại (Q-543)")
-        LocalDate settledOn,
 
         @Schema(
                 description =
-                        "confirm-match: viện đã trả thẳng nhà cung cấp; chỉ khi không tạm ứng, không mua gấp (Q-543)")
-        Boolean supplierPaidDirectly) {
+                        "confirm-settlement: ngày Kế toán trả người mua phần chênh hoặc bộ phận nộp lại phần tạm ứng"
+                                + " thừa (Q-543)")
+        LocalDate settledOn) {
 
     public ProcurementCommandInput input() {
         return new ProcurementCommandInput(
@@ -40,7 +38,6 @@ public record ProcurementRequestCommandWrite(
                 advanceAmount,
                 advancedOn,
                 method,
-                settledOn,
-                supplierPaidDirectly);
+                settledOn);
     }
 }
