@@ -143,7 +143,8 @@ public class PostDeathTaskService implements PostDeathTaskApi {
         return viewOf(stored, closedAt);
     }
 
-    private Map<PostDeathItemCode, PostDeathItemStatusView> current(long residentId) {
+    /** Trạng thái hiện tại của từng mục, đọc từ module sở hữu; không ghi dữ liệu nghiệp vụ (dùng cho Việc của tôi, Q-542). */
+    Map<PostDeathItemCode, PostDeathItemStatusView> current(long residentId) {
         Map<PostDeathItemCode, PostDeathItemStatusView> byCode = ports.orderedStream()
                 .collect(Collectors.toMap(
                         PostDeathItemPort::code, port -> port.status(residentId), (first, second) -> first));
