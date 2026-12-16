@@ -285,7 +285,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(status("cost_item", manual)).isEqualTo("FINALIZED");
     }
 
-    // BF-09 bước 7 (2026-12-03): bảng thường cũng chốt một lệnh; khoản theo sự kiện Đã kiểm tra được duyệt cùng lệnh,
+    // BF-09 bước 4 (2026-12-03): bảng thường cũng chốt một lệnh; khoản theo sự kiện Đã kiểm tra được duyệt cùng lệnh,
     // ghi
     // người duyệt như lệnh Duyệt
     @Test
