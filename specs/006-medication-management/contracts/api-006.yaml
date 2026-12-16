@@ -660,7 +660,7 @@ paths:
     post:
       tags: [family-medication]
       summary: Tiếp nhận thuốc gia đình gửi (một lô)
-      description: 'Điều dưỡng. Thuốc mua hộ: purchaseAssistanceId của đề nghị Đã mua (010), người giao là nhân viên mua (Q-139). Thuốc hết hạn dùng vẫn được ghi nhận.'
+      description: 'Điều dưỡng. Thuốc mua hộ: purchaseAssistanceId của đề nghị Đã mua (010), người giao là nhân viên mua (Q-139). Thuốc hết hạn dùng vẫn được ghi nhận. Lô cùng thuốc, cùng hàm lượng với đơn đang dùng (sẽ tự gắn, Q-513) mà khác hoạt chất, dạng thuốc, đường dùng hoặc đơn vị thì 409 BATCH_DIFFERS_FROM_ORDER kèm fields (các ô khác) và prescriptionId, không lưu lô.'
       x-fr: [FR-040, FR-041, FR-045]
       parameters: [ { $ref: '#/components/parameters/ResidentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiveFamilyMedication' } } } }
@@ -1235,7 +1235,7 @@ components:
         awaitingPrescriptionCount: { type: integer }
     ReceiveFamilyMedication:
       type: object
-      required: [concentration, quantity, unit, expiryDate, packagingCondition, hasPrescription, deliverer, receivedAt]
+      required: [concentration, quantity, unit, expiryDate, hasPrescription, deliverer, receivedAt]
       properties:
         medicationId: { type: integer, format: int64 }
         customName: { type: string }
@@ -1246,7 +1246,7 @@ components:
         quantity: { type: number, exclusiveMinimum: 0 }
         unit: { type: string }
         expiryDate: { type: string, format: date }
-        packagingCondition: { type: string }
+        packagingCondition: { type: string, description: 'Không còn nhập (Q-520: kiểm khi nhận thuốc làm ngoài hệ thống); giữ cho dữ liệu cũ' }
         hasPrescription: { type: boolean }
         fileIds: { type: array, items: { type: integer, format: int64 } }
         deliverer: { $ref: '#/components/schemas/ExternalPerson' }

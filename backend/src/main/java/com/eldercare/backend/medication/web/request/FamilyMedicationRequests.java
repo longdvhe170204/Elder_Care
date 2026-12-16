@@ -52,7 +52,7 @@ public final class FamilyMedicationRequests {
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
             LocalDate expiryDate,
 
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotBlank
+            // Q-520: kiểm bao bì làm ngoài hệ thống, web không còn nhập; giữ trường cho dữ liệu cũ
             String packagingCondition,
 
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
