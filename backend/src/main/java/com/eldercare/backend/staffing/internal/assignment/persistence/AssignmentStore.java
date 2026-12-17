@@ -8,6 +8,7 @@ import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.*;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -74,12 +75,30 @@ public class AssignmentStore {
      * Không khóa thì đọc một lần trong yêu cầu đọc hoặc transaction chỉ đọc ({@link ReadCache}; đo 2026-12-02:
      * {@code GET /shifts/{id}/source-data} đọc lại 22 lần, mỗi người cao tuổi một lần).
      */
-    @SuppressWarnings("unchecked")
     public List<StaffAssignment> inShift(long id, boolean lock) {
-        Map<String, Object> rows = lock ? null : ReadCache.rows();
-        if (rows == null) return readInShift(id, lock);
-        return (List<StaffAssignment>)
-                rows.computeIfAbsent("AssignmentStore.inShift:" + id, k -> readInShift(id, false));
+        if (lock) return readInShift(id, true);
+        return ReadCache.once("AssignmentStore.inShift:" + id, () -> readInShift(id, false));
+    }
+
+    /** Đọc trước, trong một câu, phân công của nhiều ca cho {@link #inShift}; không có bộ nhớ đọc thì không làm gì. */
+    public void prefetchInShift(Collection<Long> shiftIds) {
+        Map<String, Object> rows = ReadCache.rows();
+        if (rows == null) return;
+        var missing = shiftIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey("AssignmentStore.inShift:" + id))
+                .toList();
+        if (missing.isEmpty()) return;
+        var read = jdbc
+                .query(
+                        "SELECT * FROM staff_assignment WHERE kind='CARE' AND shift_id IN ("
+                                + String.join(",", Collections.nCopies(missing.size(), "?")) + ") ORDER BY id",
+                        ROW,
+                        missing.toArray())
+                .stream()
+                .collect(Collectors.groupingBy(StaffAssignment::shiftId));
+        for (long id : missing)
+            rows.put("AssignmentStore.inShift:" + id, List.copyOf(read.getOrDefault(id, List.of())));
     }
 
     private List<StaffAssignment> readInShift(long id, boolean lock) {

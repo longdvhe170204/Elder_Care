@@ -21,10 +21,16 @@ public enum WorkSubjectType {
     RESIDENCY_CHANGE_REQUEST,
     /** Cần lập yêu cầu đổi mức chăm sóc; mã đối tượng là mã người cao tuổi */
     CARE_LEVEL_CHANGE,
+    /** Kỳ chi phí còn bảng chờ chốt */
+    COST_PERIOD,
+    PURCHASE_ASSISTANCE_REQUEST,
+    PICKUP_EXCEPTION,
+    BED,
+    ALERT,
+    INCIDENT,
+    CALL_REMINDER,
     /** Bản ghi qua đời (BF-10, Q-542); mã đối tượng là mã bản ghi qua đời */
     DEATH_RECORD,
     /** Bảng chi phí kỳ cuối hoặc bổ sung (Q-542); mã đối tượng là mã bảng */
-    COST_STATEMENT,
-    /** Kỳ chi phí tháng, gộp các bảng tháng thường Chờ chốt (Q-542); mã đối tượng là mã kỳ */
-    COST_PERIOD
+    COST_STATEMENT
 }

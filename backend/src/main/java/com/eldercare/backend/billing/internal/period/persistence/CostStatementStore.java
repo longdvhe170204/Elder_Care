@@ -87,9 +87,10 @@ public class CostStatementStore {
     /** Bảng Chờ chốt, gửi trước đứng trước (Việc của tôi của Quản lý viện, Q-542). */
     public List<AwaitingStatement> awaitingFinalization() {
         return jdbc.query(
-                "SELECT s.id,s.period_id,s.resident_id,p.period_month,s.statement_type,s.final_period,s.submitted_at"
+                "SELECT s.id,s.period_id,s.resident_id,p.period_month,s.statement_type,s.final_period,"
+                        + " COALESCE(s.submitted_at,s.created_at) AS submitted_at"
                         + " FROM cost_statement s JOIN cost_statement p ON p.id=s.period_id"
-                        + " WHERE s.kind='STATEMENT' AND s.status='AWAITING_FINALIZATION' ORDER BY s.submitted_at,s.id",
+                        + " WHERE s.kind='STATEMENT' AND s.status='AWAITING_FINALIZATION' ORDER BY submitted_at,s.id",
                 (r, row) -> new AwaitingStatement(
                         r.getLong("id"),
                         r.getLong("period_id"),

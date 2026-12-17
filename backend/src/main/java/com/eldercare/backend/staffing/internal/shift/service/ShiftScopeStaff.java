@@ -42,7 +42,10 @@ public class ShiftScopeStaff {
         };
     }
 
-    /** Lọc cả lịch một lần để danh sách, chi tiết và Excel không lộ người ngoài tầng từ phân công cũ. */
+    /**
+     * Lọc cả lịch một lần để danh sách, chi tiết và Excel không lộ người ngoài tầng từ phân công cũ. Lịch toàn viện không
+     * lọc: người không phải Bác sĩ xếp trước Q-541 vẫn hiện để người lập gỡ.
+     */
     public Map<Long, List<ShiftMember>> visibleMembers(
             String scopeType, Long scopeId, Map<Long, List<ShiftMember>> members) {
         if ("FACILITY".equals(scopeType) || scopeId == null || members.isEmpty()) return members;
@@ -68,9 +71,9 @@ public class ShiftScopeStaff {
         return visible;
     }
 
-    /** Lý do không xếp được; rỗng khi được hoặc khi lịch toàn viện. */
+    /** Lý do không xếp được; rỗng khi được. */
     public Optional<String> problem(String scopeType, Long scopeId, long staffId) {
-        if ("FACILITY".equals(scopeType) || scopeId == null) return Optional.empty();
+        if (!"FACILITY".equals(scopeType) && scopeId == null) return Optional.empty();
         var roles = accounts.byStaff(staffId).map(a -> a.roles()).orElse(Set.of());
         Long floor = staff.find(staffId).map(StaffProfile::workFloorId).orElse(null);
         return FloorShiftStaff.problem(scopeType, floors(scopeType, scopeId), roles, floor);

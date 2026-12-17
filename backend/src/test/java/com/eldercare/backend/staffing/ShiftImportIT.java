@@ -81,9 +81,9 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         // phạm vi tầng riêng cho mỗi test: schema test giữ dữ liệu qua các lần chạy
         floor = TestUsers.nextId();
         target = new Target("M09.SCHEDULE", null, null, floor);
-        // lịch tầng do Trưởng tầng được giao tầng đó lập (quyết định 2026-12-08)
+        // Q-545 (2026-12-17): Quản lý viện lập, sửa, công bố lịch mọi phạm vi; Trưởng tầng sửa lịch tầng mình được giao
         floorManager = floorManagerOf(floor);
-        current.set(floorManager.user());
+        current.set(manager.user());
         scheduleId = service.createSchedule(month, "FLOOR", floor, target).id();
     }
 
@@ -223,15 +223,12 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         long carer = staff(Role.CAREGIVER);
         // lịch tầng khác đã có ca 07–15 ngày 5; lịch này xếp 14–22 cùng ngày: chồng một giờ
         long otherFloor = TestUsers.nextId();
-        var otherManager = floorManagerOf(otherFloor);
-        current.set(otherManager.user());
         // Q-540: carer chuyển tầng sau khi đã có ca ở tầng cũ
         jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", otherFloor, carer);
         var otherTarget = new Target("M09.SCHEDULE", null, null, otherFloor);
         long other =
                 service.createSchedule(month, "FLOOR", otherFloor, otherTarget).id();
         imports.confirm(other, "a.xlsx", MIME, file(List.of(List.of(carer, 5, morning))), false, null, otherTarget);
-        current.set(floorManager.user());
         jdbc.update("UPDATE staff_profile SET work_floor_id=? WHERE id=?", floor, carer);
 
         var preview = preview("b.xlsx", file(List.of(List.of(carer, 5, evening))));
@@ -300,36 +297,37 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void floorSchedule_onlyAssignedFloorManagerImports_managerAndOtherFloorDenied() throws Exception {
+    void Q_545_floorSchedule_assignedFloorManagerEditsAndImports_otherFloorDenied_manager_all() throws Exception {
         long carer = staff(Role.CAREGIVER);
         byte[] bytes = file(List.of(List.of(carer, 9, morning)));
-
-        current.set(manager.user());
-        assertThatThrownBy(() -> preview("lich.xlsx", bytes)).isInstanceOf(PermissionDeniedException.class);
-        assertThatThrownBy(() -> preview("hong.xlsx", new byte[] {1, 2})).isInstanceOf(PermissionDeniedException.class);
-        assertThatThrownBy(() -> confirm("lich.xlsx", bytes, false, null))
-                .isInstanceOf(PermissionDeniedException.class);
-        assertThat(service.scheduleCommands(service.schedules(month, floor).getFirst()))
-                .isEmpty();
 
         // Trưởng tầng khác: lịch ngoài phạm vi được giao, báo như không có (404)
         current.set(floorManagerOf(TestUsers.nextId()).user());
         assertThatThrownBy(() -> preview("lich.xlsx", bytes)).isInstanceOf(NotFoundException.class);
         assertThat(shifts()).isZero();
 
+        // Trưởng tầng được giao tầng đó: sửa, import được; không công bố
         current.set(floorManager.user());
         assertThat(service.scheduleCommands(service.schedules(month, floor).getFirst()))
-                .containsExactly("edit", "import", "publish");
+                .containsExactly("edit", "import");
         assertThat(confirm("lich.xlsx", bytes, false, null).newShiftCount()).isEqualTo(1);
+
+        current.set(manager.user());
+        assertThat(service.scheduleCommands(service.schedules(month, floor).getFirst()))
+                .containsExactly("edit", "import", "publish");
     }
 
     @Test
-    void managerCannotCreateFloorSchedule() {
-        current.set(manager.user());
+    void Q_545_floorManagerCannotCreateSchedule_managerCan() {
         long otherFloor = TestUsers.nextId();
-        assertThatThrownBy(() -> service.createSchedule(
-                        month, "FLOOR", otherFloor, new Target("M09.SCHEDULE", null, null, otherFloor)))
+        var otherTarget = new Target("M09.SCHEDULE", null, null, otherFloor);
+        current.set(floorManagerOf(otherFloor).user());
+        assertThatThrownBy(() -> service.createSchedule(month, "FLOOR", otherFloor, otherTarget))
                 .isInstanceOf(PermissionDeniedException.class);
+        current.set(manager.user());
+        assertThat(service.createSchedule(month, "FLOOR", otherFloor, otherTarget)
+                        .id())
+                .isPositive();
     }
 
     // ---- Q-513: lịch đã công bố của tháng chưa bắt đầu import thay theo file; xuất Excel ----
@@ -459,7 +457,7 @@ class ShiftImportIT extends MySqlIntegrationTestBase {
         assertThat(preview.errors())
                 .extracting(e -> e.reason())
                 .containsExactlyInAnyOrder(
-                        "Ca của tầng chỉ xếp Điều dưỡng hoặc Nhân viên chăm sóc",
+                        "Lịch ca chỉ xếp Điều dưỡng hoặc Nhân viên chăm sóc",
                         "Nhân viên không thuộc tầng của lịch (tầng làm việc trong hồ sơ nhân viên)");
     }
 

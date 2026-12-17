@@ -324,7 +324,7 @@ class ShiftController {
             Optional<com.eldercare.backend.staffing.internal.ratio.domain.StaffingRatioCalculation> latestRatio) {
         shiftMembers = shiftMembers.stream().filter(m2 -> stillOn(shift, m2)).toList();
         List<String> commands = List.of();
-        // sửa, xóa ca Nháp theo luật vai trò của lịch (lịch tầng chỉ Trưởng tầng được giao, quyết định 2026-12-08)
+        // sửa, xóa ca Nháp theo luật vai trò của lịch (Quản lý viện lập, sửa lịch mọi phạm vi, Q-545 ngày 2026-12-17)
         if ("DRAFT".equals(shift.status())
                 && schedules.permits(
                         com.eldercare.backend.administration.account.api.dto.Operation.UPDATE,

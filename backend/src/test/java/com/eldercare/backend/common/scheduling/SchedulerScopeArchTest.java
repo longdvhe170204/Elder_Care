@@ -87,6 +87,9 @@ class SchedulerScopeArchTest {
                     "com.eldercare.backend.notification.scheduling.M13DailyJob",
                     "nhắc liên hệ trực tiếp còn chờ (009 research B-10)"),
             Map.entry(
+                    "com.eldercare.backend.notification.scheduling.NotificationStreamHeartbeatJob",
+                    "nhịp giữ kết nối luồng thông báo SSE, chỉ gửi dòng chú thích, không ghi dữ liệu (009 research B-05)"),
+            Map.entry(
                     "com.eldercare.backend.staffing.scheduling.M09MinuteJob",
                     "chuyển trạng thái theo giờ và nhắc, không lập ca/phân công/bàn giao (008 N-13)"),
             Map.entry(

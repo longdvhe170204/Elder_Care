@@ -68,7 +68,10 @@ public class AssignmentReadSources {
             var ids = new TreeSet<>(
                     sources.residents(shift.scopeType(), shift.scopeId() == null ? 0 : shift.scopeId(), at));
             // Bao gồm cả hồ sơ nay đã kết thúc để truy vấn quá khứ không bỏ người bán trú.
-            for (long resident : people.byStatus(EnumSet.allOf(ResidentStatus.class)))
+            var everyone = people.byStatus(EnumSet.allOf(ResidentStatus.class));
+            AssignmentSources.required(contracts)
+                    .prefetchAttendance(everyone, LocalDate.ofInstant(at, BusinessTime.ZONE));
+            for (long resident : everyone)
                 if (visiting(resident, at)) {
                     var refs = position(resident, at);
                     if (inShift(shift, refs)) ids.add(resident);

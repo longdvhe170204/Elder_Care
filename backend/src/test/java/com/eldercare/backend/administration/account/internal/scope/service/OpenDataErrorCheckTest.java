@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * CHK059: lần kiểm phạm vi đọc được người cao tuổi thì đóng lỗi dữ liệu đang mở của người đó. Kiểm còn lỗi mở không bằng
- * một câu đọc ngoài transaction; chỉ khi có mới mở transaction riêng để đóng (đo 2026-12-02: mỗi lần kiểm một
+ * một câu đọc chung kết nối với nơi gọi; chỉ khi có mới mở transaction riêng để đóng (đo 2026-12-02: mỗi lần kiểm một
  * transaction riêng, 16 transaction cho 2 hồ sơ ở {@code GET /residents}).
  */
 class OpenDataErrorCheckTest {
@@ -51,11 +51,11 @@ class OpenDataErrorCheckTest {
 
         assertThat(errors.hasOpen(9)).isTrue();
         assertThat(errors.hasOpen(8)).isFalse();
-        // Đọc ngoài transaction của nơi gọi: thấy lỗi vừa ghi ở transaction riêng, không mở transaction mới
+        // Không tách khỏi transaction của nơi gọi: tách thì mỗi yêu cầu cần hai kết nối, cạn pool khi tải song song
         assertThat(PermissionDataErrors.class
                         .getMethod("hasOpen", long.class)
                         .getAnnotation(Transactional.class)
                         .propagation())
-                .isEqualTo(Propagation.NOT_SUPPORTED);
+                .isEqualTo(Propagation.SUPPORTS);
     }
 }

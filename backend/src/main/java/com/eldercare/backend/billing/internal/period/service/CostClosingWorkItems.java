@@ -8,6 +8,7 @@ import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.billing.internal.period.domain.AwaitingStatement;
 import com.eldercare.backend.billing.internal.period.persistence.CostStatementStore;
+import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.work.WorkFlow;
 import com.eldercare.backend.common.work.WorkItem;
 import com.eldercare.backend.common.work.WorkItemSource;
@@ -54,7 +55,9 @@ class CostClosingWorkItems implements WorkItemSource {
     @Transactional(readOnly = true)
     public List<WorkItem> items() {
         CurrentUser user = currentUser.getObject();
-        if (user.type() != AccountType.STAFF || !permissions.permissions(user).contains(FINALIZE)) return List.of();
+        if (user.type() != AccountType.STAFF
+                || !user.roles().contains(Role.NURSING_HOME_MANAGER)
+                || !permissions.permissions(user).contains(FINALIZE)) return List.of();
         var result = new ArrayList<WorkItem>();
         Map<Long, List<AwaitingStatement>> regular = new LinkedHashMap<>();
         for (AwaitingStatement s : store.awaitingFinalization()) {

@@ -8,6 +8,7 @@ import com.eldercare.backend.admission.api.dto.ContractView;
 import com.eldercare.backend.admission.api.dto.DepositAmountView;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,4 +46,7 @@ public interface ContractReadApi {
 
     /** HopDongDocApi.lichDenTaiNgay: 005 điểm danh, 008 nhân lực ca, 011 suất ăn; không trả trường tài chính. */
     List<AttendanceScheduleView> attendanceOn(long residentId, LocalDate date);
+
+    /** Nơi gọi sắp hỏi {@link #attendanceOn} cho nhiều người: đọc trước trong vài câu; không đổi kết quả. */
+    default void prefetchAttendance(Collection<Long> residentIds, LocalDate date) {}
 }

@@ -100,6 +100,21 @@ public class IncidentQueryService {
                 .toList();
     }
 
+    /** Sự cố Mới (chưa ai tiếp nhận) trong phạm vi người xem, kèm lệnh được phép: nguồn của "Việc của tôi" (000 FR-073). */
+    @Transactional(readOnly = true)
+    public List<IncidentDetails> listNotReceived(CurrentUser user) {
+        return list(Set.of("NEW"), null, null, user).stream()
+                .map(row -> new IncidentDetails(
+                        row.incident(),
+                        row.assigneeName(),
+                        row.progressions(),
+                        row.levelChanges(),
+                        row.handlers(),
+                        row.notified(),
+                        allowedCommands(row.incident(), user)))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public IncidentDetails detail(long incidentId, CurrentUser user) {
         var incident = incidents.view(incidentId).orElseThrow(NotFoundException::new);
