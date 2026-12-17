@@ -25,5 +25,18 @@ public enum WorkFlow {
     /** BF-08: yêu cầu điều chỉnh hợp đồng chờ Hành chính hoàn thiện, sửa lại hoặc ghi nhận phụ lục đã ký */
     RESIDENCY_CHANGE,
     /** BF-08 bước 1: đánh giá lại ra mức khác, Hành chính chưa lập yêu cầu đổi mức (kiểm thử 2026-12-17) */
-    CARE_LEVEL_CHANGE
+    CARE_LEVEL_CHANGE,
+    /** BF-09 bước 7: bảng chi phí chờ Quản lý viện chốt, mỗi kỳ một việc (kiểm thử 2026-12-15) */
+    COST_STATEMENT,
+    /** BF-09: đề nghị mua hộ chờ đồng ý, Quản lý viện quyết định thay người đại diện được (kiểm thử 2026-12-15) */
+    PURCHASE_ASSISTANCE,
+    /** BF-12: ngoại lệ đón chờ Quản lý viện duyệt (kiểm thử 2026-12-15) */
+    PICKUP_EXCEPTION,
+    /** BF-05: giường chờ xác nhận sẵn sàng (kiểm thử 2026-12-15) */
+    BED_READINESS,
+    /** BF-06: cảnh báo, sự cố chưa ai tiếp nhận đã tới cấp của Trưởng tầng, Quản lý viện (kiểm thử 2026-12-15) */
+    ALERT,
+    INCIDENT,
+    /** BR-75, 009 FR-027: lượt nhắc gọi điện đang nhắc đúng người xem, gộp một việc (kiểm thử 2026-12-15) */
+    CALL_REMINDER
 }

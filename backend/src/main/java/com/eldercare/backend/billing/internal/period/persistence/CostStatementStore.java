@@ -84,6 +84,22 @@ public class CostStatementStore {
                 status);
     }
 
+    /** Các kỳ còn bảng Chờ chốt. */
+    public List<AwaitingPeriod> awaitingFinalization() {
+        return jdbc.query(
+                """
+                SELECT p.id, p.period_month, COUNT(*) AS statements, MIN(COALESCE(s.submitted_at, s.created_at)) AS since
+                FROM cost_statement s JOIN cost_statement p ON p.id=s.period_id
+                WHERE s.kind='STATEMENT' AND s.status='AWAITING_FINALIZATION'
+                GROUP BY p.id, p.period_month ORDER BY p.period_month
+                """,
+                (rs, i) -> new AwaitingPeriod(
+                        rs.getLong("id"),
+                        YearMonth.parse(rs.getString("period_month")),
+                        rs.getInt("statements"),
+                        rs.getTimestamp("since").toInstant()));
+    }
+
     /** Bảng thường của người cao tuổi đã chốt từ {@code since} (thông báo Kế toán khi chốt hết chi phí kết thúc lưu trú). */
     public List<CostStatementRecord> regularFinalizedSince(long resident, Instant since) {
         return jdbc.query(
