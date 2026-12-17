@@ -139,9 +139,6 @@ public class ShiftScheduleService {
     public ShiftSchedule createSchedule(YearMonth month, String scopeType, Long scopeId, Target target) {
         validateScope(scopeType, scopeId);
         if (month == null) throw invalid("Thiếu tháng của lịch");
-        // Q-511 (chủ dự án 2026-12-10): Trưởng tầng chỉ lập lịch của tầng mình đang được giao, không lập lịch khu vực
-        if ("AREA".equals(scopeType) && !users.getObject().roles().contains(Role.NURSING_HOME_MANAGER))
-            throw new PermissionDeniedException("Trưởng tầng chỉ lập lịch của tầng mình được giao");
         require(Operation.CREATE, target(scopeType, scopeId));
         try {
             return store.schedule(
@@ -642,12 +639,15 @@ public class ShiftScheduleService {
     private void require(Operation operation, Target target) {
         if (!allowed(operation, target))
             throw new PermissionDeniedException("Bạn không có quyền trên lịch của phạm vi này");
+        // Q-545 (chủ dự án 2026-12-17, thay quyết định 2026-12-08): Quản lý viện lập, sửa, công bố lịch cho toàn bộ
+        // nhân viên viện; Trưởng tầng sửa (thêm, sửa, xóa ca, import) lịch tầng mình được giao, không lập, không công
+        // bố
         var roles = users.getObject().roles();
-        if (target.floorAreaId() == null && !roles.contains(Role.NURSING_HOME_MANAGER))
-            throw new PermissionDeniedException("Lịch toàn viện chỉ do Quản lý viện quản lý");
-        // Quyết định 2026-12-08: lịch tầng, khu vực chỉ Trưởng tầng được giao lập, sửa, công bố; Quản lý viện xem
-        if (target.floorAreaId() != null && operation != Operation.VIEW && !roles.contains(Role.FLOOR_MANAGER))
-            throw new PermissionDeniedException("Lịch của tầng, khu vực do Trưởng tầng được giao lập và công bố");
+        boolean ownFloorEdit =
+                operation == Operation.UPDATE && target.floorAreaId() != null && roles.contains(Role.FLOOR_MANAGER);
+        if (operation != Operation.VIEW && !ownFloorEdit && !roles.contains(Role.NURSING_HOME_MANAGER))
+            throw new PermissionDeniedException(
+                    "Lịch ca do Quản lý viện lập và công bố; Trưởng tầng chỉ sửa lịch tầng mình");
     }
 
     /** Người dùng làm được thao tác trên lịch của phạm vi này (quyền theo ma trận và luật vai trò của {@link #require}). */
