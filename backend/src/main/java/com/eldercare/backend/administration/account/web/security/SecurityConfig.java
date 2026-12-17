@@ -31,8 +31,10 @@ class SecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Lượt chuyển sang /error của lỗi chưa xử lý không có phiên: cho qua để giữ mã lỗi thật, không thành
-                // 401
-                .authorizeHttpRequests(a -> a.dispatcherTypeMatchers(DispatcherType.ERROR)
+                // 401. Lượt ASYNC (luồng SSE hết hạn hay xong, Tomcat dispatch lại) cũng cho qua: yêu cầu gốc đã được
+                // kiểm
+                // quyền ở lượt REQUEST, kiểm lại thì AuthorizationDeniedException và ghi stack trace mỗi luồng
+                .authorizeHttpRequests(a -> a.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC)
                         .permitAll()
                         .requestMatchers(SessionTokenFilter.PUBLIC_PATHS)
                         .permitAll()
