@@ -2,7 +2,7 @@ package com.eldercare.backend.administration.parameter.api.dto;
 
 /**
  * Mã tham số cấu hình: các mã còn hiệu lực của Phụ lục 25 (docs/business/nghiep-vu.md), sinh từ phụ lục (000 T030).
- * Không có lệnh tạo hay xóa mã (FR-011); thêm mã khi tài liệu nghiệp vụ bổ sung. Mã "Bỏ theo Q-…" (Q-392 → Q-397, Q-407) không có
+ * Không có lệnh tạo hay xóa mã (FR-011); thêm mã khi tài liệu nghiệp vụ bổ sung. Mã "Bỏ theo Q-…" (Q-392 → Q-397, Q-407, Q-543) không có
  * trong enum; dòng của mã đó còn trong {@code parameter} vì lịch sử chỉ thêm, không hiện qua API.
  */
 public enum ParameterCode {
@@ -192,8 +192,6 @@ public enum ParameterCode {
     CFG_M11_05,
     /** Mức vượt tối đa so với số tiền mua hộ đã đồng ý mà không cần đồng ý bổ sung (mặc định: 10% (đối chiếu khi triển khai, 24.4)) */
     CFG_M11_06,
-    /** Mức vượt tối đa của số tiền mua thực tế so với số được duyệt của yêu cầu mua sắm (mặc định: 10%) */
-    CFG_M11_07,
     /** Thời gian yêu cầu mua sắm Đã duyệt chưa ghi đã mua thì nhắc (mặc định: 30 ngày) */
     CFG_M11_08,
     /** Thời gian yêu cầu mua sắm Chờ đối chiếu thì nhắc Kế toán (mặc định: 7 ngày) */

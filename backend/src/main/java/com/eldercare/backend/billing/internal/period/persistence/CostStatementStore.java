@@ -84,20 +84,21 @@ public class CostStatementStore {
                 status);
     }
 
-    /** Các kỳ còn bảng Chờ chốt. */
-    public List<AwaitingPeriod> awaitingFinalization() {
+    /** Bảng Chờ chốt, gửi trước đứng trước (Việc của tôi của Quản lý viện, Q-542). */
+    public List<AwaitingStatement> awaitingFinalization() {
         return jdbc.query(
-                """
-                SELECT p.id, p.period_month, COUNT(*) AS statements, MIN(COALESCE(s.submitted_at, s.created_at)) AS since
-                FROM cost_statement s JOIN cost_statement p ON p.id=s.period_id
-                WHERE s.kind='STATEMENT' AND s.status='AWAITING_FINALIZATION'
-                GROUP BY p.id, p.period_month ORDER BY p.period_month
-                """,
-                (rs, i) -> new AwaitingPeriod(
-                        rs.getLong("id"),
-                        YearMonth.parse(rs.getString("period_month")),
-                        rs.getInt("statements"),
-                        rs.getTimestamp("since").toInstant()));
+                "SELECT s.id,s.period_id,s.resident_id,p.period_month,s.statement_type,s.final_period,"
+                        + " COALESCE(s.submitted_at,s.created_at) AS submitted_at"
+                        + " FROM cost_statement s JOIN cost_statement p ON p.id=s.period_id"
+                        + " WHERE s.kind='STATEMENT' AND s.status='AWAITING_FINALIZATION' ORDER BY submitted_at,s.id",
+                (r, row) -> new AwaitingStatement(
+                        r.getLong("id"),
+                        r.getLong("period_id"),
+                        r.getLong("resident_id"),
+                        YearMonth.parse(r.getString("period_month")),
+                        r.getString("statement_type"),
+                        r.getBoolean("final_period"),
+                        r.getTimestamp("submitted_at").toInstant()));
     }
 
     /** Bảng thường của người cao tuổi đã chốt từ {@code since} (thông báo Kế toán khi chốt hết chi phí kết thúc lưu trú). */

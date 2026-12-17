@@ -42,5 +42,7 @@ public enum WorkStep {
     ASSIGN_ALERT,
     RECEIVE_INCIDENT,
     ASSIGN_INCIDENT,
-    RECORD_CALL
+    RECORD_CALL,
+    /** Quản lý viện duyệt và chốt bảng chi phí (Q-542) */
+    FINALIZE_STATEMENT
 }

@@ -28,5 +28,9 @@ public enum WorkSubjectType {
     BED,
     ALERT,
     INCIDENT,
-    CALL_REMINDER
+    CALL_REMINDER,
+    /** Bản ghi qua đời (BF-10, Q-542); mã đối tượng là mã bản ghi qua đời */
+    DEATH_RECORD,
+    /** Bảng chi phí kỳ cuối hoặc bổ sung (Q-542); mã đối tượng là mã bảng */
+    COST_STATEMENT
 }

@@ -4,11 +4,9 @@ import static com.eldercare.backend.billing.api.dto.ProcurementStatus.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,8 +17,6 @@ import com.eldercare.backend.administration.account.api.ScopeApi;
 import com.eldercare.backend.administration.account.api.spi.DutyApi;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
-import com.eldercare.backend.administration.parameter.api.dto.ParameterValue;
 import com.eldercare.backend.billing.api.dto.ProcurementStatus;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementCommandInput;
 import com.eldercare.backend.billing.internal.procurement.domain.ProcurementRequestRow;
@@ -39,7 +35,6 @@ import com.eldercare.backend.common.error.ReasonRequiredException;
 import com.eldercare.backend.common.file.FileApi;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.roombedallocation.api.dto.ProcurementType;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -81,15 +76,11 @@ class ProcurementRequestServiceBranchTest {
         when(user.staffId()).thenReturn(Optional.of(ME));
         when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
         when(duty.departmentLead(DEPARTMENT)).thenReturn(Optional.of(ME));
-        var percent = mock(ParameterValue.class);
-        when(percent.asPercent()).thenReturn(BigDecimal.TEN);
-        when(parameters.read(ParameterCode.CFG_M11_07)).thenReturn(percent);
         service = new ProcurementRequestService(
                 store,
                 duties,
                 user,
                 time,
-                parameters,
                 files,
                 audit,
                 events,
@@ -155,7 +146,9 @@ class ProcurementRequestServiceBranchTest {
                 selfAdvanced,
                 advance,
                 null,
-                null);
+                null,
+                null,
+                false);
     }
 
     private static ProcurementRequestRow approved(Advance advance) {
@@ -168,8 +161,7 @@ class ProcurementRequestServiceBranchTest {
 
     private static ProcurementCommandInput purchase(
             Long actual, LocalDate on, String supplier, List<Long> receipts, Boolean selfAdvanced, String reason) {
-        return new ProcurementCommandInput(
-                reason, null, actual, on, supplier, receipts, null, null, selfAdvanced, null, null, null, null, null);
+        return new ProcurementCommandInput(reason, null, actual, on, supplier, receipts, null, null, null, null);
     }
 
     private static ProcurementCommandInput goodPurchase() {
@@ -232,24 +224,6 @@ class ProcurementRequestServiceBranchTest {
     }
 
     @Test
-    void recordPurchased_selfAdvanceIsRefusedOnceTheAdvanceIsRecorded() {
-        lock(approved(new Advance(500, TODAY, "CASH", 1L, ME)));
-
-        assertConflict(
-                () -> service.recordPurchased(null, ID, purchase(1_000L, TODAY, "A", List.of(5L), true, null)),
-                "ADVANCE_ALREADY_RECORDED");
-    }
-
-    @Test
-    void recordPurchased_aRecordedAdvanceDoesNotBlockAnOrdinaryPurchase() {
-        lock(approved(new Advance(500, TODAY, "CASH", 1L, ME)));
-
-        service.recordPurchased(null, ID, purchase(1_000L, TODAY, "A", List.of(5L), false, null));
-
-        assertThat(savedColumns(PENDING_RECONCILIATION)).containsEntry("self_advanced", false);
-    }
-
-    @Test
     void recordPurchased_amountDateAndSupplierAreAllRequired() {
         lock(approved(null));
         var receipts = List.of(5L);
@@ -294,52 +268,24 @@ class ProcurementRequestServiceBranchTest {
     }
 
     @Test
-    void recordPurchased_amountOverTheLimitNeedsAReason() {
+    void Q543_recordPurchased_anyAmountOverTheApprovalIsRecordedWithoutAReason() {
         lock(approved(null));
 
-        assertThatThrownBy(
-                        () -> service.recordPurchased(null, ID, purchase(1_101L, TODAY, "A", List.of(5L), null, " ")))
-                .isInstanceOf(ReasonRequiredException.class);
-        verify(files, never()).attach(anyLong(), any(), anyLong());
-    }
-
-    @Test
-    void recordPurchased_amountAtTheLimitNeedsNoReason() {
-        lock(approved(null));
-
-        service.recordPurchased(null, ID, purchase(1_100L, TODAY, "A", List.of(5L), null, null));
-
-        assertThat(savedColumns(PENDING_RECONCILIATION)).containsEntry("excess_reason", null);
-    }
-
-    @Test
-    void recordPurchased_excessIsKeptWithItsReasonAndAllReceiptsAreAttached() {
-        lock(approved(null));
-
-        service.recordPurchased(null, ID, purchase(1_101L, TODAY, " Nhà sách ", List.of(5L, 6L), null, "Giá tăng"));
+        service.recordPurchased(null, ID, purchase(5_000L, TODAY, " Nhà sách ", List.of(5L, 6L), null, null));
 
         verify(files).attach(5L, ProcurementRequestService.RECEIPT, ID);
         verify(files).attach(6L, ProcurementRequestService.RECEIPT, ID);
-        verify(store).transition(eq(ID), eq(PENDING_RECONCILIATION), eq("Giá tăng"), isNull(), any());
+        verify(store).transition(eq(ID), eq(PENDING_RECONCILIATION), isNull(), isNull(), any());
         assertThat(savedColumns(PENDING_RECONCILIATION))
                 .containsEntry("supplier", "Nhà sách")
-                .containsEntry("excess_reason", "Giá tăng");
-    }
-
-    @Test
-    void recordPurchased_aRequestFromTheUrgentListIsAlwaysSelfAdvanced() {
-        lock(row(APPROVED, 1_000, "URGENT_LIST", null, true, List.of()));
-
-        service.recordPurchased(null, ID, goodPurchase());
-
-        assertThat(savedColumns(PENDING_RECONCILIATION)).containsEntry("self_advanced", true);
+                .doesNotContainKey("excess_reason")
+                .doesNotContainKey("self_advanced");
     }
 
     // ---- cancel ---------------------------------------------------------------------------------------------------
 
     private static ProcurementCommandInput reason(String text) {
-        return new ProcurementCommandInput(
-                text, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new ProcurementCommandInput(text, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -347,6 +293,18 @@ class ProcurementRequestServiceBranchTest {
         lock(row(DRAFT, 1_000, null, null, false, List.of()));
 
         assertThatThrownBy(() -> service.cancel(null, ID, reason(null))).isInstanceOf(PermissionDeniedException.class);
+    }
+
+    // Test BF-18 trên web 2026-12-16: thông báo nêu trạng thái bằng tiếng Việt, không lộ mã DRAFT
+    @Test
+    void stateChanged_namesTheStatusInVietnamese() {
+        lock(row(DRAFT, 1_000, null, null, false, List.of()));
+
+        assertThatThrownBy(() -> service.recordPurchased(null, ID, goodPurchase()))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getMessage())
+                                .isEqualTo("Yêu cầu đang ở trạng thái Nháp, không thực hiện được lệnh"));
     }
 
     @Test
@@ -381,12 +339,13 @@ class ProcurementRequestServiceBranchTest {
     }
 
     @Test
-    void cancel_anApprovedRequestAfterTheAdvanceTellsTheAccountant() {
+    void cancel_anApprovedRequestAfterTheAdvanceWaitsForTheDepartmentToReturnIt() {
         lock(approved(new Advance(500, TODAY, "CASH", 1L, ME)));
 
         service.cancel(null, ID, reason("Không cần"));
 
-        verify(store).transition(eq(ID), eq(CANCELLED), eq("Không cần"), any(Instant.class), any());
+        // Q-543: chờ Kế toán xác nhận bộ phận đã nộp lại tiền tạm ứng rồi mới Đã hủy
+        verify(store).transition(eq(ID), eq(AWAITING_REIMBURSEMENT), eq("Không cần"), any(), any());
     }
 
     @Test
@@ -401,8 +360,7 @@ class ProcurementRequestServiceBranchTest {
     // ---- recordAdvance --------------------------------------------------------------------------------------------
 
     private static ProcurementCommandInput advance(Long amount, LocalDate on, String method) {
-        return new ProcurementCommandInput(
-                null, null, null, null, null, null, null, null, null, amount, on, method, null, null);
+        return new ProcurementCommandInput(null, null, null, null, null, null, amount, on, method, null);
     }
 
     private void asAccountant() {
@@ -477,10 +435,12 @@ class ProcurementRequestServiceBranchTest {
                 .containsEntry("advance_recipient_staff_id", ME);
     }
 
-    // ---- confirmReimbursement -------------------------------------------------------------------------------------
+    // ---- confirmMatch: đối chiếu và quyết toán trong cùng lệnh (BR-M11-25, Q-543)
+    // --------------------------------------
 
-    private ProcurementRequestRow awaiting(Long purchaseRecorder) {
-        var base = row(AWAITING_REIMBURSEMENT, 1_000, null, null, true, List.of());
+    private ProcurementRequestRow toReconcile(
+            ProcurementStatus status, Advance advance, boolean selfAdvanced, long actual, Long purchaseRecorder) {
+        var base = row(status, 1_000, null, advance, selfAdvanced, List.of());
         return new ProcurementRequestRow(
                 base.id(),
                 base.departmentId(),
@@ -499,7 +459,7 @@ class ProcurementRequestServiceBranchTest {
                 base.reductionReason(),
                 base.decidedByStaffId(),
                 base.approvedAt(),
-                800L,
+                actual,
                 TODAY.minusDays(1),
                 "A",
                 List.of(1L),
@@ -516,86 +476,142 @@ class ProcurementRequestServiceBranchTest {
                 null,
                 null,
                 List.of(),
-                AWAITING_REIMBURSEMENT,
+                status,
                 null,
                 base.createdAt(),
                 null,
                 1,
                 null,
                 null,
-                true,
+                selfAdvanced,
+                advance,
                 null,
                 null,
-                NOW);
+                null,
+                false);
     }
 
-    private static ProcurementCommandInput reimbursement(Long amount, LocalDate on, String method, String reason) {
-        return new ProcurementCommandInput(
-                reason, null, null, null, null, null, null, null, null, null, null, method, amount, on);
+    private static ProcurementCommandInput settle(LocalDate on, String method) {
+        return new ProcurementCommandInput(null, null, null, null, null, null, null, null, method, on);
     }
+
+    private static final Advance ADVANCE_1000 = new Advance(1_000, TODAY.minusDays(2), "CASH", 1L, ME);
 
     @Test
-    void confirmReimbursement_onlyAnAccountantWhoDidNotRecordThePurchase() {
-        lock(awaiting(1L));
-        assertThatThrownBy(() -> service.confirmReimbursement(null, ID, reimbursement(800L, TODAY, "CASH", null)))
+    void confirmMatch_onlyAnAccountantWhoDidNotRecordThePurchase() {
+        lock(toReconcile(PENDING_RECONCILIATION, null, false, 800, 1L));
+        assertThatThrownBy(() -> service.confirmMatch(null, ID, settle(TODAY, "CASH")))
                 .isInstanceOf(PermissionDeniedException.class);
 
         asAccountant();
-        lock(awaiting(ME));
+        lock(toReconcile(PENDING_RECONCILIATION, null, false, 800, ME));
         assertConflict(
-                () -> service.confirmReimbursement(null, ID, reimbursement(800L, TODAY, "CASH", null)),
-                "PURCHASE_RECORDER_CANNOT_RECONCILE");
+                () -> service.confirmMatch(null, ID, settle(TODAY, "CASH")), "PURCHASE_RECORDER_CANNOT_RECONCILE");
+    }
+
+    // Q-543 (D chốt lại 2026-12-16): Xác nhận khớp chỉ kiểm chứng từ; còn tiền chênh thì sang Chờ quyết toán, Kế toán
+    // xác nhận đã trả người mua hoặc bộ phận đã trả lại bằng lệnh confirm-settlement. Không còn "viện trả nhà cung
+    // cấp".
+
+    @Test
+    void Q543_matchWithoutADifferenceIsReconciledAtOnce() {
+        asAccountant();
+        lock(toReconcile(PENDING_RECONCILIATION, ADVANCE_1000, false, 1_000, 1L));
+
+        service.confirmMatch(null, ID, ProcurementCommandInput.EMPTY);
+
+        assertThat(savedColumns(RECONCILED))
+                .containsEntry("reconciliation_result", "MATCHED")
+                .doesNotContainKey("reimbursed_amount")
+                .doesNotContainKey("refunded_amount");
     }
 
     @Test
-    void confirmReimbursement_amountMethodAndDateAreChecked() {
+    void Q543_matchWithADifferenceWaitsForSettlementWithoutMoneyFields() {
         asAccountant();
-        lock(awaiting(1L));
+        for (var row : List.of(
+                toReconcile(PENDING_RECONCILIATION, ADVANCE_1000, false, 1_200, 1L),
+                toReconcile(PENDING_RECONCILIATION, ADVANCE_1000, false, 900, 1L),
+                toReconcile(PENDING_RECONCILIATION, null, false, 800, 1L),
+                toReconcile(PENDING_RECONCILIATION, null, true, 800, 1L),
+                toReconcile(DISCREPANCY, null, true, 800, 1L))) {
+            org.mockito.Mockito.clearInvocations(store);
+            lock(row);
+            service.confirmMatch(null, ID, ProcurementCommandInput.EMPTY);
+            assertThat(savedColumns(AWAITING_REIMBURSEMENT))
+                    .containsEntry("reconciliation_result", "MATCHED")
+                    .doesNotContainKey("reimbursed_amount")
+                    .doesNotContainKey("refunded_amount");
+        }
+    }
 
-        for (var input : List.of(
-                reimbursement(null, TODAY, "CASH", null),
-                reimbursement(0L, TODAY, "CASH", null),
-                reimbursement(800L, TODAY, "CHEQUE", null),
-                reimbursement(800L, null, "CASH", null),
-                reimbursement(800L, TODAY.plusDays(1), "CASH", null)))
-            assertThatThrownBy(() -> service.confirmReimbursement(null, ID, input))
+    @Test
+    void Q543_settlementPaysTheBuyerTheDifference() {
+        asAccountant();
+        lock(toReconcile(AWAITING_REIMBURSEMENT, ADVANCE_1000, false, 1_200, 1L));
+
+        service.confirmSettlement(null, ID, settle(TODAY, "BANK_TRANSFER"));
+
+        assertThat(savedColumns(RECONCILED))
+                .containsEntry("reimbursed_amount", 200L)
+                .containsEntry("reimbursed_on", TODAY)
+                .containsEntry("reimbursement_method", "BANK_TRANSFER")
+                .doesNotContainKey("refunded_amount");
+    }
+
+    @Test
+    void Q543_settlementWithoutAnAdvancePaysTheBuyerTheWholeAmount() {
+        asAccountant();
+        lock(toReconcile(AWAITING_REIMBURSEMENT, null, false, 800, 1L));
+
+        service.confirmSettlement(null, ID, settle(TODAY, "CASH"));
+
+        assertThat(savedColumns(RECONCILED)).containsEntry("reimbursed_amount", 800L);
+    }
+
+    @Test
+    void Q543_settlementRecordsTheDepartmentRefund() {
+        asAccountant();
+        lock(toReconcile(AWAITING_REIMBURSEMENT, ADVANCE_1000, false, 900, 1L));
+
+        service.confirmSettlement(null, ID, settle(TODAY, "CASH"));
+
+        assertThat(savedColumns(RECONCILED))
+                .containsEntry("refunded_amount", 100L)
+                .containsEntry("refund_method", "CASH")
+                .containsEntry("refund_confirmed_by_staff_id", ME)
+                .doesNotContainKey("reimbursed_amount");
+    }
+
+    @Test
+    void Q543_settlementNeedsAValidDateAndMethodAndAnAccountant() {
+        lock(toReconcile(AWAITING_REIMBURSEMENT, null, true, 800, 1L));
+        assertThatThrownBy(() -> service.confirmSettlement(null, ID, settle(TODAY, "CASH")))
+                .isInstanceOf(PermissionDeniedException.class);
+
+        asAccountant();
+        for (var input : List.of(settle(null, "CASH"), settle(TODAY.plusDays(1), "CASH"), settle(TODAY, "CHEQUE")))
+            assertThatThrownBy(() -> service.confirmSettlement(null, ID, input))
                     .isInstanceOf(InvalidValueException.class);
-    }
-
-    @Test
-    void confirmReimbursement_cannotExceedThePurchaseOrPrecedeIt() {
-        asAccountant();
-        lock(awaiting(1L));
-
         assertConflict(
-                () -> service.confirmReimbursement(null, ID, reimbursement(801L, TODAY, "CASH", null)),
-                "REIMBURSEMENT_ABOVE_ACTUAL");
-        assertConflict(
-                () -> service.confirmReimbursement(null, ID, reimbursement(800L, TODAY.minusDays(2), "CASH", null)),
-                "REIMBURSEMENT_DATE_BEFORE_PURCHASE");
+                () -> service.confirmSettlement(null, ID, settle(TODAY.minusDays(2), "CASH")),
+                "SETTLEMENT_DATE_BEFORE_PURCHASE");
     }
 
     @Test
-    void confirmReimbursement_payingLessNeedsAReasonButPayingAllDoesNot() {
+    void Q543_settlementOnlyAfterTheMatch() {
         asAccountant();
-        lock(awaiting(1L));
-
-        assertThatThrownBy(() -> service.confirmReimbursement(null, ID, reimbursement(700L, TODAY, "CASH", " ")))
-                .isInstanceOf(ReasonRequiredException.class);
-
-        service.confirmReimbursement(null, ID, reimbursement(700L, TODAY, "CASH", "Trừ phí giao"));
-        verify(store).transition(eq(ID), eq(RECONCILED), eq("Trừ phí giao"), any(Instant.class), any());
+        lock(toReconcile(PENDING_RECONCILIATION, null, false, 800, 1L));
+        assertConflict(() -> service.confirmSettlement(null, ID, settle(TODAY, "CASH")), "STATE_CHANGED");
     }
 
     @Test
-    void confirmReimbursement_payingAllKeepsAnOptionalReasonOrNone() {
+    void Q543_aCancelledRequestWithAnAdvanceIsClosedWhenTheDepartmentReturnsTheAdvance() {
         asAccountant();
-        lock(awaiting(1L));
+        lock(row(AWAITING_REIMBURSEMENT, 1_000, null, ADVANCE_1000, false, List.of()));
 
-        service.confirmReimbursement(null, ID, reimbursement(800L, TODAY, "CASH", " "));
-        verify(store).transition(eq(ID), eq(RECONCILED), isNull(), any(Instant.class), any());
+        service.confirmSettlement(null, ID, settle(TODAY, "CASH"));
 
-        service.confirmReimbursement(null, ID, reimbursement(800L, TODAY, "BANK_TRANSFER", " Đủ "));
-        verify(store).transition(eq(ID), eq(RECONCILED), eq("Đủ"), any(Instant.class), any());
+        assertThat(savedColumns(CANCELLED)).containsEntry("refunded_amount", 1_000L);
     }
 }

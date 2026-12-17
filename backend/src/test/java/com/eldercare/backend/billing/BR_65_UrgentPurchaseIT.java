@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 /**
  * 019 FR-008e (BR-M11-24, Q-469): mua gấp trước khi duyệt chỉ khi mọi dòng thuộc bảng Hàng được phép mua gấp của đúng bộ
  * phận, còn Hiệu lực, trong hạn mức; có lý do, chứng từ; ngày mua không trước ngày lập, không sau hôm nay; số thực tế
- * không quá tổng dự kiến cộng CFG-M11-07. Thỏa thì mặc nhiên được duyệt theo bảng, là tự ứng, sang Chờ đối chiếu.
+ * bất kỳ (Q-543 bỏ CFG-M11-07). Thỏa thì mặc nhiên được duyệt theo bảng, là tự ứng, sang Chờ đối chiếu.
  */
 class BR_65_UrgentPurchaseIT extends UrgentTestBase {
 
@@ -124,12 +124,10 @@ class BR_65_UrgentPurchaseIT extends UrgentTestBase {
     }
 
     @Test
-    void theActualAmountCannotGoAboveTheEstimateByMoreThanTheConfiguredPercent() throws Exception {
+    void Q543_anActualAmountAboveTheEstimateIsStillRecorded() throws Exception {
         long id = urgentDraft();
-        command(id, "record-urgent-purchase", urgentPurchase(2_300_000))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("ACTUAL_ABOVE_ESTIMATE"));
-        command(id, "record-urgent-purchase", urgentPurchase(2_200_000)).andExpect(status().isOk());
+        command(id, "record-urgent-purchase", urgentPurchase(2_300_000)).andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("PENDING_RECONCILIATION");
     }
 
     @Test
@@ -224,5 +222,19 @@ class BR_65_UrgentPurchaseIT extends UrgentTestBase {
                 assertThat(node.get("selfAdvanced").asBoolean()).isTrue();
                 assertThat(node.get("urgentReason").asText()).isEqualTo("Bếp hết gạo, không chờ duyệt được");
             }
+    }
+
+    @Test
+    void Q543_theAccountantPaysTheBuyerTheWholeActualAmountAfterMatching() throws Exception {
+        long id = urgentDraft();
+        command(id, "record-urgent-purchase", urgentPurchase(2_000_000)).andExpect(status().isOk());
+        as(accountant);
+        command(id, "confirm-match").andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("AWAITING_REIMBURSEMENT");
+        command(id, "confirm-settlement", "{}").andExpect(status().isUnprocessableEntity());
+        command(id, "confirm-settlement", settlement()).andExpect(status().isOk());
+        assertThat(stateOf(id)).isEqualTo("RECONCILED");
+        assertThat(jdbc.queryForObject("SELECT reimbursed_amount FROM procurement_request WHERE id=?", Long.class, id))
+                .isEqualTo(2_000_000);
     }
 }

@@ -38,5 +38,9 @@ public enum WorkFlow {
     ALERT,
     INCIDENT,
     /** BR-75, 009 FR-027: lượt nhắc gọi điện đang nhắc đúng người xem, gộp một việc (kiểm thử 2026-12-15) */
-    CALL_REMINDER
+    CALL_REMINDER,
+    /** BF-10 qua đời: danh sách việc sau qua đời còn mục Chưa hoàn thành (Q-542) */
+    POST_DEATH,
+    /** BF-09, BF-10: bảng chi phí Chờ chốt của Quản lý viện (Q-542) */
+    COST_CLOSING
 }

@@ -237,6 +237,45 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                 .isEqualTo(300L);
     }
 
+    // Q-542 (000 FR-075b): bảng kỳ cuối Hành chính đã gửi chốt hiện ở "Việc của tôi" của Quản lý viện tới khi chốt xong
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser
+    void Q_542_submittedFinalStatement_showsInManagerWorkItems_untilFinalized() throws Exception {
+        org.mockito.Mockito.doReturn(new com.eldercare.backend.resident.api.dto.IdentityView(
+                        resident, "NCT-TEST", "Người kiểm thử", Optional.empty()))
+                .when(residentApi)
+                .identity(org.mockito.ArgumentMatchers.anyLong());
+        finalPeriod();
+        items.check(selection(item("EVENT_BASED", 300L, "")));
+        statements.submit(statement);
+
+        assertThat(managerWorkItemFor(statement)).isTrue();
+        managerFinalizes(statement);
+        assertThat(managerWorkItemFor(statement)).isFalse();
+    }
+
+    boolean managerWorkItemFor(long id) throws Exception {
+        current.set(manager.user());
+        try {
+            String body = mvc.perform(get("/api/v1/me/work-items"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                            .isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            for (var item :
+                    new tools.jackson.databind.json.JsonMapper().readTree(body).get("items")) {
+                var subject = item.get("subject");
+                if ("COST_CLOSING".equals(item.get("flow").asString())
+                        && "COST_STATEMENT".equals(subject.get("type").asString())
+                        && subject.get("id").asLong() == id) return true;
+            }
+            return false;
+        } finally {
+            current.set(office.user());
+        }
+    }
+
     // Demo 2026-11-25: thông báo chốt bảng tới người thân nêu kỳ, tổng tiền và việc đã trừ vào số dư (017 US4)
     @Test
     void finalize_familyNotificationStatesPeriodTotalAndBalanceDeduction() {
@@ -285,7 +324,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(status("cost_item", manual)).isEqualTo("FINALIZED");
     }
 
-    // BF-09 bước 7 (2026-12-03): bảng thường cũng chốt một lệnh; khoản theo sự kiện Đã kiểm tra được duyệt cùng lệnh,
+    // BF-09 bước 4 (2026-12-03): bảng thường cũng chốt một lệnh; khoản theo sự kiện Đã kiểm tra được duyệt cùng lệnh,
     // ghi
     // người duyệt như lệnh Duyệt
     @Test
