@@ -606,13 +606,17 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     List<UnmetCondition> careLevelConditions(ResidencyChangeContent change) {
-        if (!change.has(ChangeType.CARE_LEVEL)) {
+        if (!change.has(ChangeType.CARE_LEVEL) && !change.has(ChangeType.RESIDENCE_TYPE)) {
             return List.of();
         }
         Contract contract = contracts.find(change.contractId()).orElse(null);
         Optional<ContractVersion> base = contract == null ? Optional.empty() : base(contract.id());
         if (contract == null || base.isEmpty()) {
             return List.of();
+        }
+        var dayCare = ResidencyChangeRules.dayCareConditions(base.get().content(), change);
+        if (!dayCare.isEmpty() || !change.has(ChangeType.CARE_LEVEL)) {
+            return dayCare;
         }
         String contractLevel = base.get().content().path("careLevel").asString("");
         Optional<AssessmentSummary> latest = assessments.getObject().latestConfirmed(contract.residentId());
@@ -764,7 +768,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         }
         List<UnmetCondition> unmet = new ArrayList<>(
                 rules.check(contract, base.get().content(), change, effectiveOn(request), request.id()));
-        unmet.addAll(checkOnSubmit(request));
+        checkOnSubmit(request).stream()
+                .filter(condition -> !unmet.contains(condition))
+                .forEach(unmet::add);
         return unmet;
     }
 

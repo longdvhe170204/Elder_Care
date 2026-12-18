@@ -61,7 +61,7 @@ class SessionTokenFilter extends OncePerRequestFilter {
                     .matcher(org.springframework.http.HttpMethod.PUT, "/api/v1/me/portal"));
 
     /**
-     * Đồng bộ ngoại tuyến nhận cả phiên đã kết thúc (trừ đăng xuất) và không bắt đổi mật khẩu: bản ghi được ghi khi phiên
+     * Đồng bộ ngoại tuyến nhận cả phiên đã kết thúc (trừ đăng xuất hoặc bị thay thế). Bản ghi được ghi khi phiên
      * còn mở, phản hồi báo phiên đã kết thúc (FR-041a, BR-M15-20; {@code SessionService.resolveForSync}).
      */
     static final RequestMatcher SYNC =

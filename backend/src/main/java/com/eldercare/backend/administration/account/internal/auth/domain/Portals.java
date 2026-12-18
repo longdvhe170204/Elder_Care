@@ -36,6 +36,21 @@ public final class Portals {
         return List.copyOf(portals);
     }
 
+    /**
+     * Cổng dùng được trên kênh (chủ dự án 2026-12-19, sửa Q-305; Q-365): web chỉ cho cổng nhân viên, người thân và người
+     * cao tuổi dùng ứng dụng di động. Kênh app giữ nguyên.
+     */
+    public static List<AccountType> onChannel(List<AccountType> available, AccessChannel channel) {
+        return channel == AccessChannel.WEB
+                ? available.stream().filter(p -> p == AccountType.STAFF).toList()
+                : available;
+    }
+
+    /** Tài khoản có cổng nhưng không cổng nào dùng được trên kênh này: từ chối đăng nhập, phiên cũ không còn dùng được. */
+    public static boolean blocked(List<AccountType> available, AccessChannel channel) {
+        return !available.isEmpty() && onChannel(available, channel).isEmpty();
+    }
+
     /** Cổng của phiên: cổng duy nhất, hoặc cổng đã chọn còn dùng được; rỗng là phải chọn. */
     public static Optional<AccountType> current(List<AccountType> available, Optional<AccountType> chosen) {
         if (available.size() == 1) {

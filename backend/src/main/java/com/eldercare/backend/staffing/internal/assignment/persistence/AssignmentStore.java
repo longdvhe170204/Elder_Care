@@ -224,11 +224,14 @@ public class AssignmentStore {
                 args.toArray());
     }
 
+    /** Theo ca giao cửa sổ, hoặc theo chính phân công giao cửa sổ (nhận bàn giao sớm hơn giờ ca, Q-514). */
     public List<StaffAssignment> history(long staff, Instant from, Instant to) {
         return jdbc.query(
-                "SELECT a.* FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id WHERE a.staff_id=? AND a.status NOT IN ('DRAFT','CANCELLED') AND s.status NOT IN ('DRAFT','CANCELLED') AND s.starts_at<? AND s.ends_at>? ORDER BY a.starts_at,a.id",
+                "SELECT a.* FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id WHERE a.staff_id=? AND a.status NOT IN ('DRAFT','CANCELLED') AND s.status NOT IN ('DRAFT','CANCELLED') AND ((s.starts_at<? AND s.ends_at>?) OR (a.starts_at<? AND COALESCE(a.actual_end_at,a.ends_at)>?)) ORDER BY a.starts_at,a.id",
                 ROW,
                 staff,
+                ShiftStore.sql(to),
+                ShiftStore.sql(from),
                 ShiftStore.sql(to),
                 ShiftStore.sql(from));
     }

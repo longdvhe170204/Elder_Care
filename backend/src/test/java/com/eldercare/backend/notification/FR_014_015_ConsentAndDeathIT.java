@@ -1,6 +1,7 @@
 package com.eldercare.backend.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.notification.ContentPart;
@@ -16,6 +17,8 @@ import com.eldercare.backend.common.notification.SourceRecord;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.notification.api.spi.NotifiableRelationshipView;
+import com.eldercare.backend.notification.internal.quiethours.domain.QuietHours;
+import com.eldercare.backend.notification.internal.quiethours.service.QuietHoursPolicy;
 import com.eldercare.backend.notification.internal.quiethours.service.QuietHoursRelease;
 import com.eldercare.backend.resident.api.dto.Gender;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
@@ -28,6 +31,7 @@ import com.eldercare.backend.support.fake.resident.FakeM01Config;
 import com.eldercare.backend.support.fake.resident.FakeResidentEvents;
 import com.eldercare.backend.support.fake.resident.FakeResidents;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * 009 US2, US4 phần chờ 001 (T014, T029; tên logic {@code FR_013_LocNguoiThanIT}, {@code FR_014_NhanThongBaoDongYIT},
@@ -71,11 +76,18 @@ class FR_014_015_ConsentAndDeathIT extends M13IntegrationTestBase {
     @Autowired
     QuietHoursRelease release;
 
+    /** Mặc định không có giờ yên tĩnh (V099_37); test này đặt 21:00–07:00 để kiểm cơ chế giữ, giải phóng. */
+    @MockitoSpyBean
+    QuietHoursPolicy quietHours;
+
     TestUsers users;
     long resident;
 
     @BeforeEach
     void setUp() {
+        doReturn(new QuietHours(LocalTime.of(21, 0), LocalTime.of(7, 0)))
+                .when(quietHours)
+                .current();
         users = new TestUsers(jdbc, time);
         resident = TestUsers.nextId();
         residents.resident(resident, "Nguyễn Văn A", Gender.MALE, ResidentStatus.IN_RESIDENCE);

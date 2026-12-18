@@ -453,7 +453,7 @@ Khởi phát: Hành chính lập quan hệ người thân cho một người cao
 - Lượt thăm không có bước duyệt tay và không có trạng thái "Đăng ký" hay "Từ chối" (Q-119).
 - Người thực hiện quy trình đón là người có quyền thực hiện lệnh nguồn mà lượt đón phục vụ, không phải một vai trò riêng (Q-121).
 - Phí người thân ở lại tính theo **đêm**, không theo ngày (Q-123, BR-M10-04).
-- "Qua cổng" ở các bước trên gồm cả hai kênh của cổng người thân: web trên trình duyệt và ứng dụng di động người thân, cùng chức năng, cùng tài khoản và quyền (Q-305).
+- "Qua cổng" ở các bước trên là qua ứng dụng di động của người thân; người thân không dùng web (Q-305, sửa 2026-12-19).
 - Viện đưa về người bán trú là loại bản ghi đón "Viện đưa về" (bước 10): người nhận phải thuộc danh sách được phép đón hoặc có ngoại lệ đón; dùng xe của viện thì có lịch xe (7.7).
 
 ---
@@ -477,7 +477,7 @@ Khởi phát: tới hạn lập lịch ca tháng kế tiếp, hoặc Quản lý 
 | 8 | Người duyệt như bước 6 | Duyệt tất cả, duyệt một phần theo từng ca hoặc ngày, hoặc từ chối | Chờ duyệt → Đã áp dụng / Đã áp dụng một phần / Từ chối; người nghỉ ở "Nghỉ có duyệt", không tính phủ | 13.2, Q-182 |
 | 9 | Trưởng tầng | Ca thiếu người (do nghỉ, đổi ca, vắng ca, nghỉ việc): Trưởng tầng tự bổ sung nhân viên vào ca (feature 008); không có cảnh báo thiếu phủ, lời mời nhận ca thay (Q-397) | Ca có thêm người | BR-M09-11, Q-397 |
 | 9a | Trưởng tầng; Quản lý viện; Người phụ trách ca của ca đó (chỉ kết thúc, đang có mặt, trong giờ ca) | Trên lịch đã công bố: Trưởng tầng, Quản lý viện lập thêm hoặc hủy phân công; kết thúc phân công đang hiệu lực kèm lý do. Đổi người: kết thúc phân công cũ rồi lập phân công mới | Phân công: Tương lai → Đã hủy; Hiệu lực → Đã kết thúc; công việc, liều chưa đóng gán lại theo phân công còn lại hoặc thành việc chung, liều chung | 13.4, Q-35, Q-465 |
-| 10 | Hệ thống | Tới giờ bắt đầu ca | Ca: Đã công bố → Đang diễn ra; phạm vi dữ liệu theo ca có hiệu lực từ [2 giờ] trước giờ ca (CFG-M15-07) | 13.2, BR-M15-02 |
+| 10 | Hệ thống | Tới giờ bắt đầu ca | Ca: Đã công bố → Đang diễn ra; phạm vi dữ liệu theo ca có hiệu lực từ giờ bắt đầu ca (CFG-M15-07 = [0 giờ], sửa 2026-12-18) | 13.2, BR-M15-02 |
 | 11 | Trưởng tầng hoặc Người phụ trách ca của ca đó | Ghi nhận vắng ca, từ giờ bắt đầu ca trừ [2 giờ] tới giờ kết thúc ca; công việc của người vắng thành việc chung | Chỉ ảnh hưởng ca đó | 13.2, Q-80, Q-81, Q-91, BR-M04-13 |
 | 12 | Người phụ trách ca; Hệ thống | Từ [30 phút] trước khi kết thúc ca (CFG-M09-04), lập bàn giao; chưa lập thì hệ thống nhắc. Bàn giao do người lập tự ghi, gồm: công việc chưa hoàn thành; liều Trễ, Bỏ lỡ, Từ chối, Mang theo chờ ghi nhận; chỉ số vượt ngưỡng; cảnh báo, sự cố đang mở; biến động người cao tuổi; giường Chờ sẵn sàng quá hạn; đồ có giá trị do nhân viên hết ca đang giữ. Hệ thống không lập sẵn mục | Bàn giao: Bản nháp; mục có nguồn đã kết thúc thì người lập ghi đã xử lý hoặc bỏ | BR-M09-06, Q-88, Q-158, Q-306, Q-307 |
 | 13 | Người phụ trách ca (Trưởng tầng hoặc Điều dưỡng) | Hoàn tất bàn giao: nhận định chung và ghi chú cho từng mục nghiêm trọng (cảnh báo, sự cố mức Khẩn cấp hoặc Trung bình; liều Bỏ lỡ, Từ chối; công việc Bắt buộc đang Quá hạn). Tới giờ kết thúc mà chưa xong thì ca chuyển Chờ bàn giao | Bàn giao: Bản nháp → Đã lập; mục phát sinh sau đó vào phần "Phát sinh sau khi lập" | 13.5, Q-83, BR-M09-07 |
