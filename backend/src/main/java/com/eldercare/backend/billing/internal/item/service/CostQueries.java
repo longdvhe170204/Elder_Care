@@ -24,6 +24,9 @@ public class CostQueries {
     private final StatusHistoryApi history;
     private final CostItemHistory commands;
     private final com.eldercare.backend.billing.internal.period.persistence.CostPeriodStore periods;
+    private final com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states;
+    private final org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.ResidentApi>
+            residents;
 
     public CostQueries(
             CostStatementStore statements,
@@ -32,7 +35,10 @@ public class CostQueries {
             CostAccess access,
             StatusHistoryApi history,
             CostItemHistory commands,
-            com.eldercare.backend.billing.internal.period.persistence.CostPeriodStore periods) {
+            com.eldercare.backend.billing.internal.period.persistence.CostPeriodStore periods,
+            com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states,
+            org.springframework.beans.factory.ObjectProvider<com.eldercare.backend.resident.api.ResidentApi>
+                    residents) {
         this.statements = statements;
         this.items = items;
         this.views = views;
@@ -40,6 +46,8 @@ public class CostQueries {
         this.history = history;
         this.commands = commands;
         this.periods = periods;
+        this.states = states;
+        this.residents = residents;
     }
 
     public record Statement(CostStatementView value, int version) {}
@@ -61,6 +69,52 @@ public class CostQueries {
                     return view(s, false);
                 })
                 .toList();
+    }
+
+    /**
+     * Q-556: chi phí cho lần thanh toán cuối khi kết thúc lưu trú, mọi kỳ của lần gom (xem
+     * {@link CostStatementStore#endingStatements}), mỗi bảng kèm khoản chưa hủy; cùng quyền xem bảng.
+     */
+    public List<CostStatementView> endingCosts(long residentId) {
+        staff();
+        access.viewOrCommand(Function.COST_ADJUSTMENT, Operation.VIEW, "M11.COST_STATEMENT", 0, null);
+        var state = states.get(
+                        com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND, residentId)
+                .orElseGet(com.eldercare.backend.billing.internal.period.domain.BillingResidentState::empty);
+        return statements.endingStatements(residentId, state).stream()
+                .map(s -> {
+                    access.viewOrCommand(
+                            Function.COST_ADJUSTMENT, Operation.VIEW, "M11.COST_STATEMENT", s.id(), s.residentId());
+                    var view = view(s, true);
+                    var live = view.items().stream()
+                            .filter(i -> !i.status().equals("CANCELLED"))
+                            .toList();
+                    return new CostStatementView(
+                            view.id(),
+                            view.period(),
+                            view.residentId(),
+                            view.statementType(),
+                            view.finalPeriod(),
+                            view.throughDate(),
+                            view.status(),
+                            view.totalsByType(),
+                            view.total(),
+                            live);
+                })
+                .toList();
+    }
+
+    /** Q-556: bảng kê PDF của {@link #endingCosts} để đưa người thân đối chiếu; không phải bảng quyết toán. */
+    public byte[] endingCostsFile(long residentId) {
+        var list = endingCosts(residentId);
+        String name;
+        try {
+            var api = residents.getIfAvailable();
+            name = api == null ? "Mã " + residentId : api.identity(residentId).fullName();
+        } catch (RuntimeException e) {
+            name = "Mã " + residentId;
+        }
+        return EndingCostListDocument.pdf(name, list);
     }
 
     /** Tiến độ khoản của các bảng người dùng đã được xem trong danh sách (cùng quyền xem với {@link #list}). */
