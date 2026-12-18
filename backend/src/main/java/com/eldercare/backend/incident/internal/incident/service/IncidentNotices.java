@@ -72,7 +72,7 @@ public final class IncidentNotices {
                 residentId,
                 floorAreaId,
                 List.of(new RecipientGroup.PrimaryContact(residentId)),
-                "Có sự việc liên quan người thân của ông/bà tại viện, viện đang xử lý. Đề nghị liên hệ viện để biết thêm.",
+                "Viện đang xử lý một sự cố liên quan người thân của ông/bà. Nhân viên sẽ liên hệ nếu cần. Bạn có thể gọi viện để biết thêm.",
                 actorId,
                 at,
                 Optional.of(InformationSubject.ABOUT_RESIDENT),
@@ -224,13 +224,43 @@ public final class IncidentNotices {
                     residentId,
                     floorAreaId,
                     List.of(new RecipientGroup.PrimaryContact(residentId)),
-                    "Có tình huống khẩn cấp liên quan người thân của ông/bà tại viện. Đề nghị liên hệ viện.",
+                    "Viện đang chăm sóc ông/bà ngay lúc này. Nhân viên sẽ liên hệ bạn sớm. Bạn cũng có thể gọi viện bất cứ lúc nào.",
                     actorId,
                     at,
                     Optional.of(InformationSubject.ABOUT_RESIDENT),
                     Optional.of(Q354Case.PRIMARY_CONTACT_EMERGENCY)));
         }
         return requests;
+    }
+
+    /**
+     * Báo người liên hệ chính khi sự cố Khẩn cấp hoặc Trung bình chuyển sang theo dõi hoặc đã đóng: chỉ nói tình trạng xử
+     * lý của viện, không chẩn đoán, chỉ số hay nội dung điều trị. Mức Nhẹ không báo thêm để tránh làm người thân lo.
+     */
+    static List<NotificationRequest> familyProgress(
+            long incidentId,
+            Long residentId,
+            Long floorAreaId,
+            IncidentLevel level,
+            boolean closed,
+            long actorId,
+            Instant at) {
+        if (residentId == null || level == IncidentLevel.LOW) return List.of();
+        return List.of(request(
+                incidentId,
+                SOURCE_TYPE + ":" + incidentId + (closed ? ":CLOSED" : ":MONITORING") + ":PRIMARY_CONTACT",
+                // Tin cập nhật thông tin, không phải khẩn cấp: mức Nhẹ để không bắt người thân phải xác nhận
+                IncidentLevel.LOW,
+                residentId,
+                floorAreaId,
+                List.of(new RecipientGroup.PrimaryContact(residentId)),
+                closed
+                        ? "Viện đã xử lý xong sự cố liên quan ông/bà. Bạn có thể xem trong mục Sự cố của ứng dụng."
+                        : "Viện đã xử lý ban đầu và tiếp tục theo dõi thêm cho ông/bà. Bạn có thể xem trong mục Sự cố của ứng dụng.",
+                actorId,
+                at,
+                Optional.of(InformationSubject.ABOUT_RESIDENT),
+                Optional.of(Q354Case.PRIMARY_CONTACT_EMERGENCY)));
     }
 
     /** Sự cố chuyển sang theo dõi khi cụ còn ở viện: báo Bác sĩ trực; lập thêm kế hoạch, công việc hay không do bác sĩ quyết. */
