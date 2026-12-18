@@ -17,20 +17,17 @@ import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestDeta
 import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
 import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
-import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
-import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.events.RepresentativeRequestNeedsCompletion;
-import com.eldercare.backend.admission.api.events.ResidencyChangeConfirmationRequested;
 import com.eldercare.backend.admission.api.events.ResidencyChangeNeedsConfirmation;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
-import com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest;
-import com.eldercare.backend.admission.internal.change.domain.RepresentativeConfirmation;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
+import com.eldercare.backend.admission.internal.change.domain.RoomTypeOption;
+import com.eldercare.backend.admission.internal.change.domain.ServiceOption;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
 import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
@@ -54,7 +51,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -81,17 +77,11 @@ public class ResidencyChangeService {
             String requestedBy,
             boolean financeVisible,
             Target target,
-            boolean confirmationRequired,
-            Optional<RepresentativeConfirmation> confirmation,
-            String confirmationRecordedBy,
-            Optional<SimpleRecord<ChangeConfirmationRequest>> confirmationRequest,
             Optional<Addendum> addendum,
             Optional<com.eldercare.backend.resident.api.dto.AssessmentSummary> assessed,
             Optional<ResidentOpinion> currentOpinion,
             boolean currentOpinionOutdated,
             List<String> warnings) {}
-
-    static final AuditAction CONFIRMATION_SENT = new AuditAction("M02_CHANGE_CONFIRMATION_SENT", false);
 
     private final ContractStore contracts;
     private final AddendumStore addenda;
@@ -104,7 +94,6 @@ public class ResidencyChangeService {
     private final ObjectProvider<AccountApi> accounts;
     private final ObjectProvider<PermissionApi> permissions;
     private final FileApi files;
-    private final ChangeConfirmations confirmations;
     private final ObjectProvider<RepresentativePort> representatives;
     private final AuditLogApi auditLog;
     private final ResidencyLock residencyLock;
@@ -117,7 +106,6 @@ public class ResidencyChangeService {
             ObjectProvider<StaffProfileApi> staff,
             ResidentOpinionStore opinions,
             ObjectProvider<ScopeApi> scopes,
-            ChangeConfirmations confirmations,
             ObjectProvider<RepresentativePort> representatives,
             AuditLogApi auditLog,
             ContractStore contracts,
@@ -131,7 +119,6 @@ public class ResidencyChangeService {
             ObjectProvider<AccountApi> accounts,
             ObjectProvider<PermissionApi> permissions,
             FileApi files) {
-        this.confirmations = confirmations;
         this.residencyLock = residencyLock;
         this.staff = staff;
         this.opinions = opinions;
@@ -189,24 +176,18 @@ public class ResidencyChangeService {
         ResidencyChangeContent change = ResidencyChangeContent.parse(input);
         Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
         ObjectNode content = withSystemValues(input, change, contract, requestedEffectiveDate);
-        recordConfirmation(content, contract.residentId());
         ApprovalRequestView request = approvals
                 .getObject()
                 .create(new CreateRequest(ResidencyChangeHandler.TYPE, content, requestedEffectiveDate, reason, false));
-        attachEvidence(content, null, contract.id());
         addenda.addAttributes(
                 request.id(), contract.id(), contract.residentId(), change.changeTypes(), request.requesterId());
         handler.created(change, request.id());
         CurrentUser user = currentUser.getObject();
         if (user.type() == AccountType.FAMILY_MEMBER) {
-            // FR-043i (Q-418): dấu phần thực chất lúc người đại diện gửi, để biết Hành chính có đổi phần thực chất
-            // không
-            opinions.savePortalDigest(
-                    request.id(), ResidencyChangeDigest.of(content, requestedEffectiveDate), time.now());
             events.publishEvent(
                     new RepresentativeRequestNeedsCompletion(request.id(), contract.residentId(), time.now()));
         } else if (!mayConfirm(user)) {
-            // Bác sĩ lập: Hành chính xác nhận với người đại diện rồi gửi duyệt (2026-11-20)
+            // Bác sĩ lập: Hành chính hoàn thiện rồi gửi duyệt (Q-557: không còn xác nhận với người đại diện)
             events.publishEvent(new ResidencyChangeNeedsConfirmation(request.id(), contract.residentId(), time.now()));
         }
         return view(approvals.getObject().detail(request.id()));
@@ -239,74 +220,13 @@ public class ResidencyChangeService {
         ResidencyChangeContent change = ResidencyChangeContent.parse(input);
         Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
         ObjectNode content = withSystemValues(input, change, contract, requestedEffectiveDate);
-        recordConfirmation(content, contract.residentId());
         approvals.getObject().editDraft(approvalRequestId, ifMatch, content, requestedEffectiveDate, reason);
-        // Nội dung đã đổi: lần gửi người đại diện đang chờ hoặc đã đồng ý không còn đúng (FR-043c)
-        confirmations.supersede(approvalRequestId);
-        attachEvidence(content, current.content(), contract.id());
         addenda.replaceAttributes(
                 approvalRequestId,
                 contract.id(),
                 contract.residentId(),
                 change.changeTypes(),
                 currentUser.getObject().accountId());
-        return view(approvals.getObject().detail(approvalRequestId));
-    }
-
-    /**
-     * Gửi yêu cầu ở Nháp cho người đại diện xác nhận trên ứng dụng (FR-043c): chỉ Hành chính, Quản lý viện (403); yêu cầu
-     * phải Nháp (409 {@code REQUEST_NOT_DRAFT}), cần xác nhận (409 {@code CONFIRMATION_NOT_REQUIRED} với yêu cầu
-     * người đại diện tự gửi), người cao tuổi có người đại diện (409 {@code NO_REPRESENTATIVE}); {@code If-Match} là
-     * ETag của yêu cầu. Lần gửi trước còn chờ hoặc đã đồng ý thành Bị thay thế; người đại diện được báo.
-     */
-    @BusinessCommand(requiresReason = false)
-    @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
-    @Transactional
-    public View sendForConfirmation(Target target, long approvalRequestId, String ifMatch) {
-        ApprovalRequestDetails details = approvals.getObject().detail(approvalRequestId);
-        ApprovalRequestView request = details.request();
-        if (!ResidencyChangeHandler.TYPE.equals(request.type())) {
-            throw new NotFoundException();
-        }
-        CurrentUser user = currentUser.getObject();
-        if (!mayConfirm(user)) {
-            throw new PermissionDeniedException("Chỉ Hành chính gửi người đại diện xác nhận");
-        }
-        VersionEtag.requireMatch(ifMatch, request.version(), null);
-        if (!"DRAFT".equals(request.status())) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "REQUEST_NOT_DRAFT", "Chỉ gửi người đại diện xác nhận khi yêu cầu còn Nháp");
-        }
-        if (!handler.confirmationRequired(request)) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "CONFIRMATION_NOT_REQUIRED",
-                    "Yêu cầu này không cần xác nhận với người đại diện (người đại diện tự gửi)");
-        }
-        ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
-        long residentId = contracts
-                .find(change.contractId())
-                .orElseThrow(NotFoundException::new)
-                .residentId();
-        if (representatives.getObject().activeRepresentative(residentId).isEmpty()) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "NO_REPRESENTATIVE", "Người cao tuổi chưa có người đại diện để gửi xác nhận");
-        }
-        SimpleRecord<ChangeConfirmationRequest> sent =
-                confirmations.send(approvalRequestId, residentId, user.accountId(), time.now());
-        auditLog.write(AuditLogEntry.builder()
-                .action(CONFIRMATION_SENT)
-                .entity(ChangeConfirmationRequest.KIND.code(), sent.id())
-                .resident(residentId)
-                .after(Map.of("approvalRequestId", approvalRequestId))
-                .build());
-        events.publishEvent(new ResidencyChangeConfirmationRequested(
-                sent.id(),
-                approvalRequestId,
-                residentId,
-                change.changeTypes().stream().map(Enum::name).collect(Collectors.toSet()),
-                request.requestedEffectiveDate(),
-                time.now()));
         return view(approvals.getObject().detail(approvalRequestId));
     }
 
@@ -451,7 +371,7 @@ public class ResidencyChangeService {
             String note) {}
 
     /**
-     * Ghi nhận phụ lục đã ký (FR-043d, Q-420): Hành chính, Quản lý viện; yêu cầu Đã duyệt, phụ lục Chờ ký (409 {@code
+     * Ghi nhận phụ lục đã ký (FR-043d, Q-420): chỉ Hành chính (Q-554, Quản lý viện chỉ xem phụ lục); yêu cầu Đã duyệt, phụ lục Chờ ký (409 {@code
      * ADDENDUM_NOT_PENDING_SIGNATURE}); ngày ký không sau hôm nay, không trước ngày duyệt (422 {@code SIGNED_DATE_INVALID});
      * người ký là người đại diện hiệu lực tại ngày ký (409 {@code SIGNER_NOT_REPRESENTATIVE}); người ký phía viện (nếu có)
      * là nhân viên đang làm việc (422 {@code FACILITY_SIGNATORY_INVALID}); tệp gắn vào hợp đồng như bản scan hợp đồng.
@@ -463,8 +383,8 @@ public class ResidencyChangeService {
     @Transactional
     public View recordSignature(Target target, long approvalRequestId, String ifMatch, SignatureInput input) {
         CurrentUser user = currentUser.getObject();
-        if (!mayConfirm(user)) {
-            throw new PermissionDeniedException("Chỉ Hành chính, Quản lý viện ghi nhận phụ lục đã ký");
+        if (user.type() == AccountType.FAMILY_MEMBER || !user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException("Chỉ Hành chính ghi nhận phụ lục đã ký (Q-554)");
         }
         if (input == null
                 || input.signedDate() == null
@@ -596,65 +516,9 @@ public class ResidencyChangeService {
         return content;
     }
 
-    /**
-     * Xác nhận với người đại diện (2026-11-20): chỉ Hành chính, Quản lý viện ghi (403 với người khác); ngày xác nhận không
-     * sau hôm nay (422 {@code CONFIRMATION_DATE_IN_FUTURE}); hệ thống ghi người lưu và thời điểm. Sửa nháp không gửi lại
-     * xác nhận thì xác nhận cũ bị bỏ, vì nội dung đã đổi phải xác nhận lại.
-     */
-    private void recordConfirmation(ObjectNode content, long residentId) {
-        Optional<RepresentativeConfirmation> confirmation = RepresentativeConfirmation.of(content);
-        if (confirmation.isEmpty()) {
-            return;
-        }
-        CurrentUser user = currentUser.getObject();
-        if (!mayConfirm(user)) {
-            throw new PermissionDeniedException("Chỉ Hành chính ghi xác nhận với người đại diện");
-        }
-        if (confirmation.get().confirmedOn().isAfter(time.today())) {
-            throw new BusinessException(
-                    HttpStatus.UNPROCESSABLE_CONTENT,
-                    "CONFIRMATION_DATE_IN_FUTURE",
-                    "Ngày xác nhận với người đại diện không được sau hôm nay");
-        }
-        Long confirmer = confirmation.get().representativeFamilyMemberId();
-        if (confirmer == null) {
-            throw new InvalidValueException("Vui lòng chọn người đại diện đã xác nhận nội dung thay đổi.");
-        }
-        if (!representatives
-                .getObject()
-                .isActiveRepresentative(
-                        confirmer, residentId, confirmation.get().confirmedOn())) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "CONFIRMER_NOT_REPRESENTATIVE",
-                    "Người đã xác nhận phải là người đại diện hiện tại của người cao tuổi vào ngày xác nhận");
-        }
-        content.set(
-                RepresentativeConfirmation.FIELD,
-                confirmation.get().recordedBy(user.accountId(), time.now()).toJson());
-    }
-
     private static boolean mayConfirm(CurrentUser user) {
         return user.type() != AccountType.FAMILY_MEMBER
                 && (user.roles().contains(Role.OFFICE_STAFF) || user.roles().contains(Role.NURSING_HOME_MANAGER));
-    }
-
-    /**
-     * Tệp bằng chứng xác nhận gắn vào hợp đồng như bản scan hợp đồng (quyền tải theo quyền xem hợp đồng); tệp chỉ gắn một
-     * lần nên sửa nháp giữ tệp cũ thì không gắn lại.
-     */
-    private void attachEvidence(JsonNode content, JsonNode previous, long contractId) {
-        Optional<Long> fileId = RepresentativeConfirmation.of(content).map(RepresentativeConfirmation::evidenceFileId);
-        if (fileId.isEmpty()) {
-            return;
-        }
-        boolean attached = previous != null
-                && RepresentativeConfirmation.of(previous)
-                        .map(c -> c.evidenceFileId() == fileId.get())
-                        .orElse(false);
-        if (!attached) {
-            files.attach(fileId.get(), ContractService.SCAN_OWNER_TYPE, contractId);
-        }
     }
 
     /** Xem một yêu cầu; không phải loại này hoặc không xem được thì 404. */
@@ -673,6 +537,25 @@ public class ResidencyChangeService {
      * mở transaction bao ngoài: {@code detail} 404 trong transaction chung đánh dấu rollback-only, cả danh sách lỗi 500 (người
      * thân xem lịch sử yêu cầu, FR-039).
      */
+    /**
+     * Loại phòng kèm phí lưu trú để đề nghị đổi loại phòng (Q-548): quyền lập yêu cầu; người thân phải là người đại diện
+     * hiệu lực của người cao tuổi trong hợp đồng.
+     */
+    @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
+    @Transactional(readOnly = true)
+    public List<RoomTypeOption> roomTypeOptions(Target target, long contractId) {
+        handler.requireRepresentativeIfFamily(contractId);
+        return handler.roomTypeOptions(contractId);
+    }
+
+    /** Q-550: dịch vụ người đại diện đề nghị thêm được; người thân phải là người đại diện hiệu lực (403). */
+    @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
+    @Transactional(readOnly = true)
+    public List<ServiceOption> serviceOptions(Target target, long contractId) {
+        handler.requireRepresentativeIfFamily(contractId);
+        return handler.serviceOptions(contractId);
+    }
+
     public List<View> list(Long contractId, Set<String> statuses) {
         Stream<Long> ids = contractId == null
                 ? addenda.allRequests().stream()
@@ -711,12 +594,7 @@ public class ResidencyChangeService {
         ApprovalRequestView request = details.request();
         ResidencyChangeContent content = ResidencyChangeContent.parse(request.content());
         Optional<Addendum> addendum = addenda.findByRequest(request.id());
-        // Xác nhận bị bỏ khi người duyệt Trả về nháp thì không hiện nữa (Q-419)
-        Optional<java.time.Instant> voided = confirmations.voidedAt(request.id());
         Optional<ResidentOpinion> currentOpinion = opinions.current(request.id());
-        Optional<RepresentativeConfirmation> confirmation = RepresentativeConfirmation.of(request.content())
-                .filter(c -> voided.isEmpty()
-                        || (c.recordedAt() != null && c.recordedAt().isAfter(voided.get())));
         return new View(
                 details,
                 content,
@@ -724,20 +602,15 @@ public class ResidencyChangeService {
                 accounts.getObject().fullName(request.requesterId()).orElse(null),
                 financeVisible(request.target()),
                 request.target(),
-                handler.confirmationRequired(request),
-                confirmation,
-                confirmation
-                        .map(RepresentativeConfirmation::recordedBy)
-                        .flatMap(id -> accounts.getObject().fullName(id))
-                        .orElse(null),
-                confirmations.latest(request.id()),
                 addendum,
                 request.target() == null || request.target().residentId() == null
                         ? Optional.empty()
                         : handler.assessedLevel(request.target().residentId()),
                 currentOpinion,
                 currentOpinion.map(o -> handler.outdated(request, o)).orElse(false),
-                handler.warnings(request));
+                // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417), không còn cảnh báo thiếu
+                // hoặc cũ
+                List.of());
     }
 
     /**

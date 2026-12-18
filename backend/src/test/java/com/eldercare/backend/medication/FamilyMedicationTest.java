@@ -11,9 +11,11 @@ import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.PermissionDeniedException;
+import com.eldercare.backend.common.notification.RecipientGroup;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.events.FamilyMedicationBatchReceived;
+import com.eldercare.backend.medication.api.events.FamilyMedicationIntakeFailed;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
 import com.eldercare.backend.medication.internal.family.domain.ConfirmBatchUseBody;
 import com.eldercare.backend.medication.internal.family.domain.DelivererType;
@@ -255,6 +257,42 @@ class FamilyMedicationTest {
         assertThat(notice.batchId()).isEqualTo(55L);
         assertThat(notice.residentId()).isEqualTo(100L);
         assertThat(notice.hasPrescription()).isTrue();
+    }
+
+    /** Q-553 (D chốt 2026-12-18): lô có mục kiểm tra Không đạt thì báo người liên hệ chính, người đại diện. */
+    @Test
+    void Q553_receiveBatch_failedIntakeCheck_notifiesFamily() {
+        when(batchRepo.save(any(FamilyMedicationBatch.class))).thenAnswer(inv -> {
+            FamilyMedicationBatch b = inv.getArgument(0);
+            setField(b, "id", 56L);
+            return b;
+        });
+        ReceiveBatchBody body = new ReceiveBatchBody();
+        body.setCustomName("Thuốc bổ");
+        body.setInitialQuantity(new BigDecimal("30"));
+        body.setUnit("viên");
+        body.setExpiryDate(LocalDate.now().plusMonths(3));
+        body.setPackagingCondition("Rách vỏ");
+        body.setDelivererType("FAMILY_MEMBER");
+        body.setDelivererName("Con trai");
+        body.setLabelOk(true);
+        body.setExpiryOk(true);
+        body.setPackagingOk(false);
+        body.setNameOk(true);
+
+        familyMedicationService.receiveBatch(100L, body, 7L);
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(events, atLeastOnce()).publishEvent(captor.capture());
+        assertThat(captor.getAllValues())
+                .filteredOn(FamilyMedicationIntakeFailed.class::isInstance)
+                .singleElement()
+                .satisfies(e -> {
+                    var failed = (FamilyMedicationIntakeFailed) e;
+                    assertThat(failed.batchId()).isEqualTo(56L);
+                    assertThat(failed.notificationRequests().getFirst().recipientGroups())
+                            .contains(new RecipientGroup.PrimaryContact(100L), new RecipientGroup.Representative(100L));
+                });
     }
 
     @Test

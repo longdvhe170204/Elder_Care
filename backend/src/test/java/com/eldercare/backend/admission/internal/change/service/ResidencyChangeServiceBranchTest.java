@@ -24,16 +24,12 @@ import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestDeta
 import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
 import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
-import com.eldercare.backend.administration.shared.api.dto.EntityRef;
-import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.events.RepresentativeRequestNeedsCompletion;
-import com.eldercare.backend.admission.api.events.ResidencyChangeConfirmationRequested;
 import com.eldercare.backend.admission.api.events.ResidencyChangeNeedsConfirmation;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
-import com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
@@ -91,7 +87,6 @@ class ResidencyChangeServiceBranchTest {
     private AccountApi accounts;
     private PermissionApi permissions;
     private FileApi files;
-    private ChangeConfirmations confirmations;
     private RepresentativePort representatives;
     private AuditLogApi auditLog;
     private ResidencyLock lock;
@@ -112,7 +107,6 @@ class ResidencyChangeServiceBranchTest {
         accounts = mock(AccountApi.class);
         permissions = mock(PermissionApi.class);
         files = mock(FileApi.class);
-        confirmations = mock(ChangeConfirmations.class);
         representatives = mock(RepresentativePort.class);
         auditLog = mock(AuditLogApi.class);
         lock = mock(ResidencyLock.class);
@@ -132,7 +126,6 @@ class ResidencyChangeServiceBranchTest {
                 provider(staff),
                 opinions,
                 provider(scopes),
-                confirmations,
                 provider(representatives),
                 auditLog,
                 contracts,
@@ -412,13 +405,12 @@ class ResidencyChangeServiceBranchTest {
     }
 
     @Test
-    void create_familyMemberRequestSavesTheDigestAndAsksOfficeToComplete() {
+    void create_familyMemberRequestAsksOfficeToComplete() {
         contractReady(ContractStatus.ACTIVE);
         created("DRAFT");
         when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
         when(user.roles()).thenReturn(Set.of(Role.FAMILY_MEMBER));
         service.create(TARGET, json(CONTENT), EFFECTIVE, REASON);
-        verify(opinions).savePortalDigest(eq(7L), any(), eq(NOW));
         assertThat(published()).anyMatch(e -> e instanceof RepresentativeRequestNeedsCompletion);
     }
 
@@ -429,7 +421,6 @@ class ResidencyChangeServiceBranchTest {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
         service.create(TARGET, json(CONTENT), EFFECTIVE, REASON);
         assertThat(published()).anyMatch(e -> e instanceof ResidencyChangeNeedsConfirmation);
-        verify(opinions, never()).savePortalDigest(anyLong(), any(), any());
     }
 
     @Test
@@ -439,78 +430,6 @@ class ResidencyChangeServiceBranchTest {
         when(user.roles()).thenReturn(Set.of(Role.NURSING_HOME_MANAGER));
         service.create(TARGET, json(CONTENT), EFFECTIVE, REASON);
         assertThat(published()).noneMatch(e -> e instanceof ResidencyChangeNeedsConfirmation);
-    }
-
-    private static final String CONFIRMATION = "\"representativeConfirmation\":{\"method\":\"PHONE\","
-            + "\"confirmedOn\":\"2026-12-05\",\"evidenceFileId\":15,\"representativeFamilyMemberId\":300}";
-    private static final String CONTENT_CONFIRMED = "{\"contractId\":1,\"changeTypes\":[\"DURATION\"],"
-            + "\"newValue\":{\"endDate\":\"2027-03-01\"}," + CONFIRMATION + "}";
-
-    @Test
-    void create_confirmationFromOfficeStaffIsRecordedAndEvidenceAttached() {
-        contractReady(ContractStatus.ACTIVE);
-        created("DRAFT");
-        when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
-        service.create(TARGET, json(CONTENT_CONFIRMED), EFFECTIVE, REASON);
-        ArgumentCaptor<CreateRequest> captor = ArgumentCaptor.forClass(CreateRequest.class);
-        verify(approvals).create(captor.capture());
-        JsonNode stored = captor.getValue().content().get("representativeConfirmation");
-        assertThat(stored.get("recordedBy").asLong()).isEqualTo(50L);
-        verify(files).attach(15L, "M02.CONTRACT_SCAN", 1L);
-    }
-
-    @Test
-    void create_confirmationFromAnyoneButOfficeIsRefused() {
-        contractReady(ContractStatus.ACTIVE);
-        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
-        assertThatThrownBy(() -> service.create(TARGET, json(CONTENT_CONFIRMED), EFFECTIVE, REASON))
-                .isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void create_confirmationFromAFamilyAccountWithManagerRoleIsRefused() {
-        contractReady(ContractStatus.ACTIVE);
-        when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
-        when(user.roles()).thenReturn(Set.of(Role.OFFICE_STAFF));
-        assertThatThrownBy(() -> service.create(TARGET, json(CONTENT_CONFIRMED), EFFECTIVE, REASON))
-                .isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void create_confirmationDatedInTheFutureIsRejected() {
-        contractReady(ContractStatus.ACTIVE);
-        String future = CONTENT_CONFIRMED.replace("2026-12-05", "2026-12-07");
-        assertThatThrownBy(() -> service.create(TARGET, json(future), EFFECTIVE, REASON))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo("CONFIRMATION_DATE_IN_FUTURE"));
-    }
-
-    @Test
-    void create_confirmationDatedTodayIsAccepted() {
-        contractReady(ContractStatus.ACTIVE);
-        created("DRAFT");
-        when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
-        service.create(TARGET, json(CONTENT_CONFIRMED.replace("2026-12-05", "2026-12-06")), EFFECTIVE, REASON);
-        verify(approvals).create(any());
-    }
-
-    @Test
-    void create_confirmationWithoutAnNamedRepresentativeIsInvalid() {
-        contractReady(ContractStatus.ACTIVE);
-        String unnamed = CONTENT_CONFIRMED.replace(",\"representativeFamilyMemberId\":300", "");
-        assertThatThrownBy(() -> service.create(TARGET, json(unnamed), EFFECTIVE, REASON))
-                .isInstanceOf(InvalidValueException.class);
-    }
-
-    @Test
-    void create_confirmerWhoIsNotTheRepresentativeIsConflict() {
-        contractReady(ContractStatus.ACTIVE);
-        when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(false);
-        assertThatThrownBy(() -> service.create(TARGET, json(CONTENT_CONFIRMED), EFFECTIVE, REASON))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo("CONFIRMER_NOT_REPRESENTATIVE"));
     }
 
     // --- edit --------------------------------------------------------------------------------------------------
@@ -531,13 +450,12 @@ class ResidencyChangeServiceBranchTest {
     }
 
     @Test
-    void edit_replacesTheDraftSupersedesConfirmationsAndReplacesAttributes() {
+    void edit_replacesTheDraftAndReplacesAttributes() {
         contractReady(ContractStatus.ACTIVE);
         when(approvals.detail(7L)).thenReturn(details(request("DRAFT")));
         when(handler.mayActOnDraft(any(), any())).thenReturn(true);
         service.edit(TARGET, 7L, "\"3\"", json(CONTENT), EFFECTIVE, REASON);
         verify(approvals).editDraft(eq(7L), eq("\"3\""), any(), eq(EFFECTIVE), eq(REASON));
-        verify(confirmations).supersede(7L);
         verify(addenda).replaceAttributes(7L, 1L, 20L, Set.of(ChangeType.DURATION), 50L);
     }
 
@@ -548,141 +466,6 @@ class ResidencyChangeServiceBranchTest {
         when(contracts.find(1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.edit(TARGET, 7L, "\"3\"", json(CONTENT), EFFECTIVE, REASON))
                 .isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void edit_newEvidenceFileIsAttachedOnce() {
-        contractReady(ContractStatus.ACTIVE);
-        when(approvals.detail(7L)).thenReturn(details(request("DRAFT")));
-        when(handler.mayActOnDraft(any(), any())).thenReturn(true);
-        when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
-        service.edit(TARGET, 7L, "\"3\"", json(CONTENT_CONFIRMED), EFFECTIVE, REASON);
-        verify(files).attach(15L, "M02.CONTRACT_SCAN", 1L);
-    }
-
-    @Test
-    void edit_evidenceFileAlreadyAttachedIsNotAttachedAgain() {
-        contractReady(ContractStatus.ACTIVE);
-        String stored = CONTENT_CONFIRMED.replace(
-                CONFIRMATION,
-                "\"representativeConfirmation\":{\"method\":\"PHONE\",\"confirmedOn\":\"2026-12-05\","
-                        + "\"evidenceFileId\":15,\"representativeFamilyMemberId\":300,\"recordedBy\":50,"
-                        + "\"recordedAt\":\"2026-12-05T03:00:00Z\"}");
-        when(approvals.detail(7L)).thenReturn(details(request(7, ResidencyChangeHandler.TYPE, "DRAFT", stored, null)));
-        when(handler.mayActOnDraft(any(), any())).thenReturn(true);
-        when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
-        service.edit(TARGET, 7L, "\"3\"", json(CONTENT_CONFIRMED), EFFECTIVE, REASON);
-        verify(files, never()).attach(anyLong(), any(), anyLong());
-    }
-
-    @Test
-    void edit_replacedEvidenceFileIsAttached() {
-        contractReady(ContractStatus.ACTIVE);
-        String stored = CONTENT_CONFIRMED.replace("\"evidenceFileId\":15", "\"evidenceFileId\":14");
-        when(approvals.detail(7L)).thenReturn(details(request(7, ResidencyChangeHandler.TYPE, "DRAFT", stored, null)));
-        when(handler.mayActOnDraft(any(), any())).thenReturn(true);
-        when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
-        service.edit(TARGET, 7L, "\"3\"", json(CONTENT_CONFIRMED), EFFECTIVE, REASON);
-        verify(files).attach(15L, "M02.CONTRACT_SCAN", 1L);
-    }
-
-    // --- sendForConfirmation -----------------------------------------------------------------------------------
-
-    private void sendable() {
-        ApprovalRequestView request = request("DRAFT");
-        when(approvals.detail(7L)).thenReturn(details(request));
-        when(handler.confirmationRequired(any())).thenReturn(true);
-        when(contracts.find(1L)).thenReturn(Optional.of(contract(ContractStatus.ACTIVE)));
-        when(representatives.activeRepresentative(20L)).thenReturn(Optional.of(300L));
-        ChangeConfirmationRequest content = new ChangeConfirmationRequest(7, 50, NOW, null, null, null, null, null);
-        when(confirmations.send(anyLong(), anyLong(), anyLong(), any()))
-                .thenReturn(new SimpleRecord<>(
-                        31, 20L, new EntityRef("M02.REQUEST", 7), "SENT", content, null, null, null, null, NOW, 50, 1));
-    }
-
-    @Test
-    void sendForConfirmation_requestOfAnotherTypeIsNotFound() {
-        when(approvals.detail(7L)).thenReturn(details(request(7, "OTHER.TYPE", "DRAFT", CONTENT, null)));
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"3\""))
-                .isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void sendForConfirmation_onlyOfficeOrManagerMaySend() {
-        sendable();
-        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"3\""))
-                .isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void sendForConfirmation_managerMaySend() {
-        sendable();
-        when(user.roles()).thenReturn(Set.of(Role.NURSING_HOME_MANAGER));
-        service.sendForConfirmation(TARGET, 7L, "\"3\"");
-        verify(confirmations).send(7L, 20L, 50L, NOW);
-    }
-
-    @Test
-    void sendForConfirmation_staleVersionIsRejected() {
-        sendable();
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"2\""))
-                .isInstanceOf(com.eldercare.backend.common.error.VersionMismatchException.class);
-    }
-
-    @Test
-    void sendForConfirmation_missingIfMatchIsRejected() {
-        sendable();
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, null))
-                .isInstanceOf(com.eldercare.backend.common.error.VersionMismatchException.class);
-    }
-
-    @Test
-    void sendForConfirmation_requestPastDraftIsConflict() {
-        sendable();
-        when(approvals.detail(7L)).thenReturn(details(request("PENDING_APPROVAL")));
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"3\""))
-                .isInstanceOfSatisfying(
-                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("REQUEST_NOT_DRAFT"));
-    }
-
-    @Test
-    void sendForConfirmation_requestSentByTheRepresentativeNeedsNoConfirmation() {
-        sendable();
-        when(handler.confirmationRequired(any())).thenReturn(false);
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"3\""))
-                .isInstanceOfSatisfying(
-                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("CONFIRMATION_NOT_REQUIRED"));
-    }
-
-    @Test
-    void sendForConfirmation_unknownContractIsNotFound() {
-        sendable();
-        when(contracts.find(1L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"3\""))
-                .isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void sendForConfirmation_residentWithoutRepresentativeIsConflict() {
-        sendable();
-        when(representatives.activeRepresentative(20L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.sendForConfirmation(TARGET, 7L, "\"3\""))
-                .isInstanceOfSatisfying(
-                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("NO_REPRESENTATIVE"));
-    }
-
-    @Test
-    void sendForConfirmation_sendsAuditsAndNotifiesTheRepresentative() {
-        sendable();
-        service.sendForConfirmation(TARGET, 7L, "\"3\"");
-        verify(confirmations).send(7L, 20L, 50L, NOW);
-        verify(auditLog).write(any());
-        assertThat(published())
-                .anySatisfy(e -> assertThat(e).isInstanceOfSatisfying(ResidencyChangeConfirmationRequested.class, n -> {
-                    assertThat(n.requestId()).isEqualTo(7L);
-                    assertThat(n.changeTypes()).containsExactly("DURATION");
-                }));
     }
 
     // --- ý kiến người cao tuổi ---------------------------------------------------------------------------------
@@ -1012,10 +795,15 @@ class ResidencyChangeServiceBranchTest {
     }
 
     @Test
-    void recordSignature_onlyOfficeOrManagerMayRecord() {
+    void recordSignature_onlyOfficeMayRecord() {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
         assertThatThrownBy(() -> service.recordSignature(TARGET, 7L, "\"3\"", signature(TODAY, null)))
                 .isInstanceOf(PermissionDeniedException.class);
+        // Q-554: Quản lý viện chỉ xem phụ lục, không ghi nhận đã ký
+        when(user.roles()).thenReturn(Set.of(Role.NURSING_HOME_MANAGER));
+        assertThatThrownBy(() -> service.recordSignature(TARGET, 7L, "\"3\"", signature(TODAY, null)))
+                .isInstanceOf(PermissionDeniedException.class)
+                .hasMessageContaining("Chỉ Hành chính");
     }
 
     @Test
@@ -1207,10 +995,7 @@ class ResidencyChangeServiceBranchTest {
     private void viewable(ApprovalRequestView request) {
         when(approvals.detail(request.id())).thenReturn(details(request));
         when(addenda.findByRequest(request.id())).thenReturn(Optional.empty());
-        when(confirmations.voidedAt(request.id())).thenReturn(Optional.empty());
         when(opinions.current(request.id())).thenReturn(Optional.empty());
-        when(confirmations.latest(request.id())).thenReturn(Optional.empty());
-        when(handler.warnings(any())).thenReturn(List.of());
         when(handler.assessedLevel(anyLong())).thenReturn(Optional.empty());
         when(accounts.fullName(anyLong())).thenReturn(Optional.empty());
     }
@@ -1226,13 +1011,10 @@ class ResidencyChangeServiceBranchTest {
         viewable(request("DRAFT"));
         when(addenda.findByRequest(7L)).thenReturn(Optional.of(addendum(Addendum.Status.PENDING_SIGNATURE)));
         when(accounts.fullName(50L)).thenReturn(Optional.of("Trần Thị B"));
-        when(handler.confirmationRequired(any())).thenReturn(true);
         ResidencyChangeService.View view = service.get(7L);
         assertThat(view.addendumId()).isEqualTo(4L);
         assertThat(view.requestedBy()).isEqualTo("Trần Thị B");
         assertThat(view.financeVisible()).isTrue();
-        assertThat(view.confirmationRequired()).isTrue();
-        assertThat(view.confirmation()).isEmpty();
         assertThat(view.currentOpinionOutdated()).isFalse();
         verify(handler).assessedLevel(20L);
     }
@@ -1292,48 +1074,6 @@ class ResidencyChangeServiceBranchTest {
         ResidencyChangeService.View view = service.get(7L);
         assertThat(view.currentOpinion()).contains(o);
         assertThat(view.currentOpinionOutdated()).isTrue();
-    }
-
-    private static final String RECORDED_CONFIRMATION = "{\"contractId\":1,\"changeTypes\":[\"DURATION\"],"
-            + "\"newValue\":{\"endDate\":\"2027-03-01\"},\"representativeConfirmation\":{\"method\":\"PHONE\","
-            + "\"confirmedOn\":\"2026-12-05\",\"evidenceFileId\":15,\"representativeFamilyMemberId\":300,"
-            + "\"recordedBy\":50,\"recordedAt\":\"2026-12-05T03:00:00Z\"}}";
-
-    private ApprovalRequestView withConfirmation() {
-        return request(7, ResidencyChangeHandler.TYPE, "DRAFT", RECORDED_CONFIRMATION, null);
-    }
-
-    @Test
-    void get_confirmationIsShownWithTheRecorderName() {
-        viewable(withConfirmation());
-        when(accounts.fullName(50L)).thenReturn(Optional.of("Trần Thị B"));
-        ResidencyChangeService.View view = service.get(7L);
-        assertThat(view.confirmation()).isPresent();
-        assertThat(view.confirmationRecordedBy()).isEqualTo("Trần Thị B");
-    }
-
-    @Test
-    void get_confirmationVoidedAfterItWasRecordedIsHidden() {
-        viewable(withConfirmation());
-        when(confirmations.voidedAt(7L)).thenReturn(Optional.of(Instant.parse("2026-12-05T04:00:00Z")));
-        ResidencyChangeService.View view = service.get(7L);
-        assertThat(view.confirmation()).isEmpty();
-        assertThat(view.confirmationRecordedBy()).isNull();
-    }
-
-    @Test
-    void get_confirmationRecordedAfterTheVoidIsShown() {
-        viewable(withConfirmation());
-        when(confirmations.voidedAt(7L)).thenReturn(Optional.of(Instant.parse("2026-12-05T02:00:00Z")));
-        assertThat(service.get(7L).confirmation()).isPresent();
-    }
-
-    @Test
-    void get_confirmationWithoutARecordedTimeIsHiddenOnceVoided() {
-        String noTime = RECORDED_CONFIRMATION.replace(",\"recordedAt\":\"2026-12-05T03:00:00Z\"", "");
-        viewable(request(7, ResidencyChangeHandler.TYPE, "DRAFT", noTime, null));
-        when(confirmations.voidedAt(7L)).thenReturn(Optional.of(Instant.parse("2026-12-05T02:00:00Z")));
-        assertThat(service.get(7L).confirmation()).isEmpty();
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.events.FamilyMedicationBatchReceived;
+import com.eldercare.backend.medication.api.events.FamilyMedicationIntakeFailed;
 import com.eldercare.backend.medication.api.events.FamilyMedicationRunningLow;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
@@ -214,6 +215,11 @@ public class FamilyMedicationService {
 
         List<Long> autoBoundIds = new ArrayList<>();
         boolean checksPassed = !saved.intakeChecksFailed();
+        // Q-553: lô Không đạt thì báo gia đình gửi thuốc khác
+        if (!checksPassed) {
+            events.publishEvent(new FamilyMedicationIntakeFailed(
+                    saved.getId(), saved.getResidentId(), medicationName(saved), receiverId, saved.getReceivedAt()));
+        }
         boolean notExpired =
                 saved.getExpiryDate() == null || !saved.getExpiryDate().isBefore(businessTime.today());
 

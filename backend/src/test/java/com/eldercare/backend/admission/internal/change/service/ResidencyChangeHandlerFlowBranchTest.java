@@ -24,8 +24,6 @@ import com.eldercare.backend.administration.approval.api.dto.ApprovalStatus;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterValue;
-import com.eldercare.backend.administration.shared.api.dto.EntityRef;
-import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.events.AddendumApplied;
@@ -37,11 +35,8 @@ import com.eldercare.backend.admission.api.events.ResidencyChangeOutcomeNotice;
 import com.eldercare.backend.admission.api.events.ResidencyChangeReturnedToDraft;
 import com.eldercare.backend.admission.api.events.ResidencyChangeSubmittedNotice;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
-import com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
-import com.eldercare.backend.admission.internal.change.domain.RepresentativeConfirmation;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
-import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
@@ -61,6 +56,7 @@ import com.eldercare.backend.resident.api.dto.IdentityView;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import com.eldercare.backend.roombedallocation.api.RoomPolicyApi;
 import com.eldercare.backend.roombedallocation.api.dto.RoomTypeRef;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -101,7 +97,6 @@ class ResidencyChangeHandlerFlowBranchTest {
     private BedAllocationCommandApi beds;
     private LocationStructureApi structure;
     private ApprovalRequestApi approvals;
-    private ChangeConfirmations confirmations;
     private ResidentApi residents;
     private ParameterApi parameters;
     private ResidencyChangeHandler handler;
@@ -121,7 +116,6 @@ class ResidencyChangeHandlerFlowBranchTest {
         beds = mock(BedAllocationCommandApi.class);
         structure = mock(LocationStructureApi.class);
         approvals = mock(ApprovalRequestApi.class);
-        confirmations = mock(ChangeConfirmations.class);
         residents = mock(ResidentApi.class);
         parameters = mock(ParameterApi.class);
         BusinessTime time = mock(BusinessTime.class);
@@ -131,9 +125,7 @@ class ResidencyChangeHandlerFlowBranchTest {
         when(months.asInt()).thenReturn(2);
         when(parameters.read(any())).thenReturn(months);
         handler = new ResidencyChangeHandler(
-                confirmations,
                 provider(mock(AssessmentApi.class)),
-                mock(ResidentOpinionStore.class),
                 provider(beds),
                 provider(structure),
                 provider(approvals),
@@ -151,7 +143,14 @@ class ResidencyChangeHandlerFlowBranchTest {
                 provider(mock(com.eldercare.backend.admission.api.spi.RepresentativePort.class)),
                 provider(accounts),
                 provider(residents),
-                parameters);
+                parameters,
+                provider(roomPolicy()));
+    }
+
+    private static RoomPolicyApi roomPolicy() {
+        RoomPolicyApi policy = mock(RoomPolicyApi.class);
+        when(policy.currentRoomAllows(anyLong(), any())).thenReturn(true);
+        return policy;
     }
 
     @SuppressWarnings("unchecked")
@@ -440,10 +439,9 @@ class ResidencyChangeHandlerFlowBranchTest {
     // --- trả về Nháp, gửi duyệt --------------------------------------------------------------------------------
 
     @Test
-    void onReturnToDraft_voidsConfirmationsAndNotifiesTheStaffRequester() {
+    void onReturnToDraft_notifiesTheStaffRequester() {
         account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
         handler.onReturnToDraft(request(DURATION), new Reason("Sửa lại ngày"));
-        verify(confirmations).voidAll(7L, NOW);
         assertThat(published())
                 .anySatisfy(e -> assertThat(e).isInstanceOfSatisfying(ResidencyChangeReturnedToDraft.class, n -> {
                     assertThat(n.requesterStaffId()).isEqualTo(9L);
@@ -474,64 +472,27 @@ class ResidencyChangeHandlerFlowBranchTest {
                                 n -> assertThat(n.requesterStaffId()).isNull()));
     }
 
+    // Q-557: không còn xác nhận; người đại diện tự gửi qua cổng thì không bị báo lại chính mình khi gửi duyệt
     @Test
-    void onSubmit_notifiesWithTheAppConfirmersAccount() {
-        var record = mockRecord(ChangeConfirmationRequest.ACCEPTED, 300L);
-        when(confirmations.latest(7L)).thenReturn(Optional.of(record));
+    void onSubmit_portalRequestSkipsTheRequestingRepresentative() {
+        account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER), null);
         handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
         assertThat(published())
                 .anySatisfy(e -> assertThat(e).isInstanceOfSatisfying(ResidencyChangeSubmittedNotice.class, n -> {
-                    assertThat(n.confirmerAccountId()).isEqualTo(300L);
+                    assertThat(n.confirmerAccountId()).isEqualTo(50L);
                     assertThat(n.changeTypes()).containsExactly("DURATION");
                 }));
     }
 
-    private static SimpleRecord<ChangeConfirmationRequest> mockRecord(String status, long respondedBy) {
-        ChangeConfirmationRequest content =
-                new ChangeConfirmationRequest(7, 50, NOW, 300L, respondedBy, NOW, null, null);
-        return new SimpleRecord<>(
-                1, 20L, new EntityRef("M02.REQUEST", 7), status, content, null, null, null, null, NOW, 50, 1);
-    }
-
     @Test
-    void onSubmit_withoutAnyConfirmationHasNoConfirmerAccount() {
-        when(confirmations.latest(7L)).thenReturn(Optional.empty());
-        when(confirmations.validConfirmation(anyLong(), any())).thenReturn(Optional.empty());
+    void onSubmit_staffRequestHasNoRepresentativeToSkip() {
+        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
         handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
         assertThat(published())
                 .anySatisfy(e -> assertThat(e)
                         .isInstanceOfSatisfying(
                                 ResidencyChangeSubmittedNotice.class,
                                 n -> assertThat(n.confirmerAccountId()).isNull()));
-    }
-
-    @Test
-    void onSubmit_aDeclinedConfirmationIsNotUsed() {
-        when(confirmations.latest(7L)).thenReturn(Optional.of(mockRecord(ChangeConfirmationRequest.DECLINED, 300L)));
-        when(confirmations.validConfirmation(anyLong(), any())).thenReturn(Optional.empty());
-        handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
-        assertThat(published())
-                .anySatisfy(e -> assertThat(e)
-                        .isInstanceOfSatisfying(
-                                ResidencyChangeSubmittedNotice.class,
-                                n -> assertThat(n.confirmerAccountId()).isNull()));
-    }
-
-    @Test
-    void onSubmit_evidenceConfirmationUsesTheRepresentativesAccount() {
-        when(confirmations.latest(7L)).thenReturn(Optional.empty());
-        var confirmation = new RepresentativeConfirmation(
-                RepresentativeConfirmation.Method.PHONE, TODAY, 15L, 300L, null, 50L, NOW);
-        when(confirmations.validConfirmation(anyLong(), any())).thenReturn(Optional.of(confirmation));
-        when(accounts.byFamilyMember(300L))
-                .thenReturn(Optional.of(
-                        new AccountView(77, AccountType.FAMILY_MEMBER, AccountStatus.ACTIVE, Set.of(), null)));
-        handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
-        assertThat(published())
-                .anySatisfy(e -> assertThat(e)
-                        .isInstanceOfSatisfying(
-                                ResidencyChangeSubmittedNotice.class,
-                                n -> assertThat(n.confirmerAccountId()).isEqualTo(77L)));
     }
 
     @Test

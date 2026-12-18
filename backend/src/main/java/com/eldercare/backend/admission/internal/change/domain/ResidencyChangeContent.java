@@ -126,7 +126,11 @@ public record ResidencyChangeContent(
             services = services(value.get("services"));
         }
         LocalDate endDate = date(value, "endDate", types.contains(ChangeType.DURATION));
-        Long bed = positive(value, "newBedId", types.contains(ChangeType.BED));
+        // Q-548: người đại diện đề nghị loại phòng (preferredRoomTypeId) chưa có giường; Hành chính chọn giường trước
+        // khi
+        // gửi duyệt
+        Long wish = positive(value, "preferredRoomTypeId", false);
+        Long bed = positive(value, "newBedId", types.contains(ChangeType.BED) && wish == null);
         List<ArrivalChange> schedule = List.of();
         if (types.contains(ChangeType.ARRIVAL_SCHEDULE) || value.hasNonNull("arrivalSchedule")) {
             schedule = schedule(value.get("arrivalSchedule"), types.contains(ChangeType.ARRIVAL_SCHEDULE));
@@ -278,6 +282,15 @@ public record ResidencyChangeContent(
         } catch (DateTimeParseException e) {
             throw new InvalidValueException(field + " phải có dạng HH:mm");
         }
+    }
+
+    /**
+     * Loại phòng người đại diện đề nghị (Q-548, {@code newValue.preferredRoomTypeId}); không có thì {@code null}. Nội dung
+     * đã qua {@link #parse} nên mã nếu có là số dương.
+     */
+    public static Long preferredRoomTypeId(JsonNode content) {
+        JsonNode node = content == null ? null : content.path("newValue").get("preferredRoomTypeId");
+        return node == null || !node.isIntegralNumber() ? null : node.asLong();
     }
 
     private static Long positive(JsonNode value, String field, boolean required) {
