@@ -38,10 +38,14 @@ public class SessionStore {
                 .findFirst();
     }
 
-    /** Phiên của token, kể cả đã kết thúc, trừ đăng xuất (đồng bộ ngoại tuyến, FR-041a). */
+    /** Đồng bộ ngoại tuyến không nhận phiên đã đăng xuất hoặc đã bị phiên đăng nhập mới thay thế. */
     public Optional<SessionRow> forSync(byte[] tokenHash) {
         return jdbc
-                .query(SELECT + " AND (s.end_reason IS NULL OR s.end_reason <> 'LOGOUT')", SessionStore::row, tokenHash)
+                .query(
+                        SELECT
+                                + " AND (s.end_reason IS NULL OR s.end_reason NOT IN ('LOGOUT', 'DEVICE_SIGNED_IN_ELSEWHERE'))",
+                        SessionStore::row,
+                        tokenHash)
                 .stream()
                 .findFirst();
     }

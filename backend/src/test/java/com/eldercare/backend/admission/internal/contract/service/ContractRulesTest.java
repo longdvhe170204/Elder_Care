@@ -18,12 +18,24 @@ import org.junit.jupiter.params.provider.CsvSource;
 class ContractRulesTest {
 
     private static ContractContent content(ResidenceType type, BillingPeriod period) {
+        return content(type, period, CareLevel.BASIC);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REGULAR", "SPECIAL"})
+    void FR_019_dayCareRequiresBasic(CareLevel level) {
+        assertThatThrownBy(() -> ContractRules.validate(content(ResidenceType.DAY_CARE, BillingPeriod.MONTH, level)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("cơ bản");
+    }
+
+    private static ContractContent content(ResidenceType type, BillingPeriod period, CareLevel level) {
         LocalDate start = LocalDate.of(2026, 12, 1);
         return new ContractContent(
                 type,
                 start,
                 type == ResidenceType.SHORT_TERM_RESIDENTIAL ? start.plusDays(20) : null,
-                CareLevel.BASIC,
+                level,
                 null,
                 null,
                 period,

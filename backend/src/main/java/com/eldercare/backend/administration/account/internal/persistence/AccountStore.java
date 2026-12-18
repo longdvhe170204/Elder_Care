@@ -580,13 +580,14 @@ public class AccountStore {
         jdbc.update("UPDATE account SET must_change_password = TRUE WHERE id = ?", accountId);
     }
 
-    /** Mở phiên; kết thúc trước mọi phiên đang mở trên thiết bị, của bất kỳ tài khoản nào (FR-014a, BR-M15-15). */
+    /** Mỗi tài khoản và mỗi thiết bị chỉ giữ một phiên. Lệnh đăng nhập đã khóa dòng tài khoản đến hết giao dịch. */
     public void openSession(byte[] tokenHash, long accountId, String deviceId, String channel, String portal) {
         LocalDateTime now = utc(time.now());
         jdbc.update(
                 "UPDATE login_session SET ended_at = ?, end_reason = 'DEVICE_SIGNED_IN_ELSEWHERE'"
-                        + " WHERE device_id = ? AND ended_at IS NULL",
+                        + " WHERE (account_id = ? OR device_id = ?) AND ended_at IS NULL",
                 now,
+                accountId,
                 deviceId);
         jdbc.update(
                 "INSERT INTO login_session (token_hash, account_id, device_id, channel, portal, started_at,"

@@ -214,7 +214,7 @@ public class LoginService {
     }
 
     /**
-     * Mở phiên (đóng phiên đang mở khác trên thiết bị, BR-M15-15); kênh người cao tuổi thì gắn thiết bị trước để phiên
+     * Mở phiên (đóng phiên cũ của tài khoản hoặc thiết bị). Kênh người cao tuổi thì gắn thiết bị trước để phiên
      * mới không bị kết thúc cùng thiết bị cũ. Nhật ký ghi người thực hiện là chính tài khoản vừa đăng nhập.
      */
     private Success open(

@@ -28,6 +28,7 @@ import com.eldercare.backend.admission.internal.contract.domain.ContractContent.
 import com.eldercare.backend.admission.internal.contract.domain.NonStandardTerm;
 import com.eldercare.backend.admission.internal.contract.domain.ServiceKind;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
+import com.eldercare.backend.admission.internal.domain.DayCareRule;
 import com.eldercare.backend.admission.internal.transition.service.ResidencyLock;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.Role;
@@ -584,6 +585,9 @@ public class ContractService {
     private List<UnmetCondition> signConditions(Contract contract) {
         ContractContent content = contract.content();
         List<UnmetCondition> unmet = new ArrayList<>();
+        if (DayCareRule.incompatible(content.residenceType(), content.careLevel())) {
+            unmet.add(condition(DayCareRule.CODE, DayCareRule.MESSAGE, "FR-019"));
+        }
         boolean inpatient = content.residenceType() != ResidenceType.DAY_CARE;
         if (inpatient && content.roomTypeId() == null && content.bedId() == null) {
             unmet.add(condition("CONTRACT_ROOM_REQUIRED", "Hợp đồng nội trú cần loại phòng hoặc giường", "FR-019"));

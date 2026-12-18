@@ -3,6 +3,7 @@ package com.eldercare.backend.admission.internal.contract.service;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent.ArrivalLine;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent.ServiceLine;
+import com.eldercare.backend.admission.internal.domain.DayCareRule;
 import com.eldercare.backend.admission.internal.domain.ResidencyFeeBillingPeriods;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.InvalidValueException;
@@ -21,6 +22,7 @@ final class ContractRules {
     private ContractRules() {}
 
     static void validate(ContractContent content) {
+        DayCareRule.validate(content.residenceType(), content.careLevel());
         if (content.residenceType() == ResidenceType.SHORT_TERM_RESIDENTIAL && content.endDate() == null) {
             throw new InvalidValueException("endDate là bắt buộc với nội trú ngắn ngày (FR-019)");
         }

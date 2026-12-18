@@ -59,7 +59,7 @@ public class SessionService {
 
     /**
      * Phiên của token cho {@code POST /sync} (FR-041a, BR-M15-20; plan 002 ghi chú Phase 6): nhận cả phiên đã kết thúc
-     * (trừ đăng xuất) vì bản ghi được ghi khi phiên còn mở, phản hồi báo phiên đã kết thúc. Phiên còn mở thì đếm lại giờ
+     * (trừ đăng xuất hoặc bị thay thế) vì bản ghi được ghi khi phiên còn mở. Phiên còn mở thì đếm lại giờ
      * như {@link #resolveRequest}; không ghi lần kết nối của thiết bị để lệnh đồng bộ đối chiếu lần kết nối trước khi
      * ngoại tuyến rồi mới cập nhật (T056).
      */

@@ -12,6 +12,7 @@ import com.eldercare.backend.admission.internal.application.domain.AdmissionAppl
 import com.eldercare.backend.admission.internal.application.domain.AdmissionOpinion;
 import com.eldercare.backend.admission.internal.application.domain.ApplicationStatus;
 import com.eldercare.backend.admission.internal.application.persistence.AdmissionApplicationStore;
+import com.eldercare.backend.admission.internal.domain.DayCareRule;
 import com.eldercare.backend.admission.internal.transition.service.ResidencyLock;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.Role;
@@ -98,6 +99,7 @@ public class AdmissionApplicationService {
     @Transactional
     public AdmissionApplication create(Target target, AdmissionApplication.Content content) {
         requireOffice();
+        DayCareRule.validate(content.desiredResidenceType(), content.expectedCareLevel());
         long residentId = target.residentId();
         residencyLock.lock(residentId);
         ResidentStatus status = residents.status(residentId);
@@ -162,6 +164,7 @@ public class AdmissionApplicationService {
     public AdmissionApplication update(
             Target target, long applicationId, String ifMatch, AdmissionApplication.Content content, Reason reason) {
         requireOffice();
+        DayCareRule.validate(content.desiredResidenceType(), content.expectedCareLevel());
         AdmissionApplication found = store.find(applicationId).orElseThrow(NotFoundException::new);
         residencyLock.lock(found.residentId());
         AdmissionApplication current = store.lock(applicationId).orElseThrow(NotFoundException::new);

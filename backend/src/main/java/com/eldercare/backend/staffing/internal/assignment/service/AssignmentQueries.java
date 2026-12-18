@@ -191,14 +191,12 @@ public class AssignmentQueries implements AssignmentApi {
     public List<com.eldercare.backend.care.api.dto.CareAssignmentView> careAssignments(long resident, long shift) {
         var s = shifts.shift(shift, false);
         if (Set.of("DRAFT", "CANCELLED").contains(s.status())) return List.of();
-        var at = s.startsAt();
-        var rows = inResidentShift(resident, shift, at);
-        // BF-02 bước 1: người tiếp nhận giữa ca được phân công sau giờ bắt đầu ca; ca đang diễn ra thì xét tại bây giờ
+        // BF-02 bước 1: người tiếp nhận giữa ca được phân công sau giờ bắt đầu ca. Ca đang diễn ra xét tại bây giờ
+        // (không chỉ khi chưa có ai): phân công đã kết thúc giữa ca, phân công Hỗ trợ do nhận bàn giao (Q-514) lập sau
+        // giờ bắt đầu ca phải được tính đúng, nếu không công việc đã giao bị gán ngược về người đã hết phân công.
         var now = time.now();
-        if (rows.isEmpty() && now.isAfter(s.startsAt()) && now.isBefore(s.endsAt())) {
-            at = now;
-            rows = inResidentShift(resident, shift, at);
-        }
+        var at = !now.isBefore(s.startsAt()) && now.isBefore(s.endsAt()) ? now : s.startsAt();
+        var rows = inResidentShift(resident, shift, at);
         var refs = positionRefs(resident, at);
         var selected = new LinkedHashSet<StaffAssignment>();
         rows.stream().filter(a -> "SUPPORT".equals(a.assignmentKind())).forEach(selected::add);

@@ -149,6 +149,17 @@ class ResidencyChangeRulesBranchTest {
         return unmet.stream().map(UnmetCondition::code).toList();
     }
 
+    @Test
+    void FR_043_dayCareRequiresBasicAfterChanges() {
+        var upgrade = change(types(ChangeType.CARE_LEVEL), null, CareLevel.SPECIAL, List.of(), null, null, List.of());
+        assertThat(codes(check(dayCareBase(), upgrade, null))).contains("DAY_CARE_BASIC_ONLY");
+        var switchType = change(
+                types(ChangeType.RESIDENCE_TYPE), ResidenceType.DAY_CARE, null, List.of(), null, null, List.of());
+        var regular = json(base().toString().replace("BASIC", "REGULAR"));
+        assertThat(codes(check(regular, switchType, null))).contains("DAY_CARE_BASIC_ONLY");
+        assertThat(codes(check(base(), switchType, null))).doesNotContain("DAY_CARE_BASIC_ONLY");
+    }
+
     private static ServiceView service(long id) {
         return new ServiceView(id, null, "dv", "lần", BillingPeriod.MONTH, true, null);
     }
