@@ -70,6 +70,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 
 class MedicationFlowRedesignTest {
 
@@ -285,6 +286,113 @@ class MedicationFlowRedesignTest {
                         any(),
                         org.mockito.ArgumentMatchers.isNull(),
                         any(Long.class));
+    }
+
+    // Gửi thêm thuốc đang dùng (Q-513): chỉ gắn ngay khi lô khớp hết thuốc của đơn; khác hoạt chất, dạng thuốc, đường
+    // dùng,
+    // đơn vị thì báo 409, không lưu lô (lô Paracetamol hoạt chất "yyy" từng gắn vào đơn Paracetamol)
+    @Test
+    void Q513_loKhacHoatChatDangThuocDuongDungDonVi_khongGanVaoDonDangDung() {
+        FamilyMedicationBatchRepository batchRepo = mock(FamilyMedicationBatchRepository.class);
+        FamilyMedicationPrescriptionRepository linkRepo = mock(FamilyMedicationPrescriptionRepository.class);
+        PrescriptionRepository rxRepo = mock(PrescriptionRepository.class);
+        MedicationRepository medRepo = mock(MedicationRepository.class);
+        MedicationAutoResolver resolver = mock(MedicationAutoResolver.class);
+        FamilyMedicationService svc = new FamilyMedicationService(
+                batchRepo,
+                linkRepo,
+                rxRepo,
+                medRepo,
+                mock(ResidentMedicationLock.class),
+                mock(ApplicationEventPublisher.class),
+                TIME,
+                resolver,
+                mock(PeriodicIntakeReconciliationPort.class));
+
+        Medication med = new Medication("Paracetamol", "500 mg", "Viên nén", "Uống", "viên", 30, 30, false, Set.of());
+        setField(med, "id", 10L);
+        med.setActiveIngredientText("Paracetamol");
+        when(resolver.resolveOrCreate(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(med);
+        when(medRepo.findById(10L)).thenReturn(Optional.of(med));
+        when(batchRepo.save(any(FamilyMedicationBatch.class))).thenAnswer(inv -> {
+            FamilyMedicationBatch b = inv.getArgument(0);
+            if (b.getId() == null) setField(b, "id", 88L);
+            return b;
+        });
+        Prescription periodic = new Prescription(
+                9L,
+                10L,
+                BigDecimal.ONE,
+                "viên",
+                "Uống",
+                PrescriptionType.PERIODIC,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                NOW,
+                null,
+                MedicationSource.FAMILY_SENT,
+                PrescriberType.EXTERNAL,
+                null,
+                null,
+                5L,
+                null,
+                null,
+                null,
+                PrescriptionStatus.ACTIVE,
+                false,
+                null,
+                null,
+                5L,
+                NOW,
+                Set.of(),
+                NOW);
+        setField(periodic, "id", 2L);
+        when(rxRepo.findByResidentIdAndStatusIn(
+                        9L, List.of(PrescriptionStatus.ACTIVE, PrescriptionStatus.PENDING_EFFECTIVE)))
+                .thenReturn(List.of(periodic));
+
+        java.util.function.Supplier<ReceiveBatchBody> base = () -> {
+            ReceiveBatchBody b = new ReceiveBatchBody();
+            b.setCustomName("Paracetamol");
+            b.setCustomConcentration("500mg");
+            b.setCustomActiveIngredient("paracetamol");
+            b.setDosageForm("viên nén");
+            b.setRoute("uống");
+            b.setInitialQuantity(new BigDecimal("30"));
+            b.setUnit("Viên");
+            b.setExpiryDate(LocalDate.of(2027, 12, 1));
+            b.setHasPrescription(true);
+            b.setDelivererType("FAMILY_MEMBER");
+            b.setDelivererName("Con gái");
+            return b;
+        };
+        java.util.List<java.util.function.Consumer<ReceiveBatchBody>> wrong = List.of(
+                b -> b.setCustomActiveIngredient("yyy"),
+                b -> b.setDosageForm("Siro"),
+                b -> b.setRoute("Ngậm"),
+                b -> b.setUnit("ml"));
+        for (var change : wrong) {
+            ReceiveBatchBody req = base.get();
+            change.accept(req);
+            assertThatThrownBy(() -> svc.receiveBatch(9L, req, 3L))
+                    .isInstanceOf(BusinessException.class)
+                    .satisfies(e -> {
+                        assertThat(((BusinessException) e).status()).isEqualTo(HttpStatus.CONFLICT);
+                        assertThat(((BusinessException) e).errorCode()).isEqualTo("BATCH_DIFFERS_FROM_ORDER");
+                        assertThat(e.getMessage()).contains("thuốc 2 Paracetamol");
+                    });
+        }
+        verify(batchRepo, never()).save(any(FamilyMedicationBatch.class));
+
+        // Khớp hết (khác hoa thường, khoảng trắng) thì vẫn gắn ngay như cũ
+        var res = svc.receiveBatch(9L, base.get(), 3L);
+        assertThat(res.getBoundPrescriptionIds()).containsExactly(2L);
     }
 
     @Test

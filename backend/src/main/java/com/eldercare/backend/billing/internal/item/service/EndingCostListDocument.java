@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Bảng kê chi phí kết thúc lưu trú (Q-546): liệt kê từng kỳ, từng khoản (ngày, nội dung, loại, số lượng, đơn giá, thành
+ * Bảng kê chi phí kết thúc lưu trú (Q-556): liệt kê từng kỳ, từng khoản (ngày, nội dung, loại, số lượng, đơn giá, thành
  * tiền) để người thân đối chiếu khi đến thanh toán; không phải bảng quyết toán. Hàm thuần.
  */
 final class EndingCostListDocument {

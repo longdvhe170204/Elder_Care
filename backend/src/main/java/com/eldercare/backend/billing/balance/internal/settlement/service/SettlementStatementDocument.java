@@ -39,7 +39,7 @@ public final class SettlementStatementDocument {
                             .toList());
             pdf.paragraph("Tổng bảng kỳ cuối: " + money(data.finalPeriodTotal()) + " đ");
         } else {
-            // Q-546: mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo loại
+            // Q-556: mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo loại
             long sum = 0;
             for (var period : data.periods()) {
                 pdf.table(
@@ -53,7 +53,8 @@ public final class SettlementStatementDocument {
                 pdf.paragraph("Cộng tháng: " + money(period.total()) + " đ");
                 sum += period.total();
             }
-            pdf.paragraph("Tổng chi phí các kỳ: " + money(sum) + " đ");
+            pdf.paragraph("Tổng chi phí các kỳ: " + money(sum) + " đ    trong đó bảng kỳ cuối: "
+                    + money(data.finalPeriodTotal()) + " đ");
         }
         pdf.paragraph("Số dư trước quyết toán: " + money(data.balanceBeforeSettlement()) + " đ");
         pdf.paragraph("Tiền cọc đã thu: " + money(data.depositReceived()) + " đ    đã cấn trừ: "

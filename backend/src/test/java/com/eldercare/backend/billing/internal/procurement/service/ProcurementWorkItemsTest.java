@@ -46,7 +46,7 @@ class ProcurementWorkItemsTest {
         var a = row(1);
         var b = row(2);
         when(requests.list(null, null)).thenReturn(List.of(a, b));
-        when(requests.allowedCommands(a)).thenReturn(List.of("confirm-match", "record-discrepancy"));
+        when(requests.allowedCommands(a)).thenReturn(List.of("confirm-match", "return-for-reconciliation"));
         when(requests.allowedCommands(b)).thenReturn(List.of("withdraw"));
 
         var items = new ProcurementWorkItems(requests, permissions, provider(user)).items();
@@ -56,6 +56,38 @@ class ProcurementWorkItemsTest {
             assertThat(i.subject().id()).isEqualTo(1);
             assertThat(i.steps()).containsExactly(WorkStep.RECONCILE_PURCHASE);
         });
+    }
+
+    @Test
+    void Q543_assetNotYetMatchingIsStillAReconcileTaskForTheAccountant() {
+        CurrentUser user = FakePermissions.user(9, Role.ACCOUNTANT);
+        var permissions = mock(PermissionApi.class);
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.PURCHASE_REQUEST, Operation.VIEW)));
+        var requests = mock(ProcurementRequestService.class);
+        var asset = row(12);
+        when(requests.list(null, null)).thenReturn(List.of(asset));
+        when(requests.allowedCommands(asset)).thenReturn(List.of("return-for-reconciliation"));
+
+        assertThat(new ProcurementWorkItems(requests, permissions, provider(user)).items())
+                .singleElement()
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.RECONCILE_PURCHASE));
+    }
+
+    @Test
+    void Q543_awaitingSettlementIsATaskForTheAccountant() {
+        CurrentUser user = FakePermissions.user(9, Role.ACCOUNTANT);
+        var permissions = mock(PermissionApi.class);
+        when(permissions.permissions(user))
+                .thenReturn(Set.of(new PermissionKey(Function.PURCHASE_REQUEST, Operation.VIEW)));
+        var requests = mock(ProcurementRequestService.class);
+        var waiting = row(13);
+        when(requests.list(null, null)).thenReturn(List.of(waiting));
+        when(requests.allowedCommands(waiting)).thenReturn(List.of("confirm-settlement"));
+
+        assertThat(new ProcurementWorkItems(requests, permissions, provider(user)).items())
+                .singleElement()
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.RECONCILE_PURCHASE));
     }
 
     @Test

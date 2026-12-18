@@ -4,6 +4,7 @@ import static com.eldercare.backend.administration.shared.internal.persistence.R
 import static com.eldercare.backend.administration.shared.internal.persistence.Rows.utc;
 
 import com.eldercare.backend.administration.shared.internal.domain.SimpleRow;
+import com.eldercare.backend.common.data.ReadCache;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -100,7 +101,15 @@ public class SimpleRecordStore {
                 args.toArray());
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-16: mỗi người cao tuổi một lần trong một ca). */
     public List<SimpleRow> listByStatus(String kind, Collection<String> statuses) {
+        return ReadCache.once(
+                "SimpleRecordStore.listByStatus:" + kind + ":"
+                        + statuses.stream().sorted().toList(),
+                () -> List.copyOf(readByStatus(kind, statuses)));
+    }
+
+    private List<SimpleRow> readByStatus(String kind, Collection<String> statuses) {
         List<Object> args = new ArrayList<>(List.of(kind));
         args.addAll(statuses);
         return jdbc.query(

@@ -260,7 +260,7 @@ class CostStatementServiceBranchTest {
         verify(store).submit(7L, 50L, NOW, null);
     }
 
-    // Q-545: gửi chốt là bước kiểm tra, mọi khoản Nháp chuyển Đã kiểm tra cùng lệnh (người gửi là người kiểm tra)
+    // Q-555: gửi chốt là bước kiểm tra, mọi khoản Nháp chuyển Đã kiểm tra cùng lệnh (người gửi là người kiểm tra)
     @Test
     void submit_draftItemsAreCheckedByTheSubmission() {
         locked(statement("OPEN"));
@@ -492,7 +492,7 @@ class CostStatementServiceBranchTest {
         verify(audit, times(3)).write(any());
     }
 
-    // Q-545: không còn chọn khoản; trả lại bảng thì mọi khoản Đã kiểm tra, Đã duyệt về Nháp
+    // Q-555: không còn chọn khoản; trả lại bảng thì mọi khoản Đã kiểm tra, Đã duyệt về Nháp
     @Test
     void returnStatement_withoutSelectedItemsReturnsEveryCheckedOrApprovedItem() {
         locked(statement("AWAITING_FINALIZATION"));
@@ -544,7 +544,7 @@ class CostStatementServiceBranchTest {
         blockedBy(item(1, "DRAFT", 10L, Set.of(), null));
     }
 
-    // Q-545: khoản nhập tay, mua hộ, điều chỉnh được duyệt cùng lệnh chốt, không còn duyệt riêng
+    // Q-555: khoản nhập tay, mua hộ, điều chỉnh được duyệt cùng lệnh chốt, không còn duyệt riêng
     @Test
     void finalizeStatement_manualItemIsApprovedWithTheStatement() {
         CostItemRecord manual = manual(1, "CHECKED", 10L, "MANUAL", null);
@@ -565,7 +565,7 @@ class CostStatementServiceBranchTest {
         blockedBy(item(1, "CHECKED", 10L, Set.of("MISSING_UNIT_PRICE"), 9L));
     }
 
-    // Q-545: khoản vượt số đã đồng ý cần một lý do cho cả bảng
+    // Q-555: khoản vượt số đã đồng ý cần một lý do cho cả bảng
     @Test
     void finalizeStatement_itemOverTheConsentWithoutAReasonBlocksListingIt() {
         CostItemRecord over = item(1, "CHECKED", 10L, Set.of("EXCEEDS_CONSENT"), 9L);

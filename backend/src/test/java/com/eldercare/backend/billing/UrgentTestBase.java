@@ -98,18 +98,4 @@ abstract class UrgentTestBase extends ProcurementTestBase {
     String advanceBody(long amount, LocalDate on, String method) {
         return "{\"advanceAmount\":" + amount + ",\"advancedOn\":\"" + on + "\",\"method\":\"" + method + "\"}";
     }
-
-    String reimbursementBody(long amount, LocalDate on, String reason) {
-        return "{\"reimbursedAmount\":" + amount + ",\"reimbursedOn\":\"" + on + "\",\"method\":\"BANK_TRANSFER\""
-                + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
-    }
-
-    /** Yêu cầu Đã duyệt, bếp ghi đã mua và đánh dấu tự ứng (Chờ đối chiếu). */
-    long selfAdvanced(long approvedAmount, long actual) throws Exception {
-        long id = approved(approvedAmount);
-        as(kitchenLead);
-        String body = purchase(actual, kitchenLead).replaceFirst("\\{", "{\"selfAdvanced\":true,");
-        command(id, "record-purchased", body).andExpect(status().isOk());
-        return id;
-    }
 }

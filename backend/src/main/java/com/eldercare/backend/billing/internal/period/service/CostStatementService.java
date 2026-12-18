@@ -92,7 +92,7 @@ public class CostStatementService {
         String blocked =
                 StatementSubmitWindow.blockedReason(s.statementType(), s.finalPeriod(), s.month(), stop, time.today());
         if (blocked != null) throw invalid("PERIOD_NOT_ENDED", blocked, List.of());
-        // Q-545 (2026-12-18): gửi chốt là bước kiểm tra, mọi khoản Nháp chuyển Đã kiểm tra cùng lệnh; khoản chưa có đơn
+        // Q-555 (2026-12-18): gửi chốt là bước kiểm tra, mọi khoản Nháp chuyển Đã kiểm tra cùng lệnh; khoản chưa có đơn
         // giá, số tiền chặn cả lệnh
         var all = items.lockItems(id);
         var unpriced = all.stream()
@@ -143,7 +143,7 @@ public class CostStatementService {
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Chỉ trả lại bảng chờ chốt", List.of());
         var all = items.lockItems(id);
-        // Q-545: không chọn khoản thì trả lại mọi khoản Đã kiểm tra, Đã duyệt
+        // Q-555: không chọn khoản thì trả lại mọi khoản Đã kiểm tra, Đã duyệt
         var selected = itemIds == null || itemIds.isEmpty()
                 ? all.stream()
                         .filter(i -> Set.of("CHECKED", "APPROVED").contains(i.status()))
@@ -197,7 +197,7 @@ public class CostStatementService {
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Bảng chưa được gửi chốt", List.of());
         var all = items.lockItems(id);
-        // Q-545 (2026-12-18, thay phần duyệt riêng của Q-467): Quản lý viện duyệt và chốt cả bảng một lệnh, mọi khoản
+        // Q-555 (2026-12-18, thay phần duyệt riêng của Q-467): Quản lý viện duyệt và chốt cả bảng một lệnh, mọi khoản
         // Đã
         // kiểm tra được duyệt cùng lệnh, kể cả nhập tay, mua hộ, điều chỉnh (ghi người duyệt, lịch sử, nhật ký như lệnh
         // Duyệt); khoản vượt số đã đồng ý cần một lý do cho cả bảng; người kiểm tra không tự duyệt khoản mình kiểm tra.
@@ -232,7 +232,7 @@ public class CostStatementService {
         finalizeLocked(s, all);
     }
 
-    /** Khoản Đã kiểm tra được duyệt cùng lệnh chốt (Q-545): có số tiền, không do người chốt kiểm. */
+    /** Khoản Đã kiểm tra được duyệt cùng lệnh chốt (Q-555): có số tiền, không do người chốt kiểm. */
     private static boolean approvableOnFinalize(CostItemRecord i, long actor) {
         return i.status().equals("CHECKED")
                 && i.amount() != null
@@ -244,7 +244,7 @@ public class CostStatementService {
         return item.flags().contains("EXCEEDS_CONSENT") || item.flags().contains("URGENT_EXCESS");
     }
 
-    /** Đổi trạng thái khoản trong lệnh của bảng, ghi lịch sử và nhật ký như lệnh của khoản (Q-545). */
+    /** Đổi trạng thái khoản trong lệnh của bảng, ghi lịch sử và nhật ký như lệnh của khoản (Q-555). */
     private void changeItem(CostItemRecord item, String status, String operation, Reason reason) {
         items.transition(item, status, access.user().accountId(), time.now(), reason == null ? null : reason.value());
         itemHistory.changed(item, status, operation, reason);
@@ -258,7 +258,7 @@ public class CostStatementService {
                 .build());
     }
 
-    /** Báo người đại diện phần vượt đã được chấp nhận, cùng nội dung lệnh duyệt khoản trước Q-545. */
+    /** Báo người đại diện phần vượt đã được chấp nhận, cùng nội dung lệnh duyệt khoản trước Q-555. */
     private void excessApproved(CostItemRecord item, CostStatementRecord s, String reason) {
         events.publishEvent(new CostNotificationEvent(List.of(notifications.request(
                 "PURCHASE_EXCESS_APPROVED",

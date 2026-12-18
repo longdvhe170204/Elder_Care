@@ -8,7 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** Q-546: chi phí cho lần thanh toán cuối khi kết thúc lưu trú, mọi kỳ của lần gom; bảng kê PDF cho người thân đối chiếu. */
+/** Q-556: chi phí cho lần thanh toán cuối khi kết thúc lưu trú, mọi kỳ của lần gom; bảng kê PDF cho người thân đối chiếu. */
 @RestController
 @RequestMapping("/api/v1/costs/residents/{residentId}/ending-costs")
 class CostEndingController {

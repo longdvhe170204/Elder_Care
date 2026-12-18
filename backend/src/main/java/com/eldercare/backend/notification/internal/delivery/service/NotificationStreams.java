@@ -38,6 +38,29 @@ public class NotificationStreams {
         return emitter;
     }
 
+    /**
+     * Nhịp giữ kết nối: gửi dòng chú thích tới mọi luồng đang mở. Gửi lỗi nghĩa là trình duyệt đã đóng luồng mà backend
+     * chưa biết, bỏ luồng đó thay vì để nằm tới hết hạn (khi đó Tomcat còn dispatch ASYNC một lần nữa). Cũng giữ luồng
+     * qua proxy cắt kết nối im lặng (nginx {@code proxy_read_timeout} mặc định 60 giây). Không dùng DB, không mở
+     * transaction.
+     */
+    public void heartbeat() {
+        for (Set<SseEmitter> emitters : byAccount.values()) {
+            for (SseEmitter emitter : emitters) {
+                try {
+                    emitter.send(SseEmitter.event().comment("ping"));
+                } catch (IOException | IllegalStateException e) {
+                    emitters.remove(emitter);
+                }
+            }
+        }
+    }
+
+    /** Số luồng đang giữ (dùng cho test). */
+    int openCount() {
+        return byAccount.values().stream().mapToInt(Set::size).sum();
+    }
+
     /** Đẩy thông báo mới tới mọi luồng đang mở của tài khoản; luồng lỗi bị bỏ. */
     public void publish(long accountId, long notificationId, NotificationLevel level) {
         Set<SseEmitter> emitters = byAccount.getOrDefault(accountId, Set.of());

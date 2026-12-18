@@ -39,7 +39,7 @@ public final class CostWorkflowRequests {
             @NotNull @Schema(implementation = String.class, minLength = 1, maxLength = 2000)
             Reason reason) {}
 
-    /** Q-545: lý do chấp nhận phần vượt cho cả bảng, bắt buộc khi bảng có khoản mua hộ vượt số đã đồng ý. */
+    /** Q-555: lý do chấp nhận phần vượt cho cả bảng, bắt buộc khi bảng có khoản mua hộ vượt số đã đồng ý. */
     @Schema(name = "FinalizeCostStatement")
     public record FinalizeStatement(@Size(max = 2000) String excessApprovalReason) {}
 

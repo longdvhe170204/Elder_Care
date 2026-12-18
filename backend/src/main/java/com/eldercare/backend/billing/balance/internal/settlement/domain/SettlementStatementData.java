@@ -13,7 +13,7 @@ import java.util.List;
  *
  * @param balanceBeforeSettlement số dư ngay trước giao dịch thanh toán bảng kỳ cuối
  * @param transactions các giao dịch nộp, hoàn kể từ thanh toán bảng kỳ cuối
- * @param periods Q-546: các kỳ của lần gom chi phí kết thúc lưu trú (bảng đã chốt), theo tháng; phiên bản chụp trước Q-546
+ * @param periods Q-556: các kỳ của lần gom chi phí kết thúc lưu trú (bảng đã chốt), theo tháng; phiên bản chụp trước Q-556
  *     không có (null), PDF in bảng kỳ cuối theo loại như cũ
  */
 public record SettlementStatementData(

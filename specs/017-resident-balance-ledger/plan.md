@@ -222,9 +222,9 @@ Ghi khi triển khai (constitution XIV: lệch kỹ thuật ghi ở plan cùng l
 
 Người dùng chốt thêm nút “Xem phiếu báo phí” ở dòng Thanh toán bảng chi phí trên app người thân (BR-M11-21, FR-038). Tiếp tục mã dở của phiên trước: `BalanceDocument.costStatementId` nối đúng bảng với phiếu đã phát hành; không có phiếu thì không có nút. Tải PDF qua endpoint chứng từ hiện có và bảng chia sẻ của app. Bảng quyết toán trả mã bảng rỗng. Không đổi quy tắc biên nhận Q-460, không đổi schema lưu trữ. Kiểm bằng `US9_PaymentNoticeIT` và `BR_M11_21_thanhToanBang_xemPhieuBaoPhi`.
 
-### Bảng quyết toán liệt kê mọi kỳ của lần gom — Q-546 (2026-12-18, E sửa, team đồng ý; A/B xem lại khi review)
+### Bảng quyết toán liệt kê mọi kỳ của lần gom — Q-556 (2026-12-18, E sửa, team đồng ý; A/B xem lại khi review)
 
 - `SettlementStatementData` thêm `periods` (`PeriodCosts`: tháng, loại bảng, tổng theo loại, tổng kỳ); phiên bản chụp trước đó không có (null), PDF in bảng kỳ cuối theo loại như cũ.
-- `SettlementService` lấy các kỳ qua port mới `CostForBalancePort.endingStatements(residentId, finalStatementId)` của 010: bảng Đã chốt từ lúc lập bảng kỳ cuối, theo tháng (bảng bổ sung chưa chốt không vào, vì không chặn quyết toán, Q-230).
+- `SettlementService` lấy các kỳ qua port mới `CostForBalancePort.endingStatements(residentId)` của 010: bảng Đã chốt từ lúc lập hồ sơ kết thúc, theo tháng (bảng bổ sung chưa chốt không vào, vì không chặn quyết toán, Q-230).
 - `SettlementStatementDocument` in từng kỳ (bảng theo loại, cộng tháng) và "Tổng chi phí các kỳ".
-- Test: `SettlementStatementDocumentTest` (`Q_546_*`), `US7_SettlementIT`, `CostWorkflowIT` (port thật).
+- Test: `SettlementStatementDocumentTest` (`Q_556_*`), `US7_SettlementIT`, `CostWorkflowIT` (port thật).

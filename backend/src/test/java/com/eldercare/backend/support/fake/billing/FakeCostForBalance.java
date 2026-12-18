@@ -23,10 +23,9 @@ public class FakeCostForBalance implements CostForBalancePort {
         return Optional.ofNullable(statements.get(id));
     }
 
-    /** Q-546: bảng đã đặt bằng {@link #statement} của người cao tuổi, theo tháng. */
+    /** Q-556: bảng đã đặt bằng {@link #statement} của người cao tuổi, theo tháng. */
     @Override
-    public List<com.eldercare.backend.billing.api.dto.CostStatementView> endingStatements(
-            long residentId, long finalStatementId) {
+    public List<com.eldercare.backend.billing.api.dto.CostStatementView> endingStatements(long residentId) {
         return statements.values().stream()
                 .map(com.eldercare.backend.billing.internal.provision.domain.FinalizedCostStatement::statement)
                 .filter(s -> s.residentId() == residentId)

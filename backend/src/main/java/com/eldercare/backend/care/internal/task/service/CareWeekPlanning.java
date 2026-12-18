@@ -126,6 +126,7 @@ public class CareWeekPlanning {
         var monday = monday(weekStart);
         Instant from = start(monday), to = end(monday), now = time.now();
         var eating = eatingType();
+        var lookups = validator.lookups();
         var shifts = commands.staff().publishedShifts(floorAreaId, from, to).stream()
                 // Ca đã kết thúc không còn mốc nào để chép
                 .filter(s -> s.endsAt().isAfter(now))
@@ -133,7 +134,7 @@ public class CareWeekPlanning {
                 .toList();
         int created = 0, skipped = 0;
         for (var shift : shifts) {
-            var counts = copyShift(shift, from, to, now, eating, true);
+            var counts = copyShift(shift, from, to, now, eating, true, lookups);
             created += counts[0];
             skipped += counts[1];
         }
@@ -157,7 +158,8 @@ public class CareWeekPlanning {
         floorManager();
         var shift = commands.shift(shiftId);
         if (!shift.published()) throw new BusinessException(HttpStatus.CONFLICT, "OUTSIDE_SHIFT", "Ca chưa công bố");
-        var counts = copyShift(shift, shift.startsAt(), shift.endsAt(), time.now(), eatingType(), false);
+        var counts = copyShift(
+                shift, shift.startsAt(), shift.endsAt(), time.now(), eatingType(), false, validator.lookups());
         audit.write(AuditLogEntry.builder()
                 .action(new AuditAction("CARE_TASK_SHIFT_PLANNED", false))
                 .entity("M04.FLOOR", shift.floorAreaId())
@@ -176,7 +178,8 @@ public class CareWeekPlanning {
                             com.eldercare.backend.administration.shared.api.dto.CatalogItem<
                                     com.eldercare.backend.care.internal.catalog.domain.TaskTypeAttributes>>
                     eating,
-            boolean asDraft) {
+            boolean asDraft,
+            CareTaskValidator.Lookups lookups) {
         int created = 0, skipped = 0;
         CareShiftSources sources = queries.sources(commands.shiftTarget(shift.id()), shift.id());
         for (var resident : sources.residents()) {
@@ -204,7 +207,7 @@ public class CareWeekPlanning {
                         item.importance(),
                         performer.orElse(null),
                         performer.isEmpty());
-                if (insert(draft, shift, now, asDraft)) created++;
+                if (insert(draft, shift, now, asDraft, lookups)) created++;
                 else skipped++;
             }
             // Q-475 (chủ dự án 2026-12-01): người chưa có kế hoạch Hiệu lực thì mốc sinh hoạt có loại công việc (Tắm,
@@ -219,7 +222,7 @@ public class CareWeekPlanning {
                             || source.at().isBefore(now)) continue;
                     var typeId = routines.taskType(source.id(), source.at());
                     if (typeId.isEmpty()) continue;
-                    var type = catalogs.require(CareCatalogKinds.TASK_TYPES, typeId.get());
+                    var type = lookups.taskType(typeId.get());
                     var performer =
                             performer(resident.assignments(), type.attributes().defaultRole());
                     var draft = new CareTaskDraft(
@@ -236,7 +239,7 @@ public class CareWeekPlanning {
                             Importance.valueOf(type.attributes().defaultImportance()),
                             performer.orElse(null),
                             performer.isEmpty());
-                    if (insert(draft, shift, now, asDraft)) created++;
+                    if (insert(draft, shift, now, asDraft, lookups)) created++;
                     else skipped++;
                 }
             // Q-508: việc của phụ phí chăm sóc trong hợp đồng (sonde, thay băng, oxy…) lập theo giờ làm của loại công
@@ -246,7 +249,7 @@ public class CareWeekPlanning {
                         || source.at().isBefore(from)
                         || !source.at().isBefore(to)
                         || source.at().isBefore(now)) continue;
-                var type = catalogs.require(CareCatalogKinds.TASK_TYPES, source.id());
+                var type = lookups.taskType(source.id());
                 var performer =
                         performer(resident.assignments(), type.attributes().defaultRole());
                 var draft = new CareTaskDraft(
@@ -263,12 +266,12 @@ public class CareWeekPlanning {
                         Importance.valueOf(type.attributes().defaultImportance()),
                         performer.orElse(null),
                         performer.isEmpty());
-                if (insert(draft, shift, now, asDraft)) created++;
+                if (insert(draft, shift, now, asDraft, lookups)) created++;
                 else skipped++;
             }
             // Bữa của người cao tuổi thành việc "Hỗ trợ ăn" (Q-475); mục kế hoạch đã có việc hỗ trợ ăn trong ca
             // (vd. mốc sinh hoạt "Ăn sáng") thì không lập thêm để một bữa không có hai việc.
-            if (eating.isEmpty() || hasEatingItemInShift(resident, items)) continue;
+            if (eating.isEmpty() || hasEatingItemInShift(resident, items, lookups)) continue;
             var type = eating.get();
             for (var source : resident.otherSources()) {
                 if (source.type() != SourceType.MEAL
@@ -291,7 +294,7 @@ public class CareWeekPlanning {
                         Importance.valueOf(type.attributes().defaultImportance()),
                         performer.orElse(null),
                         performer.isEmpty());
-                if (insert(draft, shift, now, asDraft)) created++;
+                if (insert(draft, shift, now, asDraft, lookups)) created++;
                 else skipped++;
             }
         }
@@ -302,8 +305,13 @@ public class CareWeekPlanning {
      * Lưu việc (Nháp, hoặc đã công bố kèm lịch sử CREATED) khi đạt kiểm tra FR-017 và chưa có việc cùng căn cứ; trả false
      * khi bỏ qua.
      */
-    private boolean insert(CareTaskDraft draft, ShiftStaffPort.ShiftView shift, Instant now, boolean asDraft) {
-        var result = validator.validate(draft, shift, now, user.accountId(), null);
+    private boolean insert(
+            CareTaskDraft draft,
+            ShiftStaffPort.ShiftView shift,
+            Instant now,
+            boolean asDraft,
+            CareTaskValidator.Lookups lookups) {
+        var result = validator.validate(draft, shift, now, user.accountId(), null, lookups);
         if (!result.codes().isEmpty()) return false;
         try {
             if (asDraft) tasks.insert(asDraft(result.task()));
@@ -314,11 +322,14 @@ public class CareWeekPlanning {
         }
     }
 
-    private boolean hasEatingItemInShift(CareShiftSources.ResidentSources resident, Map<Long, CarePlanItemView> items) {
+    private static boolean hasEatingItemInShift(
+            CareShiftSources.ResidentSources resident,
+            Map<Long, CarePlanItemView> items,
+            CareTaskValidator.Lookups lookups) {
         return resident.planOccurrences().stream()
                 .map(o -> items.get(o.itemId()))
                 .filter(Objects::nonNull)
-                .anyMatch(item -> catalogs.list(CareCatalogKinds.TASK_TYPES).stream()
+                .anyMatch(item -> lookups.taskTypes().stream()
                         .anyMatch(t -> t.id() == item.taskTypeId()
                                 && "EATING_ASSISTANCE".equals(t.attributes().group())));
     }

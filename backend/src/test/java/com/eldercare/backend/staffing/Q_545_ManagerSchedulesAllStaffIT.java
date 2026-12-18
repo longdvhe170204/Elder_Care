@@ -27,9 +27,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Q-511: Trưởng tầng chỉ lập lịch tháng của tầng mình đang được giao; không lập lịch tầng khác, khu vực, toàn viện. */
+/**
+ * Q-545 (thay Q-511): Quản lý viện lập lịch cho toàn bộ nhân viên viện, ở phạm vi toàn viện, khu vực, tầng; Trưởng tầng
+ * (kể cả tầng mình được giao) chỉ xem lịch, không lập.
+ */
 @Import({FakeM15Config.class, SwitchableUserConfig.class})
-class Q_511_FloorManagerScheduleScopeIT extends MySqlIntegrationTestBase {
+class Q_545_ManagerSchedulesAllStaffIT extends MySqlIntegrationTestBase {
 
     @Autowired
     ShiftScheduleService service;
@@ -50,25 +53,14 @@ class Q_511_FloorManagerScheduleScopeIT extends MySqlIntegrationTestBase {
     FakeAssignments duties;
 
     private final YearMonth month = YearMonth.of(2031, 5);
+    private TestUsers users;
     private long floor;
 
     @BeforeEach
     void setup() {
         clock.setTo(Instant.parse("2026-10-24T00:00:00Z"));
-        var users = new TestUsers(jdbc, time);
+        users = new TestUsers(jdbc, time);
         floor = TestUsers.nextId();
-        var user = users.staff(Role.FLOOR_MANAGER);
-        duties.assign(
-                user.staffId(),
-                new AssignmentView(
-                        AssignmentKind.FLOOR_MANAGER,
-                        floor,
-                        null,
-                        null,
-                        null,
-                        Instant.parse("2026-01-01T00:00:00Z"),
-                        Instant.parse("2032-01-01T00:00:00Z")));
-        current.set(user.user());
     }
 
     @AfterEach
@@ -81,25 +73,30 @@ class Q_511_FloorManagerScheduleScopeIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void Q_511_ownFloor_created() {
+    void Q_545_manager_createsFloorAreaAndFacilitySchedules() {
+        current.set(users.staff(Role.NURSING_HOME_MANAGER).user());
         create("FLOOR", floor);
+        create("AREA", TestUsers.nextId());
+        create("FACILITY", null);
         assertThat(service.schedules(month, floor)).hasSize(1);
     }
 
     @Test
-    void Q_511_otherFloor_denied() {
-        // ngoài phạm vi được giao báo như không có (404), như các lệnh khác trên lịch
-        assertThatThrownBy(() -> create("FLOOR", TestUsers.nextId()))
-                .isInstanceOfAny(PermissionDeniedException.class, NotFoundException.class);
-    }
-
-    @Test
-    void Q_511_areaOfOwnFloorId_denied() {
+    void Q_545_floorManager_ofOwnFloor_cannotCreate() {
+        var user = users.staff(Role.FLOOR_MANAGER);
+        duties.assign(
+                user.staffId(),
+                new AssignmentView(
+                        AssignmentKind.FLOOR_MANAGER,
+                        floor,
+                        null,
+                        null,
+                        null,
+                        Instant.parse("2026-01-01T00:00:00Z"),
+                        Instant.parse("2032-01-01T00:00:00Z")));
+        current.set(user.user());
+        assertThatThrownBy(() -> create("FLOOR", floor)).isInstanceOf(PermissionDeniedException.class);
         assertThatThrownBy(() -> create("AREA", floor)).isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void Q_511_facility_denied() {
         assertThatThrownBy(() -> create("FACILITY", null))
                 .isInstanceOfAny(PermissionDeniedException.class, NotFoundException.class);
     }

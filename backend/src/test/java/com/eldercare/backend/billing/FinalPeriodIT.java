@@ -343,6 +343,41 @@ class FinalPeriodIT extends MySqlIntegrationTestBase {
         assertThat(window.prorateStop(resident)).contains(time.today());
     }
 
+    @Autowired
+    com.eldercare.backend.billing.internal.provision.domain.CostForBalancePort forBalance;
+
+    /**
+     * Q-556: bảng kỳ cuối thường là bảng tháng có sẵn được dùng lại, nên lần gom tính từ lúc lập hồ sơ kết thúc, không từ lúc
+     * tạo bảng; đổi ngày kết thúc không đổi mốc đó.
+     */
+    @Test
+    void Q_556_reusedMonthStatement_gatherStartsWhenTheEndingIsRecorded() {
+        var now = time.now();
+        var month = java.time.YearMonth.from(end);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        long billed = tx.execute(x -> destination
+                .regular(resident, month.minusMonths(2), current.accountId())
+                .id());
+        long late = tx.execute(x -> destination
+                .regular(resident, month.minusMonths(1), current.accountId())
+                .id());
+        long reused = tx.execute(
+                x -> destination.regular(resident, month, current.accountId()).id());
+        jdbc.update(
+                "UPDATE cost_statement SET created_at=? WHERE id=?",
+                java.sql.Timestamp.from(now.minusSeconds(10 * 86400)),
+                reused);
+        statements.finalizeStatement(billed, current.accountId(), now.minusSeconds(86400), Map.of());
+
+        assertThat(port.createDraft(resident, end)).isEqualTo(reused);
+        statements.finalizeStatement(late, current.accountId(), time.now().plusSeconds(1), Map.of());
+        port.recalculate(resident, end.plusDays(1));
+
+        assertThat(forBalance.endingStatements(resident))
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(late);
+    }
+
     String status(String table, long id) {
         return jdbc.queryForObject("SELECT status FROM " + table + " WHERE id=?", String.class, id);
     }

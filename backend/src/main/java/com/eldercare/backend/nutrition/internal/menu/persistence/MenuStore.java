@@ -1,5 +1,6 @@
 package com.eldercare.backend.nutrition.internal.menu.persistence;
 
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.nutrition.internal.menu.domain.Menu;
 import com.eldercare.backend.nutrition.internal.menu.domain.MenuContent;
 import com.eldercare.backend.nutrition.internal.menu.domain.MenuDish;
@@ -108,8 +109,12 @@ public class MenuStore {
                 .toList();
     }
 
-    /** Thực đơn Công bố hoặc Đã áp dụng của tuần chứa {@code date} (FR-038). */
+    /** Thực đơn Công bố hoặc Đã áp dụng của tuần chứa {@code date} (FR-038). Đọc một lần trong yêu cầu đọc. */
     public Optional<Menu> publishedOn(LocalDate date) {
+        return ReadCache.once("MenuStore.publishedOn:" + date, () -> readPublishedOn(date));
+    }
+
+    private Optional<Menu> readPublishedOn(LocalDate date) {
         return jdbc
                 .query(
                         SELECT + " WHERE status IN ('PUBLISHED','APPLIED') AND week_start <= ?"

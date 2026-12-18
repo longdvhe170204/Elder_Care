@@ -55,7 +55,9 @@ public record ProcurementRequestRow(
         boolean selfAdvanced,
         Advance advance,
         Reimbursement reimbursement,
-        Instant awaitingReimbursementAt) {
+        Instant awaitingReimbursementAt,
+        Refund refund,
+        boolean supplierPaidDirectly) {
 
     /** Dòng của yêu cầu (yeu_cau_mua_sam_dong); trường thuốc chỉ có ở loại MEDICATION (FR-008d). */
     public record Line(
@@ -77,17 +79,15 @@ public record ProcurementRequestRow(
     /** Kế toán ghi đã đưa tiền cho bộ phận (BR-M11-25, Q-470): người nhận là Phụ trách bộ phận lúc ghi. */
     public record Advance(long amount, LocalDate on, String method, Long recordedByStaffId, Long recipientStaffId) {}
 
-    /** Kế toán ghi đã thanh toán cho người mua tự ứng (BR-M11-25, Q-470). */
+    /** Kế toán ghi đã trả cho người mua (BR-M11-25; từ Q-543 là phần chênh dương ghi khi xác nhận khớp). */
     public record Reimbursement(long amount, LocalDate on, String method, String reason, Long byStaffId) {}
+
+    /** Bộ phận đã hoàn lại phần tạm ứng thừa, Kế toán ghi khi xác nhận khớp (BR-M11-25, Q-543). */
+    public record Refund(long amount, LocalDate on, String method) {}
 
     /** BR-M11-24: mua gấp theo bảng Hàng được phép mua gấp, mặc nhiên được duyệt. */
     public boolean urgentList() {
         return "URGENT_LIST".equals(approvalBasis);
-    }
-
-    /** BR-M11-18: đã ghi vượt quá CFG-M11-07 và Quản lý viện chưa chấp nhận phần vượt. */
-    public boolean excessAwaitingApproval() {
-        return excessReason != null && excessApprovedAt == null;
     }
 
     public long linkedSourceTotal() {

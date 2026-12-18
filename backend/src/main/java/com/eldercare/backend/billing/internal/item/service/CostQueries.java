@@ -72,17 +72,16 @@ public class CostQueries {
     }
 
     /**
-     * Q-546: chi phí cho lần thanh toán cuối khi kết thúc lưu trú, mọi kỳ của lần gom (xem
+     * Q-556: chi phí cho lần thanh toán cuối khi kết thúc lưu trú, mọi kỳ của lần gom (xem
      * {@link CostStatementStore#endingStatements}), mỗi bảng kèm khoản chưa hủy; cùng quyền xem bảng.
      */
     public List<CostStatementView> endingCosts(long residentId) {
         staff();
         access.viewOrCommand(Function.COST_ADJUSTMENT, Operation.VIEW, "M11.COST_STATEMENT", 0, null);
-        Long finalStatement = states.get(
+        var state = states.get(
                         com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND, residentId)
-                .map(com.eldercare.backend.billing.internal.period.domain.BillingResidentState::finalStatementId)
-                .orElse(null);
-        return statements.endingStatements(residentId, finalStatement).stream()
+                .orElseGet(com.eldercare.backend.billing.internal.period.domain.BillingResidentState::empty);
+        return statements.endingStatements(residentId, state).stream()
                 .map(s -> {
                     access.viewOrCommand(
                             Function.COST_ADJUSTMENT, Operation.VIEW, "M11.COST_STATEMENT", s.id(), s.residentId());
@@ -105,7 +104,7 @@ public class CostQueries {
                 .toList();
     }
 
-    /** Q-546: bảng kê PDF của {@link #endingCosts} để đưa người thân đối chiếu; không phải bảng quyết toán. */
+    /** Q-556: bảng kê PDF của {@link #endingCosts} để đưa người thân đối chiếu; không phải bảng quyết toán. */
     public byte[] endingCostsFile(long residentId) {
         var list = endingCosts(residentId);
         String name;

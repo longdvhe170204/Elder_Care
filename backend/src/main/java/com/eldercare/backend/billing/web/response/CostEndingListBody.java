@@ -4,7 +4,7 @@ import com.eldercare.backend.billing.api.dto.CostStatementView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
-/** Q-546: các kỳ của lần gom chi phí kết thúc lưu trú, theo tháng, kèm tổng cộng. */
+/** Q-556: các kỳ của lần gom chi phí kết thúc lưu trú, theo tháng, kèm tổng cộng. */
 @Schema(name = "CostEndingList")
 public record CostEndingListBody(long residentId, long total, List<CostStatementBody> statements) {
     public static CostEndingListBody of(long residentId, List<CostStatementView> statements) {

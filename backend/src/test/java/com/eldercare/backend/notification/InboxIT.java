@@ -1,7 +1,9 @@
 package com.eldercare.backend.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.eldercare.backend.common.Role;
@@ -22,6 +24,8 @@ import com.eldercare.backend.support.fake.administration.FakeM15Config;
 import com.eldercare.backend.support.fake.notification.FakeFamilyNotifications;
 import com.eldercare.backend.support.fake.notification.FakeSourceRecordAccess;
 import com.eldercare.backend.support.fake.resident.FakeConsentApi;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,9 +35,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,6 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
 class InboxIT extends M13IntegrationTestBase {
 
     private static final String INBOX = "/api/v1/me/notifications";
+    private static final String STREAM = "/api/v1/notifications/stream";
 
     @Autowired
     MockMvc mvc;
@@ -287,5 +294,31 @@ class InboxIT extends M13IntegrationTestBase {
         assertThat(toOffice.get("hiddenParts")).isEmpty();
         assertThat(toCaregiver.get("content")).isEmpty();
         assertThat(toCaregiver.get("hiddenParts").get(0).asString()).isEqualTo("GENERAL");
+    }
+
+    /** Luồng SSE (research B-05): yêu cầu chưa đăng nhập vẫn bị từ chối ở lượt REQUEST dù lượt ASYNC được cho qua. */
+    @Test
+    void stream_withoutSession_isUnauthorized() throws Exception {
+        mvc.perform(get(STREAM)).andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Luồng SSE hết hạn thì Tomcat dispatch ASYNC: không đi qua kiểm quyền lần nữa (yêu cầu gốc đã được kiểm ở lượt
+     * REQUEST); trước đây bị AuthorizationDeniedException, ghi hai khối stack trace mỗi luồng.
+     */
+    @Test
+    void stream_asyncDispatchAfterTimeout_isNotRejected() throws Exception {
+        String token = users.session(users.staff(Role.OFFICE_STAFF).accountId());
+        MvcResult started = mvc.perform(get(STREAM).header("Authorization", TestUsers.bearer(token)))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        MockAsyncContext context = (MockAsyncContext) started.getRequest().getAsyncContext();
+        AsyncEvent expired = new AsyncEvent(context, started.getRequest(), started.getResponse());
+        for (AsyncListener listener : context.getListeners()) {
+            listener.onTimeout(expired);
+        }
+
+        mvc.perform(asyncDispatch(started)).andExpect(status().isOk());
     }
 }

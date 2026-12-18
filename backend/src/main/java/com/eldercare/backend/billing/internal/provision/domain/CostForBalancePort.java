@@ -13,9 +13,8 @@ public interface CostForBalancePort {
     Optional<FinalizedCostStatement> finalizedStatement(long statementId);
 
     /**
-     * Q-546: các bảng Đã chốt của lần gom chi phí kết thúc lưu trú (bảng chốt từ lúc lập bảng kỳ cuối
-     * {@code finalStatementId}), theo tháng; tên thuốc bị che.
+     * Q-556: các bảng Đã chốt của lần gom chi phí kết thúc lưu trú (bảng chốt từ lúc lập hồ sơ kết
+     * thúc hoặc ghi nhận qua đời), theo tháng; tên thuốc bị che. Chưa có bảng kỳ cuối thì rỗng.
      */
-    List<com.eldercare.backend.billing.api.dto.CostStatementView> endingStatements(
-            long residentId, long finalStatementId);
+    List<com.eldercare.backend.billing.api.dto.CostStatementView> endingStatements(long residentId);
 }

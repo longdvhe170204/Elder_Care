@@ -410,11 +410,11 @@ public class SettlementService {
                 periods(residentId, ev.ledger().finalPeriodStatementId()));
     }
 
-    /** Q-546: các kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ tổng theo loại; chưa có bảng kỳ cuối thì để trống. */
+    /** Q-556: các kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ tổng theo loại; chưa có bảng kỳ cuối thì để trống. */
     private List<SettlementStatementData.PeriodCosts> periods(long residentId, Long finalStatementId) {
         CostForBalancePort port = costs.getIfAvailable();
         if (finalStatementId == null || port == null) return List.of();
-        return port.endingStatements(residentId, finalStatementId).stream()
+        return port.endingStatements(residentId).stream()
                 .map(s -> new SettlementStatementData.PeriodCosts(
                         s.period(),
                         s.finalPeriod()

@@ -81,11 +81,11 @@ class SettlementStatementDocumentTest {
     }
 
     /**
-     * Q-546 (nhóm chốt 2026-12-18): bảng quyết toán liệt kê mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo
+     * Q-556 (nhóm chốt 2026-12-18): bảng quyết toán liệt kê mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo
      * loại, không chỉ bảng kỳ cuối.
      */
     @Test
-    void Q_546_listsEveryPeriodOfTheEndingGather() {
+    void Q_556_listsEveryPeriodOfTheEndingGather() {
         String pdf = pdfText(SettlementStatementDocument.pdf(data(
                 false,
                 0,
@@ -110,9 +110,9 @@ class SettlementStatementDocumentTest {
                 .doesNotContain("Bảng kỳ cuối, theo loại");
     }
 
-    /** Phiên bản chụp trước Q-546 không có danh sách kỳ: giữ bảng kỳ cuối theo loại như cũ. */
+    /** Phiên bản chụp trước Q-556 không có danh sách kỳ: giữ bảng kỳ cuối theo loại như cũ. */
     @Test
-    void Q_546_withoutPeriods_keepsTheFinalPeriodTable() {
+    void Q_556_withoutPeriods_keepsTheFinalPeriodTable() {
         String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
 
         assertThat(pdf).contains("Bảng kỳ cuối, theo loại").contains("Tổng bảng kỳ cuối: 4.620.000");
