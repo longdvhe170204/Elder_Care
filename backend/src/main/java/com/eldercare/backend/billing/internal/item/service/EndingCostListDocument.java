@@ -45,7 +45,7 @@ final class EndingCostListDocument {
                                     i.unitPrice() == null ? "" : money(i.unitPrice()),
                                     i.amount() == null ? "" : money(i.amount())))
                             .toList(),
-                    new float[] {2f, 5f, 3f, 2f, 2.5f, 2.5f});
+                    new float[] {2.6f, 4.6f, 2.8f, 2f, 2.5f, 2.5f});
             long sum = s.total() == null ? 0 : s.total();
             total += sum;
             pdf.paragraph("Cộng tháng: " + money(sum) + " đ");
