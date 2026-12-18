@@ -431,6 +431,30 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { contractId: { type: integer, format: int64 }, contractNumber: { type: string }, recordedUnitPrice: { type: integer }, newUnitPrice: { type: integer } } } } } } } }
 
   # ---------------- Thay đổi lưu trú ----------------
+  /residency-change-requests/room-type-options:
+    get:
+      tags: [change-requests]
+      summary: Loại phòng kèm phí lưu trú để đề nghị đổi loại phòng
+      description: 'Q-548 (D chốt 2026-12-18): loại phòng đang hiệu lực kèm phí lưu trú theo kỳ tính phí hiện hành của hợp đồng, đánh dấu loại phòng hiện tại; hợp đồng bán trú thì rỗng. Quyền lập yêu cầu; người thân phải là người đại diện hiệu lực (403).'
+      x-family-member: true
+      parameters:
+        - { name: contractId, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RoomTypeOption' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /residency-change-requests/service-options:
+    get:
+      tags: [change-requests]
+      summary: Dịch vụ người đại diện đề nghị thêm được
+      description: 'Q-550 (D chốt 2026-12-18): dịch vụ loại đăng ký được (FR-043k), đang hiệu lực, chưa có trong hợp đồng hiện hành, kèm đơn giá hôm nay. Quyền lập yêu cầu; người thân phải là người đại diện hiệu lực (403). Người đại diện chỉ gửi dòng ADD (403 với dòng khác).'
+      x-family-member: true
+      parameters:
+        - { name: contractId, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ServiceOption' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /residency-change-requests:
     get:
       tags: [change-requests]
@@ -498,8 +522,8 @@ paths:
   /residency-change-requests/{id}/addendum-signature:
     post:
       tags: [change-requests]
-      summary: Ghi nhận phụ lục đã ký (Hành chính, Quản lý viện)
-      description: 'FR-043d (Q-420): phụ lục Chờ ký → Chờ hiệu lực. Ngày ký từ ngày duyệt tới hôm nay; người ký là người đại diện hiện tại tại ngày ký; tệp PDF, JPG, PNG gắn vào hợp đồng như bản scan hợp đồng; người ký phía viện (tùy chọn) là nhân viên đang làm việc. Ký muộn hơn ngày hiệu lực thì ngày hiệu lực của yêu cầu, phụ lục, giữ giường dời sang ngày ký. 409 ADDENDUM_NOT_PENDING_SIGNATURE, SIGNER_NOT_REPRESENTATIVE, điều kiện giữ giường; 422 SIGNED_DATE_INVALID, FACILITY_SIGNATORY_INVALID.'
+      summary: Ghi nhận phụ lục đã ký (chỉ Hành chính, Q-554)
+      description: 'FR-043d (Q-420): phụ lục Chờ ký → Chờ hiệu lực. Chỉ Hành chính; Quản lý viện chỉ xem phụ lục, gọi thì 403 (Q-554, D chốt 2026-12-18). Ngày ký từ ngày duyệt tới hôm nay; người ký là người đại diện hiện tại tại ngày ký; tệp PDF, JPG, PNG gắn vào hợp đồng như bản scan hợp đồng; người ký phía viện (tùy chọn) là nhân viên đang làm việc. Ký muộn hơn ngày hiệu lực thì ngày hiệu lực của yêu cầu, phụ lục, giữ giường dời sang ngày ký. 409 ADDENDUM_NOT_PENDING_SIGNATURE, SIGNER_NOT_REPRESENTATIVE, điều kiện giữ giường; 422 SIGNED_DATE_INVALID, FACILITY_SIGNATORY_INVALID.'
       x-fr: [FR-043d]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AddendumSignatureInput' } } } }
@@ -1111,19 +1135,37 @@ components:
         contractId: { type: integer, format: int64, description: 'Hợp đồng Hiệu lực; không gửi thì gửi residentId (bổ sung 2026-11-18)' }
         residentId: { type: integer, format: int64, description: 'Người cao tuổi, thay cho contractId khi người lập không xem được hợp đồng (Bác sĩ, Phụ lục 27): hệ thống lấy hợp đồng Hiệu lực của người đó, không có thì 409 CONTRACT_NOT_ACTIVE (bổ sung 2026-11-18, D, chờ B review)' }
         changeTypes: { type: array, minItems: 1, items: { type: string, enum: [RESIDENCE_TYPE, CARE_LEVEL, SERVICE, DURATION, BED, ARRIVAL_SCHEDULE] } }
-        newValue: { type: object, additionalProperties: true, description: 'Theo loại: residenceType (kèm residencyFeeBillingPeriod MONTH, DAY hoặc SESSION; bắt buộc khi kỳ hiện hành không hợp loại mới, 422 BILLING_PERIOD_NOT_ALLOWED, Q-462), careLevel, services[], endDate, newBedId, arrivalSchedule[].services[].inPackage đã bỏ (deprecated, bỏ qua): hệ thống xác định thuộc gói theo hợp đồng hiện hành (FR-043, R19). careLevel phải bằng mức của lần đánh giá gần nhất đã xác nhận (409 CARE_LEVEL_NOT_FROM_ASSESSMENT, FR-043j)' }
+        newValue: { type: object, additionalProperties: true, description: 'Theo loại: residenceType (kèm residencyFeeBillingPeriod MONTH, DAY hoặc SESSION; bắt buộc khi kỳ hiện hành không hợp loại mới, 422 BILLING_PERIOD_NOT_ALLOWED, Q-462), careLevel, services[], endDate, newBedId, arrivalSchedule[].services[].inPackage đã bỏ (deprecated, bỏ qua): hệ thống xác định thuộc gói theo hợp đồng hiện hành (FR-043, R19). careLevel phải bằng mức của lần đánh giá gần nhất đã xác nhận (409 CARE_LEVEL_NOT_FROM_ASSESSMENT, FR-043j) Q-548 (bổ sung 2026-12-18): loại BED từ người đại diện gửi preferredRoomTypeId (loại phòng mong muốn) thay cho newBedId; Hành chính chọn newBedId trước khi gửi duyệt (409 BED_NOT_CHOSEN).' }
         requestedEffectiveDate: { type: string, format: date }
         reference: { type: object, properties: { type: { type: string, enum: [ASSESSMENT, BED_TRANSFER_ORDER] }, id: { type: integer, format: int64 } } }
         reason: { $ref: '#/components/schemas/Reason' }
         representativeConfirmation: { $ref: '#/components/schemas/ResidencyChangeRepresentativeConfirmation' }
+    ServiceOption:
+      type: object
+      description: 'Dịch vụ người đại diện đề nghị thêm được (Q-550)'
+      properties:
+        serviceId: { type: integer, format: int64 }
+        name: { type: string }
+        unit: { type: string }
+        unitPrice: { type: [number, 'null'], description: 'Đơn giá hôm nay; rỗng khi chưa có đơn giá' }
+        billingPeriod: { type: string, enum: [MONTH, DAY, SESSION, OCCURRENCE, UNIT] }
+    RoomTypeOption:
+      type: object
+      description: 'Loại phòng chọn được khi đề nghị đổi loại phòng (Q-548)'
+      properties:
+        roomTypeId: { type: integer, format: int64 }
+        name: { type: string }
+        current: { type: boolean, description: 'Loại phòng của hợp đồng hiện hành' }
+        unitPrice: { type: [number, 'null'], description: 'Phí lưu trú theo billingPeriod; rỗng khi chưa có đơn giá' }
+        billingPeriod: { type: string, enum: [MONTH, DAY, SESSION, OCCURRENCE, UNIT], description: 'Kỳ tính phí lưu trú của hợp đồng (MONTH, DAY, SESSION)' }
     ResidencyChangeRepresentativeConfirmation:
       type: object
       description: 'Hành chính xác nhận với người đại diện, kèm bằng chứng (FR-043a, Q-415; thay signedAddendumFileId). Ghi người đại diện đã xác nhận, phải là người đại diện hiện tại tại ngày xác nhận (409 CONFIRMER_NOT_REPRESENTATIVE); xác nhận cũ không có trường này phải xác nhận lại. Bắt buộc trước khi gửi duyệt yêu cầu do Hành chính, Bác sĩ lập, thiếu thì 409 REPRESENTATIVE_CONFIRMATION_REQUIRED; chỉ Hành chính, Quản lý viện ghi (403); confirmedOn không sau hôm nay (422 CONFIRMATION_DATE_IN_FUTURE)'
-      required: [method, confirmedOn, evidenceFileId, representativeFamilyMemberId]
+      required: [method, confirmedOn, representativeFamilyMemberId]
       properties:
-        method: { type: string, enum: [IN_PERSON, PHONE, MESSAGE], description: 'Gặp trực tiếp (ký phụ lục), gọi điện, tin nhắn' }
+        method: { type: string, enum: [IN_PERSON, PHONE, MESSAGE], description: 'Q-549 (D chốt 2026-12-18): lệnh lập, sửa chỉ nhận IN_PERSON (gặp trực tiếp, 422 với giá trị khác); PHONE, MESSAGE chỉ còn ở xác nhận ghi trước đó' }
         confirmedOn: { type: string, format: date }
-        evidenceFileId: { type: integer, format: int64, description: 'Tệp bằng chứng đã tải lên (PDF, JPG, PNG): bản scan phụ lục ký, ảnh chụp cuộc gọi, tin nhắn' }
+        evidenceFileId: { type: [integer, 'null'], format: int64, description: 'Không còn dùng (Q-549); chỉ còn ở xác nhận ghi trước 2026-12-18' }
         representativeFamilyMemberId: { type: integer, format: int64, description: 'Người đại diện đã xác nhận (R16)' }
         note: { type: string, maxLength: 500 }
         recordedBy: { type: string, readOnly: true, description: 'Tên người ghi xác nhận' }

@@ -324,7 +324,6 @@ class AdmissionChangeContentBranchTest {
         confirmationRejects("\"x\"", "phải là object");
         confirmationRejects("{\"method\":\"FAX\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4}", "method");
         confirmationRejects("{\"method\":\"PHONE\",\"confirmedOn\":\"hôm qua\",\"evidenceFileId\":4}", "confirmedOn");
-        confirmationRejects("{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\"}", "evidenceFileId");
         confirmationRejects(
                 "{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":\"4\"}", "evidenceFileId");
         confirmationRejects(
@@ -333,6 +332,15 @@ class AdmissionChangeContentBranchTest {
                 "{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4,\"note\":\""
                         + "x".repeat(501) + "\"}",
                 "tối đa");
+    }
+
+    @Test
+    void confirmation_withoutEvidenceOrMethodIsInPersonWithoutAFile() {
+        // Q-549: bằng chứng không còn bắt buộc; thiếu cách xác nhận thì là gặp trực tiếp
+        var c = confirmation("{\"confirmedOn\":\"2026-11-01\"}");
+        assertThat(c.method()).isEqualTo(RepresentativeConfirmation.Method.IN_PERSON);
+        assertThat(c.evidenceFileId()).isNull();
+        assertThat(c.toJson().has("evidenceFileId")).isFalse();
     }
 
     @Test
@@ -373,7 +381,7 @@ class AdmissionChangeContentBranchTest {
         var withAll = new RepresentativeConfirmation(
                         RepresentativeConfirmation.Method.IN_PERSON,
                         LocalDate.of(2026, 11, 1),
-                        4,
+                        4L,
                         8L,
                         "ghi chú",
                         5L,

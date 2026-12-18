@@ -104,15 +104,16 @@ class CarePlanReviewListener implements CarePlanReviewApi {
      * Phụ lục đổi mức được áp dụng (BR-M04-20, Q-423): Điều dưỡng đã được báo ngay khi Bác sĩ xác nhận lần đánh giá lại ra
      * mức khác ({@link #onAssessment}); đã có phiên bản kế hoạch (không tính bản Đã hủy) lập sau lần xác nhận đó thì không
      * báo lần nữa, chưa có thì báo như cũ. Phụ lục thêm, bớt dịch vụ (Q-526) luôn báo, nguồn riêng: trước đó Bác sĩ chưa được
-     * báo ở bước nào của yêu cầu.
+     * báo ở bước nào của yêu cầu. Q-552 (D chốt 2026-12-18): chỉ báo Bác sĩ, Điều dưỡng phụ trách, không mở yêu cầu xem xét
+     * kế hoạch (bỏ BF-08 bước 6).
      */
     @EventListener
     public void onAddendum(AddendumApplied event) {
         if (event.changeTypes().contains("CARE_LEVEL") && !planRevisedAfterReassessment(event.residentId())) {
-            review(event.residentId(), "M02.ADDENDUM", event.addendumId());
+            notifyOnly(event.residentId(), "M02.ADDENDUM", event.addendumId());
         }
         if (event.changeTypes().contains("SERVICE")) {
-            review(event.residentId(), SERVICE_ADDENDUM, event.addendumId());
+            notifyOnly(event.residentId(), SERVICE_ADDENDUM, event.addendumId());
         }
     }
 
@@ -155,9 +156,18 @@ class CarePlanReviewListener implements CarePlanReviewApi {
         review(residentId, source, sourceId, Long.toString(sourceId), "", time.now());
     }
 
+    private void notifyOnly(long residentId, String source, long sourceId) {
+        notifyApprovers(residentId, source, sourceId, Long.toString(sourceId), "", time.now());
+    }
+
     private void review(
             long residentId, String source, long sourceId, String reference, String milestonePrefix, Instant now) {
         reviews.raise(residentId, source, sourceId, reference, now);
+        notifyApprovers(residentId, source, sourceId, reference, milestonePrefix, now);
+    }
+
+    private void notifyApprovers(
+            long residentId, String source, long sourceId, String reference, String milestonePrefix, Instant now) {
         var floor = allocations.openAt(residentId, now).map(BedAllocationView::floorAreaId);
         var target = new Target(CARE_PLAN, null, residentId, floor.orElse(null));
         var accounts = approvers.approvers(AUTHOR, target);

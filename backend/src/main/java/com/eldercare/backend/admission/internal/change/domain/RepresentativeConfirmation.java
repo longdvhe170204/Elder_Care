@@ -10,15 +10,16 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Xác nhận của Hành chính với người đại diện về yêu cầu thay đổi lưu trú, kèm bằng chứng (chủ dự án yêu cầu 2026-11-20,
- * thay cho bản scan phụ lục ký của FR-043a): yêu cầu do Hành chính hoặc Bác sĩ lập chỉ gửi Quản lý viện duyệt được khi có
+ * Xác nhận của Hành chính với người đại diện về yêu cầu thay đổi lưu trú (chủ dự án yêu cầu 2026-11-20, thay cho bản scan
+ * phụ lục ký của FR-043a; Q-549 D chốt 2026-12-18: chỉ gặp trực tiếp, không còn bằng chứng, {@code evidenceFileId} chỉ còn
+ * ở xác nhận ghi trước đó): yêu cầu do Hành chính hoặc Bác sĩ lập chỉ gửi Quản lý viện duyệt được khi có
  * xác nhận này. Lưu trong nội dung yêu cầu ở trường {@value #FIELD}; {@code recordedBy}, {@code recordedAt} do hệ thống
  * ghi theo người lưu.
  */
 public record RepresentativeConfirmation(
         Method method,
         LocalDate confirmedOn,
-        long evidenceFileId,
+        Long evidenceFileId,
         Long representativeFamilyMemberId,
         String note,
         Long recordedBy,
@@ -45,7 +46,9 @@ public record RepresentativeConfirmation(
         }
         Method method;
         try {
-            method = Method.valueOf(node.path("method").asString(""));
+            method = node.hasNonNull("method")
+                    ? Method.valueOf(node.path("method").asString(""))
+                    : Method.IN_PERSON;
         } catch (IllegalArgumentException e) {
             throw new InvalidValueException("representativeConfirmation.method cần IN_PERSON, PHONE hoặc MESSAGE");
         }
@@ -56,8 +59,8 @@ public record RepresentativeConfirmation(
             throw new InvalidValueException("representativeConfirmation.confirmedOn là ngày bắt buộc");
         }
         JsonNode file = node.get("evidenceFileId");
-        if (file == null || !file.isIntegralNumber() || file.asLong() <= 0) {
-            throw new InvalidValueException("representativeConfirmation.evidenceFileId là tệp bằng chứng bắt buộc");
+        if (file != null && !file.isNull() && (!file.isIntegralNumber() || file.asLong() <= 0)) {
+            throw new InvalidValueException("representativeConfirmation.evidenceFileId phải là mã tệp");
         }
         Long representative = node.hasNonNull("representativeFamilyMemberId")
                 ? node.get("representativeFamilyMemberId").asLong()
@@ -73,7 +76,7 @@ public record RepresentativeConfirmation(
         return Optional.of(new RepresentativeConfirmation(
                 method,
                 confirmedOn,
-                file.asLong(),
+                file == null || file.isNull() ? null : file.asLong(),
                 representative,
                 note == null || note.isEmpty() ? null : note,
                 recordedBy,
@@ -97,7 +100,9 @@ public record RepresentativeConfirmation(
         ObjectNode node = JsonNodeFactory.instance.objectNode();
         node.put("method", method.name());
         node.put("confirmedOn", confirmedOn.toString());
-        node.put("evidenceFileId", evidenceFileId);
+        if (evidenceFileId != null) {
+            node.put("evidenceFileId", evidenceFileId);
+        }
         if (representativeFamilyMemberId != null) {
             node.put("representativeFamilyMemberId", representativeFamilyMemberId);
         }

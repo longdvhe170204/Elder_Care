@@ -63,11 +63,28 @@ abstract class ChangeTestBase extends ContractTestBase {
                  "reason": "%s"}""".formatted(contractId, changeTypes, newValue, effective, REASON));
         body.set("representativeConfirmation", confirmation(today(), representativeOfContract(contractId)));
         if (changeTypes.contains("CARE_LEVEL") && body.path("newValue").hasNonNull("careLevel")) {
-            assessedAs(
-                    contractId,
-                    CareLevel.valueOf(body.get("newValue").get("careLevel").asString()));
+            CareLevel level =
+                    CareLevel.valueOf(body.get("newValue").get("careLevel").asString());
+            assessedAs(contractId, level);
+            if (!changeTypes.contains("BED")) {
+                currentRoomAllows(contractId, level);
+            }
         }
         return body;
+    }
+
+    /**
+     * Q-546: đổi mức mà phòng hiện tại không cho phép mức mới thì phải đổi phòng; test chỉ đổi mức cho phòng hiện tại của
+     * người cao tuổi nhận thêm mức mới.
+     */
+    protected void currentRoomAllows(long contractId, CareLevel level) {
+        String code = level == CareLevel.REGULAR ? "FREQUENT" : level.name();
+        jdbc.update("""
+                UPDATE room r JOIN bed b ON b.room_id = r.id
+                  JOIN bed_allocation a ON a.bed_id = b.id AND a.status = 'ACTIVE'
+                  JOIN contract c ON c.resident_id = a.resident_id AND c.id = ?
+                SET r.allowed_care_levels = JSON_ARRAY_APPEND(r.allowed_care_levels, '$', ?)
+                WHERE NOT JSON_CONTAINS(r.allowed_care_levels, JSON_QUOTE(?))""", contractId, code, code);
     }
 
     /**

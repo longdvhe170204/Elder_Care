@@ -1,6 +1,7 @@
 package com.eldercare.backend.admission.internal.change.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -22,6 +23,9 @@ import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.parameter.api.ParameterApi;
 import com.eldercare.backend.admission.api.UnitPriceApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
+import com.eldercare.backend.admission.api.dto.ServiceType;
+import com.eldercare.backend.admission.api.dto.ServiceView;
+import com.eldercare.backend.admission.api.dto.UnitPriceView;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
@@ -31,6 +35,8 @@ import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeCon
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent.ServiceChange;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
+import com.eldercare.backend.admission.internal.change.domain.RoomTypeOption;
+import com.eldercare.backend.admission.internal.change.domain.ServiceOption;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
 import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
@@ -43,6 +49,7 @@ import com.eldercare.backend.admission.internal.transition.service.ResidencyLock
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.ConditionNotMetException;
+import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -54,7 +61,9 @@ import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import com.eldercare.backend.roombedallocation.api.RoomPolicyApi;
 import com.eldercare.backend.roombedallocation.api.dto.RoomTypeRef;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -87,11 +96,13 @@ class ResidencyChangeHandlerBranchTest {
     private AccountApi accounts;
     private BedAllocationCommandApi beds;
     private LocationStructureApi structure;
+    private RoomPolicyApi roomPolicy;
     private ChangeConfirmations confirmations;
     private AssessmentApi assessments;
     private ResidentOpinionStore opinions;
     private BusinessTime time;
     private ResidencyChangeHandler handler;
+    private UnitPriceApi prices;
 
     @BeforeEach
     void setUp() {
@@ -103,10 +114,13 @@ class ResidencyChangeHandlerBranchTest {
         accounts = mock(AccountApi.class);
         beds = mock(BedAllocationCommandApi.class);
         structure = mock(LocationStructureApi.class);
+        roomPolicy = mock(RoomPolicyApi.class);
+        when(roomPolicy.currentRoomAllows(anyLong(), any())).thenReturn(true);
         confirmations = mock(ChangeConfirmations.class);
         assessments = mock(AssessmentApi.class);
         opinions = mock(ResidentOpinionStore.class);
         time = mock(BusinessTime.class);
+        prices = mock(UnitPriceApi.class);
         when(time.today()).thenReturn(TODAY);
         when(time.now()).thenReturn(Instant.parse("2026-12-06T03:00:00Z"));
         when(user.roles()).thenReturn(Set.of(Role.OFFICE_STAFF));
@@ -125,7 +139,7 @@ class ResidencyChangeHandlerBranchTest {
                 mock(ResidencyLock.class),
                 mock(AddendumClosing.class),
                 mock(CareLevelApi.class),
-                mock(UnitPriceApi.class),
+                prices,
                 mock(AuditLogApi.class),
                 mock(ApplicationEventPublisher.class),
                 time,
@@ -133,7 +147,8 @@ class ResidencyChangeHandlerBranchTest {
                 provider(representatives),
                 provider(accounts),
                 provider(mock(ResidentApi.class)),
-                mock(ParameterApi.class));
+                mock(ParameterApi.class),
+                provider(roomPolicy));
     }
 
     @SuppressWarnings("unchecked")
@@ -635,6 +650,85 @@ class ResidencyChangeHandlerBranchTest {
         assertThat(handler.roomTypeConditions(bedChange(5L, null))).isEmpty();
     }
 
+    @Test
+    void roomType_sameRoomTypeAccepted_whenCareLevelChangeNeedsAnotherFloor() {
+        longTermBase();
+        when(structure.roomTypeOfBed(5L)).thenReturn(Optional.of(new RoomTypeRef(3L, "Phòng đôi")));
+        when(roomPolicy.currentRoomAllows(20L, CareLevelCode.SPECIAL)).thenReturn(false);
+        ResidencyChangeContent c = change(
+                types(ChangeType.BED, ChangeType.CARE_LEVEL),
+                null,
+                null,
+                CareLevel.SPECIAL,
+                List.of(),
+                5L,
+                List.of(),
+                null);
+        assertThat(handler.roomTypeConditions(c)).isEmpty();
+    }
+
+    // --- phòng theo mức chăm sóc mới (Q-546) -----------------------------------------------------------------
+
+    private static ResidencyChangeContent careLevelTo(CareLevel level, Long bed, ChangeType... more) {
+        Set<ChangeType> set = EnumSet.of(ChangeType.CARE_LEVEL, more);
+        return change(set, null, null, level, List.of(), bed, List.of(), null);
+    }
+
+    @Test
+    void roomLevel_currentRoomAllowsNewLevel_noCondition() {
+        longTermBase();
+        assertThat(handler.roomLevelConditions(careLevelTo(CareLevel.SPECIAL, null)))
+                .isEmpty();
+    }
+
+    @Test
+    void roomLevel_currentRoomRejectsNewLevel_withoutRoomChange_isUnmet() {
+        longTermBase();
+        when(roomPolicy.currentRoomAllows(20L, CareLevelCode.SPECIAL)).thenReturn(false);
+        assertThat(codes(handler.roomLevelConditions(careLevelTo(CareLevel.SPECIAL, null))))
+                .containsExactly(ResidencyChangeHandler.CARE_LEVEL_NEEDS_ROOM_CHANGE);
+    }
+
+    @Test
+    void roomLevel_regularMapsToFrequentRoomLevel() {
+        longTermBase();
+        when(roomPolicy.currentRoomAllows(20L, CareLevelCode.FREQUENT)).thenReturn(false);
+        assertThat(codes(handler.roomLevelConditions(careLevelTo(CareLevel.REGULAR, null))))
+                .containsExactly(ResidencyChangeHandler.CARE_LEVEL_NEEDS_ROOM_CHANGE);
+    }
+
+    @Test
+    void roomLevel_withNewBed_noCondition() {
+        longTermBase();
+        when(roomPolicy.currentRoomAllows(20L, CareLevelCode.SPECIAL)).thenReturn(false);
+        assertThat(handler.roomLevelConditions(careLevelTo(CareLevel.SPECIAL, 5L, ChangeType.BED)))
+                .isEmpty();
+    }
+
+    @Test
+    void roomLevel_toDayCare_noCondition() {
+        longTermBase();
+        when(roomPolicy.currentRoomAllows(20L, CareLevelCode.SPECIAL)).thenReturn(false);
+        ResidencyChangeContent c = change(
+                types(ChangeType.CARE_LEVEL, ChangeType.RESIDENCE_TYPE),
+                ResidenceType.DAY_CARE,
+                null,
+                CareLevel.SPECIAL,
+                List.of(),
+                null,
+                List.of(),
+                null);
+        assertThat(handler.roomLevelConditions(c)).isEmpty();
+    }
+
+    @Test
+    void roomLevel_notACareLevelChange_noCondition() {
+        longTermBase();
+        when(roomPolicy.currentRoomAllows(anyLong(), any())).thenReturn(false);
+        assertThat(handler.roomLevelConditions(simple(types(ChangeType.SERVICE))))
+                .isEmpty();
+    }
+
     // --- dịch vụ -----------------------------------------------------------------------------------------------
 
     private static ResidencyChangeContent services(ServiceChange... lines) {
@@ -885,7 +979,8 @@ class ResidencyChangeHandlerBranchTest {
                 emptyProvider(),
                 provider(accounts),
                 provider(mock(ResidentApi.class)),
-                mock(ParameterApi.class));
+                mock(ParameterApi.class),
+                provider(roomPolicy));
         when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
         when(user.familyMemberId()).thenReturn(Optional.of(300L));
         when(contracts.find(1L)).thenReturn(Optional.of(contract()));
@@ -908,17 +1003,30 @@ class ResidencyChangeHandlerBranchTest {
                 .isInstanceOf(com.eldercare.backend.common.error.NotFoundException.class);
     }
 
+    /** Q-550 (D chốt 2026-12-18): người đại diện chỉ đề nghị thêm dịch vụ qua cổng, bớt thì liên hệ Hành chính. */
     @Test
-    void validateContent_representativeMayNotRequestAServiceChange() {
+    void validateContent_representativeMayNotRemoveAService() {
+        when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
+        when(user.familyMemberId()).thenReturn(Optional.of(300L));
+        when(contracts.find(1L)).thenReturn(Optional.of(contract()));
+        when(representatives.isActiveRepresentative(300L, 20L, TODAY)).thenReturn(true);
+        String content = "{\"contractId\":1,\"changeTypes\":[\"SERVICE\"],"
+                + "\"newValue\":{\"services\":[{\"serviceId\":5,\"action\":\"ADD\"},"
+                + "{\"serviceId\":6,\"action\":\"REMOVE\"}]}}";
+        assertThatThrownBy(() -> handler.validateContent(json(content)))
+                .isInstanceOf(PermissionDeniedException.class)
+                .hasMessageContaining("Q-550");
+    }
+
+    @Test
+    void validateContent_representativeMayAddAService() {
         when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
         when(user.familyMemberId()).thenReturn(Optional.of(300L));
         when(contracts.find(1L)).thenReturn(Optional.of(contract()));
         when(representatives.isActiveRepresentative(300L, 20L, TODAY)).thenReturn(true);
         String content = "{\"contractId\":1,\"changeTypes\":[\"SERVICE\"],"
                 + "\"newValue\":{\"services\":[{\"serviceId\":5,\"action\":\"ADD\"}]}}";
-        assertThatThrownBy(() -> handler.validateContent(json(content)))
-                .isInstanceOf(PermissionDeniedException.class)
-                .hasMessageContaining("Q-492");
+        assertThatCode(() -> handler.validateContent(json(content))).doesNotThrowAnyException();
     }
 
     @Test
@@ -948,6 +1056,97 @@ class ResidencyChangeHandlerBranchTest {
         when(assessments.latestConfirmed(20L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> handler.validateContent(json(CARE_CONTENT)))
                 .isInstanceOf(ConditionNotMetException.class);
+    }
+
+    // --- người đại diện đề nghị loại phòng (D chốt 2026-12-18, Q-548) ----------------------------------------------
+
+    @Test
+    void validateContent_representativeMayWishForARoomTypeWithoutABed() {
+        when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
+        when(user.familyMemberId()).thenReturn(Optional.of(300L));
+        when(representatives.isActiveRepresentative(300L, 20L, TODAY)).thenReturn(true);
+        longTermBase();
+        when(structure.roomType(4L)).thenReturn(Optional.of(new RoomTypeRef(4L, "Phòng đơn")));
+        handler.validateContent(
+                json("{\"contractId\":1,\"changeTypes\":[\"BED\"],\"newValue\":{\"preferredRoomTypeId\":4}}"));
+    }
+
+    @Test
+    void validateContent_roomTypeWishSameAsTheContractIsReportedAs422() {
+        longTermBase();
+        when(structure.roomType(3L)).thenReturn(Optional.of(new RoomTypeRef(3L, "Phòng đôi")));
+        assertThatThrownBy(() -> handler.validateContent(
+                        json("{\"contractId\":1,\"changeTypes\":[\"BED\"],\"newValue\":{\"preferredRoomTypeId\":3}}")))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(ResidencyChangeHandler.SAME_ROOM_TYPE));
+    }
+
+    @Test
+    void validateContent_unknownRoomTypeWishIsInvalid() {
+        longTermBase();
+        when(structure.roomType(9L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> handler.validateContent(
+                        json("{\"contractId\":1,\"changeTypes\":[\"BED\"],\"newValue\":{\"preferredRoomTypeId\":9}}")))
+                .isInstanceOf(InvalidValueException.class);
+    }
+
+    @Test
+    void validateContent_bedChangeWithoutABedOrAWishIsInvalid() {
+        assertThatThrownBy(() ->
+                        handler.validateContent(json("{\"contractId\":1,\"changeTypes\":[\"BED\"],\"newValue\":{}}")))
+                .isInstanceOf(InvalidValueException.class);
+    }
+
+    @Test
+    void roomTypeOptions_listActiveRoomTypesWithTheResidencyFeeOfTheContractPeriod() {
+        longTermBase();
+        when(structure.activeRoomTypes())
+                .thenReturn(List.of(new RoomTypeRef(3L, "Phòng đôi"), new RoomTypeRef(4L, "Phòng đơn")));
+        when(prices.residencyFeeServiceOf(4L, BillingPeriod.MONTH))
+                .thenReturn(Optional.of(new ServiceView(
+                        44L,
+                        ServiceType.RESIDENCY_FEE,
+                        "Phí lưu trú phòng đơn",
+                        "tháng",
+                        BillingPeriod.MONTH,
+                        true,
+                        null)));
+        when(prices.unitPriceAt(44L, TODAY, false))
+                .thenReturn(Optional.of(new UnitPriceView(44L, 1L, new BigDecimal("6000000"), TODAY, null)));
+        assertThat(handler.roomTypeOptions(1L))
+                .containsExactly(
+                        new RoomTypeOption(3L, "Phòng đôi", true, null, BillingPeriod.MONTH),
+                        new RoomTypeOption(4L, "Phòng đơn", false, new BigDecimal("6000000"), BillingPeriod.MONTH));
+    }
+
+    /** Q-550: dịch vụ đăng ký được, đang hiệu lực, chưa có trong hợp đồng, kèm đơn giá hiện hành. */
+    @Test
+    void serviceOptions_listRegistrableServicesNotYetInTheContract() {
+        baseVersion("{\"residenceType\":\"LONG_TERM_RESIDENTIAL\",\"careLevel\":\"BASIC\",\"roomTypeId\":3,"
+                + "\"residencyFeeBillingPeriod\":\"MONTH\",\"services\":[{\"serviceId\":61}]}");
+        var rehab = new ServiceView(
+                61L, ServiceType.REHABILITATION, "Vật lý trị liệu", "buổi", BillingPeriod.SESSION, true, null);
+        var walk = new ServiceView(62L, ServiceType.REHABILITATION, "Tập đi", "tháng", BillingPeriod.MONTH, true, null);
+        var escort = new ServiceView(
+                63L, ServiceType.MEDICAL_ESCORT, "Đưa đi khám", "lần", BillingPeriod.OCCURRENCE, true, null);
+        when(prices.activeServicesOf(any())).thenReturn(List.of());
+        when(prices.activeServicesOf(ServiceType.REHABILITATION)).thenReturn(List.of(rehab, walk));
+        when(prices.activeServicesOf(ServiceType.MEDICAL_ESCORT)).thenReturn(List.of(escort));
+        when(prices.unitPriceAt(62L, TODAY, false))
+                .thenReturn(Optional.of(new UnitPriceView(62L, 1L, new BigDecimal("800000"), TODAY, null)));
+        assertThat(handler.serviceOptions(1L))
+                .containsExactlyInAnyOrder(
+                        new ServiceOption(62L, "Tập đi", "tháng", new BigDecimal("800000"), BillingPeriod.MONTH),
+                        new ServiceOption(63L, "Đưa đi khám", "lần", null, BillingPeriod.OCCURRENCE));
+    }
+
+    @Test
+    void checkOnSubmit_roomTypeWishWithoutABedIsUnmet() {
+        longTermBase();
+        String content = "{\"contractId\":1,\"changeTypes\":[\"BED\"],\"newValue\":{\"preferredRoomTypeId\":4}}";
+        assertThat(codes(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, content))))
+                .contains(ResidencyChangeHandler.BED_NOT_CHOSEN);
     }
 
     @Test
@@ -1217,13 +1416,14 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
-    void checkOnSubmit_withoutDisagreementReasonOnlyAddsTheDisagreeCondition() {
+    void checkOnSubmit_residentDisagreementNoLongerNeedsAReason() {
+        // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417)
         validCareRequestSetup();
         account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
         when(opinions.portalDigest(7L)).thenReturn(Optional.empty());
         when(opinions.current(7L)).thenReturn(Optional.of(opinion(ResidentOpinion.Opinion.DISAGREE, "x")));
-        assertThat(codes(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT), Optional.empty())))
-                .containsExactly(ResidencyChangeHandler.RESIDENT_DISAGREE_REASON_REQUIRED);
+        assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT), Optional.empty()))
+                .isEmpty();
     }
 
     @Test
@@ -1295,40 +1495,6 @@ class ResidencyChangeHandlerBranchTest {
         when(opinions.portalDigest(7L)).thenReturn(Optional.of("old-digest"));
         assertThat(handler.confirmationRequired(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
                 .isTrue();
-    }
-
-    // --- cảnh báo ý kiến ---------------------------------------------------------------------------------------
-
-    @Test
-    void warnings_requestsPastApprovalHaveNone() {
-        assertThat(handler.warnings(request(ApprovalStatus.APPROVED, 50, CARE_CONTENT)))
-                .isEmpty();
-        assertThat(handler.warnings(request(ApprovalStatus.APPLIED, 50, CARE_CONTENT)))
-                .isEmpty();
-    }
-
-    @Test
-    void warnings_missingOpinionIsReportedForDraftAndPending() {
-        when(opinions.current(7L)).thenReturn(Optional.empty());
-        assertThat(handler.warnings(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .containsExactly(ResidencyChangeHandler.RESIDENT_OPINION_MISSING);
-        assertThat(handler.warnings(request(ApprovalStatus.PENDING_APPROVAL, 50, CARE_CONTENT)))
-                .containsExactly(ResidencyChangeHandler.RESIDENT_OPINION_MISSING);
-    }
-
-    @Test
-    void warnings_opinionRecordedBeforeTheContentChangedIsOutdated() {
-        when(opinions.current(7L)).thenReturn(Optional.of(opinion(ResidentOpinion.Opinion.AGREE, "stale")));
-        assertThat(handler.warnings(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .containsExactly(ResidencyChangeHandler.RESIDENT_OPINION_OUTDATED);
-    }
-
-    @Test
-    void warnings_currentOpinionHasNoWarning() {
-        ApprovalRequestView request = request(ApprovalStatus.DRAFT, 50, CARE_CONTENT);
-        String digest = ResidencyChangeDigest.of(request.content(), request.requestedEffectiveDate());
-        when(opinions.current(7L)).thenReturn(Optional.of(opinion(ResidentOpinion.Opinion.AGREE, digest)));
-        assertThat(handler.warnings(request)).isEmpty();
     }
 
     // --- ngày hiệu lực, tiền cọc, tên loại ---------------------------------------------------------------------

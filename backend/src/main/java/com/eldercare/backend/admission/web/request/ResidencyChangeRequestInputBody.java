@@ -3,6 +3,7 @@ package com.eldercare.backend.admission.web.request;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
 import com.eldercare.backend.admission.internal.change.domain.RepresentativeConfirmation;
 import com.eldercare.backend.common.Reason;
+import com.eldercare.backend.common.error.InvalidValueException;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -63,7 +64,7 @@ public record ResidencyChangeRequestInputBody(
             @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             LocalDate confirmedOn,
 
-            @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "Không còn dùng (Q-549); chỉ còn ở xác nhận ghi trước 2026-12-18")
             Long evidenceFileId,
 
             @NotNull
@@ -106,6 +107,12 @@ public record ResidencyChangeRequestInputBody(
             ref.put("id", reference.id());
         }
         if (representativeConfirmation != null) {
+            // Q-549 (D chốt 2026-12-18): chỉ ghi xác nhận khi người đại diện đồng ý tại viện
+            if (representativeConfirmation.method() != null
+                    && representativeConfirmation.method() != RepresentativeConfirmation.Method.IN_PERSON) {
+                throw new InvalidValueException(
+                        "Chỉ ghi xác nhận khi người đại diện đồng ý trực tiếp tại viện (Q-549)");
+            }
             ObjectNode confirmation = content.putObject("representativeConfirmation");
             confirmation.put(
                     "method",

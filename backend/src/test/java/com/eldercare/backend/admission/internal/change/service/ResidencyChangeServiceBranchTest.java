@@ -1012,10 +1012,15 @@ class ResidencyChangeServiceBranchTest {
     }
 
     @Test
-    void recordSignature_onlyOfficeOrManagerMayRecord() {
+    void recordSignature_onlyOfficeMayRecord() {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
         assertThatThrownBy(() -> service.recordSignature(TARGET, 7L, "\"3\"", signature(TODAY, null)))
                 .isInstanceOf(PermissionDeniedException.class);
+        // Q-554: Quản lý viện chỉ xem phụ lục, không ghi nhận đã ký
+        when(user.roles()).thenReturn(Set.of(Role.NURSING_HOME_MANAGER));
+        assertThatThrownBy(() -> service.recordSignature(TARGET, 7L, "\"3\"", signature(TODAY, null)))
+                .isInstanceOf(PermissionDeniedException.class)
+                .hasMessageContaining("Chỉ Hành chính");
     }
 
     @Test
@@ -1210,7 +1215,6 @@ class ResidencyChangeServiceBranchTest {
         when(confirmations.voidedAt(request.id())).thenReturn(Optional.empty());
         when(opinions.current(request.id())).thenReturn(Optional.empty());
         when(confirmations.latest(request.id())).thenReturn(Optional.empty());
-        when(handler.warnings(any())).thenReturn(List.of());
         when(handler.assessedLevel(anyLong())).thenReturn(Optional.empty());
         when(accounts.fullName(anyLong())).thenReturn(Optional.empty());
     }

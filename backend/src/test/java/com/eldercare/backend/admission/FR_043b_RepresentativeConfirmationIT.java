@@ -193,14 +193,26 @@ class FR_043b_RepresentativeConfirmationIT extends ChangeTestBase {
                 s.residentId());
     }
 
+    /** Q-549 (D chốt 2026-12-18): xác nhận gặp trực tiếp không cần bằng chứng. */
     @Test
-    void confirmationWithoutEvidence_rejected() throws Exception {
+    void confirmationWithoutEvidence_accepted() throws Exception {
         Setup s = activeSetup();
         ObjectNode body = careLevel(s);
         ((ObjectNode) body.get("representativeConfirmation")).remove("evidenceFileId");
         user.set(office.user());
 
-        createRaw("/api/v1/residency-change-requests", body).andExpect(status().is4xxClientError());
+        createRaw("/api/v1/residency-change-requests", body).andExpect(status().isCreated());
+    }
+
+    /** Q-549: không còn ghi xác nhận qua điện thoại, tin nhắn. */
+    @Test
+    void confirmationByPhone_rejected() throws Exception {
+        Setup s = activeSetup();
+        ObjectNode body = careLevel(s);
+        ((ObjectNode) body.get("representativeConfirmation")).put("method", "PHONE");
+        user.set(office.user());
+
+        createRaw("/api/v1/residency-change-requests", body).andExpect(status().isUnprocessableContent());
     }
 
     @Test

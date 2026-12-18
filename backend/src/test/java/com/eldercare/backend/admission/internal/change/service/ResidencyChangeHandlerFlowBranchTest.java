@@ -61,6 +61,7 @@ import com.eldercare.backend.resident.api.dto.IdentityView;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import com.eldercare.backend.roombedallocation.api.RoomPolicyApi;
 import com.eldercare.backend.roombedallocation.api.dto.RoomTypeRef;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -151,7 +152,14 @@ class ResidencyChangeHandlerFlowBranchTest {
                 provider(mock(com.eldercare.backend.admission.api.spi.RepresentativePort.class)),
                 provider(accounts),
                 provider(residents),
-                parameters);
+                parameters,
+                provider(roomPolicy()));
+    }
+
+    private static RoomPolicyApi roomPolicy() {
+        RoomPolicyApi policy = mock(RoomPolicyApi.class);
+        when(policy.currentRoomAllows(anyLong(), any())).thenReturn(true);
+        return policy;
     }
 
     @SuppressWarnings("unchecked")

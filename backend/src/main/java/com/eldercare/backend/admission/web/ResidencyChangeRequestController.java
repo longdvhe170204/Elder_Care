@@ -6,6 +6,8 @@ import com.eldercare.backend.admission.web.request.ResidencyChangeRequestInputBo
 import com.eldercare.backend.admission.web.request.ResidentOpinionInputBody;
 import com.eldercare.backend.admission.web.response.ResidencyChangeRequestBody;
 import com.eldercare.backend.admission.web.response.ResidentOpinionBody;
+import com.eldercare.backend.admission.web.response.RoomTypeOptionBody;
+import com.eldercare.backend.admission.web.response.ServiceOptionBody;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -143,7 +145,7 @@ class ResidencyChangeRequestController {
         @ApiResponse(responseCode = "200", description = "Đã ghi nhận"),
         @ApiResponse(
                 responseCode = "403",
-                description = "Không phải Hành chính, Quản lý viện",
+                description = "Không phải Hành chính (Q-554)",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
         @ApiResponse(
                 responseCode = "409",
@@ -207,6 +209,39 @@ class ResidencyChangeRequestController {
             @RequestBody ResidentOpinionInputBody body) {
         return changes.recordOpinion(id, body.toInput()).stream()
                 .map(ResidentOpinionBody::of)
+                .toList();
+    }
+
+    /** Loại phòng kèm phí lưu trú để đề nghị đổi loại phòng (Q-548, người đại diện dùng trên app người thân). */
+    @GetMapping("/residency-change-requests/room-type-options")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OK"),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "404",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    List<RoomTypeOptionBody> roomTypeOptions(@RequestParam(name = "contractId") long contractId) {
+        return changes.roomTypeOptions(changes.targetOf(contractId), contractId).stream()
+                .map(RoomTypeOptionBody::of)
+                .toList();
+    }
+
+    @GetMapping("/residency-change-requests/service-options")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OK"),
+        @ApiResponse(
+                responseCode = "403",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "404",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    List<ServiceOptionBody> serviceOptions(@RequestParam(name = "contractId") long contractId) {
+        return changes.serviceOptions(changes.targetOf(contractId), contractId).stream()
+                .map(ServiceOptionBody::of)
                 .toList();
     }
 

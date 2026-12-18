@@ -31,6 +31,8 @@ import com.eldercare.backend.admission.internal.change.domain.RepresentativeConf
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
+import com.eldercare.backend.admission.internal.change.domain.RoomTypeOption;
+import com.eldercare.backend.admission.internal.change.domain.ServiceOption;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
 import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
@@ -451,7 +453,7 @@ public class ResidencyChangeService {
             String note) {}
 
     /**
-     * Ghi nhận phụ lục đã ký (FR-043d, Q-420): Hành chính, Quản lý viện; yêu cầu Đã duyệt, phụ lục Chờ ký (409 {@code
+     * Ghi nhận phụ lục đã ký (FR-043d, Q-420): chỉ Hành chính (Q-554, Quản lý viện chỉ xem phụ lục); yêu cầu Đã duyệt, phụ lục Chờ ký (409 {@code
      * ADDENDUM_NOT_PENDING_SIGNATURE}); ngày ký không sau hôm nay, không trước ngày duyệt (422 {@code SIGNED_DATE_INVALID});
      * người ký là người đại diện hiệu lực tại ngày ký (409 {@code SIGNER_NOT_REPRESENTATIVE}); người ký phía viện (nếu có)
      * là nhân viên đang làm việc (422 {@code FACILITY_SIGNATORY_INVALID}); tệp gắn vào hợp đồng như bản scan hợp đồng.
@@ -463,8 +465,8 @@ public class ResidencyChangeService {
     @Transactional
     public View recordSignature(Target target, long approvalRequestId, String ifMatch, SignatureInput input) {
         CurrentUser user = currentUser.getObject();
-        if (!mayConfirm(user)) {
-            throw new PermissionDeniedException("Chỉ Hành chính, Quản lý viện ghi nhận phụ lục đã ký");
+        if (user.type() == AccountType.FAMILY_MEMBER || !user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException("Chỉ Hành chính ghi nhận phụ lục đã ký (Q-554)");
         }
         if (input == null
                 || input.signedDate() == null
@@ -650,7 +652,7 @@ public class ResidencyChangeService {
         }
         boolean attached = previous != null
                 && RepresentativeConfirmation.of(previous)
-                        .map(c -> c.evidenceFileId() == fileId.get())
+                        .map(c -> fileId.get().equals(c.evidenceFileId()))
                         .orElse(false);
         if (!attached) {
             files.attach(fileId.get(), ContractService.SCAN_OWNER_TYPE, contractId);
@@ -673,6 +675,25 @@ public class ResidencyChangeService {
      * mở transaction bao ngoài: {@code detail} 404 trong transaction chung đánh dấu rollback-only, cả danh sách lỗi 500 (người
      * thân xem lịch sử yêu cầu, FR-039).
      */
+    /**
+     * Loại phòng kèm phí lưu trú để đề nghị đổi loại phòng (Q-548): quyền lập yêu cầu; người thân phải là người đại diện
+     * hiệu lực của người cao tuổi trong hợp đồng.
+     */
+    @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
+    @Transactional(readOnly = true)
+    public List<RoomTypeOption> roomTypeOptions(Target target, long contractId) {
+        handler.requireRepresentativeIfFamily(contractId);
+        return handler.roomTypeOptions(contractId);
+    }
+
+    /** Q-550: dịch vụ người đại diện đề nghị thêm được; người thân phải là người đại diện hiệu lực (403). */
+    @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
+    @Transactional(readOnly = true)
+    public List<ServiceOption> serviceOptions(Target target, long contractId) {
+        handler.requireRepresentativeIfFamily(contractId);
+        return handler.serviceOptions(contractId);
+    }
+
     public List<View> list(Long contractId, Set<String> statuses) {
         Stream<Long> ids = contractId == null
                 ? addenda.allRequests().stream()
@@ -737,7 +758,9 @@ public class ResidencyChangeService {
                         : handler.assessedLevel(request.target().residentId()),
                 currentOpinion,
                 currentOpinion.map(o -> handler.outdated(request, o)).orElse(false),
-                handler.warnings(request));
+                // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417), không còn cảnh báo thiếu
+                // hoặc cũ
+                List.of());
     }
 
     /**
