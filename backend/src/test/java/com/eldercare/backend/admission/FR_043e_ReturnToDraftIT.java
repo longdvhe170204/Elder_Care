@@ -48,7 +48,7 @@ class FR_043e_ReturnToDraftIT extends ChangeTestBase {
         assertThat(events.stream(ResidencyChangeReturnedToDraft.class))
                 .anyMatch(e -> e.requestId() == id && e.reason().equals("Sửa ngày hiệu lực"));
 
-        // Q-555: không còn xác nhận với người đại diện, gửi duyệt lại được ngay
+        // Q-557: không còn xác nhận với người đại diện, gửi duyệt lại được ngay
         generic(id, "submit", "{}").andExpect(status().isOk());
         assertThat(requestStatus(id)).isEqualTo("PENDING_APPROVAL");
     }

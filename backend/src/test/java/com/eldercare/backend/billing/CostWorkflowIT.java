@@ -55,6 +55,12 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     CostStatementService statements;
 
     @Autowired
+    com.eldercare.backend.billing.internal.item.service.CostQueries queries;
+
+    @Autowired
+    com.eldercare.backend.billing.internal.provision.domain.CostForBalancePort forBalance;
+
+    @Autowired
     com.eldercare.backend.billing.internal.period.service.CostStatementBatch batch;
 
     @Autowired
@@ -296,18 +302,35 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                         .formatted(billedMonth.getMonthValue(), billedMonth.getYear()));
     }
 
+    // Q-555 (2026-12-18): không còn lệnh kiểm tra, duyệt riêng; gửi chốt kiểm tra mọi khoản Nháp, chốt duyệt mọi khoản
     @Test
-    void finalPeriod_manualItemNotApproved_managerCannotFinalize() {
+    void finalPeriod_draftsCheckedBySubmit_manualItemApprovedByTheFinalize() {
         finalPeriod();
         long event = item("EVENT_BASED", 300L, "");
         long manual = item("MANUAL", 50L, "");
-        items.check(selection(event, manual));
         statements.submit(statement);
-        assertThatThrownBy(() -> managerFinalizes(statement)).isInstanceOf(BusinessException.class);
-        current.set(office.user());
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
         assertThat(status("cost_item", event)).isEqualTo("CHECKED");
         assertThat(status("cost_item", manual)).isEqualTo("CHECKED");
+        assertThat(jdbc.queryForObject("SELECT checked_by FROM cost_item WHERE id=?", Long.class, manual))
+                .isEqualTo(office.accountId());
+        managerFinalizes(statement);
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
+        assertThat(status("cost_item", event)).isEqualTo("FINALIZED");
+        assertThat(status("cost_item", manual)).isEqualTo("FINALIZED");
+        assertThat(jdbc.queryForObject("SELECT approved_by FROM cost_item WHERE id=?", Long.class, manual))
+                .isEqualTo(manager.user().accountId());
+    }
+
+    @Test
+    void submit_draftWithoutAPrice_blocksAndChecksNothing() {
+        long priced = item("EVENT_BASED", 300L, "");
+        long unpriced = item("EVENT_BASED", null, "MISSING_UNIT_PRICE");
+        assertThatThrownBy(() -> statements.submit(statement))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("DRAFT_ITEMS_REMAIN"));
+        assertThat(status("cost_statement", statement)).isEqualTo("OPEN");
+        assertThat(status("cost_item", priced)).isEqualTo("DRAFT");
+        assertThat(status("cost_item", unpriced)).isEqualTo("DRAFT");
     }
 
     @Test
@@ -339,19 +362,26 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                 .isEqualTo(manager.user().accountId());
     }
 
+    // Q-555: khoản mua hộ vượt số đã đồng ý cần một lý do cho cả bảng khi chốt
     @Test
-    void regular_manualItemNotApproved_managerCannotFinalize_nothingApproved() {
+    void regular_excessPurchase_finalizeNeedsAReason_nothingApprovedWithout() {
         long event = item("EVENT_BASED", 300L, "");
-        long manual = item("MANUAL", 50L, "");
-        items.check(selection(event, manual));
+        // lệnh chốt chỉ đọc cờ vượt; khoản mua hộ thật cần đề nghị mua hộ nên fixture dùng khoản nhập tay mang cờ
+        long excess = item("MANUAL", 900L, "EXCEEDS_CONSENT");
         statements.submit(statement);
-        assertThatThrownBy(() -> managerFinalizes(statement))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("chưa duyệt riêng");
-        current.set(office.user());
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+        current.set(manager.user());
+        String etag = "\"" + statements.read(statement).version() + "\"";
+        assertThatThrownBy(() -> statements.finalizeStatement(statement, etag, null))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo("EXCESS_APPROVAL_REASON_REQUIRED"));
         assertThat(status("cost_item", event)).isEqualTo("CHECKED");
-        assertThat(status("cost_item", manual)).isEqualTo("CHECKED");
+        assertThat(status("cost_item", excess)).isEqualTo("CHECKED");
+        statements.finalizeStatement(statement, etag, "Giá tăng, người thân đã biết");
+        current.set(office.user());
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
+        assertThat(jdbc.queryForObject("SELECT excess_approval_reason FROM cost_item WHERE id=?", String.class, excess))
+                .isEqualTo("Giá tăng, người thân đã biết");
     }
 
     @Test
@@ -441,7 +471,11 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     }
 
     void finalizeDirectly(long id) {
-        var at = Timestamp.from(time.now());
+        finalizeDirectly(id, time.now());
+    }
+
+    void finalizeDirectly(long id, java.time.Instant when) {
+        var at = Timestamp.from(when);
         jdbc.update("""
                 UPDATE cost_statement SET status='FINALIZED',total=0,totals_by_type=JSON_ARRAY(),
                   finalized_at=?,locked_at=? WHERE id=?
@@ -591,22 +625,23 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(request.sourceRecord().id()).isEqualTo(Long.toString(statement));
     }
 
-    // Q-486: gửi chốt nhiều bảng một lệnh, bảng còn khoản nháp bị bỏ qua kèm lý do, không chặn bảng khác
+    // Q-486: gửi chốt nhiều bảng một lệnh, bảng còn khoản chưa có đơn giá bị bỏ qua kèm lý do, không chặn bảng khác;
+    // khoản Nháp có giá được kiểm tra cùng lệnh (Q-555)
     @Test
     void batchSubmit_submitsEligibleStatementsAndSkipsTheOthersWithReason() {
-        long ok = item("EVENT_BASED", 300L, "");
-        items.check(selection(ok));
+        item("EVENT_BASED", null, "MISSING_UNIT_PRICE");
         long other = supplementary();
-        lateAddition(other, true);
+        long draft = lateAddition(other, true);
 
-        var result = batch.submit(List.of(statement, other, statement));
+        var result = batch.submit(List.of(other, statement, other));
 
-        assertThat(result.succeededIds()).containsExactly(statement);
+        assertThat(result.succeededIds()).containsExactly(other);
         assertThat(result.skipped()).hasSize(1);
-        assertThat(result.skipped().getFirst().statementId()).isEqualTo(other);
+        assertThat(result.skipped().getFirst().statementId()).isEqualTo(statement);
         assertThat(result.skipped().getFirst().errorCode()).isEqualTo("DRAFT_ITEMS_REMAIN");
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
-        assertThat(status("cost_statement", other)).isEqualTo("OPEN");
+        assertThat(status("cost_statement", other)).isEqualTo("AWAITING_FINALIZATION");
+        assertThat(status("cost_item", draft)).isEqualTo("CHECKED");
+        assertThat(status("cost_statement", statement)).isEqualTo("OPEN");
     }
 
     // Q-486: chốt nhiều bảng một lệnh, tổng khác lúc người dùng xem thì bỏ qua (STATEMENT_CHANGED)
@@ -656,5 +691,83 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Bảng thường của người cao tuổi ở tháng khác, tạo kỳ của tháng nếu chưa có. */
+    long regularStatementOf(YearMonth month) {
+        var found = jdbc.queryForList(
+                "SELECT id FROM cost_statement WHERE kind='PERIOD' AND period_month=?", Long.class, month.toString());
+        long periodId = found.isEmpty() ? TestUsers.nextId() : found.getFirst();
+        var at = Timestamp.from(time.now());
+        if (found.isEmpty())
+            jdbc.update(
+                    "INSERT INTO cost_statement(id,kind,period_month,period_starts_on,period_ends_on,status,unique_key,"
+                            + "created_at) VALUES (?,'PERIOD',?,?,?,'AWAITING_FINALIZATION',?,?)",
+                    periodId,
+                    month.toString(),
+                    month.atDay(1),
+                    month.atEndOfMonth(),
+                    "PERIOD:" + month,
+                    at);
+        long id = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO cost_statement(id,kind,period_id,resident_id,statement_type,unique_key,created_at)"
+                        + " VALUES (?,'STATEMENT',?,?,'REGULAR',?,?)",
+                id,
+                periodId,
+                resident,
+                "STATEMENT:" + periodId + ":" + resident + ":REGULAR",
+                at);
+        return id;
+    }
+
+    // Q-556 (nhóm chốt 2026-12-18): chi phí kết thúc lưu trú gồm mọi bảng chưa chốt và bảng chốt từ lúc lập
+    // bảng kỳ cuối, xếp theo tháng; bảng chốt trước đó và khoản đã hủy không vào; bảng kê PDF cùng danh sách
+    @Test
+    void Q_556_endingCosts_unfinalizedAndFinalizedSinceTheFinalStatement() {
+        var now = time.now();
+        long before = regularStatementOf(billedMonth.minusMonths(2));
+        finalizeDirectly(before, now.minusSeconds(7200));
+        long after = regularStatementOf(billedMonth.minusMonths(1));
+        finalizeDirectly(after, now.plusSeconds(60));
+        jdbc.update(
+                "UPDATE cost_statement SET created_at=? WHERE id=?", Timestamp.from(now.minusSeconds(3600)), statement);
+        finalPeriod();
+        new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .executeWithoutResult(tx -> states.save(
+                        com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND,
+                        resident,
+                        new com.eldercare.backend.billing.internal.period.domain.BillingResidentState(
+                                null, statement, billedMonth.atEndOfMonth(), null, 1, null)));
+        long kept = item("EVENT_BASED", 300L, "");
+        long cancelled = item("EVENT_BASED", 500L, "");
+        jdbc.update("UPDATE cost_item SET status='CANCELLED',unique_key=NULL,locked_at=NOW() WHERE id=?", cancelled);
+
+        var list = queries.endingCosts(resident);
+
+        assertThat(list)
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(after, statement);
+        assertThat(list.getLast().items())
+                .extracting(com.eldercare.backend.billing.api.dto.CostItemView::id)
+                .containsExactly(kept);
+        // bảng quyết toán (017) chỉ lấy bảng Đã chốt của lần gom
+        assertThat(forBalance.endingStatements(resident))
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(after);
+        byte[] pdf = queries.endingCostsFile(resident);
+        assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII))
+                .isEqualTo("%PDF-");
+    }
+
+    // Không có bảng kỳ cuối (chưa lập hồ sơ kết thúc) thì chỉ các bảng chưa chốt
+    @Test
+    void Q_556_endingCosts_withoutAFinalStatement_onlyUnfinalized() {
+        long done = regularStatementOf(billedMonth.minusMonths(1));
+        finalizeDirectly(done);
+        item("EVENT_BASED", 300L, "");
+        assertThat(queries.endingCosts(resident))
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(statement);
     }
 }

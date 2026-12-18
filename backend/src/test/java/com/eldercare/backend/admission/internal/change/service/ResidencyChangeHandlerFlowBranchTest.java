@@ -472,7 +472,7 @@ class ResidencyChangeHandlerFlowBranchTest {
                                 n -> assertThat(n.requesterStaffId()).isNull()));
     }
 
-    // Q-555: không còn xác nhận; người đại diện tự gửi qua cổng thì không bị báo lại chính mình khi gửi duyệt
+    // Q-557: không còn xác nhận; người đại diện tự gửi qua cổng thì không bị báo lại chính mình khi gửi duyệt
     @Test
     void onSubmit_portalRequestSkipsTheRequestingRepresentative() {
         account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER), null);

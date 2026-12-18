@@ -71,7 +71,7 @@ class ResidencyChangeWorkItemsTest {
         });
         assertThat(items.get(0).steps()).containsExactly(WorkStep.SIGN_ADDENDUM);
         assertThat(items.get(0).since()).isEqualTo(DECIDED);
-        // Q-555: nháp chỉ còn việc hoàn thiện rồi gửi duyệt, không chờ người đại diện xác nhận
+        // Q-557: nháp chỉ còn việc hoàn thiện rồi gửi duyệt, không chờ người đại diện xác nhận
         assertThat(items.get(1).steps()).containsExactly(WorkStep.COMPLETE_CHANGE_REQUEST);
         assertThat(items.get(1).since()).isEqualTo(CREATED);
     }

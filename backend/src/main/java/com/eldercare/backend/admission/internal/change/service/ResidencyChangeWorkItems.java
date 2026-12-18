@@ -56,7 +56,7 @@ class ResidencyChangeWorkItems implements WorkItemSource {
                 step = WorkStep.SIGN_ADDENDUM;
                 since = request.decidedAt() != null ? request.decidedAt() : addendum.createdAt();
             } else {
-                // Q-555: không còn chờ người đại diện xác nhận; nháp là việc hoàn thiện rồi gửi duyệt
+                // Q-557: không còn chờ người đại diện xác nhận; nháp là việc hoàn thiện rồi gửi duyệt
                 step = WorkStep.COMPLETE_CHANGE_REQUEST;
                 since = request.createdAt();
             }

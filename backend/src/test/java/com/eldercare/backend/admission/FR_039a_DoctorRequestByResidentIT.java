@@ -71,7 +71,7 @@ class FR_039a_DoctorRequestByResidentIT extends ChangeTestBase {
         assertThat(requestStatus(id)).isEqualTo("APPROVED");
     }
 
-    // Q-555 bỏ bước xác nhận với người đại diện nhưng Bác sĩ vẫn không tự gửi duyệt (BF-08 bước 1, D chốt 2026-12-18);
+    // Q-557 bỏ bước xác nhận với người đại diện nhưng Bác sĩ vẫn không tự gửi duyệt (BF-08 bước 1, D chốt 2026-12-18);
     // Hành chính gửi duyệt được ngay, không cần xác nhận
     @Test
     void doctorCannotSubmit_officeSubmitsWithoutConfirmation() throws Exception {

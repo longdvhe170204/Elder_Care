@@ -131,7 +131,8 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                 end,
                 death == null ? old.deathAt() : death,
                 old.revision() + 1,
-                fullLastMonth(resident, old, death));
+                fullLastMonth(resident, old, death),
+                old.finalStatementId() == null ? time.now() : old.gatheredFrom());
         states.save(BillingResidentState.KIND, resident, next);
         String cause = death == null ? "END_DATE_CHANGED" : "RECORD_DEATH";
         cancelFutureDays(resident, end, cause, next.revision());
@@ -300,7 +301,8 @@ public class FinalPeriodService implements FinalPeriodPort, FinalPeriodCostApi, 
                         state.throughDate(),
                         state.deathAt(),
                         state.revision(),
-                        state.fullLastMonth()));
+                        state.fullLastMonth(),
+                        state.gatheredFrom()));
         return completed();
     }
 

@@ -769,7 +769,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * Kiểm điều kiện của từng loại thay đổi khi gửi duyệt. Không còn bước xác nhận với người đại diện (Q-555); Bác sĩ
+     * Kiểm điều kiện của từng loại thay đổi khi gửi duyệt. Không còn bước xác nhận với người đại diện (Q-557); Bác sĩ
      * không tự gửi duyệt, Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1, D chốt 2026-12-18).
      */
     @Override
@@ -790,7 +790,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         content.addAll(residenceTypeCompleteness(change));
         content.addAll(billingPeriodConditions(change));
         content.addAll(arrivalScheduleConditions(change));
-        // Q-555: không còn bước xác nhận với người đại diện trước khi gửi duyệt; gia đình đồng ý bằng việc ký phụ lục
+        // Q-557: không còn bước xác nhận với người đại diện trước khi gửi duyệt; gia đình đồng ý bằng việc ký phụ lục
         return content;
     }
 
@@ -1001,7 +1001,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 time.now()));
     }
 
-    /** Người đại diện tự gửi qua cổng thì không báo lại chính họ khi gửi duyệt (Q-555: không còn bước xác nhận). */
+    /** Người đại diện tự gửi qua cổng thì không báo lại chính họ khi gửi duyệt (Q-557: không còn bước xác nhận). */
     private Long confirmerAccount(ApprovalRequestView request) {
         return accounts.getObject()
                 .byId(request.requesterId())

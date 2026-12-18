@@ -187,7 +187,7 @@ public class ResidencyChangeService {
             events.publishEvent(
                     new RepresentativeRequestNeedsCompletion(request.id(), contract.residentId(), time.now()));
         } else if (!mayConfirm(user)) {
-            // Bác sĩ lập: Hành chính hoàn thiện rồi gửi duyệt (Q-555: không còn xác nhận với người đại diện)
+            // Bác sĩ lập: Hành chính hoàn thiện rồi gửi duyệt (Q-557: không còn xác nhận với người đại diện)
             events.publishEvent(new ResidencyChangeNeedsConfirmation(request.id(), contract.residentId(), time.now()));
         }
         return view(approvals.getObject().detail(request.id()));

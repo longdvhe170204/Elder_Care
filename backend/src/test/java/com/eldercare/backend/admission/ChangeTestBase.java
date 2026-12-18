@@ -52,7 +52,7 @@ abstract class ChangeTestBase extends ContractTestBase {
         return new Setup(residentId, activeContract(residentId, body));
     }
 
-    /** Thân lập yêu cầu (Q-555: không còn xác nhận với người đại diện trước khi gửi duyệt). */
+    /** Thân lập yêu cầu (Q-557: không còn xác nhận với người đại diện trước khi gửi duyệt). */
     protected ObjectNode request(long contractId, String changeTypes, String newValue, LocalDate effective) {
         ObjectNode body =
                 (ObjectNode) JSON.readTree("""

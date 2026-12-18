@@ -84,6 +84,24 @@ public class CostStatementStore {
                 status);
     }
 
+    /**
+     * Q-556: bảng của lần gom chi phí kết thúc lưu trú, theo tháng: mọi bảng chưa chốt, cộng bảng chốt từ lúc bắt
+     * đầu lần gom ({@code gatheredFrom}, trạng thái cũ không có thì lúc tạo bảng kỳ cuối); chưa có bảng kỳ cuối thì chỉ bảng
+     * chưa chốt.
+     */
+    public List<CostStatementRecord> endingStatements(
+            long resident, com.eldercare.backend.billing.internal.period.domain.BillingResidentState state) {
+        Long finalStatement = state.finalStatementId();
+        return jdbc.query(
+                SELECT + " AND s.resident_id=? AND (s.status<>'FINALIZED' OR (? IS NOT NULL AND s.finalized_at>="
+                        + "COALESCE(?,(SELECT f.created_at FROM cost_statement f WHERE f.id=?)))) ORDER BY p.period_month,s.id",
+                this::map,
+                resident,
+                finalStatement,
+                state.gatheredFrom() == null ? null : Timestamp.from(state.gatheredFrom()),
+                finalStatement);
+    }
+
     /** Bảng Chờ chốt, gửi trước đứng trước (Việc của tôi của Quản lý viện, Q-542). */
     public List<AwaitingStatement> awaitingFinalization() {
         return jdbc.query(

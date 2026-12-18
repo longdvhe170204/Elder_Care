@@ -25,7 +25,7 @@ public record ResidencyChangeNeedsConfirmation(long requestId, long residentId, 
                 Notices.OFFICE,
                 "Yêu cầu của Bác sĩ cần Hành chính hoàn thiện",
                 "Bác sĩ lập yêu cầu điều chỉnh hợp đồng. Hành chính hoàn thiện rồi gửi Quản lý viện duyệt; gia đình đồng"
-                        + " ý bằng việc ký phụ lục (Q-555).",
+                        + " ý bằng việc ký phụ lục (Q-557).",
                 at));
     }
 }

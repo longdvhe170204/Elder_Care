@@ -1367,7 +1367,7 @@ class ResidencyChangeHandlerBranchTest {
 
     @Test
     void checkOnSubmit_staffRequestNeedsNoRepresentativeConfirmation() {
-        // Q-555 (D chốt 2026-12-18): bỏ bước xác nhận với người đại diện, gia đình đồng ý bằng việc ký phụ lục
+        // Q-557 (D chốt 2026-12-18): bỏ bước xác nhận với người đại diện, gia đình đồng ý bằng việc ký phụ lục
         validCareRequestSetup();
         account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
         assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))

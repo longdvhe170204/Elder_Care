@@ -42,7 +42,8 @@ class CostForBalanceDailyFeeTest {
             mock(FinalizedCostViews.class),
             mock(CostProvisionStore.class),
             contracts,
-            prices);
+            prices,
+            mock(com.eldercare.backend.administration.shared.api.ResidentModuleStateApi.class));
 
     private void contract(String json, long service, String price) {
         when(contracts.contentAtDate(42, DAY))
