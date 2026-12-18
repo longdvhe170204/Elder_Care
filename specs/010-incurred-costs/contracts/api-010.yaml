@@ -186,6 +186,20 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/FinalizeCostStatement' } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' }, '412': { $ref: '#/components/responses/Problem' } }
+  /costs/residents/{residentId}/ending-costs:
+    get:
+      tags: [statements]
+      summary: Chi phí cho lần thanh toán cuối khi kết thúc lưu trú (Q-546); mọi bảng chưa chốt và bảng chốt từ lúc lập bảng kỳ cuối, theo tháng, kèm khoản chưa hủy
+      x-fr: [FR-034]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CostEndingList' } } } } }
+  /costs/residents/{residentId}/ending-costs/file:
+    get:
+      tags: [statements]
+      summary: Bảng kê PDF chi phí kết thúc lưu trú cho người thân đối chiếu (Q-546); không phải bảng quyết toán
+      x-fr: [FR-034]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/pdf: { schema: { type: string, format: binary } } } } }
   /costs/periods:
     get:
       tags: [statements]
@@ -437,6 +451,12 @@ components:
       type: object
       required: [statementIds]
       properties: { statementIds: { type: array, minItems: 1, maxItems: 200, items: { type: integer, format: int64 } } }
+    CostEndingList:
+      type: object
+      properties:
+        residentId: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        statements: { type: array, items: { $ref: '#/components/schemas/CostStatement' } }
     FinalizeCostStatement:
       type: object
       properties: { excessApprovalReason: { type: string, maxLength: 2000, description: 'Lý do chấp nhận phần vượt cho cả bảng (Q-545)' } }

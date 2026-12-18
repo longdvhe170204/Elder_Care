@@ -55,6 +55,9 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     CostStatementService statements;
 
     @Autowired
+    com.eldercare.backend.billing.internal.item.service.CostQueries queries;
+
+    @Autowired
     com.eldercare.backend.billing.internal.period.service.CostStatementBatch batch;
 
     @Autowired
@@ -426,7 +429,11 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     }
 
     void finalizeDirectly(long id) {
-        var at = Timestamp.from(time.now());
+        finalizeDirectly(id, time.now());
+    }
+
+    void finalizeDirectly(long id, java.time.Instant when) {
+        var at = Timestamp.from(when);
         jdbc.update("""
                 UPDATE cost_statement SET status='FINALIZED',total=0,totals_by_type=JSON_ARRAY(),
                   finalized_at=?,locked_at=? WHERE id=?
@@ -642,5 +649,79 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Bảng thường của người cao tuổi ở tháng khác, tạo kỳ của tháng nếu chưa có. */
+    long regularStatementOf(YearMonth month) {
+        var found = jdbc.queryForList(
+                "SELECT id FROM cost_statement WHERE kind='PERIOD' AND period_month=?", Long.class, month.toString());
+        long periodId = found.isEmpty() ? TestUsers.nextId() : found.getFirst();
+        var at = Timestamp.from(time.now());
+        if (found.isEmpty())
+            jdbc.update(
+                    "INSERT INTO cost_statement(id,kind,period_month,period_starts_on,period_ends_on,status,unique_key,"
+                            + "created_at) VALUES (?,'PERIOD',?,?,?,'AWAITING_FINALIZATION',?,?)",
+                    periodId,
+                    month.toString(),
+                    month.atDay(1),
+                    month.atEndOfMonth(),
+                    "PERIOD:" + month,
+                    at);
+        long id = TestUsers.nextId();
+        jdbc.update(
+                "INSERT INTO cost_statement(id,kind,period_id,resident_id,statement_type,unique_key,created_at)"
+                        + " VALUES (?,'STATEMENT',?,?,'REGULAR',?,?)",
+                id,
+                periodId,
+                resident,
+                "STATEMENT:" + periodId + ":" + resident + ":REGULAR",
+                at);
+        return id;
+    }
+
+    // Q-546 (nhóm chốt 2026-12-18): chi phí kết thúc lưu trú gồm mọi bảng chưa chốt và bảng chốt từ lúc lập
+    // bảng kỳ cuối, xếp theo tháng; bảng chốt trước đó và khoản đã hủy không vào; bảng kê PDF cùng danh sách
+    @Test
+    void Q_546_endingCosts_unfinalizedAndFinalizedSinceTheFinalStatement() {
+        var now = time.now();
+        long before = regularStatementOf(billedMonth.minusMonths(2));
+        finalizeDirectly(before, now.minusSeconds(7200));
+        long after = regularStatementOf(billedMonth.minusMonths(1));
+        finalizeDirectly(after, now.plusSeconds(60));
+        jdbc.update(
+                "UPDATE cost_statement SET created_at=? WHERE id=?", Timestamp.from(now.minusSeconds(3600)), statement);
+        finalPeriod();
+        new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .executeWithoutResult(tx -> states.save(
+                        com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND,
+                        resident,
+                        new com.eldercare.backend.billing.internal.period.domain.BillingResidentState(
+                                null, statement, billedMonth.atEndOfMonth(), null, 1, null)));
+        long kept = item("EVENT_BASED", 300L, "");
+        long cancelled = item("EVENT_BASED", 500L, "");
+        jdbc.update("UPDATE cost_item SET status='CANCELLED',unique_key=NULL,locked_at=NOW() WHERE id=?", cancelled);
+
+        var list = queries.endingCosts(resident);
+
+        assertThat(list)
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(after, statement);
+        assertThat(list.getLast().items())
+                .extracting(com.eldercare.backend.billing.api.dto.CostItemView::id)
+                .containsExactly(kept);
+        byte[] pdf = queries.endingCostsFile(resident);
+        assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII))
+                .isEqualTo("%PDF-");
+    }
+
+    // Không có bảng kỳ cuối (chưa lập hồ sơ kết thúc) thì chỉ các bảng chưa chốt
+    @Test
+    void Q_546_endingCosts_withoutAFinalStatement_onlyUnfinalized() {
+        long done = regularStatementOf(billedMonth.minusMonths(1));
+        finalizeDirectly(done);
+        item("EVENT_BASED", 300L, "");
+        assertThat(queries.endingCosts(resident))
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(statement);
     }
 }

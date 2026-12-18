@@ -84,6 +84,20 @@ public class CostStatementStore {
                 status);
     }
 
+    /**
+     * Q-546: bảng của lần gom chi phí kết thúc lưu trú, theo tháng: mọi bảng chưa chốt, cộng bảng chốt từ lúc bảng kỳ cuối
+     * được lập (cùng lệnh lập hồ sơ kết thúc); chưa có bảng kỳ cuối thì chỉ bảng chưa chốt.
+     */
+    public List<CostStatementRecord> endingStatements(long resident, Long finalStatement) {
+        return jdbc.query(
+                SELECT + " AND s.resident_id=? AND (s.status<>'FINALIZED' OR (? IS NOT NULL AND s.finalized_at>="
+                        + "(SELECT f.created_at FROM cost_statement f WHERE f.id=?))) ORDER BY p.period_month,s.id",
+                this::map,
+                resident,
+                finalStatement,
+                finalStatement);
+    }
+
     /** Bảng thường của người cao tuổi đã chốt từ {@code since} (thông báo Kế toán khi chốt hết chi phí kết thúc lưu trú). */
     public List<CostStatementRecord> regularFinalizedSince(long resident, Instant since) {
         return jdbc.query(

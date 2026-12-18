@@ -468,3 +468,11 @@ Tiếp tục các thay đổi đang dở trên `fix/bf10-demo-followup` theo yê
 ### Bỏ bước kiểm tra, duyệt từng khoản — Q-545 (2026-12-18, E)
 
 Nhóm chốt sau demo: `CostStatementService.submit` chuyển mọi khoản Nháp sang Đã kiểm tra cùng lệnh (người gửi là người kiểm tra, lịch sử CHECK, nhật ký `COST_ITEM_CHECK`), chặn `DRAFT_ITEMS_REMAIN` khi còn khoản Nháp chưa có đơn giá, số tiền. `finalizeStatement(id, ifMatch, excessReason)` duyệt mọi khoản Đã kiểm tra, kể cả nhập tay, mua hộ, điều chỉnh; bảng có khoản `EXCEEDS_CONSENT`, `URGENT_EXCESS` cần `excessApprovalReason` (body tùy chọn mới `FinalizeCostStatement` của `POST /costs/statements/{id}/finalize`), thiếu thì `EXCESS_APPROVAL_REASON_REQUIRED`; người đại diện nhận `PURCHASE_EXCESS_APPROVED` như lệnh duyệt khoản. Chốt nhiều bảng gọi bản hai tham số nên bỏ qua bảng có khoản vượt. `returnStatement` với `itemIds` rỗng trả mọi khoản Đã kiểm tra, Đã duyệt về Nháp. Lệnh kiểm tra, duyệt, bỏ kiểm tra, trả lại từng khoản (`CostItemService`, api `/costs/items/...`) giữ trong mã nhưng web không còn gọi. Không thêm migration. Test: `CostStatementServiceBranchTest`, `CostWorkflowIT`.
+
+### Chi phí kết thúc lưu trú, bảng kê — Q-546 (2026-12-18, E)
+
+- `CostStatementStore.endingStatements`: bảng chưa chốt của người cao tuổi, cộng bảng chốt từ `created_at` của bảng kỳ cuối (`BillingResidentState.finalStatementId`), xếp theo tháng.
+- `CostQueries.endingCosts`, `endingCostsFile`: cùng quyền xem bảng (`COST_ADJUSTMENT` VIEW); bỏ khoản đã hủy. PDF dựng ở `EndingCostListDocument` (OpenPDF qua `PdfDocument`, dùng lại `DocumentFormat`, `CostTypeLabels` của gói balance).
+- API (thêm vào api-010.yaml): `GET /costs/residents/{residentId}/ending-costs` (`CostEndingList`), `GET …/ending-costs/file` (PDF).
+- Web: hộp sau nút Gom ở chế độ kết thúc lưu trú liệt kê theo kỳ, nút gửi chốt mọi bảng đang mở (lệnh gửi chốt nhiều bảng có sẵn), nút xuất bảng kê PDF.
+- Test: `CostWorkflowIT` `Q_546_*`.
