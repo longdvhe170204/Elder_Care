@@ -30,11 +30,12 @@ class FR_039a_DoctorRequestByResidentIT extends ChangeTestBase {
     }
 
     private long doctorCreates(long residentId) throws Exception {
-        // FR-043j (R20): yêu cầu đổi mức cần lần đánh giá lại đã xác nhận ra đúng mức mới
-        assessedAs(
-                jdbc.queryForObject(
-                        "SELECT id FROM contract WHERE resident_id = ? AND status = 'ACTIVE'", Long.class, residentId),
-                com.eldercare.backend.resident.api.dto.CareLevel.REGULAR);
+        // FR-043j (R20): yêu cầu đổi mức cần lần đánh giá lại đã xác nhận ra đúng mức mới; Q-546: phòng hiện tại nhận
+        // mức mới
+        long contractId = jdbc.queryForObject(
+                "SELECT id FROM contract WHERE resident_id = ? AND status = 'ACTIVE'", Long.class, residentId);
+        assessedAs(contractId, com.eldercare.backend.resident.api.dto.CareLevel.REGULAR);
+        currentRoomAllows(contractId, com.eldercare.backend.resident.api.dto.CareLevel.REGULAR);
         user.set(doctor.user());
         JsonNode created = JSON.readTree(createRaw("/api/v1/residency-change-requests", byResident(residentId))
                 .andExpect(status().isCreated())
@@ -70,14 +71,17 @@ class FR_039a_DoctorRequestByResidentIT extends ChangeTestBase {
         assertThat(requestStatus(id)).isEqualTo("APPROVED");
     }
 
-    // Q-555 (D chốt 2026-12-18): không còn bước xác nhận với người đại diện; gửi duyệt không bị chặn vì thiếu xác nhận
+    // Q-555 bỏ bước xác nhận với người đại diện nhưng Bác sĩ vẫn không tự gửi duyệt (BF-08 bước 1, D chốt 2026-12-18);
+    // Hành chính gửi duyệt được ngay, không cần xác nhận
     @Test
-    void doctorSubmitsWithoutConfirmation_allowed() throws Exception {
+    void doctorCannotSubmit_officeSubmitsWithoutConfirmation() throws Exception {
         Setup s = activeSetup();
         long id = doctorCreates(s.residentId());
 
-        generic(id, "submit", "{}").andExpect(status().isOk());
+        generic(id, "submit", "{}").andExpect(status().isForbidden());
+        assertThat(requestStatus(id)).isEqualTo("DRAFT");
 
+        submit(id);
         assertThat(requestStatus(id)).isEqualTo("PENDING_APPROVAL");
     }
 

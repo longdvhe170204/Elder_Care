@@ -1375,6 +1375,14 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
+    void checkOnSubmit_doctorMayNotSubmit() {
+        // BF-08 bước 1 (D chốt 2026-12-18): Bác sĩ không tự gửi duyệt, Hành chính hoàn thiện rồi gửi
+        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        assertThatThrownBy(() -> handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
+                .isInstanceOf(PermissionDeniedException.class);
+    }
+
+    @Test
     void checkOnSubmit_residentDisagreementNoLongerNeedsAReason() {
         // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417)
         validCareRequestSetup();

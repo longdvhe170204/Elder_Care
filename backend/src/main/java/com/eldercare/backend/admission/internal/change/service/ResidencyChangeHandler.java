@@ -698,7 +698,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Sửa, gửi duyệt Nháp (FR-039): người yêu cầu, hoặc Hành chính khi người yêu cầu là người đại diện gửi qua cổng người
-     * thân (tài khoản người thân) hoặc là Bác sĩ (Hành chính xác nhận với người đại diện, kèm bằng chứng). Hủy vẫn chỉ
+     * thân (tài khoản người thân) hoặc là Bác sĩ (Hành chính hoàn thiện rồi gửi duyệt). Hủy vẫn chỉ
      * người yêu cầu (000).
      */
     @Override
@@ -706,7 +706,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (request.requesterId() == user.accountId()) {
             return true;
         }
-        // Hành chính hoàn thiện cả nháp của Bác sĩ (xác nhận với người đại diện, kèm bằng chứng; 2026-11-20)
+        // Hành chính hoàn thiện cả nháp của Bác sĩ rồi gửi duyệt (Bác sĩ không tự gửi duyệt)
         return user.roles().contains(Role.OFFICE_STAFF)
                 && accounts.getObject()
                         .byId(request.requesterId())
@@ -769,12 +769,16 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * Yêu cầu do Hành chính hoặc Bác sĩ lập chỉ gửi Quản lý viện duyệt được khi Hành chính đã xác nhận với người đại diện,
-     * kèm bằng chứng (chủ dự án yêu cầu 2026-11-20); yêu cầu người đại diện tự gửi qua cổng thì không
-     * cần. Người đại diện đồng ý trên ứng dụng (FR-043c) thay cho xác nhận kèm bằng chứng. Kiểm lại lúc duyệt.
+     * Kiểm điều kiện của từng loại thay đổi khi gửi duyệt. Không còn bước xác nhận với người đại diện (Q-555); Bác sĩ
+     * không tự gửi duyệt, Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1, D chốt 2026-12-18).
      */
     @Override
     public List<UnmetCondition> checkOnSubmit(ApprovalRequestView request) {
+        CurrentUser user = currentUser.getObject();
+        if (user.roles().contains(Role.DOCTOR) && !user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException(
+                    "Bác sĩ không tự gửi duyệt; Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1)");
+        }
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
         List<UnmetCondition> content = new ArrayList<>(serviceTypeConditions(change));
         content.addAll(careLevelConditions(change));
