@@ -33,12 +33,10 @@ import com.eldercare.backend.admission.internal.change.domain.RegistrableService
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent.ArrivalChange;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent.ServiceChange;
-import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
 import com.eldercare.backend.admission.internal.change.domain.RoomTypeOption;
 import com.eldercare.backend.admission.internal.change.domain.ServiceOption;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
-import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractContent;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
@@ -97,9 +95,7 @@ class ResidencyChangeHandlerBranchTest {
     private BedAllocationCommandApi beds;
     private LocationStructureApi structure;
     private RoomPolicyApi roomPolicy;
-    private ChangeConfirmations confirmations;
     private AssessmentApi assessments;
-    private ResidentOpinionStore opinions;
     private BusinessTime time;
     private ResidencyChangeHandler handler;
     private UnitPriceApi prices;
@@ -116,9 +112,7 @@ class ResidencyChangeHandlerBranchTest {
         structure = mock(LocationStructureApi.class);
         roomPolicy = mock(RoomPolicyApi.class);
         when(roomPolicy.currentRoomAllows(anyLong(), any())).thenReturn(true);
-        confirmations = mock(ChangeConfirmations.class);
         assessments = mock(AssessmentApi.class);
-        opinions = mock(ResidentOpinionStore.class);
         time = mock(BusinessTime.class);
         prices = mock(UnitPriceApi.class);
         when(time.today()).thenReturn(TODAY);
@@ -127,9 +121,7 @@ class ResidencyChangeHandlerBranchTest {
         when(user.type()).thenReturn(AccountType.STAFF);
         when(user.accountId()).thenReturn(50L);
         handler = new ResidencyChangeHandler(
-                confirmations,
                 provider(assessments),
-                opinions,
                 provider(beds),
                 provider(structure),
                 provider(mock(ApprovalRequestApi.class)),
@@ -959,9 +951,7 @@ class ResidencyChangeHandlerBranchTest {
     @Test
     void validateContent_familyMemberWhenNoRepresentativePortIsAvailableIsRejected() {
         ResidencyChangeHandler noPort = new ResidencyChangeHandler(
-                confirmations,
                 provider(assessments),
-                opinions,
                 provider(beds),
                 provider(structure),
                 provider(mock(ApprovalRequestApi.class)),
@@ -1376,41 +1366,10 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
-    void checkOnSubmit_staffRequestWithoutConfirmationNeedsConfirmation() {
+    void checkOnSubmit_staffRequestNeedsNoRepresentativeConfirmation() {
+        // Q-555 (D chốt 2026-12-18): bỏ bước xác nhận với người đại diện, gia đình đồng ý bằng việc ký phụ lục
         validCareRequestSetup();
         account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
-        when(confirmations.validConfirmation(anyLong(), any())).thenReturn(Optional.empty());
-        when(confirmations.accepted(7L)).thenReturn(false);
-        assertThat(codes(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT))))
-                .containsExactly(ResidencyChangeHandler.CONFIRMATION_REQUIRED);
-    }
-
-    @Test
-    void checkOnSubmit_confirmationWithEvidenceIsEnough() {
-        validCareRequestSetup();
-        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
-        when(confirmations.validConfirmation(anyLong(), any()))
-                .thenReturn(Optional.of(
-                        mock(com.eldercare.backend.admission.internal.change.domain.RepresentativeConfirmation.class)));
-        assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .isEmpty();
-    }
-
-    @Test
-    void checkOnSubmit_agreementInTheAppIsEnough() {
-        validCareRequestSetup();
-        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
-        when(confirmations.validConfirmation(anyLong(), any())).thenReturn(Optional.empty());
-        when(confirmations.accepted(7L)).thenReturn(true);
-        assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .isEmpty();
-    }
-
-    @Test
-    void checkOnSubmit_requestSentByTheRepresentativeNeedsNoConfirmation() {
-        validCareRequestSetup();
-        account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        when(opinions.portalDigest(7L)).thenReturn(Optional.empty());
         assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
                 .isEmpty();
     }
@@ -1420,8 +1379,6 @@ class ResidencyChangeHandlerBranchTest {
         // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417)
         validCareRequestSetup();
         account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        when(opinions.portalDigest(7L)).thenReturn(Optional.empty());
-        when(opinions.current(7L)).thenReturn(Optional.of(opinion(ResidentOpinion.Opinion.DISAGREE, "x")));
         assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT), Optional.empty()))
                 .isEmpty();
     }
@@ -1430,8 +1387,6 @@ class ResidencyChangeHandlerBranchTest {
     void checkOnSubmit_disagreementWithAReasonIsAllowed() {
         validCareRequestSetup();
         account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        when(opinions.portalDigest(7L)).thenReturn(Optional.empty());
-        when(opinions.current(7L)).thenReturn(Optional.of(opinion(ResidentOpinion.Opinion.DISAGREE, "x")));
         assertThat(handler.checkOnSubmit(
                         request(ApprovalStatus.DRAFT, 50, CARE_CONTENT),
                         Optional.of(new com.eldercare.backend.common.Reason("Đã trao đổi với gia đình"))))
@@ -1442,11 +1397,8 @@ class ResidencyChangeHandlerBranchTest {
     void checkOnSubmit_agreementOrMissingOpinionDoesNotNeedAReason() {
         validCareRequestSetup();
         account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        when(opinions.portalDigest(7L)).thenReturn(Optional.empty());
-        when(opinions.current(7L)).thenReturn(Optional.of(opinion(ResidentOpinion.Opinion.AGREE, "x")));
         assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT), Optional.empty()))
                 .isEmpty();
-        when(opinions.current(7L)).thenReturn(Optional.empty());
         assertThat(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT), Optional.empty()))
                 .isEmpty();
     }
@@ -1454,47 +1406,6 @@ class ResidencyChangeHandlerBranchTest {
     private static ResidentOpinion opinion(ResidentOpinion.Opinion opinion, String digest) {
         return new ResidentOpinion(
                 1, 7, 20, opinion, ResidentOpinion.Source.RESIDENT, null, digest, 50, Instant.EPOCH, null);
-    }
-
-    // --- cần xác nhận ------------------------------------------------------------------------------------------
-
-    @Test
-    void confirmationRequired_unknownRequesterAccountMeansRequired() {
-        when(accounts.byId(50L)).thenReturn(Optional.empty());
-        assertThat(handler.confirmationRequired(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .isTrue();
-    }
-
-    @Test
-    void confirmationRequired_staffRequesterMeansRequired() {
-        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
-        assertThat(handler.confirmationRequired(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .isTrue();
-    }
-
-    @Test
-    void confirmationRequired_portalRequestWithoutADigestIsNotRequired() {
-        account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        when(opinions.portalDigest(7L)).thenReturn(Optional.empty());
-        assertThat(handler.confirmationRequired(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .isFalse();
-    }
-
-    @Test
-    void confirmationRequired_portalRequestUnchangedSinceSendingIsNotRequired() {
-        account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        ApprovalRequestView request = request(ApprovalStatus.DRAFT, 50, CARE_CONTENT);
-        when(opinions.portalDigest(7L))
-                .thenReturn(Optional.of(ResidencyChangeDigest.of(request.content(), request.requestedEffectiveDate())));
-        assertThat(handler.confirmationRequired(request)).isFalse();
-    }
-
-    @Test
-    void confirmationRequired_portalRequestEditedAfterSendingIsRequired() {
-        account(50, AccountType.FAMILY_MEMBER, Set.of(Role.FAMILY_MEMBER));
-        when(opinions.portalDigest(7L)).thenReturn(Optional.of("old-digest"));
-        assertThat(handler.confirmationRequired(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
-                .isTrue();
     }
 
     // --- ngày hiệu lực, tiền cọc, tên loại ---------------------------------------------------------------------

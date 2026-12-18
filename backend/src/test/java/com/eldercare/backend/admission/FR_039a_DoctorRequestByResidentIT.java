@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -45,10 +44,9 @@ class FR_039a_DoctorRequestByResidentIT extends ChangeTestBase {
         return created.get("approvalRequestId").asLong();
     }
 
-    private void officeConfirms(long id, long residentId) throws Exception {
+    private void officeCompletes(long id, long residentId) throws Exception {
         user.set(office.user());
         ObjectNode completed = byResident(residentId);
-        completed.set("representativeConfirmation", confirmation(today()));
         mvc.perform(put("/api/v1/residency-change-requests/" + id)
                         .with(csrf())
                         .header("If-Match", requestEtag(id))
@@ -58,40 +56,29 @@ class FR_039a_DoctorRequestByResidentIT extends ChangeTestBase {
     }
 
     @Test
-    void doctorCreatesByResident_officeNotified_confirmsWithRepresentative_managerApproves() throws Exception {
+    void doctorCreatesByResident_officeNotified_completes_managerApproves() throws Exception {
         Setup s = activeSetup();
         long id = doctorCreates(s.residentId());
         assertThat(getChange(id).get("contractId").asLong()).isEqualTo(s.contractId());
         assertThat(events.stream(ResidencyChangeNeedsConfirmation.class))
                 .anyMatch(e -> e.requestId() == id && e.residentId() == s.residentId());
 
-        officeConfirms(id, s.residentId());
+        officeCompletes(id, s.residentId());
         submit(id);
         managerApproves(id);
 
         assertThat(requestStatus(id)).isEqualTo("APPROVED");
     }
 
+    // Q-555 (D chốt 2026-12-18): không còn bước xác nhận với người đại diện; gửi duyệt không bị chặn vì thiếu xác nhận
     @Test
-    void doctorSubmitsWithoutConfirmation_blocked() throws Exception {
+    void doctorSubmitsWithoutConfirmation_allowed() throws Exception {
         Setup s = activeSetup();
         long id = doctorCreates(s.residentId());
 
-        MvcResult result =
-                generic(id, "submit", "{}").andExpect(status().isConflict()).andReturn();
+        generic(id, "submit", "{}").andExpect(status().isOk());
 
-        assertThat(unmetCodes(result)).containsExactly("REPRESENTATIVE_CONFIRMATION_REQUIRED");
-        assertThat(requestStatus(id)).isEqualTo("DRAFT");
-    }
-
-    @Test
-    void doctorCannotRecordConfirmation() throws Exception {
-        Setup s = activeSetup();
-        ObjectNode body = byResident(s.residentId());
-        body.set("representativeConfirmation", confirmation(today()));
-        user.set(doctor.user());
-
-        createRaw("/api/v1/residency-change-requests", body).andExpect(status().isForbidden());
+        assertThat(requestStatus(id)).isEqualTo("PENDING_APPROVAL");
     }
 
     @Test

@@ -43,7 +43,6 @@ import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
 import com.eldercare.backend.admission.internal.change.domain.RoomTypeOption;
 import com.eldercare.backend.admission.internal.change.domain.ServiceOption;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
-import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.CareSupplementRule;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
@@ -103,7 +102,6 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     static final String ADDENDUM_ENTITY = "M02.ADDENDUM";
     static final String SUPERSEDE = "SUPERSEDE";
     static final String SUPERSEDED = "SUPERSEDED";
-    static final String CONFIRMATION_REQUIRED = "REPRESENTATIVE_CONFIRMATION_REQUIRED";
     /** Bớt dòng phí lưu trú trong loại Dịch vụ (Q-464 (8); D chốt 2026-12-14). */
     static final String RESIDENCY_FEE_NOT_ALLOWED = "RESIDENCY_FEE_NOT_ALLOWED";
 
@@ -139,17 +137,13 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     private final ObjectProvider<BedAllocationCommandApi> beds;
     private final ObjectProvider<LocationStructureApi> structure;
     private final ObjectProvider<ApprovalRequestApi> approvals;
-    private final ChangeConfirmations confirmations;
     private final ObjectProvider<AssessmentApi> assessments;
-    private final ResidentOpinionStore opinions;
     private final ParameterApi parameters;
     private final ObjectProvider<ResidentApi> residents;
     private final ObjectProvider<RoomPolicyApi> roomPolicy;
 
     ResidencyChangeHandler(
-            ChangeConfirmations confirmations,
             ObjectProvider<AssessmentApi> assessments,
-            ResidentOpinionStore opinions,
             ObjectProvider<BedAllocationCommandApi> beds,
             ObjectProvider<LocationStructureApi> structure,
             ObjectProvider<ApprovalRequestApi> approvals,
@@ -170,9 +164,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ParameterApi parameters,
             ObjectProvider<RoomPolicyApi> roomPolicy) {
         this.parameters = parameters;
-        this.confirmations = confirmations;
         this.assessments = assessments;
-        this.opinions = opinions;
         this.beds = beds;
         this.structure = structure;
         this.approvals = approvals;
@@ -794,39 +786,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         content.addAll(residenceTypeCompleteness(change));
         content.addAll(billingPeriodConditions(change));
         content.addAll(arrivalScheduleConditions(change));
-        if (!content.isEmpty()) {
-            return content;
-        }
-        if (!confirmationRequired(request)
-                || confirmations
-                        .validConfirmation(request.id(), request.content())
-                        .isPresent()
-                || confirmations.accepted(request.id())) {
-            return List.of();
-        }
-        return List.of(new UnmetCondition(
-                CONFIRMATION_REQUIRED,
-                "Hành chính cần xác nhận với người đại diện và đính kèm bằng chứng trước khi gửi Quản lý viện duyệt"));
-    }
-
-    /**
-     * Cần xác nhận khi người yêu cầu không phải tài khoản người thân (người đại diện gửi qua cổng đã là xác nhận của chính
-     * họ). Mọi loại thay đổi đều cần, không còn thay đổi nhỏ (Q-492).
-     */
-    boolean confirmationRequired(ApprovalRequestView request) {
-        boolean portal = accounts.getObject()
-                .byId(request.requesterId())
-                .map(requester -> requester.type() == AccountType.FAMILY_MEMBER)
-                .orElse(false);
-        if (!portal) {
-            return true;
-        }
-        // FR-043i (Q-418): Hành chính đổi phần thực chất của yêu cầu người đại diện gửi qua cổng thì phải xác nhận lại;
-        // yêu cầu gửi trước khi có dấu nội dung thì giữ hành vi cũ
-        return opinions.portalDigest(request.id())
-                .map(sent ->
-                        !sent.equals(ResidencyChangeDigest.of(request.content(), request.requestedEffectiveDate())))
-                .orElse(false);
+        // Q-555: không còn bước xác nhận với người đại diện trước khi gửi duyệt; gia đình đồng ý bằng việc ký phụ lục
+        return content;
     }
 
     /** Ý kiến ghi khi phần thực chất của yêu cầu còn khác hiện tại (R18). */
@@ -952,10 +913,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         return true;
     }
 
-    /** FR-043e: xác nhận người đại diện cũ bị bỏ (cả kèm bằng chứng và trên ứng dụng); người lập, Hành chính được báo. */
+    /** FR-043e: người lập, Hành chính được báo khi yêu cầu bị trả về nháp. */
     @Override
     public void onReturnToDraft(ApprovalRequestView request, com.eldercare.backend.common.Reason reason) {
-        confirmations.voidAll(request.id(), time.now());
         Long requesterStaff = accounts.getObject()
                 .byId(request.requesterId())
                 .filter(a -> a.type() != AccountType.FAMILY_MEMBER)
@@ -1037,20 +997,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 time.now()));
     }
 
-    /** Tài khoản người đại diện đã xác nhận: người đồng ý trên ứng dụng, hoặc người được ghi trong xác nhận kèm bằng chứng. */
+    /** Người đại diện tự gửi qua cổng thì không báo lại chính họ khi gửi duyệt (Q-555: không còn bước xác nhận). */
     private Long confirmerAccount(ApprovalRequestView request) {
-        Optional<Long> app = confirmations
-                .latest(request.id())
-                .filter(r ->
-                        com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest.ACCEPTED
-                                .equals(r.status()))
-                .map(r -> r.content().respondedByAccountId());
-        if (app.isPresent()) {
-            return app.get();
-        }
-        return confirmations
-                .validConfirmation(request.id(), request.content())
-                .flatMap(c -> accounts.getObject().byFamilyMember(c.representativeFamilyMemberId()))
+        return accounts.getObject()
+                .byId(request.requesterId())
+                .filter(a -> a.type() == AccountType.FAMILY_MEMBER)
                 .map(a -> a.accountId())
                 .orElse(null);
     }

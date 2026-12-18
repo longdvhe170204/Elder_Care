@@ -110,35 +110,6 @@ class ResidencyChangeRequestController {
                 .build();
     }
 
-    /** Gửi yêu cầu ở Nháp cho người đại diện xác nhận trên ứng dụng (FR-043c); người đại diện được báo. */
-    @PostMapping("/residency-change-requests/{id}/send-for-confirmation")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Đã gửi"),
-        @ApiResponse(
-                responseCode = "403",
-                description = "Không phải Hành chính, Quản lý viện",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
-        @ApiResponse(
-                responseCode = "409",
-                description = "REQUEST_NOT_DRAFT, CONFIRMATION_NOT_REQUIRED, NO_REPRESENTATIVE",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
-        @ApiResponse(
-                responseCode = "412",
-                description = "If-Match không khớp",
-                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
-    })
-    ResponseEntity<ResidencyChangeRequestBody> sendForConfirmation(
-            @PathVariable long id,
-            @RequestHeader("If-Match") String ifMatch,
-            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        ResidencyChangeService.View current = changes.get(id);
-        ResidencyChangeService.View view =
-                changes.sendForConfirmation(changes.targetOf(current.content().contractId()), id, ifMatch);
-        return ResponseEntity.ok()
-                .eTag(VersionEtag.of(view.details().request().version()))
-                .body(ResidencyChangeRequestBody.of(view));
-    }
-
     /** Ghi nhận phụ lục đã ký (FR-043d, Q-420): phụ lục Chờ ký → Chờ hiệu lực; ký muộn thì dời ngày hiệu lực. */
     @PostMapping("/residency-change-requests/{id}/addendum-signature")
     @ApiResponses({

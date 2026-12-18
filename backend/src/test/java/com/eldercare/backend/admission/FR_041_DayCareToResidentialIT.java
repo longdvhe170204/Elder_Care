@@ -111,7 +111,6 @@ class FR_041_DayCareToResidentialIT extends ChangeTestBase {
         long memberId = representativeOf(residentId);
         families.representative(families.relate(memberId, residentId));
         ObjectNode familyBody = sameToDayCare.deepCopy();
-        familyBody.remove("representativeConfirmation");
         user.set(users.family(memberId).user());
         MvcResult familyResult = createRaw("/api/v1/residency-change-requests", familyBody)
                 .andExpect(status().is(422))

@@ -84,26 +84,6 @@ public class ResidentOpinionStore {
         return ofRequest(approvalRequestId).stream().findFirst();
     }
 
-    /** Dấu nội dung lúc người đại diện gửi qua cổng; ghi lặp thì giữ dấu đầu. */
-    public void savePortalDigest(long approvalRequestId, String digest, Instant at) {
-        jdbc.update(
-                "INSERT IGNORE INTO residency_change_portal_digest (approval_request_id, digest, created_at)"
-                        + " VALUES (?, ?, ?)",
-                approvalRequestId,
-                digest,
-                LocalDateTime.ofInstant(at, ZoneOffset.UTC));
-    }
-
-    public Optional<String> portalDigest(long approvalRequestId) {
-        return jdbc
-                .queryForList(
-                        "SELECT digest FROM residency_change_portal_digest WHERE approval_request_id = ?",
-                        String.class,
-                        approvalRequestId)
-                .stream()
-                .findFirst();
-    }
-
     private static ResidentOpinion map(ResultSet rs) throws SQLException {
         return new ResidentOpinion(
                 rs.getLong("id"),

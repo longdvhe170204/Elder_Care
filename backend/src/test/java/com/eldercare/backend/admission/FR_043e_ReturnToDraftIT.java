@@ -8,8 +8,6 @@ import com.eldercare.backend.admission.api.events.ResidencyChangeReturnedToDraft
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 
 /**
  * FR-043e (Q-419, R8): Quản lý viện trả yêu cầu Chờ duyệt về Nháp kèm lý do; xác nhận người đại diện cũ bị bỏ, gửi duyệt
@@ -34,7 +32,7 @@ class FR_043e_ReturnToDraftIT extends ChangeTestBase {
     }
 
     @Test
-    void R8_managerReturnsToDraft_confirmationVoided_resubmitNeedsNewConfirmation() throws Exception {
+    void R8_managerReturnsToDraft_officeNotified_resubmitAllowed() throws Exception {
         Setup s = activeSetup();
         long id = pendingNonMinor(s);
 
@@ -47,16 +45,12 @@ class FR_043e_ReturnToDraftIT extends ChangeTestBase {
 
         user.set(office.user());
         assertThat(requestStatus(id)).isEqualTo("DRAFT");
-        JsonNode view = getChange(id);
-        assertThat(view.has("representativeConfirmation"))
-                .as("xác nhận cũ bị bỏ")
-                .isFalse();
         assertThat(events.stream(ResidencyChangeReturnedToDraft.class))
                 .anyMatch(e -> e.requestId() == id && e.reason().equals("Sửa ngày hiệu lực"));
 
-        MvcResult blocked =
-                generic(id, "submit", "{}").andExpect(status().isConflict()).andReturn();
-        assertThat(blocked.getResponse().getContentAsString()).contains("REPRESENTATIVE_CONFIRMATION_REQUIRED");
+        // Q-555: không còn xác nhận với người đại diện, gửi duyệt lại được ngay
+        generic(id, "submit", "{}").andExpect(status().isOk());
+        assertThat(requestStatus(id)).isEqualTo("PENDING_APPROVAL");
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.eldercare.backend.admission.internal.change.service;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
-import com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.work.WorkFlow;
 import com.eldercare.backend.common.work.WorkItem;
@@ -57,17 +56,9 @@ class ResidencyChangeWorkItems implements WorkItemSource {
                 step = WorkStep.SIGN_ADDENDUM;
                 since = request.decidedAt() != null ? request.decidedAt() : addendum.createdAt();
             } else {
-                var confirmation = view.confirmationRequest().orElse(null);
-                String answer = confirmation == null ? null : confirmation.status();
-                if (ChangeConfirmationRequest.AWAITING.equals(answer)) continue;
-                if (ChangeConfirmationRequest.DECLINED.equals(answer)) {
-                    step = WorkStep.REVISE_CHANGE_REQUEST;
-                    Instant responded = confirmation.content().respondedAt();
-                    since = responded != null ? responded : request.createdAt();
-                } else {
-                    step = WorkStep.COMPLETE_CHANGE_REQUEST;
-                    since = request.createdAt();
-                }
+                // Q-555: không còn chờ người đại diện xác nhận; nháp là việc hoàn thiện rồi gửi duyệt
+                step = WorkStep.COMPLETE_CHANGE_REQUEST;
+                since = request.createdAt();
             }
             Long residentId = view.target().residentId();
             String title = "Yêu cầu #" + request.id();

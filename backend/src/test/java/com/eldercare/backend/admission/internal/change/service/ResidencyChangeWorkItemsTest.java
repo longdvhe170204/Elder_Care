@@ -10,9 +10,7 @@ import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestDetails;
 import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
-import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
-import com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.work.WorkFlow;
 import com.eldercare.backend.common.work.WorkItem;
@@ -54,19 +52,17 @@ class ResidencyChangeWorkItemsTest {
     }
 
     @Test
-    void items_eachWaitingStateGivesItsStep_awaitingRepresentativeIsNotOfficeWork() {
+    void items_eachWaitingStateGivesItsStep() {
         // Dựng mock trước, không lồng vào when(...) (Mockito UnfinishedStubbing)
         List<ResidencyChangeService.View> views = List.of(
-                view(1, "APPROVED", null, addendum(Addendum.Status.PENDING_SIGNATURE)),
-                view(2, "APPROVED", null, addendum(Addendum.Status.PENDING_EFFECTIVE)),
-                view(3, "DRAFT", confirmation(ChangeConfirmationRequest.DECLINED), null),
-                view(4, "DRAFT", confirmation(ChangeConfirmationRequest.AWAITING), null),
-                view(5, "DRAFT", null, null));
+                view(1, "APPROVED", addendum(Addendum.Status.PENDING_SIGNATURE)),
+                view(2, "APPROVED", addendum(Addendum.Status.PENDING_EFFECTIVE)),
+                view(5, "DRAFT", null));
         when(changes.list(any(), any())).thenReturn(views);
 
         List<WorkItem> items = source.items();
 
-        assertThat(items).extracting(i -> i.subject().id()).containsExactly(1L, 3L, 5L);
+        assertThat(items).extracting(i -> i.subject().id()).containsExactly(1L, 5L);
         assertThat(items).allSatisfy(i -> {
             assertThat(i.flow()).isEqualTo(WorkFlow.RESIDENCY_CHANGE);
             assertThat(i.subject().type()).isEqualTo(WorkSubjectType.RESIDENCY_CHANGE_REQUEST);
@@ -75,10 +71,9 @@ class ResidencyChangeWorkItemsTest {
         });
         assertThat(items.get(0).steps()).containsExactly(WorkStep.SIGN_ADDENDUM);
         assertThat(items.get(0).since()).isEqualTo(DECIDED);
-        assertThat(items.get(1).steps()).containsExactly(WorkStep.REVISE_CHANGE_REQUEST);
-        assertThat(items.get(1).since()).isEqualTo(RESPONDED);
-        assertThat(items.get(2).steps()).containsExactly(WorkStep.COMPLETE_CHANGE_REQUEST);
-        assertThat(items.get(2).since()).isEqualTo(CREATED);
+        // Q-555: nháp chỉ còn việc hoàn thiện rồi gửi duyệt, không chờ người đại diện xác nhận
+        assertThat(items.get(1).steps()).containsExactly(WorkStep.COMPLETE_CHANGE_REQUEST);
+        assertThat(items.get(1).since()).isEqualTo(CREATED);
     }
 
     @Test
@@ -87,8 +82,7 @@ class ResidencyChangeWorkItemsTest {
         assertThat(source.items()).isEmpty();
     }
 
-    private static ResidencyChangeService.View view(
-            long id, String status, SimpleRecord<ChangeConfirmationRequest> confirmation, Addendum addendum) {
+    private static ResidencyChangeService.View view(long id, String status, Addendum addendum) {
         Target target = new Target("M02.CONTRACT", "9", 20L, null);
         var request = new ApprovalRequestView(
                 id,
@@ -121,10 +115,6 @@ class ResidencyChangeWorkItemsTest {
                 null,
                 true,
                 target,
-                true,
-                Optional.empty(),
-                null,
-                Optional.ofNullable(confirmation),
                 Optional.ofNullable(addendum),
                 Optional.empty(),
                 Optional.empty(),
@@ -137,15 +127,5 @@ class ResidencyChangeWorkItemsTest {
         when(a.status()).thenReturn(status);
         when(a.createdAt()).thenReturn(DECIDED);
         return a;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static SimpleRecord<ChangeConfirmationRequest> confirmation(String status) {
-        ChangeConfirmationRequest content =
-                new ChangeConfirmationRequest(1, 50, CREATED, 7L, 70L, RESPONDED, "lý do", null);
-        SimpleRecord<ChangeConfirmationRequest> record = mock(SimpleRecord.class);
-        when(record.status()).thenReturn(status);
-        when(record.content()).thenReturn(content);
-        return record;
     }
 }
