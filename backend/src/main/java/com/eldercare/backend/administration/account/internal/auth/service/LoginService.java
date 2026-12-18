@@ -109,6 +109,9 @@ public class LoginService {
             Optional<AccountType> portal)
             implements Result {}
 
+    /** Tài khoản người thân, người cao tuổi đăng nhập trên web (chủ dự án 2026-12-19). */
+    public static final String WEB_NOT_ALLOWED = "WEB_NOT_ALLOWED";
+
     public record Refused(String errorCode, int httpStatus, Instant unlocksAt) implements Result {}
 
     /**
@@ -160,6 +163,14 @@ public class LoginService {
         }
         if (devices.boundToOther(account.id(), deviceId)) {
             return new Refused("DEVICE_ALREADY_BOUND", 409, null);
+        }
+        if (Portals.blocked(portals(account), channel)) {
+            auditLog.writeAnonymous(AuditLogEntry.builder()
+                    .action(AccountAuditActions.LOGIN_FAILED)
+                    .entity(AccountAuditActions.ENTITY, account.id())
+                    .details(Map.of("channel", requestedName, "errorCode", WEB_NOT_ALLOWED))
+                    .build());
+            return new Refused(WEB_NOT_ALLOWED, 403, null);
         }
         return open(account, channel, deviceId, resident, null, Map.of("channel", channel.name()));
     }
@@ -226,11 +237,7 @@ public class LoginService {
             Map<String, Object> details) {
         String token = SessionTokens.generate();
         Set<Role> roles = store.roles(account.id());
-        List<AccountType> portals = Portals.available(
-                account.type(),
-                Optional.ofNullable(account.staffId()),
-                Optional.ofNullable(account.familyMemberId()),
-                roles);
+        List<AccountType> portals = Portals.onChannel(portals(account), channel);
         Optional<AccountType> portal = Portals.current(portals, Optional.empty());
         AccessChannel sessionChannel =
                 portal.map(p -> Portals.channel(channel, p)).orElse(channel);
@@ -272,6 +279,14 @@ public class LoginService {
                 store.mustChangePassword(account.id()),
                 portals,
                 portal);
+    }
+
+    private List<AccountType> portals(Account account) {
+        return Portals.available(
+                account.type(),
+                Optional.ofNullable(account.staffId()),
+                Optional.ofNullable(account.familyMemberId()),
+                store.roles(account.id()));
     }
 
     private static BusinessException invalidQrCode() {

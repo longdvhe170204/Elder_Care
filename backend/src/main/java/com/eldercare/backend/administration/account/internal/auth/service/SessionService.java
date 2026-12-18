@@ -78,7 +78,7 @@ public class SessionService {
                 sessions.touch(hash, now);
             }
         }
-        return Optional.of(session(found, now));
+        return Optional.of(session(found, Set.copyOf(accounts.rolesAt(found.accountId(), now))));
     }
 
     /** Như {@link #resolve} kèm cờ buộc đổi mật khẩu cho bộ lọc phiên. */
@@ -102,39 +102,50 @@ public class SessionService {
             sessions.timeOut(hash, now);
             return Optional.empty();
         }
+        // Phiên web của người thân, người cao tuổi mở trước khi chặn, hoặc tài khoản vừa mất phần nhân viên
+        Set<Role> roles = Set.copyOf(accounts.rolesAt(open.accountId(), now));
+        if (Portals.blocked(available(open, roles), open.channel())) {
+            return Optional.empty();
+        }
         if (!background) {
             sessions.touch(hash, now);
         }
         sessions.recordConnection(open.deviceId(), now, open.accountId());
-        ActiveSession session = session(open, now);
+        ActiveSession session = session(open, roles);
         return Optional.of(new Resolved(
                 session, open.mustChangePassword(), portalOf(session).isEmpty()));
     }
 
     /** Cổng của người dùng hiện tại; cổng của phiên suy từ liên kết hồ sơ mà phiên mang (Q-462). */
     public PortalInfo portals(CurrentUser user) {
-        return new PortalInfo(available(user.accountId(), time.now()), portalOf(user));
+        return new PortalInfo(available(user, time.now()), portalOf(user));
     }
 
     /**
      * Chọn cổng cho phiên của token (Q-462): cổng phải dùng được với tài khoản, không thì 409 {@code PORTAL_NOT_AVAILABLE};
-     * kênh app đổi theo cổng để thời gian tự đăng xuất theo kênh giữ nguyên (CFG-M15-10).
+     * trên web chỉ có cổng nhân viên. Kênh app đổi theo cổng để thời gian tự đăng xuất theo kênh giữ nguyên (CFG-M15-10).
      */
     public void choosePortal(String token, CurrentUser user, AccountType portal) {
-        if (!available(user.accountId(), time.now()).contains(portal)) {
+        if (!available(user, time.now()).contains(portal)) {
             throw new BusinessException(
                     HttpStatus.CONFLICT, "PORTAL_NOT_AVAILABLE", "Tài khoản không dùng được cổng này");
         }
         sessions.choosePortal(SessionTokens.hash(token), portal, Portals.channel(user.channel(), portal));
     }
 
-    private List<AccountType> available(long accountId, Instant now) {
-        return accounts.find(accountId)
-                .map(a -> Portals.available(
-                        a.type(),
-                        Optional.ofNullable(a.staffId()),
-                        Optional.ofNullable(a.familyMemberId()),
-                        accounts.rolesAt(accountId, now)))
+    private static List<AccountType> available(SessionRow row, Set<Role> roles) {
+        return Portals.available(row.type(), row.staffId(), row.familyMemberId(), roles);
+    }
+
+    private List<AccountType> available(CurrentUser user, Instant now) {
+        return accounts.find(user.accountId())
+                .map(a -> Portals.onChannel(
+                        Portals.available(
+                                a.type(),
+                                Optional.ofNullable(a.staffId()),
+                                Optional.ofNullable(a.familyMemberId()),
+                                accounts.rolesAt(user.accountId(), now)),
+                        user.channel()))
                 .orElse(List.of());
     }
 
@@ -154,13 +165,12 @@ public class SessionService {
     }
 
     /**
-     * Vai trò đang hiệu lực tại {@code now} (research A-05: {@code effective_from <= t < effective_to}), chỉ của cổng
+     * {@code roles}: vai trò đang hiệu lực lúc yêu cầu (research A-05: {@code effective_from <= t < effective_to}), chỉ của cổng
      * đang chọn (Q-462).
      */
-    private ActiveSession session(SessionRow row, Instant now) {
-        Set<Role> roles = Set.copyOf(accounts.rolesAt(row.accountId(), now));
-        Optional<AccountType> portal = Portals.current(
-                Portals.available(row.type(), row.staffId(), row.familyMemberId(), roles), row.portal());
+    private ActiveSession session(SessionRow row, Set<Role> roles) {
+        Optional<AccountType> portal =
+                Portals.current(Portals.onChannel(available(row, roles), row.channel()), row.portal());
         return Portals.session(
                 row.accountId(),
                 row.type(),

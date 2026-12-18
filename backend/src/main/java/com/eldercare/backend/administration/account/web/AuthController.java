@@ -80,6 +80,13 @@ class AuthController {
                                 mediaType = "application/problem+json",
                                 schema = @Schema(implementation = ProblemBody.class))),
         @ApiResponse(
+                responseCode = "403",
+                description = "WEB_NOT_ALLOWED (người thân, người cao tuổi không dùng web, Q-305, Q-365)",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
                 responseCode = "409",
                 description = "DEVICE_ALREADY_BOUND (thiết bị đang gắn với tài khoản người cao tuổi khác, FR-014a)",
                 content =
@@ -280,6 +287,8 @@ class AuthController {
         return switch (errorCode) {
             case "ACCOUNT_TEMPORARILY_LOCKED" -> "Tài khoản đang bị khóa tạm do đăng nhập sai nhiều lần";
             case "ACCOUNT_CONTACT_FACILITY" -> "Tài khoản không đăng nhập được, cần liên hệ viện";
+            case LoginService.WEB_NOT_ALLOWED ->
+                "Web chỉ dành cho nhân viên của viện. Người thân, người cao tuổi đăng nhập trên ứng dụng di động Elder_Care";
             case "DEVICE_ALREADY_BOUND" -> "Thiết bị đang gắn với tài khoản người cao tuổi khác; cần gỡ thiết bị trước";
             default -> "Tên đăng nhập hoặc mật khẩu không đúng";
         };

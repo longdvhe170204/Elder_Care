@@ -21,6 +21,7 @@ import com.eldercare.backend.support.MySqlIntegrationTestBase;
 import com.eldercare.backend.support.fake.administration.FakeM15Config;
 import com.eldercare.backend.support.fake.administration.FakeStaffProfiles;
 import com.eldercare.backend.support.fake.notification.FakeM13Config;
+import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -156,6 +157,64 @@ class Q462_OneAccountPerPersonIT extends MySqlIntegrationTestBase {
                 .andExpect(jsonPath("$.type").value("STAFF"))
                 .andExpect(jsonPath("$.roles").value(containsInAnyOrder("AC-04")))
                 .andExpect(jsonPath("$.staffId").value(fixtures.staffId(nurse)));
+    }
+
+    /** Chủ dự án 2026-12-19 (sửa Q-305; Q-365): web chỉ dành cho cổng nhân viên. */
+    @Test
+    void web_refusesFamilyAndResident_dualAccountOnlyStaffPortal() throws Exception {
+        String phone = phone();
+        long member = family.familyMember("Chị Thu", phone);
+        family.relate(member, AccountFixtures.nextId(), 1, false, false);
+        long familyAccount = fixtures.familyAccount(member);
+        String familyName = fixtures.password(familyAccount, PASSWORD, encoder);
+        web(familyName, "sai-mat-khau1")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("LOGIN_FAILED"));
+        web(familyName, PASSWORD)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("WEB_NOT_ALLOWED"));
+        mvc.perform(AccountFixtures.login(
+                        familyName, PASSWORD, "MOBILE_APP", UUID.randomUUID().toString()))
+                .andExpect(status().isOk());
+
+        long resident = fixtures.residentAccount(AccountFixtures.nextId());
+        web(fixtures.password(resident, PASSWORD, encoder), PASSWORD)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("WEB_NOT_ALLOWED"));
+
+        // Phiên web của người thân mở từ trước không còn dùng được; phiên app vẫn dùng được
+        String old = bearer(fixtures.session(familyAccount));
+        mvc.perform(get("/api/v1/me").header("Authorization", old)).andExpect(status().isOk());
+        jdbc.update(
+                "UPDATE login_session SET channel = 'WEB' WHERE account_id = ? AND ended_at IS NULL", familyAccount);
+        mvc.perform(get("/api/v1/me").header("Authorization", old)).andExpect(status().isUnauthorized());
+
+        long nurse = nurse(phone());
+        combine(nurse, family.familyMember("Chị Hà", phone()));
+        Cookie cookie = web(fixtures.password(nurse, PASSWORD, encoder), PASSWORD)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.portals").value(containsInAnyOrder("STAFF")))
+                .andExpect(jsonPath("$.user.portal").value("STAFF"))
+                .andExpect(jsonPath("$.user.roles").value(containsInAnyOrder("AC-04")))
+                .andReturn()
+                .getResponse()
+                .getCookies()[0];
+        mvc.perform(get("/api/v1/me").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.portals").value(containsInAnyOrder("STAFF")))
+                .andExpect(jsonPath("$.roles").value(containsInAnyOrder("AC-04")));
+        mvc.perform(put("/api/v1/me/portal")
+                        .cookie(cookie)
+                        .header("X-Requested-From", "web")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"portal\":\"FAMILY_MEMBER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PORTAL_NOT_AVAILABLE"));
+    }
+
+    private ResultActions web(String username, String password) throws Exception {
+        return mvc.perform(AccountFixtures.login(
+                username, password, "WEB", UUID.randomUUID().toString()));
     }
 
     @Test

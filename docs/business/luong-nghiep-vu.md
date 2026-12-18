@@ -453,7 +453,7 @@ Khởi phát: Hành chính lập quan hệ người thân cho một người cao
 - Lượt thăm không có bước duyệt tay và không có trạng thái "Đăng ký" hay "Từ chối" (Q-119).
 - Người thực hiện quy trình đón là người có quyền thực hiện lệnh nguồn mà lượt đón phục vụ, không phải một vai trò riêng (Q-121).
 - Phí người thân ở lại tính theo **đêm**, không theo ngày (Q-123, BR-M10-04).
-- "Qua cổng" ở các bước trên gồm cả hai kênh của cổng người thân: web trên trình duyệt và ứng dụng di động người thân, cùng chức năng, cùng tài khoản và quyền (Q-305).
+- "Qua cổng" ở các bước trên là qua ứng dụng di động của người thân; người thân không dùng web (Q-305, sửa 2026-12-19).
 - Viện đưa về người bán trú là loại bản ghi đón "Viện đưa về" (bước 10): người nhận phải thuộc danh sách được phép đón hoặc có ngoại lệ đón; dùng xe của viện thì có lịch xe (7.7).
 
 ---
