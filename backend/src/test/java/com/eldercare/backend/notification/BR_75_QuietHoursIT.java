@@ -2,6 +2,8 @@ package com.eldercare.backend.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doReturn;
 
 import com.eldercare.backend.common.notification.ContentPart;
 import com.eldercare.backend.common.notification.FamilyRight;
@@ -15,6 +17,8 @@ import com.eldercare.backend.common.notification.SourceRecord;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.notification.api.spi.NotifiableRelationshipView;
+import com.eldercare.backend.notification.internal.quiethours.domain.QuietHours;
+import com.eldercare.backend.notification.internal.quiethours.service.QuietHoursPolicy;
 import com.eldercare.backend.notification.internal.quiethours.service.QuietHoursRelease;
 import com.eldercare.backend.support.TestUsers;
 import com.eldercare.backend.support.TestUsers.TestUser;
@@ -22,6 +26,7 @@ import com.eldercare.backend.support.fake.administration.FakeM15Config;
 import com.eldercare.backend.support.fake.notification.FakeFamilyNotifications;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -34,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * 009 US4 (T029, tên logic {@code BR_M13_03_GioYenTinhIT}): thông báo Nhẹ, Trung bình cho người thân trong giờ yên tĩnh
@@ -57,11 +63,18 @@ class BR_75_QuietHoursIT extends M13IntegrationTestBase {
     @Autowired
     QuietHoursRelease release;
 
+    /** Mặc định không có giờ yên tĩnh (V099_37); test này đặt 21:00–07:00 để kiểm cơ chế giữ, giải phóng. */
+    @MockitoSpyBean
+    QuietHoursPolicy quietHours;
+
     TestUsers users;
     long resident;
 
     @BeforeEach
     void setUp() {
+        doReturn(new QuietHours(LocalTime.of(21, 0), LocalTime.of(7, 0)))
+                .when(quietHours)
+                .current();
         users = new TestUsers(jdbc, time);
         resident = TestUsers.nextId();
     }
@@ -164,5 +177,21 @@ class BR_75_QuietHoursIT extends M13IntegrationTestBase {
             assertThat(s.get("sent_at")).isNull();
             assertThat(attempts(((Number) s.get("id")).longValue())).isZero();
         }
+    }
+
+    /** Mặc định của hệ thống (chủ dự án 2026-12-19): không có giờ yên tĩnh, thông báo lúc đêm gửi ngay. */
+    @Test
+    void BR_75_defaultHasNoQuietHours_lowForFamilySentAtNight() {
+        doCallRealMethod().when(quietHours).current();
+        long m = familyWithPortal(true, Set.of(FamilyRight.VIEW_COSTS));
+        clock.setTo(at("2030-03-04T22:30:00"));
+
+        long low = send(
+                request("qh-default-" + resident, NotificationLevel.LOW, new RecipientGroup.PrimaryContact(resident)));
+
+        Map<String, Object> s = state(low, m);
+        assertThat(s.get("status")).isNotEqualTo("HELD_FOR_QUIET_HOURS");
+        assertNear(s.get("sent_at"), at("2030-03-04T22:30:00"));
+        assertThat(attempts(((Number) s.get("id")).longValue())).isEqualTo(1);
     }
 }
