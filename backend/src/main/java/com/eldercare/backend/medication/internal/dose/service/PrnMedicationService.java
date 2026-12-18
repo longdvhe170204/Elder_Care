@@ -21,6 +21,7 @@ import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -312,7 +313,12 @@ public class PrnMedicationService {
                 throw new BusinessException(
                         HttpStatus.CONFLICT,
                         "PRN_LIMIT_EXCEEDED",
-                        "Exceeded PRN limit. Earliest allowed time: " + earliestAllowed,
+                        earliestAllowed != null
+                                ? "Chưa đủ khoảng cách giữa hai lần dùng hoặc đã đủ số lần trong 24 giờ. Sớm nhất dùng lúc "
+                                        + DateTimeFormatter.ofPattern("HH:mm dd/MM")
+                                                .withZone(BusinessTime.ZONE)
+                                                .format(earliestAllowed)
+                                : "Chưa đủ khoảng cách giữa hai lần dùng hoặc đã đủ số lần trong 24 giờ",
                         earliestAllowed != null
                                 ? Map.of(
                                         "earliestAllowedAt",

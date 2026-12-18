@@ -1,7 +1,7 @@
 package com.eldercare.backend.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,7 +29,8 @@ class FR_047d_SosLocationConditionIT extends SosTestBase {
     }
 
     private void refused(ResidentStatus residentStatus) throws Exception {
-        when(residents.status(resident)).thenReturn(residentStatus);
+        // doReturn: luồng nền gọi residents.finalStatusAt() cùng lúc làm when(...) gán nhầm phương thức (CI 2026-12-18)
+        doReturn(residentStatus).when(residents).status(resident);
 
         press("k1")
                 .andExpect(status().isConflict())

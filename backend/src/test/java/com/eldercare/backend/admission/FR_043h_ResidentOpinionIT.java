@@ -90,20 +90,21 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
     }
 
     @Test
-    void R11_missingOpinion_warnsButSubmits() throws Exception {
+    void missingOpinion_noWarning_submits() throws Exception {
         Setup s = activeSetup();
         long extra = service("ACTIVITY", "Giặt là riêng " + System.nanoTime(), null, 300_000);
         long id = createChange(nonMinor(s, extra, today().plusDays(5), REASON))
                 .get("approvalRequestId")
                 .asLong();
 
-        assertThat(warnings(id).toString()).contains("RESIDENT_OPINION_MISSING");
+        // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547), không còn cảnh báo
+        assertThat(warnings(id)).isEmpty();
         submit(id);
         assertThat(requestStatus(id)).isEqualTo("PENDING_APPROVAL");
     }
 
     @Test
-    void R11_disagree_submitNeedsReason() throws Exception {
+    void disagree_submitWithoutReason() throws Exception {
         Setup s = activeSetup();
         long extra = service("ACTIVITY", "Giặt là riêng " + System.nanoTime(), null, 300_000);
         long id = createChange(nonMinor(s, extra, today().plusDays(5), REASON))
@@ -112,11 +113,7 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
         user.set(office.user());
         opinion(id, "DISAGREE").andExpect(status().isOk());
 
-        MvcResult blocked =
-                generic(id, "submit", "{}").andExpect(status().isConflict()).andReturn();
-        assertThat(blocked.getResponse().getContentAsString()).contains("RESIDENT_DISAGREE_REASON_REQUIRED");
-        generic(id, "submit", "{\"reason\":\"Đã giải thích, gia đình vẫn đề nghị\"}")
-                .andExpect(status().isOk());
+        generic(id, "submit", "{}").andExpect(status().isOk());
     }
 
     @Test
@@ -169,7 +166,7 @@ class FR_043h_ResidentOpinionIT extends ChangeTestBase {
                 .isFalse();
 
         edit(id, nonMinor(s, extra, today().plusDays(8), "Lý do ghi rõ hơn"));
-        assertThat(warnings(id).toString()).contains("RESIDENT_OPINION_OUTDATED");
+        assertThat(warnings(id)).isEmpty();
         assertThat(getChange(id).get("currentResidentOpinion").get("outdated").asBoolean())
                 .isTrue();
     }

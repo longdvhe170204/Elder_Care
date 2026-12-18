@@ -18,6 +18,11 @@ import org.junit.jupiter.api.Test;
 class SettlementStatementDocumentTest {
 
     private static SettlementStatementData data(boolean exception, long remaining) {
+        return data(exception, remaining, null);
+    }
+
+    private static SettlementStatementData data(
+            boolean exception, long remaining, List<SettlementStatementData.PeriodCosts> periods) {
         return new SettlementStatementData(
                 3,
                 Instant.parse("2026-11-05T03:00:00Z"),
@@ -39,7 +44,8 @@ class SettlementStatementDocumentTest {
                         entry(7, Ledger.BALANCE, TransactionType.CASH_PAYMENT, 2_000_000, "2026-10-28", "09:00"),
                         entry(7, Ledger.DEPOSIT, TransactionType.DEPOSIT_REFUND, -500_000, "2026-11-04", "10:00")),
                 remaining,
-                exception);
+                exception,
+                periods);
     }
 
     @Test
@@ -72,6 +78,44 @@ class SettlementStatementDocumentTest {
         String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
 
         assertThat(pdf).doesNotContain("Địa chỉ:").doesNotContain("Mã số thuế:").doesNotContain("Điện thoại:");
+    }
+
+    /**
+     * Q-556 (nhóm chốt 2026-12-18): bảng quyết toán liệt kê mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo
+     * loại, không chỉ bảng kỳ cuối.
+     */
+    @Test
+    void Q_556_listsEveryPeriodOfTheEndingGather() {
+        String pdf = pdfText(SettlementStatementDocument.pdf(data(
+                false,
+                0,
+                List.of(
+                        new SettlementStatementData.PeriodCosts(
+                                "2026-10",
+                                "Bảng thường",
+                                List.of(new TypeTotal("Suất ăn người thân", 300_000)),
+                                300_000),
+                        new SettlementStatementData.PeriodCosts(
+                                "2026-11",
+                                "Bảng kỳ cuối",
+                                List.of(new TypeTotal("Phí lưu trú", 4_500_000), new TypeTotal("Thuốc", 120_000)),
+                                4_620_000)))));
+
+        assertThat(pdf)
+                .contains("Tháng 10/2026")
+                .contains("Suất ăn người thân")
+                .contains("Tháng 11/2026")
+                .contains("Bảng kỳ cuối")
+                .contains("Tổng chi phí các kỳ: 4.920.000")
+                .doesNotContain("Bảng kỳ cuối, theo loại");
+    }
+
+    /** Phiên bản chụp trước Q-556 không có danh sách kỳ: giữ bảng kỳ cuối theo loại như cũ. */
+    @Test
+    void Q_556_withoutPeriods_keepsTheFinalPeriodTable() {
+        String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
+
+        assertThat(pdf).contains("Bảng kỳ cuối, theo loại").contains("Tổng bảng kỳ cuối: 4.620.000");
     }
 
     @Test

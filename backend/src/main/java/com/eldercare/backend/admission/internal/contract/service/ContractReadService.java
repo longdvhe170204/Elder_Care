@@ -212,6 +212,12 @@ public class ContractReadService implements ContractReadApi, ContractApi {
         return lines;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public void prefetchAttendance(Collection<Long> residentIds, LocalDate date) {
+        store.prefetch(residentIds, date);
+    }
+
     // ---- ContractApi của 001 --------------------------------------------------------------------------------------
 
     @Override

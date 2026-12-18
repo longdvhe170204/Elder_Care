@@ -7,6 +7,8 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.BusinessException;
+import com.eldercare.backend.common.error.NotFoundException;
+import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.time.TestClockControl;
 import com.eldercare.backend.staffing.internal.shift.domain.ShiftInput;
@@ -109,7 +111,7 @@ class ShiftScheduleIT extends MySqlIntegrationTestBase {
     /** {@code GET /shift-schedules} đọc nhân viên của cả lịch một lần, kết quả như đọc từng ca. */
     @Test
     void scheduleMembers_sameAsPerShiftMembers() {
-        long first = staff(Role.DOCTOR), second = staff(Role.CAREGIVER);
+        long first = staff(Role.NURSING_STAFF), second = staff(Role.CAREGIVER);
         long template = template("FACILITY", false, LocalTime.of(7, 0), LocalTime.of(15, 0));
         long schedule = schedule("FACILITY", null);
         long a = service.addShift(
@@ -127,13 +129,48 @@ class ShiftScheduleIT extends MySqlIntegrationTestBase {
         assertThat(members.get(b)).isEqualTo(service.members(b));
     }
 
+    /**
+     * Q-545: Quản lý viện lập lịch toàn viện cho Điều dưỡng, Nhân viên chăm sóc của mọi tầng; không xếp Quản lý viện,
+     * Trưởng tầng, Hành chính, Bếp, Bác sĩ.
+     */
+    @Test
+    void Q_545_facilityShiftAcceptsNursesAndCaregiversOnly() {
+        long template = template("FACILITY", false, LocalTime.of(7, 0), LocalTime.of(15, 0));
+        long schedule = schedule("FACILITY", null);
+        for (var role : List.of(
+                Role.NURSING_HOME_MANAGER, Role.FLOOR_MANAGER, Role.OFFICE_STAFF, Role.KITCHEN_STAFF, Role.DOCTOR)) {
+            var input = input(template, staff(role), null, 0, 8, false, null);
+            assertThatThrownBy(() -> service.addShift(schedule, etag(schedule), input, Target.UNSPECIFIED))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("chỉ xếp Điều dưỡng hoặc Nhân viên chăm sóc");
+        }
+        for (var role : List.of(Role.NURSING_STAFF, Role.CAREGIVER))
+            assertThat(service.addShift(
+                                    schedule,
+                                    etag(schedule),
+                                    input(template, staff(role), null, 0, 8, false, null),
+                                    Target.UNSPECIFIED)
+                            .shiftId())
+                    .isPositive();
+    }
+
+    @Test
+    void Q_545_managerCreatesFloorAndAreaSchedules_floorManagerCannotCreateAny() {
+        for (var scope : List.of("FLOOR", "AREA"))
+            assertThat(schedule(scope, TestUsers.nextId())).isPositive();
+        current.set(users.staff(Role.FLOOR_MANAGER).user());
+        for (var scope : List.of("FLOOR", "AREA", "FACILITY"))
+            assertThatThrownBy(() -> schedule(scope, "FACILITY".equals(scope) ? null : TestUsers.nextId()))
+                    .isInstanceOfAny(PermissionDeniedException.class, NotFoundException.class);
+    }
+
     private String etag(long schedule) {
         return "\"" + jdbc.queryForObject("SELECT version FROM shift_schedule WHERE id=?", Long.class, schedule) + "\"";
     }
 
     @Test
     void FR_055_publicationStoresSnapshotAndAuditButDraftEditsHaveNoPerEditAudit() {
-        long worker = staff(Role.CAREGIVER);
+        long worker = staff(Role.NURSING_STAFF);
         long template = template("FACILITY", false, LocalTime.of(7, 0), LocalTime.of(15, 0));
         long schedule = schedule("FACILITY", null);
         service.addShift(schedule, "\"0\"", input(template, worker, null, 0, 8, false, null), Target.UNSPECIFIED);

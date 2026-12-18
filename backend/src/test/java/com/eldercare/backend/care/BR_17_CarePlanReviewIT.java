@@ -139,19 +139,15 @@ class BR_17_CarePlanReviewIT extends MySqlIntegrationTestBase {
         assertThat(notices()).isNotEmpty();
     }
 
-    /** Q-526: phụ lục thêm, bớt dịch vụ được áp dụng mở yêu cầu xem xét, báo Bác sĩ; áp dụng lại không mở thêm. */
+    /** Q-526, Q-552: phụ lục thêm, bớt dịch vụ được áp dụng báo Bác sĩ; không mở yêu cầu xem xét (D chốt 2026-12-18). */
     @Test
-    void Q526_serviceAddendumOpensReview() {
+    void Q552_serviceAddendumNotifiesWithoutReview() {
         long addendum = TestUsers.nextId();
         var applied = new AddendumApplied(addendum, TestUsers.nextId(), resident, Set.of("SERVICE"), time.today());
 
         publisher.publishEvent(applied);
-        publisher.publishEvent(applied);
 
-        assertThat(reviews()).singleElement().satisfies(r -> {
-            assertThat(r).containsEntry("source", "M02.SERVICE_ADDENDUM");
-            assertThat(r).containsEntry("source_id", addendum);
-        });
+        assertThat(reviews()).isEmpty();
         assertThat(notices().stream().flatMap(n -> n.context().recipients().stream()))
                 .contains(new RecipientGroup.Approvers("M04.CARE_PLAN", List.of(doctorAccount)));
     }

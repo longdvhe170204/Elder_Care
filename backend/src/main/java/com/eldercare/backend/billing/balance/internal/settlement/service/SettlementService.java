@@ -406,7 +406,28 @@ public class SettlementService {
                 l.depositRefunded(),
                 l.sinceFinalPeriod(),
                 ev.balance(),
-                ev.result().settlement().status() == SettlementConditions.Status.NOT_MET);
+                ev.result().settlement().status() == SettlementConditions.Status.NOT_MET,
+                periods(residentId, ev.ledger().finalPeriodStatementId()));
+    }
+
+    /** Q-556: các kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ tổng theo loại; chưa có bảng kỳ cuối thì để trống. */
+    private List<SettlementStatementData.PeriodCosts> periods(long residentId, Long finalStatementId) {
+        CostForBalancePort port = costs.getIfAvailable();
+        if (finalStatementId == null || port == null) return List.of();
+        return port.endingStatements(residentId).stream()
+                .map(s -> new SettlementStatementData.PeriodCosts(
+                        s.period(),
+                        s.finalPeriod()
+                                ? "Bảng kỳ cuối"
+                                : s.statementType()
+                                                == com.eldercare.backend.billing.api.dto.CostStatementType.SUPPLEMENTARY
+                                        ? "Bảng bổ sung"
+                                        : "Bảng thường",
+                        s.totalsByType().stream()
+                                .map(t -> new TypeTotal(CostTypeLabels.of(t.type()), t.total()))
+                                .toList(),
+                        s.total() == null ? 0 : s.total()))
+                .toList();
     }
 
     /** FR-034: tổng bảng kỳ cuối theo loại, lấy từ bảng Đã chốt của 010; chưa có bảng thì để trống. */

@@ -20,7 +20,7 @@ public record FamilyMedicationBatchBody(
         @Schema(requiredMode = RequiredMode.REQUIRED) BigDecimal quantity,
         @Schema(requiredMode = RequiredMode.REQUIRED) String unit,
         @Schema(requiredMode = RequiredMode.REQUIRED) LocalDate expiryDate,
-        @Schema(requiredMode = RequiredMode.REQUIRED) String packagingCondition,
+        String packagingCondition,
         @Schema(requiredMode = RequiredMode.REQUIRED) Boolean hasPrescription,
         List<Long> fileIds,
         @Schema(requiredMode = RequiredMode.REQUIRED) PersonBody deliverer,

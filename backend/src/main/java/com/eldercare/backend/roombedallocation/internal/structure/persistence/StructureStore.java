@@ -1,6 +1,7 @@
 package com.eldercare.backend.roombedallocation.internal.structure.persistence;
 
 import com.eldercare.backend.common.data.CatalogBase;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.Area;
@@ -181,7 +182,12 @@ public class StructureStore {
                 jdbc.queryForList("SELECT id FROM floor WHERE area_id=? ORDER BY id", Long.class, areaId));
     }
 
+    /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-16: mỗi người cao tuổi một lần). */
     public java.util.Optional<com.eldercare.backend.roombedallocation.api.dto.LocationRef> dayCareLocation() {
+        return ReadCache.once("StructureStore.dayCareLocation", this::readDayCareLocation);
+    }
+
+    private java.util.Optional<com.eldercare.backend.roombedallocation.api.dto.LocationRef> readDayCareLocation() {
         return jdbc
                 .query(
                         "SELECT JSON_VALUE(attributes,'$.floorId' RETURNING SIGNED),JSON_VALUE(attributes,'$.areaId' RETURNING SIGNED)"

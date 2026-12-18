@@ -180,6 +180,16 @@ public class FakeLocations implements LocationApi, ResidentLocationApi, Location
         return Optional.empty();
     }
 
+    @Override
+    public Optional<RoomTypeRef> roomType(long roomTypeId) {
+        return Optional.empty();
+    }
+
+    @Override
+    public List<RoomTypeRef> activeRoomTypes() {
+        return List.of();
+    }
+
     public Optional<LocationView> current(long resident) {
         return stays.stream()
                 .filter(row -> row.residentId() == resident && row.to() == null)

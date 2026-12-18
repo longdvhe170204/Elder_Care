@@ -35,12 +35,8 @@ public class StaffingCatalogStore {
      * Đọc một lần trong yêu cầu đọc hoặc transaction chỉ đọc ({@link ReadCache}; đo 2026-12-02: {@code GET /assets} đọc
      * 186 lần, mỗi tài sản một lần để tra Trưởng bộ phận).
      */
-    @SuppressWarnings("unchecked")
     public List<CatalogItem<DepartmentAttributes>> departments() {
-        Map<String, Object> rows = ReadCache.rows();
-        if (rows == null) return readDepartments();
-        return (List<CatalogItem<DepartmentAttributes>>)
-                rows.computeIfAbsent("StaffingCatalogStore.departments", k -> readDepartments());
+        return ReadCache.once("StaffingCatalogStore.departments", this::readDepartments);
     }
 
     private List<CatalogItem<DepartmentAttributes>> readDepartments() {
@@ -72,11 +68,9 @@ public class StaffingCatalogStore {
     /** Đọc một lần trong yêu cầu đọc ({@link ReadCache}; đo 2026-12-02: {@code GET /staff} mỗi nhân viên một lần). */
     public Long departmentLogicalId(Long physicalId) {
         if (physicalId == null) return null;
-        Map<String, Object> rows = ReadCache.rows();
-        if (rows == null) return departmentId(catalogs.require(DEPARTMENT, physicalId));
-        return (Long) rows.computeIfAbsent(
+        return ReadCache.once(
                 "StaffingCatalogStore.departmentLogicalId:" + physicalId,
-                k -> departmentId(catalogs.require(DEPARTMENT, physicalId)));
+                () -> departmentId(catalogs.require(DEPARTMENT, physicalId)));
     }
 
     public long addDepartment(String name, boolean active, Instant at) {

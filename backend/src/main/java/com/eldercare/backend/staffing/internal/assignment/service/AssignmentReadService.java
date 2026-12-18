@@ -15,6 +15,7 @@ import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** T055: chỉ đọc, cùng bộ giải ưu tiên của API phân công. */
@@ -99,6 +100,7 @@ public class AssignmentReadService {
      * {@link #unassigned} nhưng dùng danh sách người cao tuổi đã đọc (Việc của tôi tính cả tháng, đọc lại nguồn từng ca thì
      * quá chậm). Không kiểm quyền: người gọi đã lọc theo Trưởng tầng được giao.
      */
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     List<Long> missingCaregivers(WorkShift shift, Map<Long, Set<TargetRef>> expected) {
         var rows = rows(shift, shift.startsAt());
         var result = new ArrayList<Long>();
@@ -106,6 +108,21 @@ public class AssignmentReadService {
             if (primary(rows, e.getValue(), Role.CAREGIVER, null, shift.startsAt(), false) == null)
                 result.add(e.getKey());
         return result;
+    }
+
+    /**
+     * Người cao tuổi của ca, đọc trong một transaction riêng của lần gọi này: lỗi của một ca không làm hỏng ca khác, và
+     * không mở lại transaction cho từng người (đo 2026-12-16: phần lớn thời gian của Việc của tôi).
+     */
+    Map<Long, Set<TargetRef>> expected(WorkShift shift) {
+        return sources.expected(shift);
+    }
+
+    /** Nơi gọi sắp hỏi {@link #missingCaregivers} cho nhiều ca: đọc nhân viên, phân công của các ca trong hai câu. */
+    void prefetch(List<WorkShift> list) {
+        var ids = list.stream().map(WorkShift::id).toList();
+        shifts.prefetchMembers(ids);
+        assignments.prefetchInShift(ids);
     }
 
     private List<StaffAssignment> rows(WorkShift shift, Instant at) {

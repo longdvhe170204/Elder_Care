@@ -4,6 +4,7 @@ import com.eldercare.backend.billing.internal.item.service.CostQueries;
 import com.eldercare.backend.billing.internal.period.service.CostStatementBatch;
 import com.eldercare.backend.billing.internal.period.service.CostStatementService;
 import com.eldercare.backend.billing.web.request.CostStatementBatchRequests;
+import com.eldercare.backend.billing.web.request.CostWorkflowRequests.FinalizeStatement;
 import com.eldercare.backend.billing.web.request.CostWorkflowRequests.ReturnStatement;
 import com.eldercare.backend.billing.web.response.CostProblemBody;
 import com.eldercare.backend.billing.web.response.CostStatementBatchBody;
@@ -137,8 +138,9 @@ class CostStatementController {
     ResponseEntity<Void> finalizeStatement(
             @PathVariable long id,
             @RequestHeader("If-Match") String ifMatch,
-            @RequestHeader("Idempotency-Key") UUID key) {
-        commands.finalizeStatement(id, ifMatch);
+            @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody(required = false) FinalizeStatement body) {
+        commands.finalizeStatement(id, ifMatch, body == null ? null : body.excessApprovalReason());
         return ResponseEntity.ok().build();
     }
 }

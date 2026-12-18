@@ -2,6 +2,7 @@ package com.eldercare.backend.care.internal.task.service;
 
 import com.eldercare.backend.administration.parameter.api.*;
 import com.eldercare.backend.administration.parameter.api.dto.ParameterCode;
+import com.eldercare.backend.administration.shared.api.dto.CatalogItem;
 import com.eldercare.backend.care.api.*;
 import com.eldercare.backend.care.api.dto.*;
 import com.eldercare.backend.care.api.spi.*;
@@ -76,6 +77,26 @@ public class CareTaskValidator {
 
     public CareTaskValidation validate(
             CareTaskDraft d, ShiftStaffPort.ShiftView shift, Instant now, long actor, Long originalTaskId) {
+        return validate(d, shift, now, actor, originalTaskId, new Lookups());
+    }
+
+    /** Bộ nhớ tạm cho một lần lập lô: dùng chung cho mọi việc của lô, mỗi lô một bộ. */
+    public Lookups lookups() {
+        return new Lookups();
+    }
+
+    /**
+     * Như {@link #validate(CareTaskDraft, ShiftStaffPort.ShiftView, Instant, long, Long)} nhưng đọc danh mục, người cao
+     * tuổi, kế hoạch, phân công qua {@code lookups}: lập lô hàng trăm việc không đọc lại cùng dữ liệu cho từng việc. Kiểm
+     * trùng và chồng khung giờ vẫn đọc mỗi lần vì việc vừa lập trong lô làm đổi kết quả.
+     */
+    public CareTaskValidation validate(
+            CareTaskDraft d,
+            ShiftStaffPort.ShiftView shift,
+            Instant now,
+            long actor,
+            Long originalTaskId,
+            Lookups lookups) {
         var errors = new LinkedHashSet<String>();
         // Làm lại chỉ đi qua lệnh đã kiểm kết quả Không đạt, không nhận trực tiếp từ lô.
         if (d.basisType() == SourceType.REWORK && originalTaskId == null) errors.add("INVALID_BASIS");
@@ -89,16 +110,16 @@ public class CareTaskValidator {
         if (!shift.published()
                 || d.plannedAt().isBefore(shift.startsAt())
                 || !d.plannedAt().isBefore(shift.endsAt())) errors.add("OUTSIDE_SHIFT");
-        var catalog = catalogs.require(CareCatalogKinds.TASK_TYPES, d.taskTypeId());
+        var catalog = lookups.taskType(d.taskTypeId());
         var type = catalog.attributes();
         if (catalog.status() != CatalogStatus.ACTIVE) errors.add("INVALID_BASIS");
         if (type.group().equals("MEDICATION")) errors.add("MEDICATION_IS_NOT_A_TASK");
         boolean special = d.basisType() == SourceType.SHIFT_START_CHECK || d.basisType() == SourceType.SUPERVISION;
         if (d.residentId() == null && !special) errors.add("INVALID_BASIS");
-        if (d.residentId() != null) checkResident(d, date, now, errors);
+        if (d.residentId() != null) checkResident(d, date, now, errors, lookups);
 
         var plan = d.basisType() == SourceType.CARE_PLAN_ITEM && d.residentId() != null
-                ? plans.effectiveOn(d.residentId(), date)
+                ? lookups.plan(d.residentId(), date)
                 : Optional.<CarePlanView>empty();
         CarePlanItemView planItem = plan.flatMap(p -> p.items().stream()
                         .filter(i -> Objects.equals(i.id(), d.basisId()))
@@ -111,8 +132,8 @@ public class CareTaskValidator {
 
         TimeWindow window = window(d, shift, type, planItem, special, errors);
         Role role = planItem == null ? type.defaultRole() : planItem.performerRole();
-        var assigned = autoAssigned(d, shift, port, role);
-        checkPerformer(assigned, shift, port, type, role, date, errors);
+        var assigned = autoAssigned(d, shift, port, role, lookups);
+        checkPerformer(assigned, shift, port, type, role, date, errors, lookups);
 
         String content = planItem == null ? assigned.content() : planItem.content();
         var data = new CareTaskData(
@@ -161,10 +182,10 @@ public class CareTaskValidator {
      * vai trò của việc (phụ trách chính trước); không có ai đúng vai trò thì là việc chung của tầng.
      */
     private static CareTaskDraft autoAssigned(
-            CareTaskDraft d, ShiftStaffPort.ShiftView shift, ShiftStaffPort port, Role role) {
+            CareTaskDraft d, ShiftStaffPort.ShiftView shift, ShiftStaffPort port, Role role, Lookups lookups) {
         if (d.shared() || d.performerId() != null || d.residentId() == null) return d;
-        var chosen = port.assignments(d.residentId(), shift.id()).stream()
-                .filter(a -> a.role() == role && port.onShift(a.staffId(), d.plannedAt()))
+        var chosen = lookups.assignments(port, d.residentId(), shift.id()).stream()
+                .filter(a -> a.role() == role && lookups.onShift(port, a.staffId(), d.plannedAt()))
                 .sorted(Comparator.comparing((ShiftStaffPort.CareAssignmentView a) -> !a.primary()))
                 .map(ShiftStaffPort.CareAssignmentView::staffId)
                 .findFirst();
@@ -188,8 +209,8 @@ public class CareTaskValidator {
     private record TimeWindow(Instant from, Instant to) {}
 
     /** Người cao tuổi phải đang lưu trú, không vắng lúc dự kiến; bán trú thì phải có mặt trong buổi. */
-    private void checkResident(CareTaskDraft d, LocalDate date, Instant now, Set<String> errors) {
-        var state = residents.status(d.residentId());
+    private void checkResident(CareTaskDraft d, LocalDate date, Instant now, Set<String> errors, Lookups lookups) {
+        var state = lookups.status(d.residentId());
         if (Set.of(ResidentStatus.TEMPORARILY_ABSENT, ResidentStatus.OFF_SITE_ACTIVITY, ResidentStatus.HOSPITALIZED)
                 .contains(state)) errors.add("RESIDENT_ABSENT");
         else if (state != ResidentStatus.IN_RESIDENCE) errors.add("RESIDENT_NOT_STAYING");
@@ -209,15 +230,15 @@ public class CareTaskValidator {
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
                     "CARE_SOURCE_UNAVAILABLE",
                     "Chưa có nguồn hợp đồng xác định loại lưu trú");
-        var residence = contractSource.currentResidenceType(d.residentId(), date);
+        var residence = lookups.residence(contractSource, d.residentId(), date);
         if (residence.isEmpty()) errors.add("INVALID_BASIS");
-        if (residence.filter(r -> r == ResidenceType.DAY_CARE).isPresent()) checkDayCarePresence(d, date, errors);
+        if (residence.filter(r -> r == ResidenceType.DAY_CARE).isPresent())
+            checkDayCarePresence(d, date, errors, lookups);
     }
 
     /** Người bán trú: giờ dự kiến phải nằm giữa lúc đến và giờ về dự kiến của buổi có mặt. */
-    private void checkDayCarePresence(CareTaskDraft d, LocalDate date, Set<String> errors) {
-        var provider = attendance.getIfAvailable();
-        var presence = provider == null ? Optional.<AttendanceView>empty() : provider.onDate(d.residentId(), date);
+    private void checkDayCarePresence(CareTaskDraft d, LocalDate date, Set<String> errors, Lookups lookups) {
+        var presence = lookups.presence(d.residentId(), date);
         if (presence.isEmpty()
                 || presence.get().status() != AttendanceStatus.PRESENT
                 || presence.get().arrivedAt().isEmpty()
@@ -322,14 +343,15 @@ public class CareTaskValidator {
             TaskTypeAttributes type,
             Role role,
             LocalDate date,
-            Set<String> errors) {
+            Set<String> errors,
+            Lookups lookups) {
         List<ShiftStaffPort.CareAssignmentView> assigned = d.residentId() == null
                 ? port.members(shift.id()).stream()
                         .map(m -> new ShiftStaffPort.CareAssignmentView(m.staffId(), m.role(), false))
                         .toList()
-                : port.assignments(d.residentId(), shift.id());
+                : lookups.assignments(port, d.residentId(), shift.id());
         var matching = assigned.stream()
-                .filter(a -> roleMatches(role, a.role()) && port.onShift(a.staffId(), d.plannedAt()))
+                .filter(a -> roleMatches(role, a.role()) && lookups.onShift(port, a.staffId(), d.plannedAt()))
                 .toList();
         if (d.shared()) {
             // Làm lại, việc tiếp theo của sự cố (007 FR-045b): giao cho ca sau khi chưa biết ai nhận nên được là việc
@@ -343,7 +365,71 @@ public class CareTaskValidator {
         }
         if (d.performerId() == null || matching.stream().noneMatch(a -> Objects.equals(a.staffId(), d.performerId())))
             errors.add("INVALID_PERFORMER");
-        if (d.performerId() != null && !port.qualified(d.performerId(), type.certificates(), date))
+        if (d.performerId() != null && !lookups.qualified(port, d.performerId(), type.certificates(), date))
             errors.add("MISSING_CERTIFICATE");
+    }
+
+    /**
+     * Ghi nhớ các lần đọc trong một lô: kết quả không đổi khi lô lập thêm việc (danh mục, trạng thái, loại lưu trú, buổi có
+     * mặt, kế hoạch hiệu lực, phân công, ca, chứng chỉ). Không dùng chung giữa hai lệnh.
+     */
+    public final class Lookups {
+        private record Key(Object a, Object b, Object c) {}
+
+        private final Map<Long, CatalogItem<TaskTypeAttributes>> taskTypes = new HashMap<>();
+        private List<CatalogItem<TaskTypeAttributes>> allTaskTypes;
+        private final Map<Long, ResidentStatus> statuses = new HashMap<>();
+        private final Map<Key, Optional<ResidenceType>> residences = new HashMap<>();
+        private final Map<Key, Optional<AttendanceView>> presences = new HashMap<>();
+        private final Map<Key, Optional<CarePlanView>> plans = new HashMap<>();
+        private final Map<Key, List<ShiftStaffPort.CareAssignmentView>> assignments = new HashMap<>();
+        private final Map<Key, Boolean> onShift = new HashMap<>();
+        private final Map<Key, Boolean> qualified = new HashMap<>();
+
+        private Lookups() {}
+
+        public CatalogItem<TaskTypeAttributes> taskType(long id) {
+            return taskTypes.computeIfAbsent(id, k -> catalogs.require(CareCatalogKinds.TASK_TYPES, k));
+        }
+
+        public List<CatalogItem<TaskTypeAttributes>> taskTypes() {
+            if (allTaskTypes == null) allTaskTypes = catalogs.list(CareCatalogKinds.TASK_TYPES);
+            return allTaskTypes;
+        }
+
+        ResidentStatus status(long residentId) {
+            return statuses.computeIfAbsent(residentId, residents::status);
+        }
+
+        Optional<ResidenceType> residence(ContractApi source, long residentId, LocalDate date) {
+            return residences.computeIfAbsent(
+                    new Key(residentId, date, null), k -> source.currentResidenceType(residentId, date));
+        }
+
+        Optional<AttendanceView> presence(long residentId, LocalDate date) {
+            return presences.computeIfAbsent(new Key(residentId, date, null), k -> {
+                var provider = attendance.getIfAvailable();
+                return provider == null ? Optional.empty() : provider.onDate(residentId, date);
+            });
+        }
+
+        Optional<CarePlanView> plan(long residentId, LocalDate date) {
+            return plans.computeIfAbsent(
+                    new Key(residentId, date, null), k -> CareTaskValidator.this.plans.effectiveOn(residentId, date));
+        }
+
+        List<ShiftStaffPort.CareAssignmentView> assignments(ShiftStaffPort port, long residentId, long shiftId) {
+            return assignments.computeIfAbsent(
+                    new Key(residentId, shiftId, null), k -> port.assignments(residentId, shiftId));
+        }
+
+        boolean onShift(ShiftStaffPort port, long staffId, Instant at) {
+            return onShift.computeIfAbsent(new Key(staffId, at, null), k -> port.onShift(staffId, at));
+        }
+
+        boolean qualified(ShiftStaffPort port, long staffId, Set<String> certificates, LocalDate date) {
+            return qualified.computeIfAbsent(
+                    new Key(staffId, certificates, date), k -> port.qualified(staffId, certificates, date));
+        }
     }
 }

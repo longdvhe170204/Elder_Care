@@ -165,6 +165,34 @@ class BF02_ShiftAssignmentWorkItemsIT extends MySqlIntegrationTestBase {
         assertThat(month(shiftItems(manager), now)).isNull();
     }
 
+    /**
+     * Lỗi thấy khi kiểm thử 2026-12-15: Trưởng tầng nhận tầng giữa ca thì không xem được ca đang diễn ra theo phạm vi lúc
+     * ca bắt đầu; lỗi đó làm cả nguồn việc phân công ca bị bỏ qua, mất luôn việc của các ca sắp tới.
+     */
+    @Test
+    void BF02_managerAssignedDuringTheShift_stillSeesMissingResidents() throws Exception {
+        clock.setTo(time.today()
+                .plusMonths(1)
+                .withDayOfMonth(10)
+                .atTime(9, 0)
+                .atZone(BusinessTime.ZONE)
+                .toInstant());
+        Instant now = time.now();
+        var fixture = new RealCareFixture(jdbc, time);
+        var place = fixture.place();
+        long resident = fixture.residentInBed(place, now.minus(Duration.ofDays(1)));
+        TestUser manager = fixture.staff(Role.FLOOR_MANAGER);
+        fixture.floorManager(manager.staffId(), place.floor(), now.minus(Duration.ofMinutes(30)));
+        long day = fixture.shift(place.floor(), now.minus(Duration.ofHours(2)), 11);
+        sameSchedule(day, now.plus(Duration.ofHours(9)), 13);
+
+        var item = month(shiftItems(manager), now);
+
+        assertThat(item).isNotNull();
+        assertThat(item.get("subject").get("id").asLong()).isEqualTo(day);
+        assertThat(item.get("residentId").asLong()).isEqualTo(resident);
+    }
+
     @Test
     void BF02_otherFloorManager_doesNotSeeTheShift() throws Exception {
         clock.setTo(time.today().atTime(9, 0).atZone(BusinessTime.ZONE).toInstant());

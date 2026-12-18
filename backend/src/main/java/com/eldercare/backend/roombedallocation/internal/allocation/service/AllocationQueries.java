@@ -76,11 +76,8 @@ public class AllocationQueries implements BedAllocationApi, ResidentLocationApi,
      * Đọc một lần cho mỗi thời điểm trong yêu cầu đọc hoặc transaction chỉ đọc ({@link ReadCache}; đo 2026-12-02:
      * {@code GET /shifts/{id}/source-data} đọc toàn bộ phân bổ 46 lần, mỗi người cao tuổi một lần).
      */
-    @SuppressWarnings("unchecked")
     private List<AllocationLocation> checkedAt(Instant at) {
-        Map<String, Object> cache = ReadCache.rows();
-        if (cache == null) return readCheckedAt(at);
-        return (List<AllocationLocation>) cache.computeIfAbsent("AllocationQueries.at:" + at, k -> readCheckedAt(at));
+        return ReadCache.once("AllocationQueries.at:" + at, () -> readCheckedAt(at));
     }
 
     private List<AllocationLocation> readCheckedAt(Instant at) {

@@ -390,6 +390,27 @@ public class ShiftStore {
                 "SELECT * FROM shift_staff WHERE shift_id=? ORDER BY staff_id FOR UPDATE", (r, i) -> member(r), id);
     }
 
+    /** Đọc trước, trong một câu, nhân viên của nhiều ca cho {@link #members(long)}; không có bộ nhớ đọc thì không làm gì. */
+    public void prefetchMembers(Collection<Long> shiftIds) {
+        Map<String, Object> rows = readCache();
+        if (rows == null) return;
+        var missing = shiftIds.stream()
+                .distinct()
+                .filter(id -> !rows.containsKey("members:" + id))
+                .toList();
+        if (missing.isEmpty()) return;
+        var read = new HashMap<Long, List<ShiftMember>>();
+        jdbc.query(
+                "SELECT * FROM shift_staff WHERE shift_id IN ("
+                        + String.join(",", Collections.nCopies(missing.size(), "?")) + ") ORDER BY shift_id,staff_id",
+                r -> {
+                    read.computeIfAbsent(r.getLong("shift_id"), k -> new ArrayList<>())
+                            .add(member(r));
+                },
+                missing.toArray());
+        for (long id : missing) rows.put("members:" + id, List.copyOf(read.getOrDefault(id, List.of())));
+    }
+
     /** Nhân viên của mọi ca trong lịch, theo id ca; ca không có nhân viên thì không có khóa. */
     public Map<Long, List<ShiftMember>> scheduleMembers(long scheduleId) {
         var result = new HashMap<Long, List<ShiftMember>>();

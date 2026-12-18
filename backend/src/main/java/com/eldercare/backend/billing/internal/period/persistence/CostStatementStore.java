@@ -84,6 +84,41 @@ public class CostStatementStore {
                 status);
     }
 
+    /**
+     * Q-556: bảng của lần gom chi phí kết thúc lưu trú, theo tháng: mọi bảng chưa chốt, cộng bảng chốt từ lúc bắt
+     * đầu lần gom ({@code gatheredFrom}, trạng thái cũ không có thì lúc tạo bảng kỳ cuối); chưa có bảng kỳ cuối thì chỉ bảng
+     * chưa chốt.
+     */
+    public List<CostStatementRecord> endingStatements(
+            long resident, com.eldercare.backend.billing.internal.period.domain.BillingResidentState state) {
+        Long finalStatement = state.finalStatementId();
+        return jdbc.query(
+                SELECT + " AND s.resident_id=? AND (s.status<>'FINALIZED' OR (? IS NOT NULL AND s.finalized_at>="
+                        + "COALESCE(?,(SELECT f.created_at FROM cost_statement f WHERE f.id=?)))) ORDER BY p.period_month,s.id",
+                this::map,
+                resident,
+                finalStatement,
+                state.gatheredFrom() == null ? null : Timestamp.from(state.gatheredFrom()),
+                finalStatement);
+    }
+
+    /** Bảng Chờ chốt, gửi trước đứng trước (Việc của tôi của Quản lý viện, Q-542). */
+    public List<AwaitingStatement> awaitingFinalization() {
+        return jdbc.query(
+                "SELECT s.id,s.period_id,s.resident_id,p.period_month,s.statement_type,s.final_period,"
+                        + " COALESCE(s.submitted_at,s.created_at) AS submitted_at"
+                        + " FROM cost_statement s JOIN cost_statement p ON p.id=s.period_id"
+                        + " WHERE s.kind='STATEMENT' AND s.status='AWAITING_FINALIZATION' ORDER BY submitted_at,s.id",
+                (r, row) -> new AwaitingStatement(
+                        r.getLong("id"),
+                        r.getLong("period_id"),
+                        r.getLong("resident_id"),
+                        YearMonth.parse(r.getString("period_month")),
+                        r.getString("statement_type"),
+                        r.getBoolean("final_period"),
+                        r.getTimestamp("submitted_at").toInstant()));
+    }
+
     /** Bảng thường của người cao tuổi đã chốt từ {@code since} (thông báo Kế toán khi chốt hết chi phí kết thúc lưu trú). */
     public List<CostStatementRecord> regularFinalizedSince(long resident, Instant since) {
         return jdbc.query(

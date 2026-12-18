@@ -26,6 +26,7 @@ public class CostForBalance implements CostForBalancePort {
     private final CostProvisionStore store;
     private final ContractReadApi contracts;
     private final UnitPriceApi prices;
+    private final com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states;
 
     public CostForBalance(
             CostSummaries summaries,
@@ -33,13 +34,15 @@ public class CostForBalance implements CostForBalancePort {
             FinalizedCostViews views,
             CostProvisionStore store,
             ContractReadApi contracts,
-            UnitPriceApi prices) {
+            UnitPriceApi prices,
+            com.eldercare.backend.administration.shared.api.ResidentModuleStateApi states) {
         this.summaries = summaries;
         this.statements = statements;
         this.views = views;
         this.store = store;
         this.contracts = contracts;
         this.prices = prices;
+        this.states = states;
     }
 
     public long unfinalizedTotal(long resident) {
@@ -120,6 +123,15 @@ public class CostForBalance implements CostForBalancePort {
                 });
             default -> Optional.empty();
         };
+    }
+
+    public List<com.eldercare.backend.billing.api.dto.CostStatementView> endingStatements(long resident) {
+        var state = states.get(com.eldercare.backend.billing.internal.period.domain.BillingResidentState.KIND, resident)
+                .orElseGet(com.eldercare.backend.billing.internal.period.domain.BillingResidentState::empty);
+        return statements.endingStatements(resident, state).stream()
+                .filter(s -> s.status().equals("FINALIZED"))
+                .map(views::statement)
+                .toList();
     }
 
     public Optional<FinalizedCostStatement> finalizedStatement(long id) {

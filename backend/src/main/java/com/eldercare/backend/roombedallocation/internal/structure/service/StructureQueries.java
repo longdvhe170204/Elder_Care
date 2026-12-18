@@ -23,6 +23,7 @@ import com.eldercare.backend.roombedallocation.internal.structure.domain.Room;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.RoomType;
 import com.eldercare.backend.roombedallocation.internal.structure.domain.StructureKind;
 import com.eldercare.backend.roombedallocation.internal.structure.persistence.StructureStore;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -130,6 +131,19 @@ public class StructureQueries implements LocationStructureApi, RoomPolicyApi {
             var t = (RoomType) store.find(StructureKind.ROOM_TYPE, r.roomTypeId(), false);
             return new RoomTypeRef(t.getId(), t.getName());
         });
+    }
+
+    @Override
+    public Optional<RoomTypeRef> roomType(long roomTypeId) {
+        return activeRoomTypes().stream().filter(t -> t.id() == roomTypeId).findFirst();
+    }
+
+    @Override
+    public List<RoomTypeRef> activeRoomTypes() {
+        return store.list(StructureKind.ROOM_TYPE).stream()
+                .filter(CatalogBase::isActive)
+                .map(t -> new RoomTypeRef(t.getId(), t.getName()))
+                .toList();
     }
 
     @Override

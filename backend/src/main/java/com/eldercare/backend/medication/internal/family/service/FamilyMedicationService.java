@@ -4,6 +4,7 @@ import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.dto.MedicationSource;
 import com.eldercare.backend.medication.api.events.FamilyMedicationBatchReceived;
+import com.eldercare.backend.medication.api.events.FamilyMedicationIntakeFailed;
 import com.eldercare.backend.medication.api.events.FamilyMedicationRunningLow;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
@@ -174,6 +175,9 @@ public class FamilyMedicationService {
             }
         }
 
+        // Q-513: gửi thêm thuốc đang dùng chỉ gắn ngay khi lô khớp hết thuốc của đơn; khác thì báo, không lưu lô
+        assertMatchesCurrentOrders(residentId, body, resolvedMedicationId);
+
         Instant now = businessTime.now();
         FamilyMedicationBatch batch = new FamilyMedicationBatch(
                 residentId,
@@ -211,6 +215,11 @@ public class FamilyMedicationService {
 
         List<Long> autoBoundIds = new ArrayList<>();
         boolean checksPassed = !saved.intakeChecksFailed();
+        // Q-553: lô Không đạt thì báo gia đình gửi thuốc khác
+        if (!checksPassed) {
+            events.publishEvent(new FamilyMedicationIntakeFailed(
+                    saved.getId(), saved.getResidentId(), medicationName(saved), receiverId, saved.getReceivedAt()));
+        }
         boolean notExpired =
                 saved.getExpiryDate() == null || !saved.getExpiryDate().isBefore(businessTime.today());
 
@@ -286,6 +295,71 @@ public class FamilyMedicationService {
         }
         order.setPrescriber(prescriber);
         return order;
+    }
+
+    /**
+     * Lô cùng thuốc, cùng hàm lượng với một đơn đang dùng (sẽ tự gắn theo Q-513) phải khớp cả hoạt chất, dạng thuốc,
+     * đường dùng và đơn vị; ô để trống thì không so. Khác thì 409 BATCH_DIFFERS_FROM_ORDER, thuộc tính fields là các ô
+     * khác để màn hình tô đỏ.
+     */
+    private void assertMatchesCurrentOrders(Long residentId, ReceiveBatchBody body, Long medicationId) {
+        if (medicationId == null) {
+            return;
+        }
+        Medication med = medicationRepo.findById(medicationId).orElse(null);
+        if (med == null || !concentrationsMatch(body.getCustomConcentration(), med.getConcentration())) {
+            return;
+        }
+        List<Prescription> candidates = prescriptionRepo.findByResidentIdAndStatusIn(
+                residentId, List.of(PrescriptionStatus.ACTIVE, PrescriptionStatus.PENDING_EFFECTIVE));
+        if (candidates == null) {
+            return;
+        }
+        PrescriptionType type = body.isHasPrescription() ? PrescriptionType.PERIODIC : PrescriptionType.PRN;
+        for (Prescription p : candidates) {
+            if (p.getPrescriptionType() != type
+                    || p.getMedicationSource() != MedicationSource.FAMILY_SENT
+                    || !Objects.equals(p.getMedicationId(), medicationId)) {
+                continue;
+            }
+            Map<String, String> diffs = new LinkedHashMap<>();
+            addIfDiffers(
+                    diffs,
+                    "customActiveIngredient",
+                    "hoạt chất",
+                    body.getCustomActiveIngredient(),
+                    med.getActiveIngredientText());
+            addIfDiffers(diffs, "dosageForm", "dạng thuốc", body.getDosageForm(), med.getDosageForm());
+            addIfDiffers(
+                    diffs,
+                    "route",
+                    "đường dùng",
+                    body.getRoute(),
+                    p.getRoute() != null && !p.getRoute().isBlank() ? p.getRoute() : med.getDefaultRoute());
+            addIfDiffers(diffs, "unit", "đơn vị", body.getUnit(), med.getUsageUnit());
+            if (!diffs.isEmpty()) {
+                throw new BusinessException(
+                        HttpStatus.CONFLICT,
+                        "BATCH_DIFFERS_FROM_ORDER",
+                        "Lô khác thuốc " + p.getId() + " " + med.getName() + " cụ đang dùng ở "
+                                + String.join("; ", diffs.values())
+                                + ". Sửa lại cho đúng thuốc đang dùng; thuốc khác thì nhập ở Nhận đơn thuốc mới.",
+                        Map.of("fields", List.copyOf(diffs.keySet()), "prescriptionId", p.getId()));
+            }
+        }
+    }
+
+    private static void addIfDiffers(
+            Map<String, String> diffs, String field, String label, String batchValue, String orderValue) {
+        String a = normalizeText(batchValue);
+        String b = normalizeText(orderValue);
+        if (!a.isEmpty() && !b.isEmpty() && !a.equals(b)) {
+            diffs.put(field, label + " (lô: " + batchValue.trim() + ", thuốc đang dùng: " + orderValue.trim() + ")");
+        }
+    }
+
+    private static String normalizeText(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
     }
 
     private List<Long> autoBindToExistingActivePrescriptions(FamilyMedicationBatch batch, Instant now) {

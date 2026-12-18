@@ -126,7 +126,7 @@ class PurchaseAssistanceController {
                 body.actualAmount(),
                 body.purchasedOn(),
                 body.receiptFileId(),
-                body.urgentPurchase(),
+                Boolean.TRUE.equals(body.urgentPurchase()),
                 body.urgentPurchaseRequesterId());
     }
 }

@@ -9,6 +9,7 @@ import com.eldercare.backend.admission.internal.absence.domain.AbsenceType;
 import com.eldercare.backend.admission.internal.absence.domain.ExpectedReturnChange;
 import com.eldercare.backend.admission.internal.absence.domain.NewAbsence;
 import com.eldercare.backend.common.Reason;
+import com.eldercare.backend.common.data.ReadCache;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -86,12 +87,17 @@ public class AbsenceStore {
 
     /** Lượt vắng đang mở của người cao tuổi (tối đa một). */
     public Optional<Absence> open(long residentId) {
-        return jdbc.query(SELECT + " AND resident_id = ? AND status = 'OPEN'", this::map, residentId).stream()
-                .findFirst();
+        return ReadCache.once(
+                "AbsenceStore.open:" + residentId,
+                () -> jdbc.query(SELECT + " AND resident_id = ? AND status = 'OPEN'", this::map, residentId).stream()
+                        .findFirst());
     }
 
     public List<Absence> ofResident(long residentId) {
-        return jdbc.query(SELECT + " AND resident_id = ? ORDER BY departed_at DESC, id DESC", this::map, residentId);
+        return ReadCache.once(
+                "AbsenceStore.ofResident:" + residentId,
+                () -> List.copyOf(jdbc.query(
+                        SELECT + " AND resident_id = ? ORDER BY departed_at DESC, id DESC", this::map, residentId)));
     }
 
     public List<Absence> allOpen() {

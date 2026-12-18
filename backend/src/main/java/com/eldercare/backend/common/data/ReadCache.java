@@ -2,6 +2,7 @@ package com.eldercare.backend.common.data;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.RequestAttributes;
@@ -45,6 +46,21 @@ public final class ReadCache {
                     return created;
                 })
                 .rows;
+    }
+
+    /**
+     * Đọc một lần cho mỗi khóa khi có bộ nhớ, không có thì đọc mỗi lần. Giá trị dùng chung cho mọi nơi gọi trong yêu cầu
+     * nên phải là bản ghi hoặc danh sách không sửa được.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T once(String key, Supplier<T> read) {
+        Map<String, Object> rows = rows();
+        if (rows == null) return read.get();
+        // Không dùng computeIfAbsent: read có thể tự ghi thêm khóa khác vào cùng bộ nhớ
+        if (rows.containsKey(key)) return (T) rows.get(key);
+        T value = read.get();
+        rows.put(key, value);
+        return value;
     }
 
     private static final class InTransaction implements TransactionSynchronization {

@@ -5,8 +5,11 @@ import com.eldercare.backend.roombedallocation.api.dto.BedStatus;
 import com.eldercare.backend.roombedallocation.internal.bed.domain.OverdueBedReadiness;
 import com.eldercare.backend.roombedallocation.internal.bed.domain.ReadinessBedSnapshot;
 import com.eldercare.backend.roombedallocation.internal.bed.domain.WaitingBedTransfer;
+import java.sql.ResultSet;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -32,6 +35,15 @@ public class BedReadinessStore {
                 id == null
                         ? new Object[] {java.sql.Timestamp.from(at)}
                         : new Object[] {java.sql.Timestamp.from(at), id});
+    }
+
+    /** Giường đang Chờ sẵn sàng và thời điểm bắt đầu chờ. */
+    public Map<Long, Instant> awaitingSince() {
+        var result = new HashMap<Long, Instant>();
+        jdbc.query("SELECT id,awaiting_ready_since FROM bed WHERE state='AWAITING_READY'", (ResultSet r) -> {
+            result.put(r.getLong(1), r.getTimestamp(2).toInstant());
+        });
+        return result;
     }
 
     public void mark(long id, Instant at) {

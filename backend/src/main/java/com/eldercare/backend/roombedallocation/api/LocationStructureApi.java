@@ -33,4 +33,10 @@ public interface LocationStructureApi {
     Optional<LocationRef> dayCareRestAreaLocation();
 
     Optional<RoomTypeRef> roomTypeOfBed(long bedId);
+
+    /** Loại phòng đang Hiệu lực theo mã; không có hoặc ngừng thì rỗng (004 Q-548: người đại diện đề nghị loại phòng). */
+    Optional<RoomTypeRef> roomType(long roomTypeId);
+
+    /** Các loại phòng đang Hiệu lực, theo mã (004 Q-548). */
+    List<RoomTypeRef> activeRoomTypes();
 }
