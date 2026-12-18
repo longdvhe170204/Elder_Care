@@ -257,18 +257,35 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                         .formatted(billedMonth.getMonthValue(), billedMonth.getYear()));
     }
 
+    // Q-545 (2026-12-18): không còn lệnh kiểm tra, duyệt riêng; gửi chốt kiểm tra mọi khoản Nháp, chốt duyệt mọi khoản
     @Test
-    void finalPeriod_manualItemNotApproved_managerCannotFinalize() {
+    void finalPeriod_draftsCheckedBySubmit_manualItemApprovedByTheFinalize() {
         finalPeriod();
         long event = item("EVENT_BASED", 300L, "");
         long manual = item("MANUAL", 50L, "");
-        items.check(selection(event, manual));
         statements.submit(statement);
-        assertThatThrownBy(() -> managerFinalizes(statement)).isInstanceOf(BusinessException.class);
-        current.set(office.user());
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
         assertThat(status("cost_item", event)).isEqualTo("CHECKED");
         assertThat(status("cost_item", manual)).isEqualTo("CHECKED");
+        assertThat(jdbc.queryForObject("SELECT checked_by FROM cost_item WHERE id=?", Long.class, manual))
+                .isEqualTo(office.accountId());
+        managerFinalizes(statement);
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
+        assertThat(status("cost_item", event)).isEqualTo("FINALIZED");
+        assertThat(status("cost_item", manual)).isEqualTo("FINALIZED");
+        assertThat(jdbc.queryForObject("SELECT approved_by FROM cost_item WHERE id=?", Long.class, manual))
+                .isEqualTo(manager.user().accountId());
+    }
+
+    @Test
+    void submit_draftWithoutAPrice_blocksAndChecksNothing() {
+        long priced = item("EVENT_BASED", 300L, "");
+        long unpriced = item("EVENT_BASED", null, "MISSING_UNIT_PRICE");
+        assertThatThrownBy(() -> statements.submit(statement))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("DRAFT_ITEMS_REMAIN"));
+        assertThat(status("cost_statement", statement)).isEqualTo("OPEN");
+        assertThat(status("cost_item", priced)).isEqualTo("DRAFT");
+        assertThat(status("cost_item", unpriced)).isEqualTo("DRAFT");
     }
 
     @Test
@@ -300,19 +317,26 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
                 .isEqualTo(manager.user().accountId());
     }
 
+    // Q-545: khoản mua hộ vượt số đã đồng ý cần một lý do cho cả bảng khi chốt
     @Test
-    void regular_manualItemNotApproved_managerCannotFinalize_nothingApproved() {
+    void regular_excessPurchase_finalizeNeedsAReason_nothingApprovedWithout() {
         long event = item("EVENT_BASED", 300L, "");
-        long manual = item("MANUAL", 50L, "");
-        items.check(selection(event, manual));
+        // lệnh chốt chỉ đọc cờ vượt; khoản mua hộ thật cần đề nghị mua hộ nên fixture dùng khoản nhập tay mang cờ
+        long excess = item("MANUAL", 900L, "EXCEEDS_CONSENT");
         statements.submit(statement);
-        assertThatThrownBy(() -> managerFinalizes(statement))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("chưa duyệt riêng");
-        current.set(office.user());
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+        current.set(manager.user());
+        String etag = "\"" + statements.read(statement).version() + "\"";
+        assertThatThrownBy(() -> statements.finalizeStatement(statement, etag, null))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo("EXCESS_APPROVAL_REASON_REQUIRED"));
         assertThat(status("cost_item", event)).isEqualTo("CHECKED");
-        assertThat(status("cost_item", manual)).isEqualTo("CHECKED");
+        assertThat(status("cost_item", excess)).isEqualTo("CHECKED");
+        statements.finalizeStatement(statement, etag, "Giá tăng, người thân đã biết");
+        current.set(office.user());
+        assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
+        assertThat(jdbc.queryForObject("SELECT excess_approval_reason FROM cost_item WHERE id=?", String.class, excess))
+                .isEqualTo("Giá tăng, người thân đã biết");
     }
 
     @Test
@@ -552,22 +576,23 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(request.sourceRecord().id()).isEqualTo(Long.toString(statement));
     }
 
-    // Q-486: gửi chốt nhiều bảng một lệnh, bảng còn khoản nháp bị bỏ qua kèm lý do, không chặn bảng khác
+    // Q-486: gửi chốt nhiều bảng một lệnh, bảng còn khoản chưa có đơn giá bị bỏ qua kèm lý do, không chặn bảng khác;
+    // khoản Nháp có giá được kiểm tra cùng lệnh (Q-545)
     @Test
     void batchSubmit_submitsEligibleStatementsAndSkipsTheOthersWithReason() {
-        long ok = item("EVENT_BASED", 300L, "");
-        items.check(selection(ok));
+        item("EVENT_BASED", null, "MISSING_UNIT_PRICE");
         long other = supplementary();
-        lateAddition(other, true);
+        long draft = lateAddition(other, true);
 
-        var result = batch.submit(List.of(statement, other, statement));
+        var result = batch.submit(List.of(other, statement, other));
 
-        assertThat(result.succeededIds()).containsExactly(statement);
+        assertThat(result.succeededIds()).containsExactly(other);
         assertThat(result.skipped()).hasSize(1);
-        assertThat(result.skipped().getFirst().statementId()).isEqualTo(other);
+        assertThat(result.skipped().getFirst().statementId()).isEqualTo(statement);
         assertThat(result.skipped().getFirst().errorCode()).isEqualTo("DRAFT_ITEMS_REMAIN");
-        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
-        assertThat(status("cost_statement", other)).isEqualTo("OPEN");
+        assertThat(status("cost_statement", other)).isEqualTo("AWAITING_FINALIZATION");
+        assertThat(status("cost_item", draft)).isEqualTo("CHECKED");
+        assertThat(status("cost_statement", statement)).isEqualTo("OPEN");
     }
 
     // Q-486: chốt nhiều bảng một lệnh, tổng khác lúc người dùng xem thì bỏ qua (STATEMENT_CHANGED)

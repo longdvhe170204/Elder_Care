@@ -92,11 +92,17 @@ public class CostStatementService {
         String blocked =
                 StatementSubmitWindow.blockedReason(s.statementType(), s.finalPeriod(), s.month(), stop, time.today());
         if (blocked != null) throw invalid("PERIOD_NOT_ENDED", blocked, List.of());
-        var drafts = items.lockItems(id).stream()
+        // Q-545 (2026-12-18): gửi chốt là bước kiểm tra, mọi khoản Nháp chuyển Đã kiểm tra cùng lệnh; khoản chưa có đơn
+        // giá, số tiền chặn cả lệnh
+        var all = items.lockItems(id);
+        var unpriced = all.stream()
                 .filter(i -> i.status().equals("DRAFT"))
+                .filter(i -> i.amount() == null || i.flags().contains("MISSING_UNIT_PRICE"))
                 .map(i -> i.id())
                 .toList();
-        if (!drafts.isEmpty()) throw invalid("DRAFT_ITEMS_REMAIN", "Bảng còn khoản nháp", drafts);
+        if (!unpriced.isEmpty())
+            throw invalid("DRAFT_ITEMS_REMAIN", "Bảng còn khoản chưa có đơn giá, số tiền", unpriced);
+        for (var item : all) if (item.status().equals("DRAFT")) changeItem(item, "CHECKED", "CHECK", null);
         var warning = warning(s);
         store.submit(id, access.user().accountId(), time.now(), warning.orElse(null));
         log("COST_STATEMENT_SUBMITTED", s, "AWAITING_FINALIZATION", null);
@@ -136,10 +142,14 @@ public class CostStatementService {
         var s = locked(id, Role.NURSING_HOME_MANAGER, Operation.APPROVE);
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Chỉ trả lại bảng chờ chốt", List.of());
-        var selected = itemIds == null
-                ? List.<Long>of()
-                : itemIds.stream().distinct().sorted().toList();
         var all = items.lockItems(id);
+        // Q-545: không chọn khoản thì trả lại mọi khoản Đã kiểm tra, Đã duyệt
+        var selected = itemIds == null || itemIds.isEmpty()
+                ? all.stream()
+                        .filter(i -> Set.of("CHECKED", "APPROVED").contains(i.status()))
+                        .map(i -> i.id())
+                        .toList()
+                : itemIds.stream().distinct().sorted().toList();
         if (selected.stream()
                 .anyMatch(itemId -> all.stream()
                         .noneMatch(i -> i.id() == itemId
@@ -176,20 +186,24 @@ public class CostStatementService {
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.PERIOD_CLOSING, operation = Operation.FINALIZE)
     public void finalizeStatement(long id, String ifMatch) {
+        finalizeStatement(id, ifMatch, null);
+    }
+
+    @BusinessCommand(requiresReason = false)
+    @RequiresPermission(function = Function.PERIOD_CLOSING, operation = Operation.FINALIZE)
+    public void finalizeStatement(long id, String ifMatch, String excessReason) {
         var s = locked(id, Role.NURSING_HOME_MANAGER, Operation.FINALIZE);
         VersionEtag.requireMatch(ifMatch, s.version(), Map.of("id", id, "status", s.status(), "version", s.version()));
         if (!s.status().equals("AWAITING_FINALIZATION"))
             throw invalid("CONDITION_NOT_MET", "Bảng chưa được gửi chốt", List.of());
         var all = items.lockItems(id);
-        // BF-09 bước 7 (Q-467, mở rộng cho mọi bảng 2026-12-03): Quản lý viện chốt bằng một lệnh, khoản theo sự kiện Đã
-        // kiểm tra được duyệt cùng lệnh (ghi người duyệt, lịch sử, nhật ký như lệnh Duyệt); khoản nhập tay, mua hộ,
-        // điều
-        // chỉnh vẫn phải duyệt riêng trước (BR-M11-04, BR-M11-08); người kiểm tra không tự duyệt khoản mình kiểm tra.
-        var ownApproval = new HashSet<>(items.checkedItemsNeedingOwnApproval(id));
+        // Q-545 (2026-12-18, thay phần duyệt riêng của Q-467): Quản lý viện duyệt và chốt cả bảng một lệnh, mọi khoản
+        // Đã
+        // kiểm tra được duyệt cùng lệnh, kể cả nhập tay, mua hộ, điều chỉnh (ghi người duyệt, lịch sử, nhật ký như lệnh
+        // Duyệt); khoản vượt số đã đồng ý cần một lý do cho cả bảng; người kiểm tra không tự duyệt khoản mình kiểm tra.
         long actor = access.user().accountId();
-        var approvable = all.stream()
-                .filter(i -> approvableOnFinalize(i, ownApproval, actor))
-                .toList();
+        var approvable =
+                all.stream().filter(i -> approvableOnFinalize(i, actor)).toList();
         var blocked = all.stream()
                 .filter(i -> !Set.of("APPROVED", "CANCELLED").contains(i.status()))
                 .filter(i -> !approvable.contains(i))
@@ -198,36 +212,67 @@ public class CostStatementService {
         if (!blocked.isEmpty())
             throw invalid(
                     "UNAPPROVED_ITEMS_REMAIN",
-                    "Bảng còn khoản chưa thể chốt: khoản nháp, khoản nhập tay, mua hộ, điều chỉnh chưa duyệt riêng,"
-                            + " hoặc khoản do chính bạn kiểm tra",
+                    "Bảng còn khoản chưa thể chốt: khoản nháp, khoản chưa có đơn giá hoặc khoản do chính bạn kiểm tra",
                     blocked);
+        var excess = approvable.stream().filter(CostStatementService::exceeds).toList();
+        String excessText = excessReason == null ? "" : excessReason.strip();
+        if (!excess.isEmpty() && (excessText.isEmpty() || excessText.length() > Reason.MAX_LENGTH))
+            throw invalid(
+                    "EXCESS_APPROVAL_REASON_REQUIRED",
+                    "Bảng có khoản mua hộ vượt số đã đồng ý, cần lý do chấp nhận phần vượt",
+                    excess.stream().map(i -> i.id()).toList());
         if (!approvable.isEmpty()) {
-            var at = time.now();
             for (var item : approvable) {
-                items.transition(item, "APPROVED", actor, at, null);
-                itemHistory.changed(item, "APPROVED", "APPROVE", null);
-                audit.write(AuditLogEntry.builder()
-                        .action(new AuditAction("COST_ITEM_APPROVE", false))
-                        .entity("M11.COST_ITEM", item.id())
-                        .resident(item.residentId())
-                        .before(Map.of("status", item.status()))
-                        .after(Map.of("status", "APPROVED"))
-                        .build());
+                var reason = exceeds(item) ? new Reason(excessText) : null;
+                changeItem(item, "APPROVED", "APPROVE", reason);
+                if (reason != null) excessApproved(item, s, excessText);
             }
             all = items.lockItems(id);
         }
         finalizeLocked(s, all);
     }
 
-    /** Khoản Đã kiểm tra được duyệt cùng lệnh chốt: theo sự kiện, có số tiền, không vượt đồng ý, không do người chốt kiểm. */
-    private static boolean approvableOnFinalize(CostItemRecord i, Set<Long> ownApproval, long actor) {
+    /** Khoản Đã kiểm tra được duyệt cùng lệnh chốt (Q-545): có số tiền, không do người chốt kiểm. */
+    private static boolean approvableOnFinalize(CostItemRecord i, long actor) {
         return i.status().equals("CHECKED")
-                && !ownApproval.contains(i.id())
                 && i.amount() != null
                 && !i.flags().contains("MISSING_UNIT_PRICE")
-                && !i.flags().contains("EXCEEDS_CONSENT")
-                && !i.flags().contains("URGENT_EXCESS")
                 && !Objects.equals(i.checkedBy(), actor);
+    }
+
+    private static boolean exceeds(CostItemRecord item) {
+        return item.flags().contains("EXCEEDS_CONSENT") || item.flags().contains("URGENT_EXCESS");
+    }
+
+    /** Đổi trạng thái khoản trong lệnh của bảng, ghi lịch sử và nhật ký như lệnh của khoản (Q-545). */
+    private void changeItem(CostItemRecord item, String status, String operation, Reason reason) {
+        items.transition(item, status, access.user().accountId(), time.now(), reason == null ? null : reason.value());
+        itemHistory.changed(item, status, operation, reason);
+        audit.write(AuditLogEntry.builder()
+                .action(new AuditAction("COST_ITEM_" + operation, reason != null))
+                .entity("M11.COST_ITEM", item.id())
+                .resident(item.residentId())
+                .before(Map.of("status", item.status()))
+                .after(Map.of("status", status))
+                .reason(reason)
+                .build());
+    }
+
+    /** Báo người đại diện phần vượt đã được chấp nhận, cùng nội dung lệnh duyệt khoản trước Q-545. */
+    private void excessApproved(CostItemRecord item, CostStatementRecord s, String reason) {
+        events.publishEvent(new CostNotificationEvent(List.of(notifications.request(
+                "PURCHASE_EXCESS_APPROVED",
+                "M11.COST_ITEM",
+                item.id(),
+                item.residentId(),
+                "M11:EXCESS:" + item.id() + ":" + s.version(),
+                "Phần vượt số đã đồng ý của khoản mua hộ đã được duyệt. Số được phép: "
+                        + Objects.toString(items.purchaseAllowedAmount(item.id()), "chưa có căn cứ")
+                        + "; số thực tế: " + item.amount() + " đồng. Lý do: " + reason,
+                List.of(new RecipientGroup.Representative(item.residentId())),
+                NotificationLevel.LOW,
+                time.now(),
+                access.user().accountId()))));
     }
 
     /**
