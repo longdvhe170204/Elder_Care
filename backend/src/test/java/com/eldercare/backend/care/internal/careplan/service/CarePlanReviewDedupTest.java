@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.eldercare.backend.administration.account.api.ApproverApi;
@@ -39,6 +41,7 @@ class CarePlanReviewDedupTest {
     private final List<Object> published = new ArrayList<>();
     private final AssessmentApi assessments = mock(AssessmentApi.class);
     private final CarePlanStore plans = mock(CarePlanStore.class);
+    private final CarePlanReviewStore reviewStore = mock(CarePlanReviewStore.class);
     private final CarePlanReviewListener listener;
 
     CarePlanReviewDedupTest() {
@@ -58,7 +61,7 @@ class CarePlanReviewDedupTest {
                 mock(ReminderMarkers.class),
                 assessments,
                 plans,
-                mock(CarePlanReviewStore.class));
+                reviewStore);
     }
 
     private static CarePlan plan(CarePlanStatus status, Instant createdAt) {
@@ -144,6 +147,15 @@ class CarePlanReviewDedupTest {
     void Q526_otherChangeTypes_noReview() {
         applyAddendum(Set.of("DURATION", "ROOM_TYPE", "RESIDENCE_TYPE", "ARRIVAL_SCHEDULE"));
         assertThat(reviews()).isZero();
+    }
+
+    /** Q-552 (D chốt 2026-12-18): phụ lục áp dụng chỉ báo Bác sĩ, Điều dưỡng; không mở yêu cầu xem xét kế hoạch. */
+    @Test
+    void Q552_addendumNotifiesWithoutOpeningAReview() {
+        when(plans.list(RESIDENT, false)).thenReturn(List.of());
+        applyAddendum(Set.of("CARE_LEVEL", "SERVICE"));
+        assertThat(reviews()).isPositive();
+        verify(reviewStore, never()).raise(anyLong(), any(), anyLong(), any(), any());
     }
 
     @Test

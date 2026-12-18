@@ -109,7 +109,9 @@ final class AddendumContent {
                     "endDate",
                     F.stringNode(change.endDate().toString()));
         }
-        if (change.has(ChangeType.BED)) {
+        // Q-548: người đại diện chỉ đề nghị loại phòng thì chưa có giường; phụ lục chỉ lập sau khi Hành chính chọn
+        // giường
+        if (change.has(ChangeType.BED) && change.newBedId() != null) {
             newBed(content, before, after, change.newBedId(), pricing);
         }
         if (change.has(ChangeType.ARRIVAL_SCHEDULE)) {

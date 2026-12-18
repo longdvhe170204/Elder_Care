@@ -1,0 +1,9 @@
+# Đẩy FCM cho bản demo Docker (009): đưa tệp khóa tài khoản dịch vụ Firebase (ngoài kho mã) vào container backend.
+# Đặt FIREBASE_CREDENTIALS_FILE ở .env gốc kho (ví dụ D:/secrets/firebase-admin.json) rồi chạy:
+#   docker compose -f docker-compose.yml -f docker-compose.fcm.yml up -d
+services:
+  backend:
+    environment:
+      FIREBASE_CREDENTIALS: /run/secrets/firebase-admin.json
+    volumes:
+      - ${FIREBASE_CREDENTIALS_FILE:?Đặt FIREBASE_CREDENTIALS_FILE ở .env}:/run/secrets/firebase-admin.json:ro

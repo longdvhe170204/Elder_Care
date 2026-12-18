@@ -40,8 +40,9 @@ import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeCon
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent.ServiceChange;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
+import com.eldercare.backend.admission.internal.change.domain.RoomTypeOption;
+import com.eldercare.backend.admission.internal.change.domain.ServiceOption;
 import com.eldercare.backend.admission.internal.change.persistence.AddendumStore;
-import com.eldercare.backend.admission.internal.change.persistence.ResidentOpinionStore;
 import com.eldercare.backend.admission.internal.contract.domain.CareSupplementRule;
 import com.eldercare.backend.admission.internal.contract.domain.Contract;
 import com.eldercare.backend.admission.internal.contract.domain.ContractVersion;
@@ -53,6 +54,7 @@ import com.eldercare.backend.admission.internal.transition.service.ResidencyLock
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.ConditionNotMetException;
+import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.common.error.NotFoundException;
 import com.eldercare.backend.common.error.PermissionDeniedException;
 import com.eldercare.backend.common.error.UnmetCondition;
@@ -65,7 +67,9 @@ import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import com.eldercare.backend.roombedallocation.api.RoomPolicyApi;
 import com.eldercare.backend.roombedallocation.api.dto.RoomTypeRef;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -98,7 +102,6 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     static final String ADDENDUM_ENTITY = "M02.ADDENDUM";
     static final String SUPERSEDE = "SUPERSEDE";
     static final String SUPERSEDED = "SUPERSEDED";
-    static final String CONFIRMATION_REQUIRED = "REPRESENTATIVE_CONFIRMATION_REQUIRED";
     /** Bớt dòng phí lưu trú trong loại Dịch vụ (Q-464 (8); D chốt 2026-12-14). */
     static final String RESIDENCY_FEE_NOT_ALLOWED = "RESIDENCY_FEE_NOT_ALLOWED";
 
@@ -109,9 +112,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     static final String ARRIVAL_SCHEDULE_DUPLICATE_DAY = "ARRIVAL_SCHEDULE_DUPLICATE_DAY";
     static final String SAME_ROOM_TYPE = "BED_CHANGE_SAME_ROOM_TYPE";
     static final String CARE_LEVEL_NOT_FROM_ASSESSMENT = "CARE_LEVEL_NOT_FROM_ASSESSMENT";
-    static final String RESIDENT_DISAGREE_REASON_REQUIRED = "RESIDENT_DISAGREE_REASON_REQUIRED";
-    static final String RESIDENT_OPINION_MISSING = "RESIDENT_OPINION_MISSING";
-    static final String RESIDENT_OPINION_OUTDATED = "RESIDENT_OPINION_OUTDATED";
+    static final String CARE_LEVEL_NEEDS_ROOM_CHANGE = "CARE_LEVEL_NEEDS_ROOM_CHANGE";
+    static final String BED_NOT_CHOSEN = "BED_NOT_CHOSEN";
     static final AuditAction ADDENDUM_CREATED = new AuditAction("M02_ADDENDUM_CREATED", false);
     static final AuditAction ADDENDUM_APPLIED = new AuditAction("M02_ADDENDUM_APPLIED", false);
     static final AuditAction ADDENDUM_NOT_APPLIED = new AuditAction("M02_ADDENDUM_NOT_APPLIED", false);
@@ -135,16 +137,13 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     private final ObjectProvider<BedAllocationCommandApi> beds;
     private final ObjectProvider<LocationStructureApi> structure;
     private final ObjectProvider<ApprovalRequestApi> approvals;
-    private final ChangeConfirmations confirmations;
     private final ObjectProvider<AssessmentApi> assessments;
-    private final ResidentOpinionStore opinions;
     private final ParameterApi parameters;
     private final ObjectProvider<ResidentApi> residents;
+    private final ObjectProvider<RoomPolicyApi> roomPolicy;
 
     ResidencyChangeHandler(
-            ChangeConfirmations confirmations,
             ObjectProvider<AssessmentApi> assessments,
-            ResidentOpinionStore opinions,
             ObjectProvider<BedAllocationCommandApi> beds,
             ObjectProvider<LocationStructureApi> structure,
             ObjectProvider<ApprovalRequestApi> approvals,
@@ -162,11 +161,10 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ObjectProvider<RepresentativePort> representatives,
             ObjectProvider<AccountApi> accounts,
             ObjectProvider<ResidentApi> residents,
-            ParameterApi parameters) {
+            ParameterApi parameters,
+            ObjectProvider<RoomPolicyApi> roomPolicy) {
         this.parameters = parameters;
-        this.confirmations = confirmations;
         this.assessments = assessments;
-        this.opinions = opinions;
         this.beds = beds;
         this.structure = structure;
         this.approvals = approvals;
@@ -184,6 +182,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         this.representatives = representatives;
         this.accounts = accounts;
         this.residents = residents;
+        this.roomPolicy = roomPolicy;
     }
 
     @Override
@@ -204,21 +203,13 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 && !change.changeTypes().equals(Set.of(ChangeType.CARE_LEVEL))) {
             throw new PermissionDeniedException("Bác sĩ chỉ có quyền lập yêu cầu thay đổi mức chăm sóc.");
         }
-        if (user.type() == AccountType.FAMILY_MEMBER) {
-            Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
-            RepresentativePort port = representatives.getIfAvailable();
-            boolean representative = port != null
-                    && user.familyMemberId()
-                            .map(id -> port.isActiveRepresentative(id, contract.residentId(), time.today()))
-                            .orElse(false);
-            if (!representative) {
-                throw new PermissionDeniedException(
-                        "Chỉ người đại diện hợp pháp đang có hiệu lực mới được lập yêu cầu qua cổng thông tin gia đình.");
-            }
-        }
-        if (user.type() == AccountType.FAMILY_MEMBER && change.has(ChangeType.SERVICE)) {
+        requireRepresentativeIfFamily(change.contractId());
+        // Q-550 (D chốt 2026-12-18, thay phần cổng của Q-492): người đại diện chỉ đề nghị thêm dịch vụ qua cổng
+        if (user.type() == AccountType.FAMILY_MEMBER
+                && change.has(ChangeType.SERVICE)
+                && change.services().stream().anyMatch(l -> l.action() != ServiceChange.Action.ADD)) {
             throw new PermissionDeniedException(
-                    "Người đại diện không lập yêu cầu thay đổi dịch vụ qua cổng; vui lòng liên hệ Hành chính (Q-492).");
+                    "Người đại diện chỉ đề nghị thêm dịch vụ qua cổng; bớt dịch vụ vui lòng liên hệ Hành chính (Q-550).");
         }
         List<UnmetCondition> serviceTypes = serviceTypeConditions(change);
         if (!serviceTypes.isEmpty()) {
@@ -238,6 +229,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     CareSupplementRule.CODE,
                     supplements.getFirst().description());
         }
+        roomTypeWish(content, change);
         List<UnmetCondition> roomType = roomTypeConditions(change);
         if (!roomType.isEmpty()) {
             throw new BusinessException(
@@ -266,6 +258,117 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     arrivalSchedule.getFirst().code(),
                     arrivalSchedule.stream().map(UnmetCondition::description).collect(Collectors.joining("; ")));
         }
+    }
+
+    /**
+     * Q-548 (D chốt 2026-12-18): loại phòng người đại diện đề nghị phải là loại phòng đang Hiệu lực (422
+     * {@code INVALID_VALUE}) và khác loại phòng của hợp đồng (422 {@code BED_CHANGE_SAME_ROOM_TYPE}).
+     */
+    private void roomTypeWish(JsonNode content, ResidencyChangeContent change) {
+        Long wish = ResidencyChangeContent.preferredRoomTypeId(content);
+        if (wish == null || !change.has(ChangeType.BED)) {
+            return;
+        }
+        if (structure.getObject().roomType(wish).isEmpty()) {
+            throw new InvalidValueException("preferredRoomTypeId không phải loại phòng đang hiệu lực");
+        }
+        JsonNode current = base(change.contractId())
+                .map(v -> v.content().get("roomTypeId"))
+                .orElse(null);
+        if (current != null
+                && current.isIntegralNumber()
+                && current.asLong() == wish
+                && !currentRoomRejectsNewLevel(change)) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    SAME_ROOM_TYPE,
+                    "Loại phòng đề nghị trùng loại phòng của hợp đồng hiện hành");
+        }
+    }
+
+    /** Người thân chỉ thao tác trên hợp đồng của người mình là người đại diện hiệu lực (FR-039); nhân viên bỏ qua. */
+    public void requireRepresentativeIfFamily(long contractId) {
+        CurrentUser user = currentUser.getObject();
+        if (user.type() != AccountType.FAMILY_MEMBER) {
+            return;
+        }
+        Contract contract = contracts.find(contractId).orElseThrow(NotFoundException::new);
+        RepresentativePort port = representatives.getIfAvailable();
+        boolean representative = port != null
+                && user.familyMemberId()
+                        .map(id -> port.isActiveRepresentative(id, contract.residentId(), time.today()))
+                        .orElse(false);
+        if (!representative) {
+            throw new PermissionDeniedException(
+                    "Chỉ người đại diện hợp pháp đang có hiệu lực mới được lập yêu cầu qua cổng thông tin gia đình.");
+        }
+    }
+
+    /**
+     * Q-548 (D chốt 2026-12-18): loại phòng đang Hiệu lực kèm phí lưu trú theo kỳ tính phí hiện hành của hợp đồng, để người
+     * đại diện chọn loại phòng mong muốn; đánh dấu loại phòng hiện tại. Hợp đồng bán trú (không có kỳ phí lưu trú nội trú,
+     * không có loại phòng) thì rỗng.
+     */
+    public List<RoomTypeOption> roomTypeOptions(long contractId) {
+        Optional<ContractVersion> base = base(contractId);
+        JsonNode period =
+                base.map(v -> v.content().get("residencyFeeBillingPeriod")).orElse(null);
+        if (base.isEmpty() || baseType(base.get()) == ResidenceType.DAY_CARE || period == null || !period.isString()) {
+            return List.of();
+        }
+        BillingPeriod billing = BillingPeriod.valueOf(period.asString());
+        JsonNode current = base.get().content().get("roomTypeId");
+        LocalDate today = time.today();
+        return structure.getObject().activeRoomTypes().stream()
+                .map(t -> new RoomTypeOption(
+                        t.id(),
+                        t.name(),
+                        current != null && current.isIntegralNumber() && current.asLong() == t.id(),
+                        prices.residencyFeeServiceOf(t.id(), billing)
+                                .flatMap(s -> prices.unitPriceAt(s.id(), today, false))
+                                .map(UnitPriceView::unitPrice)
+                                .orElse(null),
+                        billing))
+                .toList();
+    }
+
+    /** Q-550: dịch vụ đăng ký được (FR-043k), đang hiệu lực, chưa có trong hợp đồng hiện hành, kèm đơn giá hôm nay. */
+    public List<ServiceOption> serviceOptions(long contractId) {
+        Optional<ContractVersion> base = base(contractId);
+        if (base.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> current = new HashSet<>();
+        for (var line : base.get().content().path("services")) {
+            current.add(line.path("serviceId").asLong());
+        }
+        LocalDate today = time.today();
+        return RegistrableServiceTypes.REGISTRABLE.stream()
+                .sorted()
+                .flatMap(type -> prices.activeServicesOf(ServiceType.valueOf(type)).stream())
+                .filter(s -> !current.contains(s.id()))
+                .map(s -> new ServiceOption(
+                        s.id(),
+                        s.name(),
+                        s.unit(),
+                        prices.unitPriceAt(s.id(), today, false)
+                                .map(UnitPriceView::unitPrice)
+                                .orElse(null),
+                        s.billingPeriod()))
+                .toList();
+    }
+
+    /**
+     * Q-548: yêu cầu Loại phòng chưa có giường (người đại diện chỉ đề nghị loại phòng) thì Hành chính chọn giường trước khi
+     * gửi duyệt (409).
+     */
+    List<UnmetCondition> bedChoiceConditions(ResidencyChangeContent change) {
+        if (!change.has(ChangeType.BED) || change.newBedId() != null) {
+            return List.of();
+        }
+        return List.of(new UnmetCondition(
+                BED_NOT_CHOSEN,
+                "Gia đình đề nghị đổi loại phòng: chọn giường thuộc loại phòng này trước khi gửi duyệt"));
     }
 
     /**
@@ -397,6 +500,12 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (!change.has(ChangeType.BED) || change.newBedId() == null || change.afterUrgentTransfer()) {
             return List.of();
         }
+        // D chốt 2026-12-18, Q-546: đổi mức mà phòng hiện tại không cho phép mức mới thì được chọn giường cùng loại
+        // phòng ở
+        // tầng có mức mới (mức của phòng lấy theo tầng, Q-480)
+        if (currentRoomRejectsNewLevel(change)) {
+            return List.of();
+        }
         Optional<ContractVersion> base = base(change.contractId());
         if (base.isEmpty() || change.firstBed(baseType(base.get()))) {
             return List.of();
@@ -458,6 +567,44 @@ class ResidencyChangeHandler implements RequestTypeHandler {
      * FR-043j (R20): mức chăm sóc mới phải bằng mức của lần đánh giá gần nhất đã xác nhận, và mức đó khác mức của hợp đồng
      * hiện hành. Kiểm khi lập, sửa (409 qua {@link #validateContent}), gửi duyệt và duyệt (cùng các điều kiện khác).
      */
+    /**
+     * D chốt 2026-12-18, Q-546 (thay Q-19 "không chặn, chỉ cảnh báo"): đổi mức chăm sóc mà phòng hiện tại không cho phép mức mới
+     * (mức của phòng lấy theo tầng, Q-480) thì yêu cầu phải kèm loại thay đổi Loại phòng có giường mới. Chỉ kiểm lúc gửi
+     * duyệt, duyệt (409): Bác sĩ lập nháp đổi mức không chọn được phòng, Hành chính bổ sung trước khi gửi.
+     */
+    List<UnmetCondition> roomLevelConditions(ResidencyChangeContent change) {
+        if (change.has(ChangeType.BED) && change.newBedId() != null) {
+            return List.of();
+        }
+        return currentRoomRejectsNewLevel(change)
+                ? List.of(new UnmetCondition(
+                        CARE_LEVEL_NEEDS_ROOM_CHANGE,
+                        "Phòng hiện tại không cho phép mức chăm sóc mới (" + levelName(change.careLevel())
+                                + "): chọn kèm Loại phòng và giường ở tầng có mức này"))
+                : List.of();
+    }
+
+    /** Yêu cầu đổi mức (không sang bán trú) mà phòng của phân bổ đang hiệu lực không cho phép mức mới. */
+    private boolean currentRoomRejectsNewLevel(ResidencyChangeContent change) {
+        if (!change.has(ChangeType.CARE_LEVEL) || change.careLevel() == null) {
+            return false;
+        }
+        if (change.has(ChangeType.RESIDENCE_TYPE) && change.residenceType() == ResidenceType.DAY_CARE) {
+            return false;
+        }
+        RoomPolicyApi policy = roomPolicy.getIfAvailable();
+        Contract contract = contracts.find(change.contractId()).orElse(null);
+        if (policy == null || contract == null) {
+            return false;
+        }
+        CareLevelCode level = switch (change.careLevel()) {
+            case BASIC -> CareLevelCode.BASIC;
+            case REGULAR -> CareLevelCode.FREQUENT;
+            case SPECIAL -> CareLevelCode.SPECIAL;
+        };
+        return !policy.currentRoomAllows(contract.residentId(), level);
+    }
+
     List<UnmetCondition> careLevelConditions(ResidencyChangeContent change) {
         if (!change.has(ChangeType.CARE_LEVEL) && !change.has(ChangeType.RESIDENCE_TYPE)) {
             return List.of();
@@ -555,7 +702,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Sửa, gửi duyệt Nháp (FR-039): người yêu cầu, hoặc Hành chính khi người yêu cầu là người đại diện gửi qua cổng người
-     * thân (tài khoản người thân) hoặc là Bác sĩ (Hành chính xác nhận với người đại diện, kèm bằng chứng). Hủy vẫn chỉ
+     * thân (tài khoản người thân) hoặc là Bác sĩ (Hành chính hoàn thiện rồi gửi duyệt). Hủy vẫn chỉ
      * người yêu cầu (000).
      */
     @Override
@@ -563,7 +710,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (request.requesterId() == user.accountId()) {
             return true;
         }
-        // Hành chính hoàn thiện cả nháp của Bác sĩ (xác nhận với người đại diện, kèm bằng chứng; 2026-11-20)
+        // Hành chính hoàn thiện cả nháp của Bác sĩ rồi gửi duyệt (Bác sĩ không tự gửi duyệt)
         return user.roles().contains(Role.OFFICE_STAFF)
                 && accounts.getObject()
                         .byId(request.requesterId())
@@ -628,89 +775,29 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * Yêu cầu do Hành chính hoặc Bác sĩ lập chỉ gửi Quản lý viện duyệt được khi Hành chính đã xác nhận với người đại diện,
-     * kèm bằng chứng (chủ dự án yêu cầu 2026-11-20); yêu cầu người đại diện tự gửi qua cổng thì không
-     * cần. Người đại diện đồng ý trên ứng dụng (FR-043c) thay cho xác nhận kèm bằng chứng. Kiểm lại lúc duyệt.
+     * Kiểm điều kiện của từng loại thay đổi khi gửi duyệt. Không còn bước xác nhận với người đại diện (Q-557); Bác sĩ
+     * không tự gửi duyệt, Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1, D chốt 2026-12-18).
      */
     @Override
     public List<UnmetCondition> checkOnSubmit(ApprovalRequestView request) {
+        CurrentUser user = currentUser.getObject();
+        if (user.roles().contains(Role.DOCTOR) && !user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException(
+                    "Bác sĩ không tự gửi duyệt; Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1)");
+        }
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
         List<UnmetCondition> content = new ArrayList<>(serviceTypeConditions(change));
         content.addAll(careLevelConditions(change));
+        content.addAll(roomLevelConditions(change));
+        content.addAll(bedChoiceConditions(change));
         content.addAll(supplementLevelConditions(change));
         content.addAll(roomTypeConditions(change));
         content.addAll(residenceTypeConditions(change));
         content.addAll(residenceTypeCompleteness(change));
         content.addAll(billingPeriodConditions(change));
         content.addAll(arrivalScheduleConditions(change));
-        if (!content.isEmpty()) {
-            return content;
-        }
-        if (!confirmationRequired(request)
-                || confirmations
-                        .validConfirmation(request.id(), request.content())
-                        .isPresent()
-                || confirmations.accepted(request.id())) {
-            return List.of();
-        }
-        return List.of(new UnmetCondition(
-                CONFIRMATION_REQUIRED,
-                "Hành chính cần xác nhận với người đại diện và đính kèm bằng chứng trước khi gửi Quản lý viện duyệt"));
-    }
-
-    /**
-     * Cần xác nhận khi người yêu cầu không phải tài khoản người thân (người đại diện gửi qua cổng đã là xác nhận của chính
-     * họ). Mọi loại thay đổi đều cần, không còn thay đổi nhỏ (Q-492).
-     */
-    boolean confirmationRequired(ApprovalRequestView request) {
-        boolean portal = accounts.getObject()
-                .byId(request.requesterId())
-                .map(requester -> requester.type() == AccountType.FAMILY_MEMBER)
-                .orElse(false);
-        if (!portal) {
-            return true;
-        }
-        // FR-043i (Q-418): Hành chính đổi phần thực chất của yêu cầu người đại diện gửi qua cổng thì phải xác nhận lại;
-        // yêu cầu gửi trước khi có dấu nội dung thì giữ hành vi cũ
-        return opinions.portalDigest(request.id())
-                .map(sent ->
-                        !sent.equals(ResidencyChangeDigest.of(request.content(), request.requestedEffectiveDate())))
-                .orElse(false);
-    }
-
-    /**
-     * FR-043h (Q-417, R11): như {@link #checkOnSubmit(ApprovalRequestView)}, thêm: ý kiến hiện hành của người cao tuổi là
-     * Không đồng ý thì gửi duyệt bắt buộc lý do. Thiếu ý kiến không chặn (chỉ cảnh báo trong phản hồi).
-     */
-    @Override
-    public List<UnmetCondition> checkOnSubmit(
-            ApprovalRequestView request, Optional<com.eldercare.backend.common.Reason> reason) {
-        List<UnmetCondition> unmet = new ArrayList<>(checkOnSubmit(request));
-        if (reason.isEmpty()
-                && opinions.current(request.id())
-                        .map(o -> o.opinion() == ResidentOpinion.Opinion.DISAGREE)
-                        .orElse(false)) {
-            unmet.add(new UnmetCondition(
-                    RESIDENT_DISAGREE_REASON_REQUIRED,
-                    "Người cao tuổi không đồng ý với thay đổi này; nhập lý do vẫn gửi duyệt để Quản lý viện xem xét"));
-        }
-        return unmet;
-    }
-
-    /**
-     * Cảnh báo không chặn của yêu cầu (FR-043h, R11, R18): chưa ghi ý kiến người cao tuổi, hoặc ý kiến hiện hành ghi trước
-     * khi phần thực chất của yêu cầu đổi. Yêu cầu đã rời Nháp, Chờ duyệt không cảnh báo.
-     */
-    List<String> warnings(ApprovalRequestView request) {
-        if (!(ApprovalStatus.DRAFT.equals(request.status())
-                || ApprovalStatus.PENDING_APPROVAL.equals(request.status()))) {
-            return List.of();
-        }
-        Optional<ResidentOpinion> current = opinions.current(request.id());
-        if (current.isEmpty()) {
-            return List.of(RESIDENT_OPINION_MISSING);
-        }
-        return outdated(request, current.get()) ? List.of(RESIDENT_OPINION_OUTDATED) : List.of();
+        // Q-557: không còn bước xác nhận với người đại diện trước khi gửi duyệt; gia đình đồng ý bằng việc ký phụ lục
+        return content;
     }
 
     /** Ý kiến ghi khi phần thực chất của yêu cầu còn khác hiện tại (R18). */
@@ -836,10 +923,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         return true;
     }
 
-    /** FR-043e: xác nhận người đại diện cũ bị bỏ (cả kèm bằng chứng và trên ứng dụng); người lập, Hành chính được báo. */
+    /** FR-043e: người lập, Hành chính được báo khi yêu cầu bị trả về nháp. */
     @Override
     public void onReturnToDraft(ApprovalRequestView request, com.eldercare.backend.common.Reason reason) {
-        confirmations.voidAll(request.id(), time.now());
         Long requesterStaff = accounts.getObject()
                 .byId(request.requesterId())
                 .filter(a -> a.type() != AccountType.FAMILY_MEMBER)
@@ -921,20 +1007,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 time.now()));
     }
 
-    /** Tài khoản người đại diện đã xác nhận: người đồng ý trên ứng dụng, hoặc người được ghi trong xác nhận kèm bằng chứng. */
+    /** Người đại diện tự gửi qua cổng thì không báo lại chính họ khi gửi duyệt (Q-557: không còn bước xác nhận). */
     private Long confirmerAccount(ApprovalRequestView request) {
-        Optional<Long> app = confirmations
-                .latest(request.id())
-                .filter(r ->
-                        com.eldercare.backend.admission.internal.change.domain.ChangeConfirmationRequest.ACCEPTED
-                                .equals(r.status()))
-                .map(r -> r.content().respondedByAccountId());
-        if (app.isPresent()) {
-            return app.get();
-        }
-        return confirmations
-                .validConfirmation(request.id(), request.content())
-                .flatMap(c -> accounts.getObject().byFamilyMember(c.representativeFamilyMemberId()))
+        return accounts.getObject()
+                .byId(request.requesterId())
+                .filter(a -> a.type() == AccountType.FAMILY_MEMBER)
                 .map(a -> a.accountId())
                 .orElse(null);
     }

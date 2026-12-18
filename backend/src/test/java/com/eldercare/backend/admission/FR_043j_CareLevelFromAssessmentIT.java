@@ -24,7 +24,6 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
         ObjectNode body = (ObjectNode) JSON.readTree("""
                 {"contractId": %d, "changeTypes": ["CARE_LEVEL"], "newValue": {"careLevel": "%s"},
                  "requestedEffectiveDate": "%s", "reason": "%s"}""".formatted(s.contractId(), level, today().plusDays(3), REASON));
-        body.set("representativeConfirmation", confirmation(today(), representativeOf(s.residentId())));
         return body;
     }
 

@@ -260,18 +260,38 @@ class CostStatementServiceBranchTest {
         verify(store).submit(7L, 50L, NOW, null);
     }
 
+    // Q-555: gửi chốt là bước kiểm tra, mọi khoản Nháp chuyển Đã kiểm tra cùng lệnh (người gửi là người kiểm tra)
     @Test
-    void submit_draftItemsRemainIsConflictListingThem() {
+    void submit_draftItemsAreCheckedByTheSubmission() {
+        locked(statement("OPEN"));
+        CostItemRecord first = item(1, "DRAFT", 10L, CostType.SERVICE);
+        CostItemRecord checked = item(2, "CHECKED", 10L, CostType.SERVICE);
+        CostItemRecord third = item(3, "DRAFT", 10L, CostType.OTHER);
+        when(items.lockItems(7L)).thenReturn(List.of(first, checked, third));
+        service.submit(7L);
+        verify(items).transition(first, "CHECKED", 50L, NOW, null);
+        verify(items).transition(third, "CHECKED", 50L, NOW, null);
+        verify(items, never()).transition(eq(checked), anyString(), anyLong(), any(), any());
+        verify(history).changed(first, "CHECKED", "CHECK", null);
+        verify(history).changed(third, "CHECKED", "CHECK", null);
+        verify(store).submit(7L, 50L, NOW, null);
+    }
+
+    @Test
+    void submit_draftWithoutAPriceBlocksListingIt_nothingChecked() {
         locked(statement("OPEN"));
         when(items.lockItems(7L))
                 .thenReturn(List.of(
                         item(1, "DRAFT", 10L, CostType.SERVICE),
-                        item(2, "CHECKED", 10L, CostType.SERVICE),
-                        item(3, "DRAFT", 10L, CostType.OTHER)));
+                        item(3, "DRAFT", null, CostType.OTHER),
+                        item(4, "DRAFT", 10L, Set.of("MISSING_UNIT_PRICE"), null)));
         assertThatThrownBy(() -> service.submit(7L)).isInstanceOfSatisfying(BusinessException.class, e -> {
             assertThat(e.errorCode()).isEqualTo("DRAFT_ITEMS_REMAIN");
-            assertThat(e.properties().toString()).contains("itemId=1", "itemId=3");
+            assertThat(e.properties().toString())
+                    .contains("itemId=3", "itemId=4")
+                    .doesNotContain("itemId=1");
         });
+        verify(items, never()).transition(any(), anyString(), anyLong(), any(), any());
         verify(store, never()).submit(anyLong(), anyLong(), any(), any());
     }
 
@@ -472,14 +492,19 @@ class CostStatementServiceBranchTest {
         verify(audit, times(3)).write(any());
     }
 
+    // Q-555: không còn chọn khoản; trả lại bảng thì mọi khoản Đã kiểm tra, Đã duyệt về Nháp
     @Test
-    void returnStatement_withoutSelectedItemsStillReturnsTheStatement() {
+    void returnStatement_withoutSelectedItemsReturnsEveryCheckedOrApprovedItem() {
         locked(statement("AWAITING_FINALIZATION"));
-        when(items.lockItems(7L)).thenReturn(List.of(item(1, "CHECKED", 10L, CostType.SERVICE)));
+        CostItemRecord checked = item(1, "CHECKED", 10L, CostType.SERVICE);
+        CostItemRecord approved = item(2, "APPROVED", 10L, CostType.SERVICE);
+        CostItemRecord cancelled = item(3, "CANCELLED", 10L, CostType.SERVICE);
+        when(items.lockItems(7L)).thenReturn(List.of(checked, approved, cancelled));
         service.returnStatement(7L, null, REASON);
-        verify(items, never()).transition(any(), anyString(), anyLong(), any(), any());
+        verify(items).transition(checked, "DRAFT", 50L, NOW, "Sai đơn giá");
+        verify(items).transition(approved, "DRAFT", 50L, NOW, "Sai đơn giá");
+        verify(items, never()).transition(eq(cancelled), anyString(), anyLong(), any(), any());
         verify(store).touch(7L, true);
-        verify(audit).write(any());
     }
 
     // --- finalizeStatement -------------------------------------------------------------------------------------
@@ -519,14 +544,15 @@ class CostStatementServiceBranchTest {
         blockedBy(item(1, "DRAFT", 10L, Set.of(), null));
     }
 
+    // Q-555: khoản nhập tay, mua hộ, điều chỉnh được duyệt cùng lệnh chốt, không còn duyệt riêng
     @Test
-    void finalizeStatement_checkedItemNeedingItsOwnApprovalBlocks() {
-        CostItemRecord needy = item(1, "CHECKED", 10L, Set.of(), 9L);
-        finalizable(List.of(needy), List.of(needy));
+    void finalizeStatement_manualItemIsApprovedWithTheStatement() {
+        CostItemRecord manual = manual(1, "CHECKED", 10L, "MANUAL", null);
+        finalizable(List.of(manual), List.of(manual(1, "APPROVED", 10L, "MANUAL", null)));
         when(items.checkedItemsNeedingOwnApproval(7L)).thenReturn(List.of(1L));
-        assertThatThrownBy(() -> service.finalizeStatement(7L, "\"4\""))
-                .isInstanceOfSatisfying(
-                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo("UNAPPROVED_ITEMS_REMAIN"));
+        service.finalizeStatement(7L, "\"4\"");
+        verify(items).transition(manual, "APPROVED", 50L, NOW, null);
+        verify(store).finalizeStatement(eq(7L), eq(50L), eq(NOW), any());
     }
 
     @Test
@@ -539,14 +565,43 @@ class CostStatementServiceBranchTest {
         blockedBy(item(1, "CHECKED", 10L, Set.of("MISSING_UNIT_PRICE"), 9L));
     }
 
+    // Q-555: khoản vượt số đã đồng ý cần một lý do cho cả bảng
     @Test
-    void finalizeStatement_checkedItemOverTheConsentBlocks() {
-        blockedBy(item(1, "CHECKED", 10L, Set.of("EXCEEDS_CONSENT"), 9L));
+    void finalizeStatement_itemOverTheConsentWithoutAReasonBlocksListingIt() {
+        CostItemRecord over = item(1, "CHECKED", 10L, Set.of("EXCEEDS_CONSENT"), 9L);
+        CostItemRecord urgent = item(2, "CHECKED", 10L, Set.of("URGENT_EXCESS"), 9L);
+        finalizable(List.of(over, urgent), List.of(over, urgent));
+        for (String reason : java.util.Arrays.asList(null, " "))
+            assertThatThrownBy(() -> service.finalizeStatement(7L, "\"4\"", reason))
+                    .isInstanceOfSatisfying(BusinessException.class, e -> {
+                        assertThat(e.errorCode()).isEqualTo("EXCESS_APPROVAL_REASON_REQUIRED");
+                        assertThat(e.properties().toString()).contains("itemId=1", "itemId=2");
+                    });
+        verify(items, never()).transition(any(), anyString(), anyLong(), any(), any());
+        verify(store, never()).finalizeStatement(anyLong(), anyLong(), any(), any());
     }
 
     @Test
-    void finalizeStatement_urgentExcessItemBlocks() {
-        blockedBy(item(1, "CHECKED", 10L, Set.of("URGENT_EXCESS"), 9L));
+    void finalizeStatement_itemOverTheConsentWithAReasonIsApprovedAndTheRepresentativeTold() {
+        CostItemRecord over = item(1, "CHECKED", 10L, Set.of("EXCEEDS_CONSENT"), 9L);
+        finalizable(List.of(over), List.of(item(1, "APPROVED", 10L, Set.of("EXCEEDS_CONSENT"), 9L)));
+        when(items.purchaseAllowedAmount(1L)).thenReturn(8L);
+        service.finalizeStatement(7L, "\"4\"", "Giá tăng");
+        verify(items).transition(over, "APPROVED", 50L, NOW, "Giá tăng");
+        verify(history).changed(over, "APPROVED", "APPROVE", new Reason("Giá tăng"));
+        verify(notifications)
+                .request(
+                        eq("PURCHASE_EXCESS_APPROVED"),
+                        eq("M11.COST_ITEM"),
+                        eq(1L),
+                        eq(20L),
+                        anyString(),
+                        org.mockito.ArgumentMatchers.contains("Lý do: Giá tăng"),
+                        any(),
+                        any(),
+                        eq(NOW),
+                        eq(50L));
+        verify(store).finalizeStatement(eq(7L), eq(50L), eq(NOW), any());
     }
 
     @Test

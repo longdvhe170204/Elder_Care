@@ -8,7 +8,6 @@ import com.eldercare.backend.administration.account.api.dto.Target;
 import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
 import com.eldercare.backend.admission.internal.change.service.ResidencyChangeService;
-import com.eldercare.backend.admission.web.request.ResidencyChangeRequestInputBody.RepresentativeConfirmationBody;
 import com.eldercare.backend.common.Reason;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -35,7 +34,6 @@ public record ResidencyChangeRequestBody(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate requestedEffectiveDate,
         @Schema(implementation = Reference.class) JsonNode reference,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Reason reason,
-        RepresentativeConfirmationBody representativeConfirmation,
         long approvalRequestId,
         JsonNode previousValue,
 
@@ -54,12 +52,6 @@ public record ResidencyChangeRequestBody(
 
         String requestedBy,
 
-        @Schema(
-                accessMode = Schema.AccessMode.READ_ONLY,
-                description = "Gửi duyệt cần xác nhận với người đại diện (yêu cầu không do người đại diện tự gửi)")
-        boolean representativeConfirmationRequired,
-
-        @Schema(accessMode = Schema.AccessMode.READ_ONLY) ConfirmationRequest confirmationRequest,
         List<String> hiddenFields,
         @JsonIgnore @Schema(hidden = true) boolean financeVisible,
         @JsonIgnore @Schema(hidden = true) Target target)
@@ -76,16 +68,6 @@ public record ResidencyChangeRequestBody(
                 request.requestedEffectiveDate(),
                 view.content().reference(),
                 request.reason() == null ? null : new Reason(request.reason()),
-                view.confirmation()
-                        .map(c -> new RepresentativeConfirmationBody(
-                                c.method(),
-                                c.confirmedOn(),
-                                c.evidenceFileId(),
-                                c.representativeFamilyMemberId(),
-                                c.note(),
-                                view.confirmationRecordedBy(),
-                                c.recordedAt()))
-                        .orElse(null),
                 request.id(),
                 content.get("previousValue"),
                 view.financeVisible() ? CostImpactItem.of(content.get("costImpact")) : null,
@@ -101,15 +83,6 @@ public record ResidencyChangeRequestBody(
                         .orElse(null),
                 view.warnings(),
                 view.requestedBy(),
-                view.confirmationRequired(),
-                view.confirmationRequest()
-                        .map(r -> new ConfirmationRequest(
-                                r.id(),
-                                r.status(),
-                                r.content().sentAt(),
-                                r.content().respondedAt(),
-                                r.content().declineReason()))
-                        .orElse(null),
                 List.of(),
                 view.financeVisible(),
                 view.target());
@@ -127,22 +100,6 @@ public record ResidencyChangeRequestBody(
     public Set<String> selfHiddenFields() {
         return financeVisible ? Set.of() : Set.of("costImpact");
     }
-
-    /**
-     * Lần gửi người đại diện xác nhận trên ứng dụng mới nhất (FR-043c): Chờ người đại diện, Đồng ý, Không đồng ý (kèm lý
-     * do), Bị thay thế (nội dung đã sửa, phải gửi lại).
-     */
-    @Schema(name = "ResidencyChangeConfirmationRequest")
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ConfirmationRequest(
-            long id,
-
-            @Schema(allowableValues = {"AWAITING", "ACCEPTED", "DECLINED", "SUPERSEDED"})
-            String status,
-
-            Instant sentAt,
-            Instant respondedAt,
-            String declineReason) {}
 
     /**
      * Phụ lục của yêu cầu, không gồm nội dung tài chính (FR-043d): số phụ lục, trạng thái (Chờ ký, Chờ hiệu lực, Đã áp

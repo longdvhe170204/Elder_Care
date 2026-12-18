@@ -5,13 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.internal.change.domain.ChangeType;
-import com.eldercare.backend.admission.internal.change.domain.RepresentativeConfirmation;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.common.error.InvalidValueException;
 import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Set;
@@ -296,92 +294,6 @@ class AdmissionChangeContentBranchTest {
                 .isFalse();
         assertThat(move.has(ChangeType.BED)).isTrue();
         assertThat(move.has(ChangeType.DURATION)).isFalse();
-    }
-
-    // ---- xác nhận của người đại diện ------------------------------------------------------------------------------
-
-    private static RepresentativeConfirmation confirmation(String body) {
-        return RepresentativeConfirmation.of(json("{\"representativeConfirmation\":" + body + "}"))
-                .orElseThrow();
-    }
-
-    private static void confirmationRejects(String body, String message) {
-        assertThatThrownBy(() -> RepresentativeConfirmation.of(json("{\"representativeConfirmation\":" + body + "}")))
-                .isInstanceOf(InvalidValueException.class)
-                .hasMessageContaining(message);
-    }
-
-    @Test
-    void confirmation_isEmptyWhenTheFieldIsAbsent() {
-        assertThat(RepresentativeConfirmation.of(null)).isEmpty();
-        assertThat(RepresentativeConfirmation.of(json("{}"))).isEmpty();
-        assertThat(RepresentativeConfirmation.of(json("{\"representativeConfirmation\":null}")))
-                .isEmpty();
-    }
-
-    @Test
-    void confirmation_wrongShapeIsRejected() {
-        confirmationRejects("\"x\"", "phải là object");
-        confirmationRejects("{\"method\":\"FAX\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4}", "method");
-        confirmationRejects("{\"method\":\"PHONE\",\"confirmedOn\":\"hôm qua\",\"evidenceFileId\":4}", "confirmedOn");
-        confirmationRejects("{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\"}", "evidenceFileId");
-        confirmationRejects(
-                "{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":\"4\"}", "evidenceFileId");
-        confirmationRejects(
-                "{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":0}", "evidenceFileId");
-        confirmationRejects(
-                "{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4,\"note\":\""
-                        + "x".repeat(501) + "\"}",
-                "tối đa");
-    }
-
-    @Test
-    void confirmation_readsOptionalFieldsAndTrimsTheNote() {
-        var minimal = confirmation("{\"method\":\"MESSAGE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4}");
-        var full = confirmation(
-                "{\"method\":\"IN_PERSON\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4,"
-                        + "\"representativeFamilyMemberId\":8,\"note\":\"  đã ký  \",\"recordedBy\":2,\"recordedAt\":\"2026-11-02T01:00:00Z\"}");
-        var blankNote = confirmation(
-                "{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4,\"note\":\"   \"}");
-        var longestNote =
-                confirmation("{\"method\":\"PHONE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4,\"note\":\""
-                        + "x".repeat(500) + "\"}");
-
-        assertThat(minimal.names()).isFalse();
-        assertThat(minimal.note()).isNull();
-        assertThat(minimal.recordedBy()).isNull();
-        assertThat(full.names()).isTrue();
-        assertThat(full.note()).isEqualTo("đã ký");
-        assertThat(full.recordedAt()).isEqualTo(Instant.parse("2026-11-02T01:00:00Z"));
-        assertThat(blankNote.note()).isNull();
-        assertThat(longestNote.note()).hasSize(500);
-    }
-
-    @Test
-    void confirmation_recordedByAndToJsonKeepOnlyTheFieldsThatAreSet() {
-        var minimal = confirmation("{\"method\":\"MESSAGE\",\"confirmedOn\":\"2026-11-01\",\"evidenceFileId\":4}");
-        var stamped = minimal.recordedBy(5, Instant.parse("2026-11-03T00:00:00Z"));
-
-        var small = minimal.toJson();
-        var big = stamped.toJson();
-
-        assertThat(small.has("note")).isFalse();
-        assertThat(small.has("representativeFamilyMemberId")).isFalse();
-        assertThat(small.has("recordedBy")).isFalse();
-        assertThat(big.get("recordedBy").asLong()).isEqualTo(5);
-        assertThat(big.get("recordedAt").asString()).isEqualTo("2026-11-03T00:00:00Z");
-        var withAll = new RepresentativeConfirmation(
-                        RepresentativeConfirmation.Method.IN_PERSON,
-                        LocalDate.of(2026, 11, 1),
-                        4,
-                        8L,
-                        "ghi chú",
-                        5L,
-                        null)
-                .toJson();
-        assertThat(withAll.get("representativeFamilyMemberId").asLong()).isEqualTo(8);
-        assertThat(withAll.get("note").asString()).isEqualTo("ghi chú");
-        assertThat(withAll.has("recordedAt")).isFalse();
     }
 
     // ---- dấu nội dung -------------------------------------------------------------------------------------------

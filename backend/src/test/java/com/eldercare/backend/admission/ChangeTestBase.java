@@ -52,22 +52,35 @@ abstract class ChangeTestBase extends ContractTestBase {
         return new Setup(residentId, activeContract(residentId, body));
     }
 
-    /**
-     * Thân lập yêu cầu, kèm xác nhận của Hành chính với người đại diện (mỗi lần một tệp bằng chứng mới, tệp chỉ gắn được
-     * một lần).
-     */
+    /** Thân lập yêu cầu (Q-557: không còn xác nhận với người đại diện trước khi gửi duyệt). */
     protected ObjectNode request(long contractId, String changeTypes, String newValue, LocalDate effective) {
         ObjectNode body =
                 (ObjectNode) JSON.readTree("""
                 {"contractId": %d, "changeTypes": %s, "newValue": %s, "requestedEffectiveDate": "%s",
                  "reason": "%s"}""".formatted(contractId, changeTypes, newValue, effective, REASON));
-        body.set("representativeConfirmation", confirmation(today(), representativeOfContract(contractId)));
         if (changeTypes.contains("CARE_LEVEL") && body.path("newValue").hasNonNull("careLevel")) {
-            assessedAs(
-                    contractId,
-                    CareLevel.valueOf(body.get("newValue").get("careLevel").asString()));
+            CareLevel level =
+                    CareLevel.valueOf(body.get("newValue").get("careLevel").asString());
+            assessedAs(contractId, level);
+            if (!changeTypes.contains("BED")) {
+                currentRoomAllows(contractId, level);
+            }
         }
         return body;
+    }
+
+    /**
+     * Q-546: đổi mức mà phòng hiện tại không cho phép mức mới thì phải đổi phòng; test chỉ đổi mức cho phòng hiện tại của
+     * người cao tuổi nhận thêm mức mới.
+     */
+    protected void currentRoomAllows(long contractId, CareLevel level) {
+        String code = level == CareLevel.REGULAR ? "FREQUENT" : level.name();
+        jdbc.update("""
+                UPDATE room r JOIN bed b ON b.room_id = r.id
+                  JOIN bed_allocation a ON a.bed_id = b.id AND a.status = 'ACTIVE'
+                  JOIN contract c ON c.resident_id = a.resident_id AND c.id = ?
+                SET r.allowed_care_levels = JSON_ARRAY_APPEND(r.allowed_care_levels, '$', ?)
+                WHERE NOT JSON_CONTAINS(r.allowed_care_levels, JSON_QUOTE(?))""", contractId, code, code);
     }
 
     /**
@@ -94,25 +107,6 @@ abstract class ChangeTestBase extends ContractTestBase {
                         level,
                         "Đánh giá lại thử",
                         null));
-    }
-
-    /**
-     * Xác nhận gặp trực tiếp người đại diện ngày {@code on}, kèm tệp bằng chứng mới; người đã xác nhận là người đại diện
-     * của người cao tuổi dựng gần nhất bằng {@link #activeSetup()} (Q-415).
-     */
-    protected ObjectNode confirmation(LocalDate on) {
-        return confirmation(on, lastRepresentative);
-    }
-
-    protected ObjectNode confirmation(LocalDate on, Long representativeFamilyMemberId) {
-        ObjectNode node = JSON.createObjectNode();
-        node.put("method", "IN_PERSON");
-        node.put("confirmedOn", on.toString());
-        node.put("evidenceFileId", scan());
-        if (representativeFamilyMemberId != null) {
-            node.put("representativeFamilyMemberId", representativeFamilyMemberId);
-        }
-        return node;
     }
 
     /** Người đại diện của người cao tuổi của hợp đồng, nếu dựng bằng {@link #residentWithRepresentative()}. */

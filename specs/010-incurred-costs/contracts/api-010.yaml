@@ -171,7 +171,7 @@ paths:
   /costs/statements/{id}/return:
     post:
       tags: [statements]
-      summary: Trả lại bảng Chờ chốt (Quản lý viện; lý do; chọn khoản về Nháp)
+      summary: Trả lại bảng Chờ chốt (Quản lý viện; lý do); itemIds rỗng thì mọi khoản Đã kiểm tra, Đã duyệt về Nháp (Q-555)
       x-fr: [FR-015]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason, itemIds], properties: { reason: { $ref: '#/components/schemas/Reason' }, itemIds: { type: array, items: { type: integer, format: int64 } } } } } } }
@@ -179,11 +179,27 @@ paths:
   /costs/statements/{id}/finalize:
     post:
       tags: [statements]
-      summary: Chốt bảng (Quản lý viện); hoặc toàn bộ, hoặc không
+      summary: Duyệt và chốt bảng (Quản lý viện); duyệt mọi khoản Đã kiểm tra cùng lệnh (Q-555); hoặc toàn bộ, hoặc không
+      description: 'Bảng có khoản mua hộ vượt số đã đồng ý cần excessApprovalReason, thiếu thì 409 EXCESS_APPROVAL_REASON_REQUIRED (Q-555).'
       x-fr: [FR-030, FR-033, FR-034a, FR-040, FR-042]
       x-br: [BR-M11-06]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/FinalizeCostStatement' } } } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/BlockingProblem' }, '412': { $ref: '#/components/responses/Problem' } }
+  /costs/residents/{residentId}/ending-costs:
+    get:
+      tags: [statements]
+      summary: Chi phí cho lần thanh toán cuối khi kết thúc lưu trú (Q-556); mọi bảng chưa chốt và bảng chốt từ lúc lập hồ sơ kết thúc, theo tháng, kèm khoản chưa hủy
+      x-fr: [FR-034]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CostEndingList' } } } } }
+  /costs/residents/{residentId}/ending-costs/file:
+    get:
+      tags: [statements]
+      summary: Bảng kê PDF chi phí kết thúc lưu trú cho người thân đối chiếu (Q-556); không phải bảng quyết toán
+      x-fr: [FR-034]
+      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      responses: { '200': { description: OK, content: { application/pdf: { schema: { type: string, format: binary } } } } }
   /costs/periods:
     get:
       tags: [statements]
@@ -435,6 +451,15 @@ components:
       type: object
       required: [statementIds]
       properties: { statementIds: { type: array, minItems: 1, maxItems: 200, items: { type: integer, format: int64 } } }
+    CostEndingList:
+      type: object
+      properties:
+        residentId: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        statements: { type: array, items: { $ref: '#/components/schemas/CostStatement' } }
+    FinalizeCostStatement:
+      type: object
+      properties: { excessApprovalReason: { type: string, maxLength: 2000, description: 'Lý do chấp nhận phần vượt cho cả bảng (Q-555)' } }
     CostStatementFinalizeBatch:
       type: object
       required: [statements]
