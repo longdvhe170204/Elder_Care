@@ -58,6 +58,9 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
     com.eldercare.backend.billing.internal.item.service.CostQueries queries;
 
     @Autowired
+    com.eldercare.backend.billing.internal.provision.domain.CostForBalancePort forBalance;
+
+    @Autowired
     com.eldercare.backend.billing.internal.period.service.CostStatementBatch batch;
 
     @Autowired
@@ -709,6 +712,10 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         assertThat(list.getLast().items())
                 .extracting(com.eldercare.backend.billing.api.dto.CostItemView::id)
                 .containsExactly(kept);
+        // bảng quyết toán (017) chỉ lấy bảng Đã chốt của lần gom
+        assertThat(forBalance.endingStatements(resident, statement))
+                .extracting(com.eldercare.backend.billing.api.dto.CostStatementView::id)
+                .containsExactly(after);
         byte[] pdf = queries.endingCostsFile(resident);
         assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII))
                 .isEqualTo("%PDF-");

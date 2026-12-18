@@ -13,6 +13,8 @@ import java.util.List;
  *
  * @param balanceBeforeSettlement số dư ngay trước giao dịch thanh toán bảng kỳ cuối
  * @param transactions các giao dịch nộp, hoàn kể từ thanh toán bảng kỳ cuối
+ * @param periods Q-546: các kỳ của lần gom chi phí kết thúc lưu trú (bảng đã chốt), theo tháng; phiên bản chụp trước Q-546
+ *     không có (null), PDF in bảng kỳ cuối theo loại như cũ
  */
 public record SettlementStatementData(
         int version,
@@ -33,4 +35,9 @@ public record SettlementStatementData(
         long depositRefunded,
         List<BalanceEntry> transactions,
         long remaining,
-        boolean hasException) {}
+        boolean hasException,
+        List<PeriodCosts> periods) {
+
+    /** Một kỳ của lần gom: tháng yyyy-MM, loại bảng, tổng theo loại, tổng kỳ. */
+    public record PeriodCosts(String period, String statement, List<TypeTotal> totalsByType, long total) {}
+}

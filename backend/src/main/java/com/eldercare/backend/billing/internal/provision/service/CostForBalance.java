@@ -122,6 +122,14 @@ public class CostForBalance implements CostForBalancePort {
         };
     }
 
+    public List<com.eldercare.backend.billing.api.dto.CostStatementView> endingStatements(
+            long resident, long finalStatement) {
+        return statements.endingStatements(resident, finalStatement).stream()
+                .filter(s -> s.status().equals("FINALIZED"))
+                .map(views::statement)
+                .toList();
+    }
+
     public Optional<FinalizedCostStatement> finalizedStatement(long id) {
         var s = statements.statement(id);
         return s.status().equals("FINALIZED")
