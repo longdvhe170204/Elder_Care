@@ -24,6 +24,7 @@ import com.eldercare.backend.family.internal.portal.domain.HealthSection;
 import com.eldercare.backend.family.internal.relationship.domain.FamilyRelationship;
 import com.eldercare.backend.family.internal.relationship.service.RelationshipQueries;
 import com.eldercare.backend.family.internal.visit.service.VisitQueries;
+import com.eldercare.backend.health.api.FacilityContactApi;
 import com.eldercare.backend.incident.api.FamilyPortalHealthApi;
 import com.eldercare.backend.medication.api.FamilyPortalMedicationApi;
 import com.eldercare.backend.nutrition.api.DietApi;
@@ -106,7 +107,8 @@ public class PortalService {
             List<Map<String, Object>> dayCareSchedule,
             List<Map<String, Object>> incidents,
             List<Map<String, Object>> menu,
-            List<String> unavailable) {}
+            List<String> unavailable,
+            String facilityPhone) {}
 
     /** Một phần sức khỏe; {@code available} sai khi nguồn chưa có, kèm {@code note}. */
     public record HealthPart(String section, boolean available, String note, List<Map<String, Object>> items) {}
@@ -133,6 +135,7 @@ public class PortalService {
     private final ObjectProvider<ContractReadApi> contracts;
     private final ObjectProvider<GeneralMenuApi> menus;
     private final ObjectProvider<DietApi> diets;
+    private final ObjectProvider<FacilityContactApi> facilityContact;
     private final AuditLogApi auditLog;
     private final BusinessTime time;
     private final ObjectProvider<CurrentUser> currentUser;
@@ -153,6 +156,7 @@ public class PortalService {
             ObjectProvider<ContractReadApi> contracts,
             ObjectProvider<GeneralMenuApi> menus,
             ObjectProvider<DietApi> diets,
+            ObjectProvider<FacilityContactApi> facilityContact,
             AuditLogApi auditLog,
             BusinessTime time,
             ObjectProvider<CurrentUser> currentUser,
@@ -171,6 +175,7 @@ public class PortalService {
         this.contracts = contracts;
         this.menus = menus;
         this.diets = diets;
+        this.facilityContact = facilityContact;
         this.auditLog = auditLog;
         this.time = time;
         this.currentUser = currentUser;
@@ -283,7 +288,8 @@ public class PortalService {
                             "type", i.general().typeName(),
                             "occurredAt", i.general().occurredAt(),
                             "level", i.general().level(),
-                            "processingStatus", i.general().processingStatus())));
+                            "processingStatus", i.general().processingStatus(),
+                            "familyInformedAt", i.general().familyInformedAt())));
         }
         // Thực đơn chung của viện, cùng khoảng 7 ngày với lịch đến/về (011 FR-028: món của chế độ ăn mặc định)
         List<Map<String, Object>> menu = new ArrayList<>();
@@ -300,6 +306,17 @@ public class PortalService {
                             "description", d.description(),
                             "imageUrl", d.imageUrl())));
         }
+        // Số điện thoại viện cho nút Gọi viện của người thân; để trống khi chưa cấu hình hoặc không đọc được
+        String facilityPhone = null;
+        FacilityContactApi facility = facilityContact.getIfAvailable();
+        if (facility != null) {
+            var contact = facility.current();
+            if (contact != null
+                    && contact.phoneNumber() != null
+                    && !contact.phoneNumber().isBlank()) {
+                facilityPhone = contact.phoneNumber();
+            }
+        }
         return new General(
                 residentId,
                 residents.identity(residentId).fullName(),
@@ -310,7 +327,8 @@ public class PortalService {
                 schedule,
                 incidents,
                 menu,
-                unavailable);
+                unavailable,
+                facilityPhone);
     }
 
     /**

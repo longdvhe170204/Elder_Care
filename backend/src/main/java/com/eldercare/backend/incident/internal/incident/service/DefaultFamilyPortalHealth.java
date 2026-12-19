@@ -62,19 +62,36 @@ public class DefaultFamilyPortalHealth implements FamilyPortalHealthApi {
                     var at = incident.occurredAt() != null ? incident.occurredAt() : incident.discoveredAt();
                     return !at.isBefore(from) && at.isBefore(to);
                 })
-                .map(incident -> FamilyIncidentPartitioner.partition(
-                        incident,
-                        types.get(incident.currentTypeId()),
-                        health
-                                ? progressions.list(incident.id()).stream()
-                                        .map(item -> (String) item.get("content"))
-                                        .toList()
-                                : List.of(),
-                        health
-                                ? emergencies.latestSummary(incident.id()).map(s -> s.receivingFacility())
-                                : Optional.empty(),
-                        health))
+                .map(incident -> withInformedAt(
+                        incident.id(),
+                        FamilyIncidentPartitioner.partition(
+                                incident,
+                                types.get(incident.currentTypeId()),
+                                health
+                                        ? progressions.list(incident.id()).stream()
+                                                .map(item -> (String) item.get("content"))
+                                                .toList()
+                                        : List.of(),
+                                health
+                                        ? emergencies
+                                                .latestSummary(incident.id())
+                                                .map(s -> s.receivingFacility())
+                                        : Optional.empty(),
+                                health)))
                 .toList();
+    }
+
+    /** Thêm giờ viện đã báo người nhà (nếu có ghi) vào phần chung; sự cố lây nhiễm không thêm gì (Q-72). */
+    private FamilyIncidentView withInformedAt(long incidentId, FamilyIncidentView view) {
+        if (view.general().typeName() == null) return view;
+        var informedAt = incidents
+                .familyNoticeRow(incidentId)
+                .filter(row -> "INFORMED".equals(row.state()))
+                .map(row -> row.notifiedAt())
+                .orElse(null);
+        if (informedAt == null) return view;
+        return new FamilyIncidentView(
+                view.incidentId(), view.general().withFamilyInformedAt(informedAt), view.health());
     }
 
     @Override

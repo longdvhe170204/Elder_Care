@@ -103,6 +103,7 @@ public class IncidentHandlingService {
         }
         incidents.changeStatus(incidentId, "IN_PROGRESS", "MONITORING", incident.version());
         audit(MOVED_TO_MONITORING, incident, "MONITORING", null);
+        publishFamilyProgress(incident, incidentId, false, user.accountId());
         // Cụ còn ở viện: báo Bác sĩ trực để bác sĩ quyết định lập kế hoạch theo dõi. Cụ đã đi bệnh viện thì không báo
         boolean atHospital = incident.residentId() != null
                 && residents
@@ -168,6 +169,7 @@ public class IncidentHandlingService {
         var now = time.now();
         incidents.close(incidentId, resolution, outcome, user.accountId(), now, incident.version());
         audit(CLOSED, incident, "CLOSED", null);
+        if (!infection) publishFamilyProgress(incident, incidentId, true, user.accountId());
         if (infection) contactLists.endForIncident(incidentId);
         if (infection && incident.residentId() != null) {
             events.publishEvent(new InfectionSuspicionChanged(incident.residentId(), incidentId, false, now));
@@ -190,6 +192,22 @@ public class IncidentHandlingService {
         }
         progressions.join(incidentId, user.accountId(), time.now(), incident.floorAreaId());
         audit(JOINED, incident, incident.status(), null);
+    }
+
+    /** Báo người liên hệ chính khi sự cố chuyển theo dõi hoặc đã đóng; sự cố lây nhiễm không báo (chỉ hiện "có sự cố"). */
+    private void publishFamilyProgress(IncidentState incident, long incidentId, boolean closed, long actorId) {
+        if (incident.residentId() == null) return;
+        if (!closed && SUSPECTED_INFECTION.equals(incidents.currentTypeCode(incidentId))) return;
+        var now = time.now();
+        var requests = IncidentNotices.familyProgress(
+                incidentId, incident.residentId(), incident.floorAreaId(), incident.level(), closed, actorId, now);
+        if (requests.isEmpty()) return;
+        events.publishEvent(new com.eldercare.backend.incident.api.events.IncidentNotificationCreated(
+                incidentId,
+                incident.level().name(),
+                ENTITY + ":" + incidentId + (closed ? ":CLOSED_FAMILY" : ":MONITORING_FAMILY"),
+                now,
+                requests));
     }
 
     private IncidentState lockForHandling(long incidentId, CurrentUser user, Set<Role> roles) {

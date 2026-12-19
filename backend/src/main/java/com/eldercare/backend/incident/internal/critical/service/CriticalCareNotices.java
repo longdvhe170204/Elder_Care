@@ -25,7 +25,7 @@ import java.util.Optional;
 final class CriticalCareNotices {
     static final String SOURCE_TYPE = "M05.ALERT";
     private static final String FAMILY_CONTENT =
-            "Có tình huống khẩn cấp liên quan người thân của ông/bà tại viện. Đề nghị liên hệ viện.";
+            "Viện đang chăm sóc ông/bà ngay lúc này. Nhân viên sẽ liên hệ bạn sớm. Bạn cũng có thể gọi viện bất cứ lúc nào.";
 
     private CriticalCareNotices() {}
 
