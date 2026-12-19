@@ -39,7 +39,6 @@ class PostDeathReminders implements ReminderRule {
             PostDeathItemCode.BELONGINGS, "Đồ gửi",
             PostDeathItemCode.STORED_MEDICATION, "Thuốc gia đình gửi",
             PostDeathItemCode.FINAL_PERIOD_COSTS, "Chi phí kỳ cuối",
-            PostDeathItemCode.ALERTS_INCIDENTS, "Cảnh báo, sự cố",
             PostDeathItemCode.SETTLEMENT, "Quyết toán số dư và tiền cọc"));
 
     private final DeathStore store;

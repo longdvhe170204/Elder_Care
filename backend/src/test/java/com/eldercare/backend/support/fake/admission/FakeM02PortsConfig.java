@@ -70,12 +70,6 @@ public class FakeM02PortsConfig {
 
     @Bean
     @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
-    FakePostDeathItem fakeAlertsIncidentsItem() {
-        return new FakePostDeathItem(PostDeathItemCode.ALERTS_INCIDENTS);
-    }
-
-    @Bean
-    @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
     FakePostDeathItem fakeSettlementItem() {
         return new FakePostDeathItem(PostDeathItemCode.SETTLEMENT);
     }

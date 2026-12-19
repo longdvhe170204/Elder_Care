@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Danh sách điều kiện kết thúc lưu trú (a) → (h) (004 US7; FR-063, FR-064; research T-09). Dựng từ chính kết quả {@link
- * ResidentStatusApi#previewConditions} của lệnh Kết thúc lưu trú nên luôn khớp lệnh: điều kiện của 010, 013, 006, 007, 017
+ * ResidentStatusApi#previewConditions} của lệnh Kết thúc lưu trú nên luôn khớp lệnh: điều kiện của 010, 013, 006, 017
  * (mã {@code END_*}) và (e) của 004 nằm trong kết quả khi Chưa đạt, ngoài kết quả là Đạt; "Đạt (ngoại lệ)" khi có ngoại lệ
  * đã duyệt. (f) hợp đồng và (g) giường do hệ thống làm khi lệnh chạy nên hiện "Tự động". Dòng (h) gộp hai mã của 017: Chưa
  * đạt khi còn một trong hai, "Đạt (ngoại lệ)" khi ý tiền được miễn và ý xác nhận đạt.
@@ -51,8 +51,6 @@ public class EndingConditionService {
             new Row(EndingConditionCode.END_B_BELONGINGS.name(), "Không còn đồ gửi cần nhận", "FR-063 (b)", "M12");
     private static final Row MEDICATION = new Row(
             EndingConditionCode.END_C_STORED_MEDICATION.name(), "Không còn thuốc gia đình gửi", "FR-063 (c)", "M07");
-    private static final Row ALERTS = new Row(
-            EndingConditionCode.END_D_ALERTS_INCIDENTS.name(), "Không còn cảnh báo, sự cố mở", "FR-063 (d)", "M05");
     private static final Row HANDOVER = new Row(
             EndingConditionCode.END_E_HANDOVER.name(), "Đã ghi nhận bàn giao người cao tuổi", "FR-063 (e)", "M02");
     private static final Row SETTLEMENT = new Row(
@@ -103,7 +101,6 @@ public class EndingConditionService {
         lines.add(moneyOrWork(COSTS, EndingConditionCode.END_A_COSTS, unmet, exceptions));
         lines.add(moneyOrWork(BELONGINGS, EndingConditionCode.END_B_BELONGINGS, unmet, exceptions));
         lines.add(moneyOrWork(MEDICATION, EndingConditionCode.END_C_STORED_MEDICATION, unmet, exceptions));
-        lines.add(moneyOrWork(ALERTS, EndingConditionCode.END_D_ALERTS_INCIDENTS, unmet, exceptions));
         lines.add(handoverLine(ending, unmet));
         lines.add(new ConditionView(
                 CONTRACT, "Hợp đồng được xử lý", ConditionStatus.AUTOMATIC, "FR-063 (f), FR-065", "M02", null));
