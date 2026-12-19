@@ -808,7 +808,8 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     private static AssessmentSummary assessment(CareLevel level) {
-        return new AssessmentSummary(1, 20, level, Set.of(), Instant.EPOCH);
+        // Q-564: lần đánh giá xác nhận sau lúc lập yêu cầu (request(...) lập lúc EPOCH)
+        return new AssessmentSummary(1, 20, level, Set.of(), Instant.EPOCH.plusSeconds(60));
     }
 
     @Test
@@ -831,60 +832,66 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
-    void careLevel_withoutAConfirmedAssessmentIsRejected() {
+    void careLevel_levelEqualToTheContractLevelIsRejected() {
         longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.empty());
-        assertThat(codes(handler.careLevelConditions(careChange(CareLevel.SPECIAL))))
-                .containsExactly(ResidencyChangeHandler.CARE_LEVEL_NOT_FROM_ASSESSMENT);
-    }
-
-    @Test
-    void careLevel_assessmentWithoutALevelIsRejected() {
-        longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(null)));
-        assertThat(codes(handler.careLevelConditions(careChange(CareLevel.SPECIAL))))
-                .containsExactly(ResidencyChangeHandler.CARE_LEVEL_NOT_FROM_ASSESSMENT);
-    }
-
-    @Test
-    void careLevel_assessedLevelEqualToTheContractLevelIsRejected() {
-        longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.BASIC)));
         List<UnmetCondition> unmet = handler.careLevelConditions(careChange(CareLevel.BASIC));
         assertThat(codes(unmet)).containsExactly(ResidencyChangeHandler.CARE_LEVEL_NOT_FROM_ASSESSMENT);
-        assertThat(unmet.getFirst().description()).startsWith("Chưa có lần đánh giá lại");
+        assertThat(unmet.getFirst().description()).startsWith("Mức chăm sóc mới trùng mức của hợp đồng");
     }
 
     @Test
-    void careLevel_requestedLevelDifferentFromTheAssessedLevelIsRejected() {
+    void careLevel_Q564_raiseOrLowerIsSavedWithoutAnAssessmentFirst() {
         longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.SPECIAL)));
-        List<UnmetCondition> unmet = handler.careLevelConditions(careChange(CareLevel.REGULAR));
-        assertThat(codes(unmet)).containsExactly(ResidencyChangeHandler.CARE_LEVEL_NOT_FROM_ASSESSMENT);
-        assertThat(unmet.getFirst().description()).contains("Chăm sóc đặc biệt");
-    }
-
-    @Test
-    void careLevel_levelMatchingTheAssessmentIsAccepted() {
-        longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.SPECIAL)));
+        baseVersion("{\"residenceType\":\"LONG_TERM_RESIDENTIAL\",\"careLevel\":\"REGULAR\"}");
+        when(assessments.latestConfirmed(20L)).thenReturn(Optional.empty());
         assertThat(handler.careLevelConditions(careChange(CareLevel.SPECIAL))).isEmpty();
+        assertThat(handler.careLevelConditions(careChange(CareLevel.BASIC))).isEmpty();
+    }
+
+    private static final String BASIC_CONTENT =
+            "{\"contractId\":1,\"changeTypes\":[\"CARE_LEVEL\"],\"newValue\":{\"careLevel\":\"BASIC\"}}";
+
+    @Test
+    void careLevelReview_Q564_awaitsAnAssessmentConfirmedAfterTheRequest() {
+        when(assessments.latestConfirmed(20L)).thenReturn(Optional.empty());
+        assertThat(handler.careLevelReview(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
+                .contains(ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT);
+        // Lần đánh giá trước lúc lập yêu cầu không tính
+        when(assessments.latestConfirmed(20L))
+                .thenReturn(Optional.of(new AssessmentSummary(1, 20, CareLevel.SPECIAL, Set.of(), Instant.EPOCH)));
+        assertThat(handler.awaitsReassessment(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
+                .isTrue();
+        assertThat(handler.careLevelReview(request(
+                        ApprovalStatus.DRAFT,
+                        50,
+                        "{\"contractId\":1,\"changeTypes\":[\"DURATION\"],\"newValue\":{\"endDate\":\"2027-01-01\"}}")))
+                .isEmpty();
     }
 
     @Test
-    void careLevel_assessedLevelNamesAreVietnamese() {
+    void careLevelReview_Q564_matchedDifferentAndContinued() {
+        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.SPECIAL)));
+        assertThat(handler.careLevelReview(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT)))
+                .contains(ResidencyChangeHandler.CareLevelReview.MATCHED);
+        assertThat(handler.careLevelReview(request(ApprovalStatus.DRAFT, 50, BASIC_CONTENT)))
+                .contains(ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION);
+        String continued = BASIC_CONTENT.replace("}}", "},\"continuedAfterAssessment\":{\"assessmentId\":1}}");
+        assertThat(handler.careLevelReview(request(ApprovalStatus.DRAFT, 50, continued)))
+                .contains(ResidencyChangeHandler.CareLevelReview.CONTINUED);
+        // Tiếp tục theo lần đánh giá cũ không tính cho lần đánh giá mới
+        String older = BASIC_CONTENT.replace("}}", "},\"continuedAfterAssessment\":{\"assessmentId\":99}}");
+        assertThat(handler.careLevelReview(request(ApprovalStatus.DRAFT, 50, older)))
+                .contains(ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION);
+    }
+
+    @Test
+    void checkOnSubmit_Q564_waitsForTheFamilyWhenTheDoctorAssessedDifferently() {
         longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.BASIC)));
-        baseVersion("{\"residenceType\":\"LONG_TERM_RESIDENTIAL\",\"careLevel\":\"SPECIAL\"}");
-        assertThat(handler.careLevelConditions(careChange(CareLevel.REGULAR))
-                        .getFirst()
-                        .description())
-                .contains("Chăm sóc cơ bản");
         when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.REGULAR)));
-        assertThat(handler.careLevelConditions(careChange(CareLevel.BASIC))
-                        .getFirst()
-                        .description())
-                .contains("Chăm sóc thường xuyên");
+        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
+        List<UnmetCondition> unmet = handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT));
+        assertThat(codes(unmet)).contains(ResidencyChangeHandler.CARE_LEVEL_AWAITING_FAMILY_DECISION);
+        assertThat(unmet.stream().map(UnmetCondition::description)).anyMatch(d -> d.contains("Chăm sóc thường xuyên"));
     }
 
     @Test
@@ -896,12 +903,12 @@ class ResidencyChangeHandlerBranchTest {
     // --- validateContent ---------------------------------------------------------------------------------------
 
     @Test
-    void validateContent_doctorMayOnlyRequestACareLevelChange() {
+    void validateContent_Q564_doctorMayNotRequestAnyChange() {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
         String content = "{\"contractId\":1,\"changeTypes\":[\"DURATION\"],\"newValue\":{\"endDate\":\"2027-01-01\"}}";
         assertThatThrownBy(() -> handler.validateContent(json(content)))
                 .isInstanceOf(PermissionDeniedException.class)
-                .hasMessageContaining("Bác sĩ chỉ có quyền");
+                .hasMessageContaining("Bác sĩ không lập");
     }
 
     @Test
@@ -913,11 +920,11 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
-    void validateContent_doctorMayRequestACareLevelChange() {
+    void validateContent_Q564_doctorMayNotRequestACareLevelChangeEither() {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
         longTermBase();
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.SPECIAL)));
-        handler.validateContent(json(CARE_CONTENT));
+        assertThatThrownBy(() -> handler.validateContent(json(CARE_CONTENT)))
+                .isInstanceOf(PermissionDeniedException.class);
     }
 
     @Test
@@ -1041,11 +1048,17 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
-    void validateContent_careLevelNotFromAnAssessmentIsReportedAsUnmetConditions() {
+    void validateContent_Q564_careLevelIsSavedBeforeTheDoctorReassesses() {
         longTermBase();
         when(assessments.latestConfirmed(20L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> handler.validateContent(json(CARE_CONTENT)))
-                .isInstanceOf(ConditionNotMetException.class);
+        handler.validateContent(json(CARE_CONTENT));
+    }
+
+    @Test
+    void validateContent_careLevelEqualToTheContractIsReportedAsUnmetConditions() {
+        longTermBase();
+        String same = "{\"contractId\":1,\"changeTypes\":[\"CARE_LEVEL\"],\"newValue\":{\"careLevel\":\"BASIC\"}}";
+        assertThatThrownBy(() -> handler.validateContent(json(same))).isInstanceOf(ConditionNotMetException.class);
     }
 
     // --- người đại diện đề nghị loại phòng (D chốt 2026-12-18, Q-548) ----------------------------------------------
@@ -1273,6 +1286,34 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
+    void mayCancel_Q561_doctorSeesButMayNotCancelTheRepresentativesLoweringDraft() {
+        account(60, AccountType.FAMILY_MEMBER, Set.of());
+        when(user.type()).thenReturn(AccountType.STAFF);
+        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.REGULAR)));
+        String lowering = "{\"contractId\":1,\"changeTypes\":[\"CARE_LEVEL\"],\"newValue\":{\"careLevel\":\"BASIC\"}}";
+        assertThat(handler.mayViewDraft(user, request(ApprovalStatus.DRAFT, 60, lowering)))
+                .isTrue();
+        assertThat(handler.mayCancel(user, request(ApprovalStatus.DRAFT, 60, lowering)))
+                .isFalse();
+    }
+
+    @Test
+    void requestedAtFacility_Q562_onlyOfficeOrManagerRequests() {
+        account(61, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
+        account(62, AccountType.STAFF, Set.of(Role.NURSING_HOME_MANAGER));
+        account(63, AccountType.FAMILY_MEMBER, Set.of());
+        account(64, AccountType.STAFF, Set.of(Role.DOCTOR));
+        account(65, AccountType.STAFF, Set.of(Role.DOCTOR, Role.OFFICE_STAFF));
+        assertThat(handler.requestedAtFacility(61)).isTrue();
+        assertThat(handler.requestedAtFacility(62)).isTrue();
+        assertThat(handler.requestedAtFacility(63)).isFalse();
+        assertThat(handler.requestedAtFacility(64)).isFalse();
+        assertThat(handler.requestedAtFacility(65)).isTrue();
+        assertThat(handler.requestedAtFacility(99)).isFalse();
+    }
+
+    @Test
     void mayCancel_requesterMayCancelAPendingRequest() {
         when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
         assertThat(handler.mayCancel(user, request(ApprovalStatus.PENDING_APPROVAL, 50, CARE_CONTENT)))
@@ -1357,7 +1398,7 @@ class ResidencyChangeHandlerBranchTest {
         when(assessments.latestConfirmed(20L)).thenReturn(Optional.empty());
         account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF));
         assertThat(codes(handler.checkOnSubmit(request(ApprovalStatus.DRAFT, 50, CARE_CONTENT))))
-                .containsExactly(ResidencyChangeHandler.CARE_LEVEL_NOT_FROM_ASSESSMENT);
+                .containsExactly(ResidencyChangeHandler.CARE_LEVEL_AWAITING_ASSESSMENT);
     }
 
     private void validCareRequestSetup() {

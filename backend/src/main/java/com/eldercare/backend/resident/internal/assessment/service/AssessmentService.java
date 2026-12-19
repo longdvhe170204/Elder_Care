@@ -25,10 +25,9 @@ import com.eldercare.backend.resident.api.dto.CareLevelBasisType;
 import com.eldercare.backend.resident.api.dto.CareNeedView;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import com.eldercare.backend.resident.api.events.AssessmentChangedCareLevelOrNeeds;
-import com.eldercare.backend.resident.api.events.CareLevelChangeRequestNeeded;
+import com.eldercare.backend.resident.api.events.AssessmentConfirmed;
 import com.eldercare.backend.resident.api.events.CareLevelChanged;
 import com.eldercare.backend.resident.api.events.InitialAssessmentConfirmed;
-import com.eldercare.backend.resident.api.spi.CareLevelChangeRequestApi;
 import com.eldercare.backend.resident.internal.assessment.domain.Assessment;
 import com.eldercare.backend.resident.internal.assessment.domain.AssessmentStatus;
 import com.eldercare.backend.resident.internal.assessment.domain.AssessmentType;
@@ -120,9 +119,7 @@ public class AssessmentService {
     private final BusinessTime time;
     private final ActorNames names;
     private final ApplicationEventPublisher events;
-    private final ObjectProvider<CareLevelChangeRequestApi> changeRequests;
     private final ObjectProvider<CurrentUser> currentUser;
-    private final CareLevelChangeRequestReminderService changeRequestReminders;
 
     AssessmentService(
             AssessmentRepository assessments,
@@ -136,9 +133,7 @@ public class AssessmentService {
             BusinessTime time,
             ActorNames names,
             ApplicationEventPublisher events,
-            ObjectProvider<CareLevelChangeRequestApi> changeRequests,
-            ObjectProvider<CurrentUser> currentUser,
-            CareLevelChangeRequestReminderService changeRequestReminders) {
+            ObjectProvider<CurrentUser> currentUser) {
         this.assessments = assessments;
         this.residents = residents;
         this.statuses = statuses;
@@ -150,9 +145,7 @@ public class AssessmentService {
         this.time = time;
         this.names = names;
         this.events = events;
-        this.changeRequests = changeRequests;
         this.currentUser = currentUser;
-        this.changeRequestReminders = changeRequestReminders;
     }
 
     /** Đối tượng kiểm quyền của hồ sơ chứa lần đánh giá (đường dẫn {@code /assessments/{id}} không nêu hồ sơ). */
@@ -285,16 +278,11 @@ public class AssessmentService {
                 events.publishEvent(new InitialAssessmentConfirmed(residentId, id, level));
             }
         } else {
-            // Đã lưu trú: không đổi mức; yêu cầu đổi mức chưa kết thúc bị thay thế, Hành chính lập yêu cầu mới (FR-036)
-            CareLevelChangeRequestApi requests = changeRequests.getIfAvailable();
-            if (requests != null) {
-                superseded = requests.supersedeByAssessment(residentId, id);
-            }
-            if (levelDiffers) {
-                events.publishEvent(new CareLevelChangeRequestNeeded(residentId, id, level, now));
-                changeRequestReminders.startReminding(residentId, id);
-                administratorNotified = true;
-            }
+            // Đã lưu trú: không đổi mức. Q-564 (D chốt 2026-12-19): đổi mức chỉ bắt đầu từ gia đình (gửi đề nghị, hoặc
+            // Hành chính lập tại quầy); đánh giá lại không thay thế yêu cầu đang mở, không nhắc Hành chính lập yêu cầu.
+            // 004 so mức đánh giá với yêu cầu đang chờ đánh giá và với hợp đồng rồi báo gia đình, Hành chính.
+            events.publishEvent(new AssessmentConfirmed(residentId, id, level, now));
+            administratorNotified = levelDiffers;
         }
 
         boolean planReview = false;

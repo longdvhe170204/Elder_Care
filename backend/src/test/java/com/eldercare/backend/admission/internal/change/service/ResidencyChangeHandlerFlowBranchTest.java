@@ -485,14 +485,32 @@ class ResidencyChangeHandlerFlowBranchTest {
     }
 
     @Test
-    void onSubmit_staffRequestHasNoRepresentativeToSkip() {
-        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
+    void onSubmit_doctorRequestHasNoRepresentativeToSkip() {
+        account(50, AccountType.STAFF, Set.of(Role.DOCTOR), 9L);
         handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
         assertThat(published())
                 .anySatisfy(e -> assertThat(e)
                         .isInstanceOfSatisfying(
                                 ResidencyChangeSubmittedNotice.class,
                                 n -> assertThat(n.confirmerAccountId()).isNull()));
+    }
+
+    // Q-562: Hành chính lập khi người nhà đến viện làm trực tiếp: không báo gửi duyệt, không báo chờ ký
+    @Test
+    void onSubmit_Q562_requestedAtFacilityNotifiesNobody() {
+        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
+        handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
+        assertThat(published()).noneMatch(ResidencyChangeSubmittedNotice.class::isInstance);
+    }
+
+    @Test
+    void onApprove_Q562_requestedAtFacilityHasNoPendingSignatureNotice() {
+        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
+        base(LONG_TERM_BASE, LocalDate.of(2026, 12, 31), null);
+        when(addenda.insert(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(99L);
+        handler.onApprove(request(DURATION), EFFECTIVE);
+        assertThat(published()).noneMatch(AddendumPendingSignatureNotice.class::isInstance);
     }
 
     @Test

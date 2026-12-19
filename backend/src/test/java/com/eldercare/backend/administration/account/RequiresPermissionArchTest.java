@@ -88,6 +88,10 @@ class RequiresPermissionArchTest {
                     "khóa Duyệt theo loại yêu cầu (ApproverDirectory.canDecide), loại cho phép trả về nháp"
                             + " (RequestTypeHandler.allowReturnToDraft); 000 FR-041a"),
             Map.entry(
+                    "com.eldercare.backend.admission.internal.change.service.ResidencyChangeService.continueAfterAssessment",
+                    "người lập nháp hoặc Hành chính (ApprovalRequestApi.mayActOnDraft); người đại diện không có khóa quyền"
+                            + " chức năng; 004 Q-564"),
+            Map.entry(
                     "com.eldercare.backend.admission.internal.change.service.ResidencyChangeService.recordOpinion",
                     "vai trò Hành chính, Bác sĩ; Điều dưỡng khi người cao tuổi trong phạm vi phân công (ScopeApi); 004"
                             + " FR-043h, Q-417"),

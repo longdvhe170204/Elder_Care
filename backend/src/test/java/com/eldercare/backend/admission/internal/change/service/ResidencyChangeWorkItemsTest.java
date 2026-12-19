@@ -34,6 +34,7 @@ class ResidencyChangeWorkItemsTest {
     private static final Instant RESPONDED = Instant.parse("2026-12-12T04:00:00Z");
 
     private ResidencyChangeService changes;
+    private ResidencyChangeHandler handler;
     private CurrentUser user;
     private ResidencyChangeWorkItems source;
 
@@ -41,6 +42,7 @@ class ResidencyChangeWorkItemsTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         changes = mock(ResidencyChangeService.class);
+        handler = mock(ResidencyChangeHandler.class);
         ResidentApi residents = mock(ResidentApi.class);
         when(residents.identity(20L)).thenReturn(new IdentityView(20, "NCT-1", "Nguyễn Văn A", Optional.empty()));
         user = mock(CurrentUser.class);
@@ -48,7 +50,7 @@ class ResidencyChangeWorkItemsTest {
         when(user.roles()).thenReturn(Set.of(Role.OFFICE_STAFF));
         ObjectProvider<CurrentUser> provider = mock(ObjectProvider.class);
         when(provider.getObject()).thenReturn(user);
-        source = new ResidencyChangeWorkItems(changes, residents, provider);
+        source = new ResidencyChangeWorkItems(changes, handler, residents, provider);
     }
 
     @Test
@@ -77,12 +79,69 @@ class ResidencyChangeWorkItemsTest {
     }
 
     @Test
-    void items_onlyOfficeStaffHaveThisWork() {
+    void items_doctorWithoutAReassessmentDraftHasNoWork() {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        List<ResidencyChangeService.View> views =
+                List.of(view(1, "APPROVED", addendum(Addendum.Status.PENDING_SIGNATURE)), view(5, "DRAFT", null));
+        when(changes.list(any(), any())).thenReturn(views);
+        assertThat(source.items()).isEmpty();
+    }
+
+    @Test
+    void items_Q564_careLevelDraftAwaitingAssessmentIsTheDoctorsReassessment() {
+        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        List<ResidencyChangeService.View> views =
+                List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT));
+        when(changes.list(any(), any())).thenReturn(views);
+
+        List<WorkItem> items = source.items();
+
+        assertThat(items).singleElement().satisfies(i -> {
+            assertThat(i.subject().id()).isEqualTo(5L);
+            assertThat(i.steps()).containsExactly(WorkStep.REASSESS_CARE_LEVEL);
+            assertThat(i.since()).isEqualTo(CREATED);
+        });
+    }
+
+    @Test
+    void items_Q564_officeWaitsForTheReassessmentBeforeCompleting() {
+        List<ResidencyChangeService.View> views =
+                List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT));
+        when(changes.list(any(), any())).thenReturn(views);
+        assertThat(source.items()).isEmpty();
+    }
+
+    @Test
+    void items_Q564_awaitingTheFamilysDecisionIsNobodysWork() {
+        when(user.roles()).thenReturn(Set.of(Role.OFFICE_STAFF, Role.DOCTOR));
+        List<ResidencyChangeService.View> views =
+                List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION));
+        when(changes.list(any(), any())).thenReturn(views);
+        assertThat(source.items()).isEmpty();
+    }
+
+    @Test
+    void items_Q564_matchedAssessmentIsTheOfficesCompletion() {
+        List<ResidencyChangeService.View> views =
+                List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.MATCHED));
+        when(changes.list(any(), any())).thenReturn(views);
+        assertThat(source.items())
+                .singleElement()
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.COMPLETE_CHANGE_REQUEST));
+    }
+
+    @Test
+    void items_otherStaffHaveNoWork() {
+        when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
         assertThat(source.items()).isEmpty();
     }
 
     private static ResidencyChangeService.View view(long id, String status, Addendum addendum) {
+        return view(id, status, addendum, null);
+    }
+
+    private static ResidencyChangeService.View view(
+            long id, String status, Addendum addendum, ResidencyChangeHandler.CareLevelReview review) {
         Target target = new Target("M02.CONTRACT", "9", 20L, null);
         var request = new ApprovalRequestView(
                 id,
@@ -113,6 +172,8 @@ class ResidencyChangeWorkItemsTest {
                 null,
                 addendum == null ? null : addendum.id(),
                 null,
+                false,
+                review,
                 true,
                 target,
                 Optional.ofNullable(addendum),

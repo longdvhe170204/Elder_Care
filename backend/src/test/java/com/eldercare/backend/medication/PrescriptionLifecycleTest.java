@@ -27,7 +27,6 @@ import com.eldercare.backend.medication.internal.prescription.domain.FrequencyTy
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberBody;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberType;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
-import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionCheckResult;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType;
@@ -35,9 +34,7 @@ import com.eldercare.backend.medication.internal.prescription.domain.Termination
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionBasisRepository;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionIssueRepository;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
-import com.eldercare.backend.medication.internal.prescription.service.HealthAllergyPort;
 import com.eldercare.backend.medication.internal.prescription.service.PrescriptionService;
-import com.eldercare.backend.medication.internal.prescription.service.PrescriptionValidator;
 import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import com.eldercare.backend.medication.internal.reconciliation.service.ReconciliationCheckPort;
 import java.lang.reflect.Field;
@@ -65,8 +62,6 @@ class PrescriptionLifecycleTest {
     private MedicationRepository medicationRepository;
     private MedicationDoseRepository doseRepository;
     private ResidentMedicationLock residentMedicationLock;
-    private PrescriptionValidator prescriptionValidator;
-    private HealthAllergyPort healthAllergyPort;
     private ReconciliationCheckPort reconciliationCheckPort;
     private PrescriptionService prescriptionService;
     private com.eldercare.backend.medication.internal.prescription.service.PrescribingAuthority prescribingAuthority;
@@ -82,8 +77,6 @@ class PrescriptionLifecycleTest {
         medicationRepository = mock(MedicationRepository.class);
         doseRepository = mock(MedicationDoseRepository.class);
         residentMedicationLock = mock(ResidentMedicationLock.class);
-        prescriptionValidator = mock(PrescriptionValidator.class);
-        healthAllergyPort = mock(HealthAllergyPort.class);
         reconciliationCheckPort = mock(ReconciliationCheckPort.class);
         prescribingAuthority =
                 mock(com.eldercare.backend.medication.internal.prescription.service.PrescribingAuthority.class);
@@ -96,15 +89,10 @@ class PrescriptionLifecycleTest {
                 medicationRepository,
                 doseRepository,
                 residentMedicationLock,
-                prescriptionValidator,
-                healthAllergyPort,
                 reconciliationCheckPort,
                 new BusinessTime(Clock.systemUTC()),
                 M07TestParameters.defaults(),
                 prescribingAuthority);
-
-        when(prescriptionValidator.validate(any(), any(), any(), any()))
-                .thenReturn(new PrescriptionCheckResult(List.of(), List.of()));
 
         Medication med =
                 new Medication("Amlodipine 5mg", "5mg", "Viên nén", "Oral", "viên", 30, 30, false, Set.of(101L));

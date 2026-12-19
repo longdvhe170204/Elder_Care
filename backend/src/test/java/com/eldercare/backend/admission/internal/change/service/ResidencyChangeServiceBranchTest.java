@@ -26,6 +26,7 @@ import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
+import com.eldercare.backend.admission.api.events.CareLevelReassessmentRequested;
 import com.eldercare.backend.admission.api.events.RepresentativeRequestNeedsCompletion;
 import com.eldercare.backend.admission.api.events.ResidencyChangeNeedsConfirmation;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
@@ -415,12 +416,16 @@ class ResidencyChangeServiceBranchTest {
     }
 
     @Test
-    void create_doctorRequestAsksOfficeToConfirmWithTheRepresentative() {
+    void create_Q564_careLevelRequestAsksTheDoctorToReassessFirst() {
         contractReady(ContractStatus.ACTIVE);
         created("DRAFT");
-        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
+        when(user.roles()).thenReturn(Set.of(Role.FAMILY_MEMBER));
+        when(handler.careLevelReview(any()))
+                .thenReturn(Optional.of(ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT));
         service.create(TARGET, json(CONTENT), EFFECTIVE, REASON);
-        assertThat(published()).anyMatch(e -> e instanceof ResidencyChangeNeedsConfirmation);
+        assertThat(published()).anyMatch(e -> e instanceof CareLevelReassessmentRequested);
+        assertThat(published()).noneMatch(e -> e instanceof RepresentativeRequestNeedsCompletion);
     }
 
     @Test

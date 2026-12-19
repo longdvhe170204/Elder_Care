@@ -4,6 +4,7 @@ import com.eldercare.backend.admission.internal.change.service.ResidencyChangeSe
 import com.eldercare.backend.admission.web.request.AddendumSignatureBody;
 import com.eldercare.backend.admission.web.request.ResidencyChangeRequestInputBody;
 import com.eldercare.backend.admission.web.request.ResidentOpinionInputBody;
+import com.eldercare.backend.admission.web.request.SigningAppointmentBody;
 import com.eldercare.backend.admission.web.response.ResidencyChangeRequestBody;
 import com.eldercare.backend.admission.web.response.ResidentOpinionBody;
 import com.eldercare.backend.admission.web.response.RoomTypeOptionBody;
@@ -139,6 +140,59 @@ class ResidencyChangeRequestController {
         ResidencyChangeService.View current = changes.get(id);
         ResidencyChangeService.View view =
                 changes.recordSignature(changes.targetOf(current.content().contractId()), id, ifMatch, body.toInput());
+        return ResponseEntity.ok()
+                .eTag(VersionEtag.of(view.details().request().version()))
+                .body(ResidencyChangeRequestBody.of(view));
+    }
+
+    /** Hẹn ngày ký phụ lục (FR-043m, Q-559): phụ lục Chờ ký; báo người đại diện. */
+    @PostMapping("/residency-change-requests/{id}/signing-appointment")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Đã hẹn, người đại diện được báo"),
+        @ApiResponse(
+                responseCode = "403",
+                description = "Không phải Hành chính",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
+                description = "ADDENDUM_NOT_PENDING_SIGNATURE",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "422",
+                description = "SIGNING_APPOINTMENT_DATE_INVALID",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    ResponseEntity<ResidencyChangeRequestBody> appointSigning(
+            @PathVariable long id,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
+            @Valid @RequestBody SigningAppointmentBody body) {
+        ResidencyChangeService.View current = changes.get(id);
+        ResidencyChangeService.View view = changes.appointSigning(
+                changes.targetOf(current.content().contractId()), id, body.date(), body.reason());
+        return ResponseEntity.ok()
+                .eTag(VersionEtag.of(view.details().request().version()))
+                .body(ResidencyChangeRequestBody.of(view));
+    }
+
+    /**
+     * Q-564: Bác sĩ đánh giá lại khác mức đề nghị, gia đình chọn tiếp tục với mức đã đề nghị; Hành chính được báo hoàn
+     * thiện. Không tiếp tục thì hủy yêu cầu như thường.
+     */
+    @PostMapping("/residency-change-requests/{id}/continue-after-assessment")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Đã ghi lựa chọn tiếp tục"),
+        @ApiResponse(
+                responseCode = "403",
+                description = "Không phải người lập hoặc Hành chính",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
+        @ApiResponse(
+                responseCode = "409",
+                description = "CARE_LEVEL_DECISION_NOT_PENDING",
+                content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
+    })
+    ResponseEntity<ResidencyChangeRequestBody> continueAfterAssessment(
+            @PathVariable long id, @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        ResidencyChangeService.View view = changes.continueAfterAssessment(id);
         return ResponseEntity.ok()
                 .eTag(VersionEtag.of(view.details().request().version()))
                 .body(ResidencyChangeRequestBody.of(view));

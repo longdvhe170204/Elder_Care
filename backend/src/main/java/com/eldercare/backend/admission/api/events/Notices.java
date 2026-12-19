@@ -21,6 +21,7 @@ final class Notices {
 
     static final RecipientGroup OFFICE = new RecipientGroup.FacilityRole(Role.OFFICE_STAFF);
     static final RecipientGroup MANAGER = new RecipientGroup.FacilityRole(Role.NURSING_HOME_MANAGER);
+    static final RecipientGroup DOCTOR = new RecipientGroup.FacilityRole(Role.DOCTOR);
 
     private Notices() {}
 

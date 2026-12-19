@@ -33,7 +33,8 @@ public enum WorkStep {
     COMPLETE_CHANGE_REQUEST,
     REVISE_CHANGE_REQUEST,
     SIGN_ADDENDUM,
-    CREATE_CARE_LEVEL_CHANGE_REQUEST,
+    /** Bác sĩ đánh giá lại mức chăm sóc theo đề nghị hạ mức của người đại diện (Q-561) */
+    REASSESS_CARE_LEVEL,
     FINALIZE_STATEMENTS,
     DECIDE_PURCHASE_ASSISTANCE,
     DECIDE_PICKUP_EXCEPTION,

@@ -26,7 +26,46 @@ public record Addendum(
         LocalDate signedDate,
         Long signedFileId,
         Long signedByFamilyMemberId,
-        Long facilitySignatoryStaffId) {
+        Long facilitySignatoryStaffId,
+        LocalDate signingAppointmentDate) {
+
+    /** Phụ lục chưa hẹn ngày ký (Q-559). */
+    public Addendum(
+            long id,
+            long contractId,
+            long approvalRequestId,
+            Set<ChangeType> changeTypes,
+            JsonNode contentBefore,
+            JsonNode contentAfter,
+            LocalDate effectiveDate,
+            Status status,
+            Long contentVersionId,
+            Instant createdAt,
+            int addendumNo,
+            boolean signatureRequired,
+            LocalDate signedDate,
+            Long signedFileId,
+            Long signedByFamilyMemberId,
+            Long facilitySignatoryStaffId) {
+        this(
+                id,
+                contractId,
+                approvalRequestId,
+                changeTypes,
+                contentBefore,
+                contentAfter,
+                effectiveDate,
+                status,
+                contentVersionId,
+                createdAt,
+                addendumNo,
+                signatureRequired,
+                signedDate,
+                signedFileId,
+                signedByFamilyMemberId,
+                facilitySignatoryStaffId,
+                null);
+    }
 
     public enum Status {
         /** Chờ Hành chính ghi nhận bản đã ký (Q-420); không được áp dụng. */
