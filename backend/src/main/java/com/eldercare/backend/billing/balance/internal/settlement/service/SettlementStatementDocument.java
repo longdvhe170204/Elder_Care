@@ -31,32 +31,7 @@ public final class SettlementStatementDocument {
                 + "    Ngày kết thúc dự kiến: "
                 + (data.expectedEndDate() == null ? "—" : date(data.expectedEndDate())));
         pdf.paragraph("Trường hợp kết thúc: " + orDash(data.endCase()));
-        if (data.periods() == null || data.periods().isEmpty()) {
-            pdf.table(
-                    List.of("Bảng kỳ cuối, theo loại", "Tổng"),
-                    data.finalPeriodTotalsByType().stream()
-                            .map(total -> List.of(total.costType(), money(total.total())))
-                            .toList());
-            pdf.paragraph("Tổng bảng kỳ cuối: " + money(data.finalPeriodTotal()) + " đ");
-        } else {
-            // Q-556: mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo loại
-            long sum = 0;
-            for (var period : data.periods()) {
-                pdf.table(
-                        List.of(
-                                "Tháng " + period.period().substring(5) + "/"
-                                        + period.period().substring(0, 4) + " - " + period.statement(),
-                                "Tổng"),
-                        period.totalsByType().stream()
-                                .map(total -> List.of(total.costType(), money(total.total())))
-                                .toList());
-                pdf.paragraph("Cộng tháng: " + money(period.total()) + " đ");
-                sum += period.total();
-            }
-            pdf.paragraph("Tổng chi phí các kỳ: " + money(sum) + " đ    trong đó bảng kỳ cuối: "
-                    + money(data.finalPeriodTotal()) + " đ");
-        }
-        pdf.paragraph("Số dư trước quyết toán: " + money(data.balanceBeforeSettlement()) + " đ");
+        costs(pdf, data);
         pdf.paragraph("Tiền cọc đã thu: " + money(data.depositReceived()) + " đ    đã cấn trừ: "
                 + money(data.depositOffset()) + " đ    đã hoàn: " + money(data.depositRefunded()) + " đ");
         pdf.table(
@@ -77,6 +52,38 @@ public final class SettlementStatementDocument {
         pdf.paragraph("Chứng từ này không thay thế hóa đơn.");
         pdf.signatures("Kế toán", "Người đại diện");
         return pdf.toBytes();
+    }
+
+    /** Nhóm chốt 2026-12-19: mọi kỳ của lần gom (Q-556) trong một bảng; phiên bản chụp trước Q-556 không có kỳ. */
+    private static void costs(PdfDocument pdf, SettlementStatementData data) {
+        if (data.periods() == null || data.periods().isEmpty()) {
+            pdf.table(
+                    List.of("Loại chi phí", "Thành tiền (đ)"),
+                    data.finalPeriodTotalsByType().stream()
+                            .map(total -> List.of(total.costType(), money(total.total())))
+                            .toList(),
+                    new float[] {7f, 3f},
+                    new boolean[] {false, true});
+            pdf.paragraph("Tổng chi phí: " + money(data.finalPeriodTotal()) + " đ");
+            return;
+        }
+        pdf.table(
+                List.of("Kỳ chi phí", "Loại chi phí", "Thành tiền (đ)"),
+                data.periods().stream()
+                        .flatMap(period -> period.totalsByType().stream()
+                                .map(total -> List.of(month(period.period()), total.costType(), money(total.total()))))
+                        .toList(),
+                new float[] {3f, 4f, 3f},
+                new boolean[] {false, false, true});
+        pdf.paragraph("Tổng chi phí: "
+                + money(data.periods().stream()
+                        .mapToLong(SettlementStatementData.PeriodCosts::total)
+                        .sum())
+                + " đ");
+    }
+
+    private static String month(String period) {
+        return "Tháng " + period.substring(5) + "/" + period.substring(0, 4);
     }
 
     private static String orDash(String text) {

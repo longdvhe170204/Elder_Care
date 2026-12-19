@@ -63,7 +63,6 @@ class SettlementStatementDocumentTest {
                 .contains("Hết hạn hợp đồng")
                 .contains("Phí lưu trú")
                 .contains("4.620.000")
-                .contains("6.000.000")
                 .contains("3.000.000")
                 .contains("2.000.000")
                 .contains("Trần Thị Kế Toán")
@@ -81,8 +80,8 @@ class SettlementStatementDocumentTest {
     }
 
     /**
-     * Q-556 (nhóm chốt 2026-12-18): bảng quyết toán liệt kê mọi kỳ của lần gom chi phí kết thúc lưu trú, mỗi kỳ cộng theo
-     * loại, không chỉ bảng kỳ cuối.
+     * Q-556, nhóm chốt 2026-12-19: mọi kỳ của lần gom chi phí kết thúc lưu trú nằm trong một bảng (kỳ, loại, thành tiền),
+     * không tách bảng theo kỳ, không ghi loại bảng.
      */
     @Test
     void Q_556_listsEveryPeriodOfTheEndingGather() {
@@ -105,17 +104,30 @@ class SettlementStatementDocumentTest {
                 .contains("Tháng 10/2026")
                 .contains("Suất ăn người thân")
                 .contains("Tháng 11/2026")
-                .contains("Bảng kỳ cuối")
-                .contains("Tổng chi phí các kỳ: 4.920.000")
-                .doesNotContain("Bảng kỳ cuối, theo loại");
+                .contains("Tổng chi phí: 4.920.000")
+                .containsOnlyOnce("Kỳ chi phí")
+                .doesNotContainIgnoringCase("kỳ cuối")
+                .doesNotContain("Bảng thường")
+                .doesNotContain("Cộng tháng");
     }
 
-    /** Phiên bản chụp trước Q-556 không có danh sách kỳ: giữ bảng kỳ cuối theo loại như cũ. */
+    /** Phiên bản chụp trước Q-556 không có danh sách kỳ: một bảng theo loại. */
     @Test
-    void Q_556_withoutPeriods_keepsTheFinalPeriodTable() {
+    void Q_556_withoutPeriods_listsTotalsByType() {
         String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
 
-        assertThat(pdf).contains("Bảng kỳ cuối, theo loại").contains("Tổng bảng kỳ cuối: 4.620.000");
+        assertThat(pdf)
+                .contains("Phí lưu trú")
+                .contains("Tổng chi phí: 4.620.000")
+                .doesNotContainIgnoringCase("kỳ cuối");
+    }
+
+    /** Nhóm chốt 2026-12-19: không in số dư trước quyết toán. */
+    @Test
+    void pdfHasNoBalanceBeforeSettlement() {
+        String pdf = pdfText(SettlementStatementDocument.pdf(data(false, 0)));
+
+        assertThat(pdf).doesNotContain("Số dư trước quyết toán").doesNotContain("6.000.000");
     }
 
     @Test
