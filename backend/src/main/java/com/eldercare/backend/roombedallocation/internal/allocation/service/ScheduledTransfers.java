@@ -220,14 +220,16 @@ public class ScheduledTransfers {
                     .filter(c -> !WAITABLE.contains(c.code()) && !"ALLOCATION_RESIDENCY_TYPE".equals(c.code()))
                     .toList();
         var old = allocations.get(allocations.previousOf(future.get().id()));
+        // Đổi mức kèm giường (Q-546): mức mới chưa áp dụng tới ngày hiệu lực, kiểm theo mức đã giả định lúc đặt trước
         return checker
-                .check(
+                .checkWithLevel(
                         future.get().residentId(),
                         future.get().bedId(),
                         now(),
                         old.expectedEnd(),
                         future.get().id(),
-                        true)
+                        true,
+                        allocations.assumedLevelOf(future.get().id()).orElse(null))
                 .stream()
                 .filter(c -> !WAITABLE.contains(c.code()))
                 .toList();
