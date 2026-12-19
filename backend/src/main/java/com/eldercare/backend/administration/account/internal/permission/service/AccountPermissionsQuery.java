@@ -3,6 +3,7 @@ package com.eldercare.backend.administration.account.internal.permission.service
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.api.spi.FootnoteCondition;
+import com.eldercare.backend.administration.account.internal.permission.domain.Delegation;
 import com.eldercare.backend.administration.account.internal.permission.domain.FootnoteRules;
 import com.eldercare.backend.administration.account.internal.permission.domain.GrantSource;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionScope;
@@ -94,11 +95,12 @@ public class AccountPermissionsQuery {
 
     private AccountPermissions at(
             long accountId, Instant at, String status, List<String> roleCodes, List<EffectivePermission> current) {
-        List<EffectivePermission> grants = reads.grants(accountId, at).stream()
+        List<EffectivePermission> grants = java.util.stream.Stream.concat(
+                        reads.grants(accountId, at).stream(), reads.delegated(accountId, at).stream())
                 .map(k -> new EffectivePermission(
                         k.function().name(),
                         k.operation(),
-                        PermissionScope.ASSIGNED,
+                        Delegation.supports(k) ? PermissionScope.FACILITY : PermissionScope.ASSIGNED,
                         List.of(),
                         GrantSource.ADDITIONAL_GRANT))
                 .toList();

@@ -122,13 +122,15 @@ public class RolePermissionCalculator {
                     .filter(e -> inPortal(e.getKey(), portal))
                     .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         }
+        Set<PermissionKey> extra = new java.util.HashSet<>();
+        if (portal != AccountType.FAMILY_MEMBER) {
+            extra.addAll(reads.nurseGrants(accountId, at));
+            if (byRole.containsKey("AC-02") || byRole.containsKey("AC-04")) {
+                extra.addAll(reads.delegated(accountId, at));
+            }
+        }
         return RolePermissionRules.combine(
-                byRole,
-                reads.roleRestrictionRules(accountId, at),
-                reads.accountRestrictionRules(accountId, at),
-                // Quyền gán thêm chỉ tính khi tài khoản đang có vai trò Điều dưỡng tại t (FR-024 "tài khoản Điều
-                // dưỡng"), nên không có ở cổng người thân
-                portal == AccountType.FAMILY_MEMBER ? Set.of() : Set.copyOf(reads.nurseGrants(accountId, at)));
+                byRole, reads.roleRestrictionRules(accountId, at), reads.accountRestrictionRules(accountId, at), extra);
     }
 
     /** Cổng lọc vai trò của phiên; người cao tuổi và Bộ lập lịch không lọc. */

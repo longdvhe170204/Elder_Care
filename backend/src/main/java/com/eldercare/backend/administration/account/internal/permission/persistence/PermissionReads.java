@@ -3,6 +3,7 @@ package com.eldercare.backend.administration.account.internal.permission.persist
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.administration.account.internal.permission.domain.Delegation;
 import com.eldercare.backend.administration.account.internal.permission.domain.GrantSource;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionScope;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.Restriction;
@@ -123,7 +124,21 @@ public class PermissionReads {
                 t);
     }
 
-    /** Quyền gán thêm tại {@code at}, chỉ khi tài khoản đang có vai trò Điều dưỡng tại {@code at} (FR-024). */
+    /** Quyền quản lý chỉ có hiệu lực trong thời gian gán vai trò đã nhận quyền. */
+    public Set<PermissionKey> delegated(long accountId, Instant at) {
+        LocalDateTime t = utc(at);
+        return new HashSet<>(jdbc.query(
+                "SELECT d.capability FROM management_delegation d JOIN permission_assignment ra"
+                        + " ON ra.id = d.assignment_id WHERE ra.account_id = ? AND ra.role IN ('AC-02','AC-04') AND "
+                        + ROLE_AT + " AND " + effectiveAt("d"),
+                (rs, i) -> Delegation.valueOf(rs.getString(1)).key(),
+                accountId,
+                t,
+                t,
+                t,
+                t));
+    }
+
     public Set<PermissionKey> nurseGrants(long accountId, Instant at) {
         LocalDateTime t = utc(at);
         return new HashSet<>(jdbc.query(

@@ -37,6 +37,18 @@ class RestrictionOrderTest {
             "AC-04", Map.of(COST_CREATE, Set.of(role(ASSIGNED)), PROFILE_VIEW, Set.of(role(ASSIGNED))));
 
     @Test
+    void FR_024_delegationPreservesDefaultsAndCannotGrantAdministration() {
+        var create = new PermissionKey(Function.CARE_TASK_CATALOG, Operation.CREATE);
+        var admin = new PermissionKey(Function.ACCOUNT_PERMISSION_PARAMETER, Operation.UPDATE);
+        var result = RolePermissionRules.combine(OFFICE_AND_NURSE, List.of(), List.of(), Set.of(create, admin));
+        assertThat(result).containsKeys(PROFILE_VIEW, COST_CREATE, create).doesNotContainKey(admin);
+        assertThat(result.get(create)).containsExactly(new RoleGrant(FACILITY, Set.of(), GrantSource.ADDITIONAL_GRANT));
+        assertThat(RolePermissionRules.combine(OFFICE_AND_NURSE, List.of(), List.of(), Set.of()))
+                .containsKeys(PROFILE_VIEW, COST_CREATE)
+                .doesNotContainKey(create);
+    }
+
+    @Test
     void BR_70_roleRestriction_beforeUnion_otherRoleKeepsPermission() {
         Map<PermissionKey, Set<RoleGrant>> result = RolePermissionRules.combine(
                 OFFICE_AND_NURSE, List.of(new RestrictionRule("AC-09", COST_CREATE, false)), List.of(), Set.of());

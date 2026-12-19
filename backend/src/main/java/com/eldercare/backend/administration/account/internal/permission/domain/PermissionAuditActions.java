@@ -9,6 +9,7 @@ import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
  */
 public final class PermissionAuditActions {
 
+    public static final AuditAction DELEGATIONS_CHANGED = new AuditAction("DELEGATIONS_CHANGED", true);
     public static final AuditAction PERMISSION_RESTRICTED = new AuditAction("PERMISSION_RESTRICTED", true);
     public static final AuditAction PERMISSION_RESTORED = new AuditAction("PERMISSION_RESTORED", true);
     public static final AuditAction ADDITIONAL_PERMISSION_GRANTED =
