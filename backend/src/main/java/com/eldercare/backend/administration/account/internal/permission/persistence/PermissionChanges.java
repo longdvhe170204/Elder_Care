@@ -3,6 +3,7 @@ package com.eldercare.backend.administration.account.internal.permission.persist
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
+import com.eldercare.backend.administration.account.internal.permission.domain.Delegation;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionScope;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.RestrictionKind;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.RestrictionRow;
@@ -137,6 +138,33 @@ public class PermissionChanges {
                 now(),
                 actorId,
                 reason);
+    }
+
+    public void replaceDelegations(long accountId, long actorId, Set<Delegation> grants) {
+        LocalDateTime at = now();
+        List<Long> assignments = jdbc.queryForList(
+                "SELECT id FROM permission_assignment WHERE account_id = ? AND kind = 'ROLE_ASSIGNMENT'"
+                        + " AND role IN ('AC-02','AC-04') AND effective_from <= ? AND effective_to IS NULL"
+                        + " ORDER BY role FOR UPDATE",
+                Long.class,
+                accountId,
+                at);
+        if (assignments.isEmpty()) throw new com.eldercare.backend.common.error.NotFoundException();
+        for (long id : assignments) {
+            jdbc.update(
+                    "UPDATE management_delegation SET effective_to = ? WHERE assignment_id = ? AND effective_to IS NULL",
+                    at,
+                    id);
+        }
+        for (Delegation grant : grants) {
+            jdbc.update(
+                    "INSERT INTO management_delegation (assignment_id, capability, actor_id, effective_from)"
+                            + " VALUES (?, ?, ?, ?)",
+                    assignments.get(0),
+                    grant.name(),
+                    actorId,
+                    at);
+        }
     }
 
     public void closeGrant(long accountId) {

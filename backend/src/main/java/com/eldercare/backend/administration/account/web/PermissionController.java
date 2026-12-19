@@ -1,5 +1,6 @@
 package com.eldercare.backend.administration.account.web;
 
+import com.eldercare.backend.administration.account.internal.permission.domain.Delegation;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.AccountPermissions;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.RoleInfo;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.RolePermissions;
@@ -9,6 +10,7 @@ import com.eldercare.backend.administration.account.internal.permission.service.
 import com.eldercare.backend.administration.account.web.request.ReasonBody;
 import com.eldercare.backend.administration.account.web.request.RestoreBody;
 import com.eldercare.backend.administration.account.web.request.RestrictBody;
+import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.error.web.ProblemBody;
 import com.eldercare.backend.common.web.VersionEtag;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,7 +20,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -137,6 +141,17 @@ class PermissionController {
     ResponseEntity<AccountPermissions> restoreAccount(
             @PathVariable long id, @RequestHeader("If-Match") String ifMatch, @Valid @RequestBody RestoreBody body) {
         return account(changes.restoreAccount(id, ifMatch, body.restrictionId(), body.reason()));
+    }
+
+    public record DelegationBody(
+            @NotNull Set<@NotNull Delegation> grants,
+            @NotNull Reason reason) {}
+
+    @PostMapping("/accounts/{id}/delegations")
+    @ApiResponse(responseCode = "200", description = "OK")
+    ResponseEntity<AccountPermissions> delegate(
+            @PathVariable long id, @RequestHeader("If-Match") String ifMatch, @Valid @RequestBody DelegationBody body) {
+        return account(changes.delegate(id, ifMatch, body.grants(), body.reason()));
     }
 
     @PostMapping("/accounts/{id}/grant-care-plan-approval")
