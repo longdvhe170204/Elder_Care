@@ -165,7 +165,8 @@ class US7_SettlementIT extends BalanceTestBase {
         String text = DocumentReaders.pdfText(first);
         assertThat(text)
                 .contains("Người đại diện: [Người đại diện kiểm thử]")
-                .contains("Phiên bản 1", "Tháng 10/2026", "Tổng chi phí: 9.000.000")
+                .contains("Phiên bản 1", "Tháng 10/2026")
+                .containsPattern("Tổng\\s*9\\.000\\.000 đ")
                 .doesNotContain("Bảng kỳ cuối", "Số dư trước quyết toán")
                 .contains("Tiền cọc đã thu: 20.000.000", "đã cấn trừ: 5.000.000", "đã hoàn: 15.000.000")
                 .contains("Chứng từ này không thay thế hóa đơn")
