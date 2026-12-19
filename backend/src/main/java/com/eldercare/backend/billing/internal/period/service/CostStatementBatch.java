@@ -41,9 +41,10 @@ public class CostStatementBatch {
 
     /**
      * Chốt các bảng kèm tổng người dùng đã thấy; tổng hiện tại khác thì bỏ qua (STATEMENT_CHANGED) như lệnh chốt từng bảng
-     * kiểm phiên bản bằng If-Match.
+     * kiểm phiên bản bằng If-Match. {@code excessReason}: lý do chấp nhận phần vượt, dùng cho mọi bảng có khoản mua hộ vượt
+     * số đã đồng ý (Q-555); không có thì các bảng đó bị bỏ qua.
      */
-    public StatementBatchResult finalizeAll(Map<Long, Long> expectedTotals) {
+    public StatementBatchResult finalizeAll(Map<Long, Long> expectedTotals, String excessReason) {
         var succeeded = new ArrayList<Long>();
         var skipped = new ArrayList<StatementBatchResult.Skipped>();
         for (var entry : new LinkedHashMap<>(expectedTotals).entrySet()) {
@@ -55,7 +56,7 @@ public class CostStatementBatch {
                             id, "STATEMENT_CHANGED", "Tổng bảng đã đổi so với lúc bạn xem, tải lại trước khi chốt"));
                     continue;
                 }
-                statements.finalizeStatement(id, "\"" + current.version() + "\"");
+                statements.finalizeStatement(id, "\"" + current.version() + "\"", excessReason);
                 succeeded.add(id);
             } catch (BusinessException e) {
                 skipped.add(new StatementBatchResult.Skipped(id, e.errorCode(), e.getMessage()));
