@@ -1123,6 +1123,16 @@ class ResidencyChangeHandlerBranchTest {
                         new RoomTypeOption(4L, "Phòng đơn", false, new BigDecimal("6000000"), BillingPeriod.MONTH));
     }
 
+    /** D chốt 2026-12-19: hợp đồng bán trú chuyển sang nội trú lấy loại phòng theo kỳ phí gia đình chọn; không nêu kỳ thì rỗng. */
+    @Test
+    void roomTypeOptions_dayCareUsesTheWantedBillingPeriod() {
+        dayCareBase("[]");
+        when(structure.activeRoomTypes()).thenReturn(List.of(new RoomTypeRef(3L, "Phòng đôi")));
+        assertThat(handler.roomTypeOptions(1L)).isEmpty();
+        assertThat(handler.roomTypeOptions(1L, BillingPeriod.MONTH))
+                .containsExactly(new RoomTypeOption(3L, "Phòng đôi", false, null, BillingPeriod.MONTH));
+    }
+
     /** Q-550: dịch vụ đăng ký được, đang hiệu lực, chưa có trong hợp đồng, kèm đơn giá hiện hành. */
     @Test
     void serviceOptions_listRegistrableServicesNotYetInTheContract() {
@@ -1142,6 +1152,20 @@ class ResidencyChangeHandlerBranchTest {
                 .containsExactlyInAnyOrder(
                         new ServiceOption(62L, "Tập đi", "tháng", new BigDecimal("800000"), BillingPeriod.MONTH),
                         new ServiceOption(63L, "Đưa đi khám", "lần", null, BillingPeriod.OCCURRENCE));
+    }
+
+    /** D yêu cầu 2026-12-19: phụ phí chăm sóc chỉ có trong danh sách khi hợp đồng ở mức Chăm sóc đặc biệt (Q-509). */
+    @Test
+    void serviceOptions_careSupplementsOnlyForSpecialCare() {
+        var sonde = new ServiceView(
+                71L, ServiceType.CARE_SUPPLEMENT, "Nuôi ăn qua sonde", "tháng", BillingPeriod.MONTH, true, null);
+        when(prices.activeServicesOf(any())).thenReturn(List.of());
+        when(prices.activeServicesOf(ServiceType.CARE_SUPPLEMENT)).thenReturn(List.of(sonde));
+        baseVersion("{\"residenceType\":\"LONG_TERM_RESIDENTIAL\",\"careLevel\":\"REGULAR\",\"services\":[]}");
+        assertThat(handler.serviceOptions(1L)).isEmpty();
+        baseVersion("{\"residenceType\":\"LONG_TERM_RESIDENTIAL\",\"careLevel\":\"SPECIAL\",\"services\":[]}");
+        assertThat(handler.serviceOptions(1L))
+                .containsExactly(new ServiceOption(71L, "Nuôi ăn qua sonde", "tháng", null, BillingPeriod.MONTH));
     }
 
     @Test

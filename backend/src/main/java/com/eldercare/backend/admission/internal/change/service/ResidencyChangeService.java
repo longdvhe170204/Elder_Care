@@ -18,6 +18,7 @@ import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView
 import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.events.AddendumSigningAppointmentNotice;
 import com.eldercare.backend.admission.api.events.CareLevelReassessmentRequested;
@@ -466,6 +467,14 @@ public class ResidencyChangeService {
                     "ADDENDUM_NOT_PENDING_SIGNATURE",
                     "Phụ lục của yêu cầu này không ở Chờ ký; chỉ ghi nhận bản đã ký một lần, sau khi yêu cầu được duyệt");
         }
+        // D chốt 2026-12-19 (Q-559, Q-562): người đại diện gửi đề nghị trên app thì phải hẹn ngày ký trước khi ghi nhận
+        // bản đã ký; người nhà đến viện làm trực tiếp thì ký tại chỗ, không cần hẹn
+        if (addendum.signingAppointmentDate() == null && !handler.requestedAtFacility(request.requesterId())) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "SIGNING_APPOINTMENT_REQUIRED",
+                    "Yêu cầu do người đại diện gửi trên app: hẹn ngày ký với gia đình trước khi ghi nhận phụ lục đã ký");
+        }
         LocalDate approvedOn = request.decidedAt() == null
                 ? addendum.createdAt().atZone(BusinessTime.ZONE).toLocalDate()
                 : request.decidedAt().atZone(BusinessTime.ZONE).toLocalDate();
@@ -652,9 +661,9 @@ public class ResidencyChangeService {
      */
     @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
     @Transactional(readOnly = true)
-    public List<RoomTypeOption> roomTypeOptions(Target target, long contractId) {
+    public List<RoomTypeOption> roomTypeOptions(Target target, long contractId, BillingPeriod wanted) {
         handler.requireRepresentativeIfFamily(contractId);
-        return handler.roomTypeOptions(contractId);
+        return handler.roomTypeOptions(contractId, wanted);
     }
 
     /** Q-550: dịch vụ người đại diện đề nghị thêm được; người thân phải là người đại diện hiệu lực (403). */

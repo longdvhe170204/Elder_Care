@@ -322,7 +322,7 @@ Gia đình muốn đổi gì đó trong hợp đồng đang hiệu lực (ví d�
 | Viện phải chuyển giường gấp vì lý do vận hành hoặc an toàn | Hành chính, Trưởng tầng | Chuyển giường trực tiếp theo 7.4, không qua BF-08. Giường mới đơn giá cao hơn: tới khi phụ lục đổi phòng được áp dụng, phí tính theo đơn giá cũ; thấp hơn thì tính giá mới từ ngày chuyển. Hành chính lập yêu cầu đổi phòng nếu người cao tuổi ở lâu dài tại giường mới | 7.4, Q-306, Q-424 |
 | Người cao tuổi chuyển trạng thái cuối khi yêu cầu chưa áp dụng | Hệ thống | Yêu cầu Nháp, Chờ duyệt chuyển Hủy; Đã duyệt chuyển Áp dụng không thành; phụ lục Chờ ký, Chờ hiệu lực chuyển Không áp dụng | 6.6 |
 | Chuyển sang giường khác cùng loại phòng của hợp đồng | Hành chính, Trưởng tầng | Không qua BF-08: dùng Chuyển giường trực tiếp (7.4), hiệu lực ngay, không lập yêu cầu, không ký phụ lục, vì hợp đồng ghi loại phòng và đơn giá, không ghi giường cụ thể. Yêu cầu loại "Loại phòng" chọn giường cùng loại phòng bị hệ thống chặn | 7.4, Q-445 |
-| Đổi loại lưu trú từ bán trú sang nội trú | Hành chính; Hệ thống | Yêu cầu kèm giường mới. Khi phần nội trú có hiệu lực, Hành chính được nhắc lập khai báo tạm trú, lưu trú "Cần khai báo" như BF-01 bước 15a | BR-M02-11, Q-286, Q-336 |
+| Đổi loại lưu trú từ bán trú sang nội trú | Hành chính; Hệ thống | Yêu cầu kèm giường mới. Người đại diện đề nghị trên app thì chọn loại phòng mong muốn (giá theo cách tính phí sau khi đổi), yêu cầu kèm loại thay đổi Loại phòng; Hành chính chọn giường trước khi gửi duyệt (như Q-548; D chốt 2026-12-19). Khi phần nội trú có hiệu lực, Hành chính được nhắc lập khai báo tạm trú, lưu trú "Cần khai báo" như BF-01 bước 15a | BR-M02-11, Q-286, Q-336 |
 
 **Điểm đã làm rõ**
 
@@ -331,7 +331,7 @@ Gia đình muốn đổi gì đó trong hợp đồng đang hiệu lực (ví d�
 - Phụ lục đã ký ở 3a vừa là bằng chứng gia đình đồng ý vừa là căn cứ để áp dụng; không còn xác nhận ý định trước khi gửi duyệt (Q-557, thay Q-415, Q-416, Q-549 và phần xác nhận lại của Q-418).
 - Người duyệt không sửa nội dung yêu cầu; muốn sửa thì Trả về nháp, để nội dung gia đình ký trùng nội dung được áp dụng.
 - Luồng này không ghi ý kiến người cao tuổi (Q-547, thay Q-417); ý kiến khi vào ở vẫn ghi ở BF-01.
-- **Bán trú và đổi lịch đến (`BR-M02-16`):** lịch đến trong hợp đồng bán trú là lịch cố định hằng tuần; nghỉ lẻ ngày hoặc đi thêm ngày lẻ xử lý qua **Báo vắng bán trú** hoặc **Buổi phát sinh** ở BF-02 mà không sửa hợp đồng. Chỉ khi đổi lịch đến cố định mới lập yêu cầu điều chỉnh loại **Lịch đến** (lịch mới không được trùng lịch hiện tại và không trùng thứ/ngày giữa các dòng). Yêu cầu đổi **Loại lưu trú** không được chọn trùng loại lưu trú hiện hành của hợp đồng.
+- **Bán trú và đổi lịch đến (`BR-M02-16`):** lịch đến trong hợp đồng bán trú là lịch cố định hằng tuần; nghỉ lẻ ngày hoặc đi thêm ngày lẻ xử lý qua **Báo vắng bán trú** hoặc **Buổi phát sinh** ở BF-02 mà không sửa hợp đồng. Chỉ khi đổi lịch đến cố định mới lập yêu cầu điều chỉnh loại **Lịch đến**, do Hành chính lập tại quầy; app người thân không có loại này (D chốt 2026-12-19), lịch đến chỉ gửi kèm khi đổi sang bán trú (lịch mới không được trùng lịch hiện tại và không trùng thứ/ngày giữa các dòng). Yêu cầu đổi **Loại lưu trú** không được chọn trùng loại lưu trú hiện hành của hợp đồng.
 
 ---
 

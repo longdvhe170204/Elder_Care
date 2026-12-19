@@ -398,7 +398,8 @@ class ResidencyChangeRulesBranchTest {
     @Test
     void bed_scheduledReservationAndApplyChecks() {
         ResidencyChangeContent withBed = change(types(ChangeType.BED), null, null, List.of(), null, 4L, List.of());
-        when(beds.checkScheduledReservation(20L, 4L, EFFECTIVE)).thenReturn(List.of(new UnmetCondition("TAKEN", "x")));
+        when(beds.checkScheduledReservation(20L, 4L, EFFECTIVE, null))
+                .thenReturn(List.of(new UnmetCondition("TAKEN", "x")));
         assertThat(codes(check(base(), withBed, 1L))).containsExactly("TAKEN");
         when(beds.checkScheduledTransfer(77L)).thenReturn(List.of());
         assertThat(rules.checkApply(contract(ContractStatus.ACTIVE), base(), withBed, EFFECTIVE, 77L))

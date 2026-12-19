@@ -1,5 +1,6 @@
 package com.eldercare.backend.admission.web;
 
+import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.internal.change.service.ResidencyChangeService;
 import com.eldercare.backend.admission.web.request.AddendumSignatureBody;
 import com.eldercare.backend.admission.web.request.ResidencyChangeRequestInputBody;
@@ -248,8 +249,11 @@ class ResidencyChangeRequestController {
                 responseCode = "404",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
     })
-    List<RoomTypeOptionBody> roomTypeOptions(@RequestParam(name = "contractId") long contractId) {
-        return changes.roomTypeOptions(changes.targetOf(contractId), contractId).stream()
+    List<RoomTypeOptionBody> roomTypeOptions(
+            @RequestParam(name = "contractId") long contractId,
+            @RequestParam(name = "residencyFeeBillingPeriod", required = false)
+                    BillingPeriod residencyFeeBillingPeriod) {
+        return changes.roomTypeOptions(changes.targetOf(contractId), contractId, residencyFeeBillingPeriod).stream()
                 .map(RoomTypeOptionBody::of)
                 .toList();
     }

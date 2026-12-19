@@ -112,7 +112,7 @@ class ResidencyChangeWorkItemsTest {
     }
 
     @Test
-    void items_Q564_awaitingTheFamilysDecisionIsNobodysWork() {
+    void items_Q564_awaitingTheFamilysDecisionOnTheAppIsNobodysWork() {
         when(user.roles()).thenReturn(Set.of(Role.OFFICE_STAFF, Role.DOCTOR));
         List<ResidencyChangeService.View> views =
                 List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION));
@@ -121,13 +121,34 @@ class ResidencyChangeWorkItemsTest {
     }
 
     @Test
-    void items_Q564_matchedAssessmentIsTheOfficesCompletion() {
+    void items_Q564_matchedAssessmentTellsTheOfficeTheDoctorHasAssessed() {
         List<ResidencyChangeService.View> views =
                 List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.MATCHED));
         when(changes.list(any(), any())).thenReturn(views);
         assertThat(source.items())
                 .singleElement()
-                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.COMPLETE_CHANGE_REQUEST));
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.CARE_LEVEL_ASSESSED));
+    }
+
+    /** D yêu cầu 2026-12-19: lập tại quầy, Bác sĩ đánh giá khác mức đề nghị thì Hành chính mở phiếu báo gia đình. */
+    @Test
+    void items_Q564_requestedAtFacilityAndAssessedDifferentlyIsTheOfficesWork() {
+        List<ResidencyChangeService.View> views =
+                List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION, true));
+        when(changes.list(any(), any())).thenReturn(views);
+        assertThat(source.items()).singleElement().satisfies(i -> {
+            assertThat(i.steps()).containsExactly(WorkStep.CARE_LEVEL_ASSESSED);
+            assertThat(i.since()).isEqualTo(CREATED);
+        });
+    }
+
+    @Test
+    void items_Q564_doctorDoesNotGetTheAssessedFollowUp() {
+        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        List<ResidencyChangeService.View> views =
+                List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION, true));
+        when(changes.list(any(), any())).thenReturn(views);
+        assertThat(source.items()).isEmpty();
     }
 
     @Test
@@ -142,6 +163,15 @@ class ResidencyChangeWorkItemsTest {
 
     private static ResidencyChangeService.View view(
             long id, String status, Addendum addendum, ResidencyChangeHandler.CareLevelReview review) {
+        return view(id, status, addendum, review, false);
+    }
+
+    private static ResidencyChangeService.View view(
+            long id,
+            String status,
+            Addendum addendum,
+            ResidencyChangeHandler.CareLevelReview review,
+            boolean requestedAtFacility) {
         Target target = new Target("M02.CONTRACT", "9", 20L, null);
         var request = new ApprovalRequestView(
                 id,
@@ -172,7 +202,7 @@ class ResidencyChangeWorkItemsTest {
                 null,
                 addendum == null ? null : addendum.id(),
                 null,
-                false,
+                requestedAtFacility,
                 review,
                 true,
                 target,

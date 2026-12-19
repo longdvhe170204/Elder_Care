@@ -149,7 +149,8 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
                 .allMatch(text -> text.contains("mức Thường xuyên, đúng mức gia đình đề nghị"));
         assertThat(review(id)).isEqualTo("MATCHED");
         assertThat(stepsOf(workItems(doctor), id)).isEmpty();
-        assertThat(stepsOf(workItems(office), id)).containsExactly("COMPLETE_CHANGE_REQUEST");
+        // D yêu cầu 2026-12-19: Bác sĩ đánh giá xong thì Hành chính có việc mở lại phiếu
+        assertThat(stepsOf(workItems(office), id)).containsExactly("CARE_LEVEL_ASSESSED");
         user.set(office.user());
         generic(id, "submit", "{}").andExpect(status().isOk());
     }
@@ -172,7 +173,7 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
                 .allMatch(text -> text.contains("mức Thường xuyên, khác mức gia đình đề nghị (Đặc biệt)"));
         assertThat(review(id)).isEqualTo("AWAITING_FAMILY_DECISION");
         assertThat(submitConflict(id)).contains("CARE_LEVEL_AWAITING_FAMILY_DECISION");
-        // Chờ gia đình quyết định: không phải việc của ai trong viện
+        // Gia đình gửi trên app: chờ gia đình quyết định, không phải việc của ai trong viện
         assertThat(stepsOf(workItems(office), id)).isEmpty();
         assertThat(stepsOf(workItems(doctor), id)).isEmpty();
 

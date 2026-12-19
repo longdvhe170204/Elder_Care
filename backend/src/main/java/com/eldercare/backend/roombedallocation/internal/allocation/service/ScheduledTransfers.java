@@ -21,9 +21,12 @@ import com.eldercare.backend.roombedallocation.api.events.BedAllocationStarted;
 import com.eldercare.backend.roombedallocation.api.events.BedTransferred;
 import com.eldercare.backend.roombedallocation.api.events.ScheduledTransferWaitingForBed;
 import com.eldercare.backend.roombedallocation.api.spi.AllocationResidencySource;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import com.eldercare.backend.roombedallocation.api.spi.ResidencyType;
 import com.eldercare.backend.roombedallocation.internal.allocation.domain.AllocationRecord;
 import com.eldercare.backend.roombedallocation.internal.allocation.domain.AllocationStatus;
+import com.eldercare.backend.roombedallocation.internal.allocation.domain.CareLevelSource;
+import com.eldercare.backend.roombedallocation.internal.allocation.domain.CheckedCareLevel;
 import com.eldercare.backend.roombedallocation.internal.allocation.domain.ScheduledTransferNotice;
 import com.eldercare.backend.roombedallocation.internal.allocation.persistence.AllocationCheckStore;
 import com.eldercare.backend.roombedallocation.internal.allocation.persistence.AllocationCommandStore;
@@ -108,6 +111,12 @@ public class ScheduledTransfers {
 
     /** FR-029 lúc duyệt: FR-018 cho giường mới từ 00:00 ngày hiệu lực tới kết thúc dự kiến của phân bổ hiện tại. */
     public List<UnmetCondition> checkReservation(long residentId, long nextBedId, LocalDate effectiveDate) {
+        return checkReservation(residentId, nextBedId, effectiveDate, null);
+    }
+
+    /** {@code assumedLevel}: mức chăm sóc mới của yêu cầu đổi mức kèm giường (004 Q-546), null thì theo mức hiện tại. */
+    public List<UnmetCondition> checkReservation(
+            long residentId, long nextBedId, LocalDate effectiveDate, CareLevelCode assumedLevel) {
         var active = allocations.openCurrent(residentId, true, false);
         if (active.isEmpty())
             return List.of(new UnmetCondition("ALLOCATION_NOT_ACTIVE", "Người cao tuổi chưa có phân bổ đang hiệu lực"));
@@ -116,14 +125,20 @@ public class ScheduledTransfers {
         if (current.bedId() == nextBedId) unmet.add(new UnmetCondition("SAME_BED", "Giường mới trùng giường hiện tại"));
         if (!allocations.openCurrent(residentId, false, true).isEmpty())
             unmet.add(new UnmetCondition("FUTURE_ALLOCATION_EXISTS", "Người cao tuổi đã có phân bổ tương lai"));
-        unmet.addAll(checker.check(residentId, nextBedId, start(effectiveDate), current.expectedEnd(), null, true));
+        unmet.addAll(checker.checkWithLevel(
+                residentId, nextBedId, start(effectiveDate), current.expectedEnd(), null, true, assumedLevel));
         return List.copyOf(unmet);
     }
 
     /** FR-029 lúc duyệt (trong {@code khiDuyet} của handler 004): đặt trước phân bổ Tương lai, căn cứ là yêu cầu. */
     public long reserve(long requestId, long residentId, long nextBedId, LocalDate effectiveDate) {
+        return reserve(requestId, residentId, nextBedId, effectiveDate, null);
+    }
+
+    public long reserve(
+            long requestId, long residentId, long nextBedId, LocalDate effectiveDate, CareLevelCode assumedLevel) {
         locks.lock(residentId, List.of(nextBedId));
-        var unmet = checkReservation(residentId, nextBedId, effectiveDate);
+        var unmet = checkReservation(residentId, nextBedId, effectiveDate, assumedLevel);
         if (!unmet.isEmpty()) throw new ConditionNotMetException(unmet);
         var current = allocations.openCurrent(residentId, true, false).getFirst();
         long id = allocations.createScheduled(
@@ -135,7 +150,9 @@ public class ScheduledTransfers {
                 current.id(),
                 "Chuyển giường theo lịch",
                 actor(),
-                facts.careLevel(residentId).orElseThrow());
+                assumedLevel != null
+                        ? new CheckedCareLevel(assumedLevel, CareLevelSource.CONTRACT)
+                        : facts.careLevel(residentId).orElseThrow());
         record(id, residentId, "M03_SCHEDULED_TRANSFER_RESERVED", "FUTURE", requestId, null);
         return id;
     }

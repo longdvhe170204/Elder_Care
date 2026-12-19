@@ -61,7 +61,11 @@ class ResidencyChangeWorkItems implements WorkItemSource {
             // gia
             // đình quyết định, chưa phải việc của ai trong viện
             var review = "DRAFT".equals(request.status()) ? view.careLevelReview() : null;
-            if (review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION) continue;
+            // D yêu cầu 2026-12-19: yêu cầu lập tại quầy thì gia đình không quyết trên app, việc về Hành chính
+            if (review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION
+                    && !view.requestedAtFacility()) {
+                continue;
+            }
             boolean reassess = review == ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT;
             WorkStep step;
             Instant since;
@@ -76,6 +80,14 @@ class ResidencyChangeWorkItems implements WorkItemSource {
                 if (addendum == null || addendum.status() != Addendum.Status.PENDING_SIGNATURE) continue;
                 step = WorkStep.SIGN_ADDENDUM;
                 since = request.decidedAt() != null ? request.decidedAt() : addendum.createdAt();
+            } else if (review == ResidencyChangeHandler.CareLevelReview.MATCHED
+                    || review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION) {
+                // D yêu cầu 2026-12-19: Bác sĩ đánh giá xong thì Hành chính mở lại phiếu để tiếp tục
+                step = WorkStep.CARE_LEVEL_ASSESSED;
+                since = view.assessed()
+                        .map(a -> a.confirmedAt())
+                        .filter(at -> at != null)
+                        .orElse(request.createdAt());
             } else {
                 // Q-557: không còn chờ người đại diện xác nhận; nháp là việc hoàn thiện rồi gửi duyệt
                 step = WorkStep.COMPLETE_CHANGE_REQUEST;

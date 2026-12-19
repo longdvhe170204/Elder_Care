@@ -308,17 +308,26 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Q-548 (D chốt 2026-12-18): loại phòng đang Hiệu lực kèm phí lưu trú theo kỳ tính phí hiện hành của hợp đồng, để người
-     * đại diện chọn loại phòng mong muốn; đánh dấu loại phòng hiện tại. Hợp đồng bán trú (không có kỳ phí lưu trú nội trú,
-     * không có loại phòng) thì rỗng.
+     * đại diện chọn loại phòng mong muốn; đánh dấu loại phòng hiện tại. Hợp đồng bán trú chuyển sang nội trú thì giá theo
+     * kỳ tính phí gia đình chọn ({@code wanted}, D chốt 2026-12-19); bán trú không nêu kỳ thì rỗng.
      */
     public List<RoomTypeOption> roomTypeOptions(long contractId) {
+        return roomTypeOptions(contractId, null);
+    }
+
+    public List<RoomTypeOption> roomTypeOptions(long contractId, BillingPeriod wanted) {
         Optional<ContractVersion> base = base(contractId);
-        JsonNode period =
-                base.map(v -> v.content().get("residencyFeeBillingPeriod")).orElse(null);
-        if (base.isEmpty() || baseType(base.get()) == ResidenceType.DAY_CARE || period == null || !period.isString()) {
+        if (base.isEmpty()) {
             return List.of();
         }
-        BillingPeriod billing = BillingPeriod.valueOf(period.asString());
+        JsonNode period = base.get().content().get("residencyFeeBillingPeriod");
+        boolean dayCare = baseType(base.get()) == ResidenceType.DAY_CARE;
+        BillingPeriod billing = wanted != null
+                ? wanted
+                : !dayCare && period != null && period.isString() ? BillingPeriod.valueOf(period.asString()) : null;
+        if (billing == null) {
+            return List.of();
+        }
         JsonNode current = base.get().content().get("roomTypeId");
         LocalDate today = time.today();
         return structure.getObject().activeRoomTypes().stream()
@@ -345,7 +354,12 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             current.add(line.path("serviceId").asLong());
         }
         LocalDate today = time.today();
+        // D yêu cầu 2026-12-19: chưa ở mức Chăm sóc đặc biệt thì không đưa phụ phí chăm sóc (Q-509), tránh chọn được mà
+        // gửi bị từ chối CARE_SUPPLEMENT_REQUIRES_SPECIAL
+        boolean supplementsAllowed = CareSupplementRule.allowed(
+                levelOf(base.get().content().path("careLevel").asString("")));
         return RegistrableServiceTypes.REGISTRABLE.stream()
+                .filter(type -> supplementsAllowed || !CareSupplementRule.TYPE.equals(type))
                 .sorted()
                 .flatMap(type -> prices.activeServicesOf(ServiceType.valueOf(type)).stream())
                 .filter(s -> !current.contains(s.id()))
@@ -599,12 +613,20 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (policy == null || contract == null) {
             return false;
         }
-        CareLevelCode level = switch (change.careLevel()) {
+        return !policy.currentRoomAllows(contract.residentId(), levelCode(change));
+    }
+
+    /**
+     * Mức chăm sóc mới của yêu cầu theo mã của 003; không đổi mức thì null (giường mới kiểm theo mức hiện tại). D chốt
+     * 2026-12-19: đổi mức kèm giường thì giường mới kiểm theo mức mới (Q-546).
+     */
+    static CareLevelCode levelCode(ResidencyChangeContent change) {
+        if (!change.has(ChangeType.CARE_LEVEL) || change.careLevel() == null) return null;
+        return switch (change.careLevel()) {
             case BASIC -> CareLevelCode.BASIC;
             case REGULAR -> CareLevelCode.FREQUENT;
             case SPECIAL -> CareLevelCode.SPECIAL;
         };
-        return !policy.currentRoomAllows(contract.residentId(), level);
     }
 
     /**
@@ -867,12 +889,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (base.isEmpty()) {
             return List.of(new UnmetCondition("CONTRACT_NOT_ACTIVE", "Hợp đồng chưa có nội dung đã ký"));
         }
-        List<UnmetCondition> unmet = new ArrayList<>(
-                rules.check(contract, base.get().content(), change, effectiveOn(request), request.id()));
-        checkOnSubmit(request).stream()
-                .filter(condition -> !unmet.contains(condition))
-                .forEach(unmet::add);
-        return unmet;
+        // D yêu cầu 2026-12-19: gửi duyệt kiểm đủ như duyệt (cả điều kiện giường), duyệt kiểm lại cùng bộ điều kiện
+        return checkOnSubmit(request);
     }
 
     /**
@@ -887,19 +905,34 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     "Bác sĩ không tự gửi duyệt; Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1)");
         }
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
-        List<UnmetCondition> content = new ArrayList<>(serviceTypeConditions(change));
-        content.addAll(careLevelConditions(change));
-        content.addAll(careLevelReviewConditions(request));
-        content.addAll(roomLevelConditions(change));
-        content.addAll(bedChoiceConditions(change));
-        content.addAll(supplementLevelConditions(change));
-        content.addAll(roomTypeConditions(change));
-        content.addAll(residenceTypeConditions(change));
-        content.addAll(residenceTypeCompleteness(change));
-        content.addAll(billingPeriodConditions(change));
-        content.addAll(arrivalScheduleConditions(change));
+        // D yêu cầu 2026-12-19: điều kiện của hợp đồng và giường (FR-041: mức chăm sóc, giới tính, loại hình của
+        // phòng…)
+        // kiểm ngay khi Hành chính gửi duyệt, không đợi Quản lý viện duyệt mới chặn
+        List<UnmetCondition> content = new ArrayList<>();
+        contracts
+                .find(change.contractId())
+                .ifPresent(contract -> base(contract.id())
+                        .ifPresent(base -> content.addAll(
+                                rules.check(contract, base.content(), change, effectiveOn(request), request.id()))));
+        for (UnmetCondition condition : serviceTypeConditions(change)) {
+            if (!content.contains(condition)) content.add(condition);
+        }
+        addNew(content, careLevelConditions(change));
+        addNew(content, careLevelReviewConditions(request));
+        addNew(content, roomLevelConditions(change));
+        addNew(content, bedChoiceConditions(change));
+        addNew(content, supplementLevelConditions(change));
+        addNew(content, roomTypeConditions(change));
+        addNew(content, residenceTypeConditions(change));
+        addNew(content, residenceTypeCompleteness(change));
+        addNew(content, billingPeriodConditions(change));
+        addNew(content, arrivalScheduleConditions(change));
         // Q-557: không còn bước xác nhận với người đại diện trước khi gửi duyệt; gia đình đồng ý bằng việc ký phụ lục
         return content;
+    }
+
+    private static void addNew(List<UnmetCondition> into, List<UnmetCondition> more) {
+        more.stream().filter(condition -> !into.contains(condition)).forEach(into::add);
     }
 
     /** Ý kiến ghi khi phần thực chất của yêu cầu còn khác hiện tại (R18). */
@@ -955,7 +988,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         } else if (change.has(ChangeType.BED) && change.newBedId() != null) {
             beds.getObject()
                     .reserveScheduledTransfer(
-                            request.id(), contract.residentId(), change.newBedId(), actualEffectiveDate);
+                            request.id(),
+                            contract.residentId(),
+                            change.newBedId(),
+                            actualEffectiveDate,
+                            levelCode(change));
         }
         auditLog.write(AuditLogEntry.builder()
                 .action(ADDENDUM_CREATED)
@@ -1005,7 +1042,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                         newDate,
                         ResidencyChangeRules.firstBedExpectedEnd(change),
                         ResidencyChangeRules.residencyType(change.residenceType()))
-                : api.checkScheduledReservation(contract.residentId(), change.newBedId(), newDate);
+                : api.checkScheduledReservation(contract.residentId(), change.newBedId(), newDate, levelCode(change));
         if (!unmet.isEmpty()) {
             throw new ConditionNotMetException(unmet);
         }
@@ -1018,7 +1055,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     ResidencyChangeRules.firstBedExpectedEnd(change),
                     ResidencyChangeRules.residencyType(change.residenceType()));
         } else {
-            api.reserveScheduledTransfer(request.id(), contract.residentId(), change.newBedId(), newDate);
+            api.reserveScheduledTransfer(
+                    request.id(), contract.residentId(), change.newBedId(), newDate, levelCode(change));
         }
     }
 

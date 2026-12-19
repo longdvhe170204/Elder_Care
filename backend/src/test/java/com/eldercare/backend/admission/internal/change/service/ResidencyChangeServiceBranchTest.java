@@ -777,6 +777,18 @@ class ResidencyChangeServiceBranchTest {
         when(approvals.detail(7L)).thenReturn(details(approved));
         when(addenda.lockByRequest(7L)).thenReturn(Optional.of(addendum(Addendum.Status.PENDING_SIGNATURE)));
         when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
+        when(handler.requestedAtFacility(anyLong())).thenReturn(true);
+    }
+
+    /** D chốt 2026-12-19: yêu cầu người đại diện gửi trên app, phụ lục chưa hẹn ngày ký thì chưa ghi nhận được bản đã ký. */
+    @Test
+    void recordSignature_onlineRequestWithoutAppointmentIsConflict() {
+        signable();
+        when(handler.requestedAtFacility(anyLong())).thenReturn(false);
+        assertThatThrownBy(() -> service.recordSignature(TARGET, 7L, "\"3\"", signature(TODAY, null)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo("SIGNING_APPOINTMENT_REQUIRED"));
     }
 
     private static Addendum addendum(Addendum.Status status) {

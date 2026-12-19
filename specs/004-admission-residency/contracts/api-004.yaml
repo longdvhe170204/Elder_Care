@@ -436,10 +436,11 @@ paths:
     get:
       tags: [change-requests]
       summary: Loại phòng kèm phí lưu trú để đề nghị đổi loại phòng
-      description: 'Q-548 (D chốt 2026-12-18): loại phòng đang hiệu lực kèm phí lưu trú theo kỳ tính phí hiện hành của hợp đồng, đánh dấu loại phòng hiện tại; hợp đồng bán trú thì rỗng. Quyền lập yêu cầu; người thân phải là người đại diện hiệu lực (403).'
+      description: 'Q-548 (D chốt 2026-12-18): loại phòng đang hiệu lực kèm phí lưu trú theo kỳ tính phí hiện hành của hợp đồng, đánh dấu loại phòng hiện tại; hợp đồng bán trú thì rỗng, trừ khi nêu residencyFeeBillingPeriod (bán trú chuyển sang nội trú: giá theo kỳ gia đình chọn, D chốt 2026-12-19). Quyền lập yêu cầu; người thân phải là người đại diện hiệu lực (403).'
       x-family-member: true
       parameters:
         - { name: contractId, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: residencyFeeBillingPeriod, in: query, required: false, schema: { type: string, enum: [MONTH, DAY, SESSION] } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RoomTypeOption' } } } } }
         '403': { $ref: '#/components/responses/Problem' }
@@ -516,7 +517,7 @@ paths:
     post:
       tags: [change-requests]
       summary: Ghi nhận phụ lục đã ký (chỉ Hành chính, Q-554)
-      description: 'FR-043d (Q-420): phụ lục Chờ ký → Chờ hiệu lực. Chỉ Hành chính; Quản lý viện chỉ xem phụ lục, gọi thì 403 (Q-554, D chốt 2026-12-18). Ngày ký từ ngày duyệt tới hôm nay; người ký là người đại diện hiện tại tại ngày ký; tệp PDF, JPG, PNG gắn vào hợp đồng như bản scan hợp đồng; người ký phía viện (tùy chọn) là nhân viên đang làm việc. Ký muộn hơn ngày hiệu lực thì ngày hiệu lực của yêu cầu, phụ lục, giữ giường dời sang ngày ký. 409 ADDENDUM_NOT_PENDING_SIGNATURE, SIGNER_NOT_REPRESENTATIVE, điều kiện giữ giường; 422 SIGNED_DATE_INVALID, FACILITY_SIGNATORY_INVALID.'
+      description: 'FR-043d (Q-420): phụ lục Chờ ký → Chờ hiệu lực. Chỉ Hành chính; Quản lý viện chỉ xem phụ lục, gọi thì 403 (Q-554, D chốt 2026-12-18). Ngày ký từ ngày duyệt tới hôm nay; người ký là người đại diện hiện tại tại ngày ký; tệp PDF, JPG, PNG gắn vào hợp đồng như bản scan hợp đồng; người ký phía viện (tùy chọn) là nhân viên đang làm việc. Ký muộn hơn ngày hiệu lực thì ngày hiệu lực của yêu cầu, phụ lục, giữ giường dời sang ngày ký. Yêu cầu người đại diện gửi trên app (requestedAtFacility = false) phải có ngày hẹn ký trước (D chốt 2026-12-19, Q-559, Q-562). 409 ADDENDUM_NOT_PENDING_SIGNATURE, SIGNING_APPOINTMENT_REQUIRED, SIGNER_NOT_REPRESENTATIVE, điều kiện giữ giường; 422 SIGNED_DATE_INVALID, FACILITY_SIGNATORY_INVALID.'
       x-fr: [FR-043d]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AddendumSignatureInput' } } } }
