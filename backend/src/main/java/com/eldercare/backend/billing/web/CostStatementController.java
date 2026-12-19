@@ -106,7 +106,7 @@ class CostStatementController {
                             schema = @Schema(implementation = CostStatementBatchBody.class)))
     CostStatementBatchBody finalizeBatch(
             @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody CostStatementBatchRequests.Finalize body) {
-        return CostStatementBatchBody.of(batch.finalizeAll(body.expectedTotals()));
+        return CostStatementBatchBody.of(batch.finalizeAll(body.expectedTotals(), body.excessApprovalReason()));
     }
 
     @PostMapping("/{id}/return")

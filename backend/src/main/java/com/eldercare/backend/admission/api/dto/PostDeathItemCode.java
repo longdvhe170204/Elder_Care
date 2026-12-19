@@ -5,6 +5,7 @@ public enum PostDeathItemCode {
     BELONGINGS,
     STORED_MEDICATION,
     FINAL_PERIOD_COSTS,
+    /** Không còn trong danh sách (nhóm chốt 2026-12-19); giữ mã để đọc kết quả đã ghi trước đó. */
     ALERTS_INCIDENTS,
     SETTLEMENT
 }

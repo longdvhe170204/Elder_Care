@@ -656,7 +656,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         statements.submit(other);
         current.set(manager.user());
 
-        var wrongTotal = batch.finalizeAll(java.util.Map.of(other, 1L));
+        var wrongTotal = batch.finalizeAll(java.util.Map.of(other, 1L), null);
         assertThat(wrongTotal.succeededIds()).isEmpty();
         assertThat(wrongTotal.skipped().getFirst().errorCode()).isEqualTo("STATEMENT_CHANGED");
         assertThat(status("cost_statement", other)).isEqualTo("AWAITING_FINALIZATION");
@@ -664,10 +664,26 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         var expected = new java.util.LinkedHashMap<Long, Long>();
         expected.put(statement, 300L);
         expected.put(other, 83333L);
-        var result = batch.finalizeAll(expected);
+        var result = batch.finalizeAll(expected, null);
         assertThat(result.succeededIds()).containsExactly(statement, other);
         assertThat(status("cost_statement", statement)).isEqualTo("FINALIZED");
         assertThat(status("cost_statement", other)).isEqualTo("FINALIZED");
+    }
+
+    // Nhóm chốt 2026-12-19: chốt mọi kỳ của lần gom kết thúc một lệnh, kể cả bảng có khoản mua hộ vượt (một lý do)
+    @Test
+    void batchFinalize_excessPurchase_needsAReason() {
+        long excess = item("MANUAL", 900L, "EXCEEDS_CONSENT");
+        statements.submit(statement);
+        current.set(manager.user());
+
+        var without = batch.finalizeAll(java.util.Map.of(statement, 900L), null);
+        assertThat(without.skipped().getFirst().errorCode()).isEqualTo("EXCESS_APPROVAL_REASON_REQUIRED");
+        assertThat(status("cost_statement", statement)).isEqualTo("AWAITING_FINALIZATION");
+
+        var with = batch.finalizeAll(java.util.Map.of(statement, 900L), "Giá tăng, gia đình đã biết");
+        assertThat(with.succeededIds()).containsExactly(statement);
+        assertThat(status("cost_item", excess)).isEqualTo("FINALIZED");
     }
 
     @Test
@@ -676,7 +692,7 @@ class CostWorkflowIT extends MySqlIntegrationTestBase {
         approve(first);
         statements.submit(statement);
 
-        var result = batch.finalizeAll(java.util.Map.of(statement, 300L));
+        var result = batch.finalizeAll(java.util.Map.of(statement, 300L), null);
 
         assertThat(result.succeededIds()).isEmpty();
         assertThat(result.skipped().getFirst().errorCode()).isEqualTo("PERMISSION_DENIED");

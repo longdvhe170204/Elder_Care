@@ -23,8 +23,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Nền chung cho test qua đời của 004 US8 (T062): người cao tuổi nội trú dài hạn có hợp đồng Hiệu lực (từ {@link
- * EndingTestBase}), lệnh Ghi nhận qua đời của 001 đi qua bean tham gia thật của M02; năm mục của danh sách việc là năm bản
- * giả {@link FakePostDeathItem} (010, 013, 006, 007, 017 chưa cài). Lớp con khai {@code @AutoConfigureMockMvc} và {@code
+ * EndingTestBase}), lệnh Ghi nhận qua đời của 001 đi qua bean tham gia thật của M02; bốn mục của danh sách việc là bốn bản
+ * giả {@link FakePostDeathItem} (010, 013, 006, 017 chưa cài). Lớp con khai {@code @AutoConfigureMockMvc} và {@code
  * @WithMockUser}.
  */
 abstract class DeathTestBase extends EndingTestBase {
@@ -53,7 +53,7 @@ abstract class DeathTestBase extends EndingTestBase {
         return postDeathItems.stream().filter(i -> i.code() == code).findFirst().orElseThrow();
     }
 
-    /** Đặt trạng thái cho cả năm mục của người đó. */
+    /** Đặt trạng thái cho cả bốn mục của người đó. */
     protected void allItems(long residentId, PostDeathItemStatus status) {
         postDeathItems.forEach(i -> i.status(residentId, status));
     }
