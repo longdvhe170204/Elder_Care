@@ -31,12 +31,17 @@ import org.springframework.stereotype.Component;
 class ResidencyChangeWorkItems implements WorkItemSource {
 
     private final ResidencyChangeService changes;
+    private final ResidencyChangeHandler handler;
     private final ResidentApi residents;
     private final ObjectProvider<CurrentUser> currentUser;
 
     ResidencyChangeWorkItems(
-            ResidencyChangeService changes, ResidentApi residents, ObjectProvider<CurrentUser> currentUser) {
+            ResidencyChangeService changes,
+            ResidencyChangeHandler handler,
+            ResidentApi residents,
+            ObjectProvider<CurrentUser> currentUser) {
         this.changes = changes;
+        this.handler = handler;
         this.residents = residents;
         this.currentUser = currentUser;
     }
@@ -44,23 +49,50 @@ class ResidencyChangeWorkItems implements WorkItemSource {
     @Override
     public List<WorkItem> items() {
         CurrentUser user = currentUser.getObject();
-        if (user.type() != AccountType.STAFF || !user.roles().contains(Role.OFFICE_STAFF)) return List.of();
+        if (user.type() != AccountType.STAFF) return List.of();
+        boolean office = user.roles().contains(Role.OFFICE_STAFF);
+        boolean doctor = user.roles().contains(Role.DOCTOR);
+        if (!office && !doctor) return List.of();
         var result = new ArrayList<WorkItem>();
         for (ResidencyChangeService.View view : changes.list(null, Set.of("DRAFT", "APPROVED"))) {
             var request = view.details().request();
+            Long residentId = view.target().residentId();
+            // Q-564: nháp đổi mức chờ Bác sĩ đánh giá lại là việc của Bác sĩ; Bác sĩ đánh giá khác mức đề nghị thì chờ
+            // gia
+            // đình quyết định, chưa phải việc của ai trong viện
+            var review = "DRAFT".equals(request.status()) ? view.careLevelReview() : null;
+            // D yêu cầu 2026-12-19: yêu cầu lập tại quầy thì gia đình không quyết trên app, việc về Hành chính
+            if (review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION
+                    && !view.requestedAtFacility()) {
+                continue;
+            }
+            boolean reassess = review == ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT;
             WorkStep step;
             Instant since;
-            if ("APPROVED".equals(request.status())) {
+            if (reassess) {
+                if (!doctor) continue;
+                step = WorkStep.REASSESS_CARE_LEVEL;
+                since = request.createdAt();
+            } else if (!office) {
+                continue;
+            } else if ("APPROVED".equals(request.status())) {
                 Addendum addendum = view.addendum().orElse(null);
                 if (addendum == null || addendum.status() != Addendum.Status.PENDING_SIGNATURE) continue;
                 step = WorkStep.SIGN_ADDENDUM;
                 since = request.decidedAt() != null ? request.decidedAt() : addendum.createdAt();
+            } else if (review == ResidencyChangeHandler.CareLevelReview.MATCHED
+                    || review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION) {
+                // D yêu cầu 2026-12-19: Bác sĩ đánh giá xong thì Hành chính mở lại phiếu để tiếp tục
+                step = WorkStep.CARE_LEVEL_ASSESSED;
+                since = view.assessed()
+                        .map(a -> a.confirmedAt())
+                        .filter(at -> at != null)
+                        .orElse(request.createdAt());
             } else {
                 // Q-557: không còn chờ người đại diện xác nhận; nháp là việc hoàn thiện rồi gửi duyệt
                 step = WorkStep.COMPLETE_CHANGE_REQUEST;
                 since = request.createdAt();
             }
-            Long residentId = view.target().residentId();
             String title = "Yêu cầu #" + request.id();
             if (residentId != null) {
                 IdentityView identity = residents.identity(residentId);

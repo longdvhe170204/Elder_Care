@@ -6,6 +6,7 @@ import com.eldercare.backend.resident.api.ResidentApi;
 import com.eldercare.backend.roombedallocation.api.dto.BedStatus;
 import com.eldercare.backend.roombedallocation.api.spi.AllocationInfectionStatus;
 import com.eldercare.backend.roombedallocation.api.spi.AllocationResidencySource;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import com.eldercare.backend.roombedallocation.api.spi.ResidencyType;
 import com.eldercare.backend.roombedallocation.internal.allocation.domain.AllocationCandidate;
 import com.eldercare.backend.roombedallocation.internal.allocation.persistence.AllocationCheckStore;
@@ -47,7 +48,19 @@ public class AllocationChecker {
     @Transactional(readOnly = true)
     public List<UnmetCondition> check(
             long residentId, long bedId, Instant start, Instant end, Long excludedAllocationId, boolean future) {
-        return check(residentId, bedId, start, end, excludedAllocationId, future, false, null);
+        return check(residentId, bedId, start, end, excludedAllocationId, future, false, null, null);
+    }
+
+    /** Như {@link #check}; {@code assumedLevel} khác null thì FR-018 (a) xét theo mức này (004 Q-546, đổi mức kèm giường). */
+    public List<UnmetCondition> checkWithLevel(
+            long residentId,
+            long bedId,
+            Instant start,
+            Instant end,
+            Long excludedAllocationId,
+            boolean future,
+            CareLevelCode assumedLevel) {
+        return check(residentId, bedId, start, end, excludedAllocationId, future, false, null, assumedLevel);
     }
 
     /**
@@ -57,13 +70,13 @@ public class AllocationChecker {
     @Transactional(readOnly = true)
     public List<UnmetCondition> checkAs(
             long residentId, long bedId, Instant start, Instant end, ResidencyType assumedType) {
-        return check(residentId, bedId, start, end, null, true, false, assumedType);
+        return check(residentId, bedId, start, end, null, true, false, assumedType, null);
     }
 
     /** Chỉ gọi sau khóa vị trí và toàn bộ giường, khi tham gia transaction RR của module nguồn. */
     public List<UnmetCondition> checkCurrent(
             long residentId, long bedId, Instant start, Instant end, Long excludedAllocationId, boolean future) {
-        return check(residentId, bedId, start, end, excludedAllocationId, future, true, null);
+        return check(residentId, bedId, start, end, excludedAllocationId, future, true, null, null);
     }
 
     private List<UnmetCondition> check(
@@ -74,7 +87,8 @@ public class AllocationChecker {
             Long excludedAllocationId,
             boolean future,
             boolean current,
-            ResidencyType assumedType) {
+            ResidencyType assumedType,
+            CareLevelCode assumedLevel) {
         var source = residency.getIfAvailable();
         var cordons = infection.getIfAvailable();
         var asset = assets.getIfAvailable();
@@ -92,7 +106,7 @@ public class AllocationChecker {
                     "FR-011a",
                     null,
                     null));
-        errors.addAll(policyConditions(residentId, bed, assumedType));
+        errors.addAll(policyConditions(residentId, bed, assumedType, assumedLevel));
         var cordon = cordons.cordonedAt(start);
         if (bed.isolated()
                 || cordon.floorIds().contains(bed.floorId())
@@ -113,17 +127,21 @@ public class AllocationChecker {
 
     @Transactional(readOnly = true)
     public List<UnmetCondition> policyConditions(long residentId, long bedId) {
-        return policyConditions(residentId, store.candidate(bedId), null);
+        return policyConditions(residentId, store.candidate(bedId), null, null);
     }
 
-    private List<UnmetCondition> policyConditions(long residentId, AllocationCandidate bed, ResidencyType assumedType) {
+    private List<UnmetCondition> policyConditions(
+            long residentId, AllocationCandidate bed, ResidencyType assumedType, CareLevelCode assumedLevel) {
         var source = residency.getIfAvailable();
         if (source == null)
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "SOURCE_UNAVAILABLE", "Chưa có nguồn lưu trú");
         List<UnmetCondition> errors = new ArrayList<>();
-        if (facts.careLevel(residentId)
-                .filter(level -> bed.careLevels().contains(level.level()))
-                .isEmpty()) add(errors, "a", "Mức chăm sóc không được phòng cho phép");
+        boolean levelAllowed = assumedLevel != null
+                ? bed.careLevels().contains(assumedLevel)
+                : facts.careLevel(residentId)
+                        .filter(level -> bed.careLevels().contains(level.level()))
+                        .isPresent();
+        if (!levelAllowed) add(errors, "a", "Mức chăm sóc không được phòng cho phép");
         var type = assumedType != null ? java.util.Optional.of(assumedType) : source.residencyType(residentId);
         if (type.isEmpty()
                 || !(type.get() == ResidencyType.LONG_TERM && bed.servesLongTerm()

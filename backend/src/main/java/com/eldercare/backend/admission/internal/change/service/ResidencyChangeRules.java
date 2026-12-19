@@ -23,6 +23,7 @@ import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import com.eldercare.backend.roombedallocation.api.spi.ResidencyType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -174,7 +175,11 @@ class ResidencyChangeRules {
                 unmet.addAll(
                         applyingRequestId != null && change.newBedId() != null
                                 ? beds.getObject().checkScheduledTransfer(applyingRequestId)
-                                : bedConditions(contract.residentId(), change.newBedId(), effective));
+                                : bedConditions(
+                                        contract.residentId(),
+                                        change.newBedId(),
+                                        effective,
+                                        ResidencyChangeHandler.levelCode(change)));
             }
         }
         if (change.has(ChangeType.ARRIVAL_SCHEDULE)) {
@@ -316,13 +321,14 @@ class ResidencyChangeRules {
     }
 
     /** Điều kiện giữ giường theo lịch của 003 (FR-041); thiếu bản cài hoặc thiếu giường thì chưa duyệt được. */
-    private List<UnmetCondition> bedConditions(long residentId, Long newBedId, LocalDate effective) {
+    private List<UnmetCondition> bedConditions(
+            long residentId, Long newBedId, LocalDate effective, CareLevelCode assumedLevel) {
         if (newBedId == null) {
             return List.of(new UnmetCondition(
                     "BED_ALLOCATION_CHECK_UNAVAILABLE",
                     "Chưa có thông tin giường mới để kiểm tra điều kiện phân bổ; chưa thể duyệt yêu cầu."));
         }
-        return beds.getObject().checkScheduledReservation(residentId, newBedId, effective);
+        return beds.getObject().checkScheduledReservation(residentId, newBedId, effective, assumedLevel);
     }
 
     private List<UnmetCondition> capacityConditions(ResidencyChangeContent change, LocalDate effective) {

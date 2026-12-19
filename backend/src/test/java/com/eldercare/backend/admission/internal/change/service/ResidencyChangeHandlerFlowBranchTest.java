@@ -335,7 +335,7 @@ class ResidencyChangeHandlerFlowBranchTest {
         base(LONG_TERM_BASE, null, null);
         handler.onApprove(request(BED_AFTER_URGENT), EFFECTIVE);
         verify(beds).urgentTransferRequestResult(88L, true);
-        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any());
+        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any(), any());
     }
 
     @Test
@@ -343,21 +343,21 @@ class ResidencyChangeHandlerFlowBranchTest {
         base(DAY_CARE_BASE, null, null);
         handler.onApprove(request(FIRST_BED), EFFECTIVE);
         verify(beds).reserveFirstAllocation(eq(7L), eq(20L), eq(5L), eq(EFFECTIVE), any(), any());
-        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any());
+        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any(), any());
     }
 
     @Test
     void onApprove_bedChangeReservesAScheduledTransfer() {
         base(LONG_TERM_BASE, null, null);
         handler.onApprove(request(BED), EFFECTIVE);
-        verify(beds).reserveScheduledTransfer(7L, 20L, 5L, EFFECTIVE);
+        verify(beds).reserveScheduledTransfer(7L, 20L, 5L, EFFECTIVE, null);
     }
 
     @Test
     void onApprove_changeWithoutABedTouchesNoAllocation() {
         base(LONG_TERM_BASE, null, null);
         handler.onApprove(request(DURATION), EFFECTIVE);
-        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any());
+        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any(), any());
         verify(beds, never()).reserveFirstAllocation(anyLong(), anyLong(), anyLong(), any(), any(), any());
     }
 
@@ -395,10 +395,10 @@ class ResidencyChangeHandlerFlowBranchTest {
     void moveReservation_bedChangeMovesTheScheduledTransfer() {
         base(LONG_TERM_BASE, null, null);
         LocalDate later = EFFECTIVE.plusDays(5);
-        when(beds.checkScheduledReservation(20L, 5L, later)).thenReturn(List.of());
+        when(beds.checkScheduledReservation(20L, 5L, later, null)).thenReturn(List.of());
         handler.moveReservation(request(BED), later);
         verify(beds).cancelScheduledAllocation(eq(7L), any(Reason.class));
-        verify(beds).reserveScheduledTransfer(7L, 20L, 5L, later);
+        verify(beds).reserveScheduledTransfer(7L, 20L, 5L, later, null);
         verify(beds, never()).reserveFirstAllocation(anyLong(), anyLong(), anyLong(), any(), any(), any());
     }
 
@@ -406,11 +406,11 @@ class ResidencyChangeHandlerFlowBranchTest {
     void moveReservation_bedChangeThatNoLongerFitsIsReportedAndNotReserved() {
         base(LONG_TERM_BASE, null, null);
         LocalDate later = EFFECTIVE.plusDays(5);
-        when(beds.checkScheduledReservation(20L, 5L, later))
+        when(beds.checkScheduledReservation(20L, 5L, later, null))
                 .thenReturn(List.of(new UnmetCondition("BED_OCCUPIED", "Giường đã có người")));
         assertThatThrownBy(() -> handler.moveReservation(request(BED), later))
                 .isInstanceOf(ConditionNotMetException.class);
-        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any());
+        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any(), any());
     }
 
     @Test
@@ -422,7 +422,7 @@ class ResidencyChangeHandlerFlowBranchTest {
         handler.moveReservation(request(FIRST_BED), later);
         verify(beds).cancelScheduledAllocation(eq(7L), any(Reason.class));
         verify(beds).reserveFirstAllocation(eq(7L), eq(20L), eq(5L), eq(later), any(), any());
-        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any());
+        verify(beds, never()).reserveScheduledTransfer(anyLong(), anyLong(), anyLong(), any(), any());
     }
 
     @Test
@@ -485,14 +485,32 @@ class ResidencyChangeHandlerFlowBranchTest {
     }
 
     @Test
-    void onSubmit_staffRequestHasNoRepresentativeToSkip() {
-        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
+    void onSubmit_doctorRequestHasNoRepresentativeToSkip() {
+        account(50, AccountType.STAFF, Set.of(Role.DOCTOR), 9L);
         handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
         assertThat(published())
                 .anySatisfy(e -> assertThat(e)
                         .isInstanceOfSatisfying(
                                 ResidencyChangeSubmittedNotice.class,
                                 n -> assertThat(n.confirmerAccountId()).isNull()));
+    }
+
+    // Q-562: Hành chính lập khi người nhà đến viện làm trực tiếp: không báo gửi duyệt, không báo chờ ký
+    @Test
+    void onSubmit_Q562_requestedAtFacilityNotifiesNobody() {
+        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
+        handler.onSubmit(request(ApprovalStatus.PENDING_APPROVAL, 50, DURATION, null));
+        assertThat(published()).noneMatch(ResidencyChangeSubmittedNotice.class::isInstance);
+    }
+
+    @Test
+    void onApprove_Q562_requestedAtFacilityHasNoPendingSignatureNotice() {
+        account(50, AccountType.STAFF, Set.of(Role.OFFICE_STAFF), 9L);
+        base(LONG_TERM_BASE, LocalDate.of(2026, 12, 31), null);
+        when(addenda.insert(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(99L);
+        handler.onApprove(request(DURATION), EFFECTIVE);
+        assertThat(published()).noneMatch(AddendumPendingSignatureNotice.class::isInstance);
     }
 
     @Test

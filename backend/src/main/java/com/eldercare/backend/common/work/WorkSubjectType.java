@@ -19,8 +19,6 @@ public enum WorkSubjectType {
     CARE_PLAN,
     /** Yêu cầu điều chỉnh hợp đồng (BF-08); mã đối tượng là mã yêu cầu phê duyệt */
     RESIDENCY_CHANGE_REQUEST,
-    /** Cần lập yêu cầu đổi mức chăm sóc; mã đối tượng là mã người cao tuổi */
-    CARE_LEVEL_CHANGE,
     /** Kỳ chi phí còn bảng chờ chốt */
     COST_PERIOD,
     PURCHASE_ASSISTANCE_REQUEST,

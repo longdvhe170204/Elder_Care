@@ -42,10 +42,10 @@ class ChangeArrivalScheduleIT extends ChangeTestBase {
         long id = createChange(request(s.contractId(), "[\"BED\"]", "{\"newBedId\": 55}", today().plusDays(5)))
                 .get("approvalRequestId")
                 .asLong();
-        submit(id);
-
-        user.set(manager.user());
-        MvcResult blocked = approveRaw(id).andExpect(status().isConflict()).andReturn();
+        // D yêu cầu 2026-12-19: gửi duyệt kiểm đủ như duyệt, chặn ngay khi Hành chính gửi
+        user.set(office.user());
+        MvcResult blocked =
+                generic(id, "submit", "{}").andExpect(status().isConflict()).andReturn();
 
         // 003 T033 (2026-11-06): 003 đã có bản cài thật, kiểm FR-018 của giường mới; người chưa có phân bổ đang
         // hiệu lực thì chặn với mã của 003 (trước đó là BED_ALLOCATION_CHECK_UNAVAILABLE khi chưa có bản cài).

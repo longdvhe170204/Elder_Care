@@ -84,8 +84,6 @@ public class PrescriptionService
     private final MedicationRepository medicationRepository;
     private final MedicationDoseRepository doseRepository;
     private final ResidentMedicationLock residentMedicationLock;
-    private final PrescriptionValidator prescriptionValidator;
-    private final HealthAllergyPort healthAllergyPort;
     private final ReconciliationCheckPort reconciliationCheckPort;
     private final BusinessTime businessTime;
     private final ParameterApi parameters;
@@ -93,6 +91,9 @@ public class PrescriptionService
     private final MedicationAutoResolver medicationAutoResolver;
     private final FamilyMedicationBatchRepository familyBatchRepository;
     private final FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository;
+
+    /** Lô gia đình gửi của đơn vừa ngừng, hết hạn (bảng trạng thái thuốc gia đình gửi); không có ở test dựng tay. */
+    private final com.eldercare.backend.medication.internal.family.service.FamilyBatchHolds familyBatchHolds;
 
     @Autowired
     public PrescriptionService(
@@ -102,8 +103,6 @@ public class PrescriptionService
             MedicationRepository medicationRepository,
             @Autowired(required = false) MedicationDoseRepository doseRepository,
             ResidentMedicationLock residentMedicationLock,
-            PrescriptionValidator prescriptionValidator,
-            HealthAllergyPort healthAllergyPort,
             @org.springframework.context.annotation.Lazy @Autowired(required = false)
                     ReconciliationCheckPort reconciliationCheckPort,
             BusinessTime businessTime,
@@ -112,8 +111,11 @@ public class PrescriptionService
             @Autowired(required = false) MedicationAutoResolver medicationAutoResolver,
             @Autowired(required = false) FamilyMedicationBatchRepository familyBatchRepository,
             @Autowired(required = false) FamilyMedicationPrescriptionRepository familyBatchPrescriptionRepository,
-            @org.springframework.context.annotation.Lazy PrnGuidanceService guidance) {
+            @org.springframework.context.annotation.Lazy PrnGuidanceService guidance,
+            @Autowired(required = false)
+                    com.eldercare.backend.medication.internal.family.service.FamilyBatchHolds familyBatchHolds) {
         this.guidance = guidance;
+        this.familyBatchHolds = familyBatchHolds;
         this.prescribingAuthority = prescribingAuthority;
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionIssueRepository = prescriptionIssueRepository;
@@ -121,8 +123,6 @@ public class PrescriptionService
         this.medicationRepository = medicationRepository;
         this.doseRepository = doseRepository;
         this.residentMedicationLock = residentMedicationLock;
-        this.prescriptionValidator = prescriptionValidator;
-        this.healthAllergyPort = healthAllergyPort;
         this.reconciliationCheckPort = reconciliationCheckPort != null ? reconciliationCheckPort : r -> false;
         this.businessTime = businessTime;
         this.parameters = parameters;
@@ -139,8 +139,6 @@ public class PrescriptionService
             MedicationRepository medicationRepository,
             MedicationDoseRepository doseRepository,
             ResidentMedicationLock residentMedicationLock,
-            PrescriptionValidator prescriptionValidator,
-            HealthAllergyPort healthAllergyPort,
             ReconciliationCheckPort reconciliationCheckPort,
             BusinessTime businessTime,
             ParameterApi parameters,
@@ -155,8 +153,6 @@ public class PrescriptionService
                 medicationRepository,
                 doseRepository,
                 residentMedicationLock,
-                prescriptionValidator,
-                healthAllergyPort,
                 reconciliationCheckPort,
                 businessTime,
                 parameters,
@@ -164,6 +160,7 @@ public class PrescriptionService
                 medicationAutoResolver,
                 familyBatchRepository,
                 familyBatchPrescriptionRepository,
+                null,
                 null);
     }
 
@@ -174,8 +171,6 @@ public class PrescriptionService
             MedicationRepository medicationRepository,
             MedicationDoseRepository doseRepository,
             ResidentMedicationLock residentMedicationLock,
-            PrescriptionValidator prescriptionValidator,
-            HealthAllergyPort healthAllergyPort,
             ReconciliationCheckPort reconciliationCheckPort,
             BusinessTime businessTime,
             ParameterApi parameters,
@@ -187,8 +182,6 @@ public class PrescriptionService
                 medicationRepository,
                 doseRepository,
                 residentMedicationLock,
-                prescriptionValidator,
-                healthAllergyPort,
                 reconciliationCheckPort,
                 businessTime,
                 parameters,
@@ -454,67 +447,16 @@ public class PrescriptionService
                 null);
     }
 
+    /**
+     * Q-563 (D chốt 2026-12-19): bỏ BR-M07-06, không kiểm tra trùng hoạt chất, dị ứng khi lập, đổi, thay đơn; người kê
+     * đơn chịu trách nhiệm như BR-M07-23. Cảnh báo khi hồ sơ thêm dị ứng mới (BR-M01-07) vẫn ở PrescriptionAllergyListener.
+     */
     private PrescriptionCheckResult validateForMedication(
             long residentId,
             java.util.Set<Long> newAllergenIds,
             Map<String, String> newIngredients,
             Long replacedPrescriptionId) {
-        List<Prescription> existing = prescriptionRepository.findUnendedByResidentId(residentId);
-        List<AllergyItemView> allergies = healthAllergyPort.getActiveAllergies(residentId);
-        if (medicationAutoResolver == null && (newIngredients == null || newIngredients.isEmpty())) {
-            return prescriptionValidator.validate(newAllergenIds, existing, allergies, replacedPrescriptionId);
-        }
-        Map<Long, java.util.Set<String>> existingIngredients = new java.util.HashMap<>();
-        for (Prescription rx : existing) {
-            Medication rxMed =
-                    medicationRepository.findById(rx.getMedicationId()).orElse(null);
-            existingIngredients.put(rx.getId(), ingredientMap(rxMed, null, null).keySet());
-        }
-        PrescriptionCheckResult extended = prescriptionValidator.validate(
-                newAllergenIds, newIngredients, existingIngredients, existing, allergies, replacedPrescriptionId);
-        PrescriptionCheckResult result = extended != null
-                ? extended
-                : prescriptionValidator.validate(newAllergenIds, existing, allergies, replacedPrescriptionId);
-        return resolveIssueIngredientNames(result);
-    }
-
-    private PrescriptionCheckResult resolveIssueIngredientNames(PrescriptionCheckResult result) {
-        if (result == null || medicationAutoResolver == null || result.issues().isEmpty()) {
-            return result;
-        }
-        Map<Long, String> names = medicationAutoResolver.allergenNamesById();
-        if (names.isEmpty()) {
-            return result;
-        }
-        List<PrescriptionIssueView> resolved = result.issues().stream()
-                .map(issue -> {
-                    if (issue.issueType()
-                                    == com.eldercare.backend.medication.internal.prescription.domain
-                                            .PrescriptionIssueType.DUPLICATE_ACTIVE_INGREDIENT
-                            && issue.activeIngredient() != null
-                            && issue.activeIngredient().chars().allMatch(Character::isDigit)) {
-                        try {
-                            long id = Long.parseLong(issue.activeIngredient());
-                            String name = names.get(id);
-                            if (name != null) {
-                                return new PrescriptionIssueView(
-                                        issue.issueCode(),
-                                        issue.issueType(),
-                                        name,
-                                        issue.duplicatePrescriptionId(),
-                                        issue.allergyItemId(),
-                                        issue.severity(),
-                                        issue.manualReviewRequired(),
-                                        issue.lineNumber());
-                            }
-                        } catch (NumberFormatException ignored) {
-                            // Giữ nguyên chuỗi gốc nếu không phải mã số
-                        }
-                    }
-                    return issue;
-                })
-                .toList();
-        return new PrescriptionCheckResult(resolved, result.reviewItems());
+        return new PrescriptionCheckResult(List.of(), List.of());
     }
 
     private Map<String, String> ingredientMap(Medication med, String fallbackName, String fallbackIngredient) {
@@ -975,7 +917,7 @@ public class PrescriptionService
             }
         }
 
-        // 6. Kiểm tra trùng hoạt chất và dị ứng qua PrescriptionValidator (FR-007, FR-008, BR-M07-06)
+        // 6. Q-563: không còn kiểm tra trùng hoạt chất, dị ứng (bỏ BR-M07-06); validateForMedication trả rỗng
         PrescriptionCheckResult checkResult =
                 validateForMedication(residentId, med.getAllergenIds(), ingredientMap(med, null, null), null);
 
@@ -1412,6 +1354,9 @@ public class PrescriptionService
         } else {
             p.discontinue(TerminationReason.DISCONTINUED);
             Prescription saved = prescriptionRepository.save(p);
+            if (familyBatchHolds != null) {
+                familyBatchHolds.prescriptionEnded(saved.getId(), now);
+            }
 
             // Hủy các liều chưa đóng từ thời điểm ngừng (BR-M07-07)
             if (doseRepository != null) {

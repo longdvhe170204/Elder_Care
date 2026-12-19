@@ -68,6 +68,10 @@ public class M07JobService {
     /** BR-M07-04: nhắc ghi hiệu quả thuốc khi cần sau CFG-M07-11. */
     private final com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService prnEffectiveness;
 
+    /** Lô gia đình gửi của đơn vừa ngừng, hết hạn (bảng trạng thái thuốc gia đình gửi); không có ở test dựng tay. */
+    private final com.eldercare.backend.medication.internal.family.service.FamilyBatchHolds familyBatchHolds;
+
+    /** Constructor cho test đơn vị dựng tay: không có lô gia đình gửi. */
     public M07JobService(
             M07JobRunStore jobRunStore,
             PrescriptionRepository prescriptionRepository,
@@ -85,6 +89,47 @@ public class M07JobService {
             ReconciliationDeadlines deadlines,
             com.eldercare.backend.medication.internal.dose.service.TemporaryNurseAssignmentService tempNurses,
             com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService prnEffectiveness) {
+        this(
+                jobRunStore,
+                prescriptionRepository,
+                medicationRepository,
+                doseRepository,
+                doseResultRepository,
+                scheduleCalculator,
+                doseAdministrationService,
+                eventPublisher,
+                businessTime,
+                parameters,
+                locations,
+                shifts,
+                absenceContexts,
+                deadlines,
+                tempNurses,
+                prnEffectiveness,
+                null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public M07JobService(
+            M07JobRunStore jobRunStore,
+            PrescriptionRepository prescriptionRepository,
+            MedicationRepository medicationRepository,
+            MedicationDoseRepository doseRepository,
+            DoseResultRepository doseResultRepository,
+            MedicationScheduleCalculator scheduleCalculator,
+            DoseAdministrationService doseAdministrationService,
+            ApplicationEventPublisher eventPublisher,
+            BusinessTime businessTime,
+            ParameterApi parameters,
+            ResidentLocationApi locations,
+            NursingShiftPort shifts,
+            AbsenceScheduleContexts absenceContexts,
+            ReconciliationDeadlines deadlines,
+            com.eldercare.backend.medication.internal.dose.service.TemporaryNurseAssignmentService tempNurses,
+            com.eldercare.backend.medication.internal.dose.service.PrnEffectivenessService prnEffectiveness,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+                    com.eldercare.backend.medication.internal.family.service.FamilyBatchHolds familyBatchHolds) {
+        this.familyBatchHolds = familyBatchHolds;
         this.tempNurses = tempNurses;
         this.prnEffectiveness = prnEffectiveness;
         this.deadlines = deadlines;
@@ -219,6 +264,9 @@ public class M07JobService {
         for (Prescription p : toSuspend) {
             p.discontinue();
             prescriptionRepository.save(p);
+            if (familyBatchHolds != null) {
+                familyBatchHolds.prescriptionEnded(p.getId(), now);
+            }
             // Cancel remaining open doses
             List<MedicationDose> openDoses = doseRepository.findByPrescriptionIdAndStatusIn(
                     p.getId(), List.of(DoseStatus.UPCOMING, DoseStatus.DUE, DoseStatus.LATE, DoseStatus.SUSPENDED));
@@ -363,6 +411,9 @@ public class M07JobService {
         for (Prescription p : expiredPrescriptions) {
             p.expire();
             prescriptionRepository.save(p);
+            if (familyBatchHolds != null) {
+                familyBatchHolds.prescriptionEnded(p.getId(), now);
+            }
 
             List<MedicationDose> openDoses = doseRepository.findByPrescriptionIdAndStatusIn(
                     p.getId(), List.of(DoseStatus.UPCOMING, DoseStatus.DUE, DoseStatus.LATE, DoseStatus.SUSPENDED));
@@ -390,6 +441,14 @@ public class M07JobService {
                     now,
                     List.of()));
             log.info("Warned expiring prescription {} ending at {}", p.getId(), p.getEndedAt());
+        }
+
+        // 3. Lô gia đình gửi qua hạn dùng thì Chỉ giữ hộ; sắp hết hạn trong CFG-M07-04 ngày thì nhắc Điều dưỡng (Q-560)
+        if (familyBatchHolds != null) {
+            familyBatchHolds.daily(
+                    today,
+                    parameters.read(ParameterCode.CFG_M07_04).asDuration().toDays(),
+                    now);
         }
 
         jobRunStore.recordCompletion("DAILY_CHECK", checkpoint, "COMPLETED");

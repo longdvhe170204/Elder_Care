@@ -59,15 +59,15 @@ class FR_041_DayCareToResidentialIT extends ChangeTestBase {
         long roomType = jdbc.queryForObject("SELECT room_type_id FROM room WHERE id=?", Long.class, room);
         LocalDate effective = today().plusDays(2);
 
-        // Giường đang có người: 003 chặn duyệt, không giữ giường, không tạo phụ lục
+        // Giường đang có người: 003 chặn ngay khi gửi duyệt (D yêu cầu 2026-12-19), không giữ giường, không tạo phụ lục
         long occupied = realBed(room, "OCCUPIED");
         long blockedId = createChange(toResidential(contractId, occupied, effective))
                 .get("approvalRequestId")
                 .asLong();
-        submit(blockedId);
-        user.set(manager.user());
-        MvcResult blocked =
-                approveRaw(blockedId).andExpect(status().isConflict()).andReturn();
+        user.set(office.user());
+        MvcResult blocked = generic(blockedId, "submit", "{}")
+                .andExpect(status().isConflict())
+                .andReturn();
         assertThat(unmetCodes(blocked)).contains("ALLOCATION_BED_STATE").doesNotContain("ALLOCATION_NOT_ACTIVE");
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM bed_allocation WHERE resident_id=?", Integer.class, residentId))

@@ -171,6 +171,16 @@ public class AddendumStore {
                 == 1;
     }
 
+    /** Hẹn ngày ký (Q-559): chỉ phụ lục Chờ ký; trả false khi không ở Chờ ký. */
+    public boolean setSigningAppointment(long id, LocalDate date) {
+        return jdbc.update(
+                        "UPDATE contract_version SET signing_appointment_date = ?"
+                                + " WHERE id = ? AND addendum_status = 'PENDING_SIGNATURE'",
+                        date,
+                        id)
+                == 1;
+    }
+
     /** Dời ngày hiệu lực khi ký muộn (Q-420); trigger chỉ cho dời muộn hơn khi phụ lục còn chờ. */
     public void postponeEffective(long id, LocalDate newDate) {
         jdbc.update("UPDATE contract_version SET effective_date = ? WHERE id = ?", newDate, id);
@@ -321,7 +331,8 @@ public class AddendumStore {
                 rs.getObject("signed_date", LocalDate.class),
                 rs.getObject("signed_file_id", Long.class),
                 rs.getObject("signed_by_family_member_id", Long.class),
-                rs.getObject("facility_signatory_staff_id", Long.class));
+                rs.getObject("facility_signatory_staff_id", Long.class),
+                rs.getObject("signing_appointment_date", LocalDate.class));
     }
 
     private static String setValue(Set<ChangeType> types) {

@@ -153,9 +153,6 @@ class SchedulerScopeArchTest {
                     "com.eldercare.backend.resident.scheduling.AlertOverdueReassessmentJob",
                     "cảnh báo quá hạn đánh giá lại; chỉ ghi bảng kỹ thuật chống lặp (001 FR-041, T064)"),
             Map.entry(
-                    "com.eldercare.backend.resident.scheduling.RemindCareLevelChangeRequestJob",
-                    "nhắc Hành chính lập yêu cầu đổi mức; chỉ ghi bảng kỹ thuật nhắc (001 FR-036, T064)"),
-            Map.entry(
                     "com.eldercare.backend.common.file.UnattachedFileCleanupJob",
                     "dọn tệp tải lên chưa gắn sau 24 giờ; dữ liệu tạm, không phải bản ghi nghiệp vụ (001 research H-13, T004)"));
 

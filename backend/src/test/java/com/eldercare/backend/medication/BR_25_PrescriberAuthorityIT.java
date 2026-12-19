@@ -203,9 +203,8 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
     }
 
     @Test
-    @DisplayName(
-            "FR-007, BR-M07-06: Phát hiện xung đột dị ứng mà chưa xác nhận lý do thì bị chặn với 409 CAN_XAC_NHAN_VAN_DE")
-    void allergy_conflict_without_confirmation_throws_409() {
+    @DisplayName("Q-563: bỏ BR-M07-06, thuốc có hoạt chất trùng dị ứng vẫn lưu được, không cần xác nhận lý do")
+    void Q563_allergy_conflict_noLongerBlocks() {
         CreatePrescriptionBody body = new CreatePrescriptionBody();
         body.setMedicationId(medId); // chứa hoạt chất 101L Penicillin, xung đột với dị ứng
         body.setDosage(new BigDecimal("1.0"));
@@ -229,13 +228,9 @@ class BR_25_PrescriberAuthorityIT extends M07IntegrationTestBase {
         prescriber.setPrescriberId(1L);
         body.setPrescriber(prescriber);
 
-        assertThatThrownBy(() -> prescriptionService.createFromReconciliation(
-                        PrescriptionService.target(residentId), residentId, body, 1L))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(ex -> {
-                    BusinessException be = (BusinessException) ex;
-                    assertThat(be.errorCode()).isEqualTo("ISSUES_REQUIRE_CONFIRMATION");
-                    assertThat(be.properties()).containsKey("issues");
-                });
+        assertThat(prescriptionService
+                        .createFromReconciliation(PrescriptionService.target(residentId), residentId, body, 1L)
+                        .status())
+                .isEqualTo("ACTIVE");
     }
 }

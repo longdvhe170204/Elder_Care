@@ -40,7 +40,6 @@ import tools.jackson.databind.json.JsonMapper;
     FakeLocations.Config.class,
     FakeM15Config.class,
     com.eldercare.backend.support.fake.care.FakeM04Config.class,
-    com.eldercare.backend.support.fake.resident.FakeCareLevelChangeRequests.class,
     SwitchableUserConfig.class
 })
 class StaffingRatioIT extends MySqlIntegrationTestBase {
@@ -79,9 +78,6 @@ class StaffingRatioIT extends MySqlIntegrationTestBase {
 
     @Autowired
     StaffingRatioService ratios;
-
-    @Autowired
-    com.eldercare.backend.support.fake.resident.FakeCareLevelChangeRequests levelRequests;
 
     @Autowired
     com.eldercare.backend.staffing.internal.staff.service.StaffEmploymentEffects employment;

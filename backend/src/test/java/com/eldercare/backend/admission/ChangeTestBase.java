@@ -154,10 +154,25 @@ abstract class ChangeTestBase extends ContractTestBase {
                 .content(body));
     }
 
-    /** Gửi duyệt bởi người lập (Hành chính). */
+    /** Gửi duyệt bởi người lập (Hành chính); yêu cầu đổi mức thì Bác sĩ đánh giá lại đúng mức đề nghị trước (Q-564). */
     protected void submit(long requestId) throws Exception {
         user.set(office.user());
+        doctorReassessesAsRequested(requestId);
         generic(requestId, "submit", "{}").andExpect(status().isOk());
+    }
+
+    /** Q-564: yêu cầu đổi mức chờ Bác sĩ đánh giá lại; Bác sĩ xác nhận lần đánh giá lại ra đúng mức đề nghị. */
+    protected void doctorReassessesAsRequested(long requestId) throws Exception {
+        JsonNode change = getChange(requestId);
+        if (!"AWAITING_ASSESSMENT".equals(change.path("careLevelReview").asString(""))) {
+            return;
+        }
+        long residentId = change.path("residentId").asLong();
+        CareLevel level =
+                CareLevel.valueOf(change.path("newValue").path("careLevel").asString());
+        user.runAs(
+                doctor.user(),
+                () -> confirmed(residentId, AssessmentType.REASSESSMENT, level, "Đánh giá lại theo đề nghị", null));
     }
 
     protected ResultActions approveRaw(long requestId) throws Exception {

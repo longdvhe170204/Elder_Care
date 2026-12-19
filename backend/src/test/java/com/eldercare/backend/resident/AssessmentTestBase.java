@@ -6,39 +6,19 @@ import com.eldercare.backend.resident.internal.assessment.domain.AssessmentType;
 import com.eldercare.backend.resident.internal.assessment.service.AssessmentService;
 import com.eldercare.backend.resident.internal.assessment.service.AssessmentService.AssessmentView;
 import com.eldercare.backend.resident.internal.assessment.service.AssessmentService.DraftContent;
-import com.eldercare.backend.support.fake.resident.FakeCareLevelChangeRequests;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.event.ApplicationEvents;
 
 /**
- * Nền chung cho test đánh giá của 001 US3 (T034 → T036): thêm vào {@link HealthTestBase} bản giả
- * {@link FakeCareLevelChangeRequests} (004 cài {@code CareLevelChangeRequestApi}, chưa có bản thật). Không import cả
- * {@code FakeM01Config} vì bản giả {@code ResidentApi} của nó sẽ thay bản thật.
+ * Nền chung cho test đánh giá của 001 US3 (T034 → T036). Không import cả {@code FakeM01Config} vì bản giả
+ * {@code ResidentApi} của nó sẽ thay bản thật.
  */
-@Import(AssessmentTestBase.Fakes.class)
 public abstract class AssessmentTestBase extends HealthTestBase {
-
-    @TestConfiguration
-    static class Fakes {
-
-        @Bean
-        @Primary
-        FakeCareLevelChangeRequests fakeCareLevelChangeRequests() {
-            return new FakeCareLevelChangeRequests();
-        }
-    }
 
     @Autowired
     protected AssessmentService assessments;
-
-    @Autowired
-    protected FakeCareLevelChangeRequests changeRequests;
 
     @Autowired
     protected ApplicationEvents events;

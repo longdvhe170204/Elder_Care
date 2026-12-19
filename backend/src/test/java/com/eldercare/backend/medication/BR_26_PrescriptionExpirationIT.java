@@ -3,12 +3,19 @@ package com.eldercare.backend.medication;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eldercare.backend.medication.api.dto.MedicationSource;
+import com.eldercare.backend.medication.api.events.FamilyMedicationBatchExpiring;
 import com.eldercare.backend.medication.internal.catalog.domain.Medication;
 import com.eldercare.backend.medication.internal.catalog.persistence.MedicationRepository;
 import com.eldercare.backend.medication.internal.dose.domain.DoseCancellationReason;
 import com.eldercare.backend.medication.internal.dose.domain.DoseStatus;
 import com.eldercare.backend.medication.internal.dose.domain.MedicationDose;
 import com.eldercare.backend.medication.internal.dose.persistence.MedicationDoseRepository;
+import com.eldercare.backend.medication.internal.family.domain.DelivererType;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatch;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationBatchStatus;
+import com.eldercare.backend.medication.internal.family.domain.FamilyMedicationPrescription;
+import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationBatchRepository;
+import com.eldercare.backend.medication.internal.family.persistence.FamilyMedicationPrescriptionRepository;
 import com.eldercare.backend.medication.internal.prescription.domain.FrequencyType;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
@@ -29,6 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
  * T030: Test BR-M07-08 & FR-015, FR-017: Prescription expiration and extension.
@@ -36,6 +45,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  * Expiration warning is issued CFG-M07-04 (3 days) before end date.
  * Extending requires new end date strictly after current end date.
  */
+@RecordApplicationEvents
 class BR_26_PrescriptionExpirationIT extends M07IntegrationTestBase {
 
     @Autowired
@@ -52,6 +62,15 @@ class BR_26_PrescriptionExpirationIT extends M07IntegrationTestBase {
 
     @Autowired
     private MedicationDoseRepository doseRepository;
+
+    @Autowired
+    private FamilyMedicationBatchRepository batches;
+
+    @Autowired
+    private FamilyMedicationPrescriptionRepository links;
+
+    @Autowired
+    private ApplicationEvents events;
 
     private Long residentId = TestUsers.nextId();
     private Long medId = 8805L;
@@ -179,8 +198,25 @@ class BR_26_PrescriptionExpirationIT extends M07IntegrationTestBase {
                 Instant.now());
         Prescription savedSuspended = prescriptionRepository.save(suspendedPresc);
 
+        // Lô gia đình gửi: một lô dùng cho đơn sắp hết hạn, một lô Được sử dụng đã qua hạn dùng, một lô giữ hộ còn 2
+        // ngày
+        Long linkedBatch = batch(FamilyMedicationBatchStatus.IN_USE, today.plusMonths(6), now);
+        links.save(new FamilyMedicationPrescription(linkedBatch, savedActive.getId(), now));
+        Long pastExpiryBatch = batch(FamilyMedicationBatchStatus.IN_USE, today.minusDays(1), now);
+        Long expiringBatch = batch(FamilyMedicationBatchStatus.HOLD_ONLY, today.plusDays(2), now);
+
         // Run daily task for today
         jobService.runDailyTasks(today, now);
+
+        // Bảng trạng thái thuốc gia đình gửi: đơn Hết hạn, không đơn thay thế → Chỉ giữ hộ; qua hạn dùng → Chỉ giữ hộ
+        assertThat(batches.findById(linkedBatch).orElseThrow().getStatus())
+                .isEqualTo(FamilyMedicationBatchStatus.HOLD_ONLY);
+        assertThat(batches.findById(pastExpiryBatch).orElseThrow().getStatus())
+                .isEqualTo(FamilyMedicationBatchStatus.HOLD_ONLY);
+        // Q-560: lô sắp hết hạn dùng trong CFG-M07-04 ngày thì nhắc Điều dưỡng; lô đã qua hạn thì không nhắc
+        assertThat(events.stream(FamilyMedicationBatchExpiring.class).map(FamilyMedicationBatchExpiring::batchId))
+                .contains(expiringBatch)
+                .doesNotContain(pastExpiryBatch, linkedBatch);
 
         // Both prescriptions should be EXPIRED
         Prescription reloadedActive =
@@ -195,5 +231,31 @@ class BR_26_PrescriptionExpirationIT extends M07IntegrationTestBase {
         MedicationDose reloadedDose = doseRepository.findById(dose.getId()).orElseThrow();
         assertThat(reloadedDose.getStatus()).isEqualTo(DoseStatus.CANCELLED);
         assertThat(reloadedDose.getCancellationReason()).isEqualTo(DoseCancellationReason.EXPIRED);
+    }
+
+    private Long batch(FamilyMedicationBatchStatus status, LocalDate expiry, Instant now) {
+        return batches.save(new FamilyMedicationBatch(
+                        residentId,
+                        medId,
+                        "Omeprazole",
+                        "Omeprazole",
+                        "20mg",
+                        new BigDecimal("30"),
+                        "viên",
+                        expiry,
+                        "Nguyên vẹn",
+                        true,
+                        null,
+                        DelivererType.FAMILY_MEMBER,
+                        200L,
+                        "Con trai",
+                        "Con",
+                        null,
+                        1L,
+                        now,
+                        status,
+                        null,
+                        now))
+                .getId();
     }
 }

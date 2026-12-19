@@ -26,6 +26,7 @@ import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
+import com.eldercare.backend.admission.api.events.CareLevelReassessmentRequested;
 import com.eldercare.backend.admission.api.events.RepresentativeRequestNeedsCompletion;
 import com.eldercare.backend.admission.api.events.ResidencyChangeNeedsConfirmation;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
@@ -415,12 +416,16 @@ class ResidencyChangeServiceBranchTest {
     }
 
     @Test
-    void create_doctorRequestAsksOfficeToConfirmWithTheRepresentative() {
+    void create_Q564_careLevelRequestAsksTheDoctorToReassessFirst() {
         contractReady(ContractStatus.ACTIVE);
         created("DRAFT");
-        when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
+        when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
+        when(user.roles()).thenReturn(Set.of(Role.FAMILY_MEMBER));
+        when(handler.careLevelReview(any()))
+                .thenReturn(Optional.of(ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT));
         service.create(TARGET, json(CONTENT), EFFECTIVE, REASON);
-        assertThat(published()).anyMatch(e -> e instanceof ResidencyChangeNeedsConfirmation);
+        assertThat(published()).anyMatch(e -> e instanceof CareLevelReassessmentRequested);
+        assertThat(published()).noneMatch(e -> e instanceof RepresentativeRequestNeedsCompletion);
     }
 
     @Test
@@ -772,6 +777,18 @@ class ResidencyChangeServiceBranchTest {
         when(approvals.detail(7L)).thenReturn(details(approved));
         when(addenda.lockByRequest(7L)).thenReturn(Optional.of(addendum(Addendum.Status.PENDING_SIGNATURE)));
         when(representatives.isActiveRepresentative(eq(300L), eq(20L), any())).thenReturn(true);
+        when(handler.requestedAtFacility(anyLong())).thenReturn(true);
+    }
+
+    /** D chốt 2026-12-19: yêu cầu người đại diện gửi trên app, phụ lục chưa hẹn ngày ký thì chưa ghi nhận được bản đã ký. */
+    @Test
+    void recordSignature_onlineRequestWithoutAppointmentIsConflict() {
+        signable();
+        when(handler.requestedAtFacility(anyLong())).thenReturn(false);
+        assertThatThrownBy(() -> service.recordSignature(TARGET, 7L, "\"3\"", signature(TODAY, null)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo("SIGNING_APPOINTMENT_REQUIRED"));
     }
 
     private static Addendum addendum(Addendum.Status status) {
