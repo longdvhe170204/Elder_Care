@@ -2,12 +2,15 @@ package com.eldercare.backend.administration.account.internal.permission.service
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.RequiresPermission;
+import com.eldercare.backend.administration.account.api.dto.AccountStatus;
+import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.administration.account.internal.auth.domain.AccountAuditActions;
 import com.eldercare.backend.administration.account.internal.auth.service.AccountService;
 import com.eldercare.backend.administration.account.internal.domain.Account;
+import com.eldercare.backend.administration.account.internal.permission.domain.Delegation;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionAuditActions;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionScope;
 import com.eldercare.backend.administration.account.internal.permission.domain.PermissionViews.AccountPermissions;
@@ -51,7 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>thu hẹp theo vai trò hoặc tài khoản: khóa phải có trong ô ma trận của vai trò (hoặc của một vai trò đang gán của
  *       tài khoản), hạ phạm vi chỉ khi ô là toàn viện; không thì 409 {@code EXCEEDS_MAXIMUM_PERMISSION};
  *   <li>khôi phục: đóng một dòng thu hẹp đang hiệu lực, quyền về đúng mức ma trận;
- *   <li>gán, gỡ quyền Duyệt kế hoạch chăm sóc cho tài khoản đang có vai trò Điều dưỡng (ngoại lệ duy nhất, Q-07).
+ *   <li>gán, gỡ quyền Duyệt kế hoạch chăm sóc cho tài khoản đang có vai trò Điều dưỡng (Q-07);
+ *   <li>ủy quyền quản lý danh mục cho Trưởng tầng, Điều dưỡng.
  * </ul>
  *
  * <p>Mọi lệnh có lý do, {@code If-Match} là {@code permission_version} của vai trò hoặc tài khoản (sai thì 412 kèm
@@ -205,6 +209,41 @@ public class PermissionChangeService {
         }
         changes.closeGrant(accountId);
         return accountChanged(account, before, PermissionAuditActions.ADDITIONAL_PERMISSION_REVOKED, reason, GRANT);
+    }
+
+    @BusinessCommand
+    @RequiresPermission(function = Function.ACCOUNT_PERMISSION_PARAMETER, operation = Operation.UPDATE)
+    @Transactional
+    public RoleAssignmentService.Result delegate(
+            long accountId, String ifMatch, Set<Delegation> grants, Reason reason) {
+        CurrentUser user = currentUser.getObject();
+        Account account = lockedAccount(accountId, ifMatch, user);
+        Set<Role> assigned = accounts.roles(accountId);
+        if (account.type() != AccountType.STAFF
+                || account.status() != AccountStatus.ACTIVE
+                || accountId == user.accountId()
+                || assigned.contains(Role.NURSING_HOME_MANAGER)
+                || !(assigned.contains(Role.FLOOR_MANAGER) || assigned.contains(Role.NURSING_STAFF))) {
+            throw new ConditionNotMetException(List.of(
+                    new UnmetCondition("FR-024", "Chỉ ủy quyền cho Trưởng tầng hoặc Điều dưỡng đang hoạt động")));
+        }
+        var available = calculator.current(user);
+        for (Delegation item : grants) {
+            if (available.getOrDefault(item.key(), Set.of()).stream()
+                    .noneMatch(g -> g.scope() == PermissionScope.FACILITY
+                            && g.footnotes().isEmpty())) {
+                throw new ConditionNotMetException(
+                        List.of(new UnmetCondition("FR-024", "Bạn không có quyền quản lý này trên toàn viện")));
+            }
+        }
+        List<EffectivePermission> before = permissions.current(accountId);
+        changes.replaceDelegations(accountId, user.accountId(), grants);
+        return accountChanged(
+                account,
+                before,
+                PermissionAuditActions.DELEGATIONS_CHANGED,
+                reason,
+                Map.of("grants", grants.stream().map(Delegation::name).sorted().toList()));
     }
 
     private static final Map<String, Object> GRANT = Map.of("function", "CARE_PLAN", "operation", "APPROVE");

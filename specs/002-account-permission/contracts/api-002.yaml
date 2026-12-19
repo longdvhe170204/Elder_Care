@@ -461,6 +461,26 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatchPermission' } ]
       requestBody: { $ref: '#/components/requestBodies/RestoreBody' }
       responses: { '200': { $ref: '#/components/responses/AccountPermissionsOk' } }
+  /accounts/{id}/delegations:
+    post:
+      tags: [permissions]
+      summary: Thay tập quyền quản lý ủy quyền cho Trưởng tầng hoặc Điều dưỡng
+      x-fr: [FR-024]
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatchPermission' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grants, reason]
+              properties:
+                grants:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string, enum: [CARE_CREATE, CARE_UPDATE, ACTIVITY_MANAGE] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses: { '200': { $ref: '#/components/responses/AccountPermissionsOk' } }
   /accounts/{id}/grant-care-plan-approval:
     post:
       tags: [permissions]

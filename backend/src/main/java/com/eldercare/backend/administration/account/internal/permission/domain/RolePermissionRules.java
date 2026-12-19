@@ -1,5 +1,7 @@
 package com.eldercare.backend.administration.account.internal.permission.domain;
 
+import com.eldercare.backend.administration.account.api.dto.Function;
+import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import java.util.HashMap;
 import java.util.List;
@@ -62,11 +64,16 @@ public final class RolePermissionRules {
                 }));
         accountRestrictions.forEach(r -> r.applyTo(result));
         for (PermissionKey key : additionalGrants) {
+            boolean delegated = Delegation.supports(key);
+            if (!delegated && !key.equals(new PermissionKey(Function.CARE_PLAN, Operation.APPROVE))) continue;
             result.put(
                     key,
                     RoleGrants.add(
                             result.getOrDefault(key, Set.of()),
-                            new RoleGrant(PermissionScope.ASSIGNED, Set.of(), GrantSource.ADDITIONAL_GRANT)));
+                            new RoleGrant(
+                                    delegated ? PermissionScope.FACILITY : PermissionScope.ASSIGNED,
+                                    Set.of(),
+                                    GrantSource.ADDITIONAL_GRANT)));
         }
         return Map.copyOf(result);
     }
