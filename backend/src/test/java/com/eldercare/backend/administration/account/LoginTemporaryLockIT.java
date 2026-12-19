@@ -4,6 +4,7 @@ import static com.eldercare.backend.administration.account.AccountFixtures.beare
 import static com.eldercare.backend.administration.account.AccountFixtures.login;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -91,6 +92,45 @@ class LoginTemporaryLockIT extends MySqlIntegrationTestBase {
                                 + " AND actor_type = 'USER' AND actor_id = ?",
                         String.valueOf(account),
                         account))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void BR_M15_15_onlyLatestSuccessfulLoginRemainsActiveAcrossDevices() throws Exception {
+        long account = fixtures.staffAccount("AC-04");
+        String username = fixtures.password(account, PASSWORD, encoder);
+        var first = mvc.perform(login(username, PASSWORD, "WEB", device()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getCookie("session");
+        assertThat(first).isNotNull();
+        mvc.perform(login(username, "wrong12345", "WEB", device())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/me").cookie(first)).andExpect(status().isOk());
+
+        var second = mvc.perform(login(username, PASSWORD, "WEB", device()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getCookie("session");
+        assertThat(second).isNotNull();
+        mvc.perform(get("/api/v1/me").cookie(first))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_EXPIRED"));
+        mvc.perform(get("/api/v1/me").cookie(second)).andExpect(status().isOk());
+
+        String body = mvc.perform(login(username, PASSWORD, "STAFF_APP", device()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String token = json.readTree(body).get("token").asString();
+        mvc.perform(get("/api/v1/me").cookie(second)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/sync").cookie(second).header("X-Requested-From", "web"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_EXPIRED"));
+        mvc.perform(get("/api/v1/me").header("Authorization", bearer(token))).andExpect(status().isOk());
+        assertThat(count("SELECT COUNT(*) FROM login_session WHERE account_id = ? AND ended_at IS NULL", account))
                 .isEqualTo(1);
     }
 

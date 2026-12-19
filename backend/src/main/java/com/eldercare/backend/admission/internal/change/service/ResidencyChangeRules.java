@@ -15,6 +15,7 @@ import com.eldercare.backend.admission.internal.contract.domain.ContractContent;
 import com.eldercare.backend.admission.internal.contract.domain.ServiceKind;
 import com.eldercare.backend.admission.internal.contract.persistence.ContractStore;
 import com.eldercare.backend.admission.internal.contract.service.DayCareCapacityCheck;
+import com.eldercare.backend.admission.internal.domain.DayCareRule;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.ResidentApi;
@@ -100,6 +101,21 @@ class ResidencyChangeRules {
         return check(contract, base, change, effective, null, applyingRequestId);
     }
 
+    static List<UnmetCondition> dayCareConditions(JsonNode base, ResidencyChangeContent change) {
+        if (!change.has(ChangeType.RESIDENCE_TYPE) && !change.has(ChangeType.CARE_LEVEL)) {
+            return List.of();
+        }
+        boolean dayCare = change.has(ChangeType.RESIDENCE_TYPE)
+                ? change.residenceType() == ResidenceType.DAY_CARE
+                : ResidenceType.DAY_CARE
+                        .name()
+                        .equals(base.path("residenceType").asString(""));
+        boolean basic = change.has(ChangeType.CARE_LEVEL)
+                ? change.careLevel() == CareLevel.BASIC
+                : CareLevel.BASIC.name().equals(base.path("careLevel").asString(""));
+        return dayCare && !basic ? List.of(new UnmetCondition(DayCareRule.CODE, DayCareRule.MESSAGE)) : List.of();
+    }
+
     private List<UnmetCondition> check(
             Contract contract,
             JsonNode base,
@@ -130,6 +146,7 @@ class ResidencyChangeRules {
                                 + "); vui lòng kiểm tra lại hoặc hủy yêu cầu đó trước."));
             }
         }
+        unmet.addAll(dayCareConditions(base, change));
         ResidenceType baseType = ResidenceType.valueOf(base.get("residenceType").asString());
         ResidenceType resultType = change.residenceType() != null ? change.residenceType() : baseType;
         if (change.has(ChangeType.RESIDENCE_TYPE)) {

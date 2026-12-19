@@ -218,7 +218,7 @@ public enum ParameterCode {
     CFG_M12_07,
     /** Thời hạn xác nhận thông báo khẩn cấp trước khi gọi điện (mặc định: 5 phút) */
     CFG_M13_01,
-    /** Giờ yên tĩnh cho thông báo người thân (mặc định: 21:00–07:00) */
+    /** Giờ yên tĩnh cho thông báo người thân (mặc định: không áp dụng, hai mốc bằng nhau) */
     CFG_M13_02,
     /** Khung gộp tin nhắn mức Trung bình cho cùng người nhận (mặc định: 5 phút) */
     CFG_M13_03,

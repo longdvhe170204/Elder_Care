@@ -94,6 +94,7 @@ class FR_046_PortalMenuDietTest {
                 mock(ObjectProvider.class),
                 menus,
                 diets,
+                mock(ObjectProvider.class),
                 mock(AuditLogApi.class),
                 time,
                 currentUser,

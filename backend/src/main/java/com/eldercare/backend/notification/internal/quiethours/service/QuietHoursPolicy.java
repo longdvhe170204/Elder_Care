@@ -20,8 +20,8 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class QuietHoursPolicy {
 
-    /** Giá trị mặc định của CFG-M13-02 (FR-022) khi viện chưa đặt giá trị. */
-    static final QuietHours DEFAULT = new QuietHours(LocalTime.of(21, 0), LocalTime.of(7, 0));
+    /** Mặc định của CFG-M13-02 khi viện chưa đặt giá trị: không có giờ yên tĩnh (chủ dự án 2026-12-19). */
+    static final QuietHours DEFAULT = new QuietHours(LocalTime.MIDNIGHT, LocalTime.MIDNIGHT);
 
     private final ParameterApi parameters;
 

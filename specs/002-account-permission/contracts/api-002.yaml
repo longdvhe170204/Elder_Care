@@ -65,6 +65,7 @@ paths:
                   mustChangePassword: { type: boolean }
                   user: { $ref: '#/components/schemas/UserInfo' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'WEB_NOT_ALLOWED: tài khoản người thân, người cao tuổi đăng nhập kênh WEB (Q-305 sửa 2026-12-19, Q-365)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: 'DEVICE_ALREADY_BOUND: thiết bị đang gắn với tài khoản người cao tuổi khác (FR-014a, research A-15; bổ sung 2026-10-21, chủ dự án duyệt)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '423': { description: 'ACCOUNT_TEMPORARILY_LOCKED hoặc ACCOUNT_CONTACT_FACILITY', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /auth/logout:
@@ -198,7 +199,7 @@ paths:
     put:
       tags: [auth]
       summary: Chọn hoặc đổi cổng của phiên — nhân viên của viện hay người thân (Q-462, bổ sung 2026-11-29, chủ dự án chốt)
-      description: 'Tài khoản vừa là nhân viên vừa là người thân (liên kết cả hồ sơ nhân viên và hồ sơ người thân) chọn cổng sau mỗi lần đăng nhập và đổi được trong phiên, không cần đăng nhập lại. Quyền của phiên chỉ gồm vai trò của cổng đang chọn: cổng người thân chỉ vai trò Người thân (AC-10), cổng nhân viên mọi vai trò nhân viên (hợp quyền như FR-017, không chọn giữa các vai trò nhân viên). Phiên chưa chọn cổng chỉ gọi được GET /me, PUT /me/portal, đổi mật khẩu, đăng xuất; lệnh khác trả 409 PORTAL_REQUIRED. Kênh app của phiên đổi theo cổng (STAFF_APP, FAMILY_APP) để thời gian tự đăng xuất theo kênh giữ nguyên (CFG-M15-10).'
+      description: 'Tài khoản vừa là nhân viên vừa là người thân (liên kết cả hồ sơ nhân viên và hồ sơ người thân) chọn cổng sau mỗi lần đăng nhập và đổi được trong phiên, không cần đăng nhập lại. Quyền của phiên chỉ gồm vai trò của cổng đang chọn: cổng người thân chỉ vai trò Người thân (AC-10), cổng nhân viên mọi vai trò nhân viên (hợp quyền như FR-017, không chọn giữa các vai trò nhân viên). Phiên chưa chọn cổng chỉ gọi được GET /me, PUT /me/portal, đổi mật khẩu, đăng xuất; lệnh khác trả 409 PORTAL_REQUIRED. Kênh app của phiên đổi theo cổng (STAFF_APP, FAMILY_APP) để thời gian tự đăng xuất theo kênh giữ nguyên (CFG-M15-10). Trên web chỉ có cổng nhân viên (sửa 2026-12-19): phiên WEB vào thẳng cổng này, chọn FAMILY_MEMBER trả 409 PORTAL_NOT_AVAILABLE.'
       x-fr: [FR-003, FR-042]
       requestBody:
         required: true

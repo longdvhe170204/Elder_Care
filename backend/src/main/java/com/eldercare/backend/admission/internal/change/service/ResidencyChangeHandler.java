@@ -612,13 +612,18 @@ class ResidencyChangeHandler implements RequestTypeHandler {
      * đánh giá lại ({@link #careLevelReview}), không còn mức sàn.
      */
     List<UnmetCondition> careLevelConditions(ResidencyChangeContent change) {
-        if (!change.has(ChangeType.CARE_LEVEL) || change.careLevel() == null) {
+        if (!change.has(ChangeType.CARE_LEVEL) && !change.has(ChangeType.RESIDENCE_TYPE)) {
             return List.of();
         }
         Contract contract = contracts.find(change.contractId()).orElse(null);
         Optional<ContractVersion> base = contract == null ? Optional.empty() : base(contract.id());
         if (contract == null || base.isEmpty()) {
             return List.of();
+        }
+        // Bán trú chỉ nhận mức Cơ bản (DayCareRule)
+        var dayCare = ResidencyChangeRules.dayCareConditions(base.get().content(), change);
+        if (!dayCare.isEmpty() || !change.has(ChangeType.CARE_LEVEL) || change.careLevel() == null) {
+            return dayCare;
         }
         if (change.careLevel()
                 .name()
@@ -864,7 +869,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         }
         List<UnmetCondition> unmet = new ArrayList<>(
                 rules.check(contract, base.get().content(), change, effectiveOn(request), request.id()));
-        unmet.addAll(checkOnSubmit(request));
+        checkOnSubmit(request).stream()
+                .filter(condition -> !unmet.contains(condition))
+                .forEach(unmet::add);
         return unmet;
     }
 

@@ -43,6 +43,9 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
     TestClockControl clock;
 
     @Autowired
+    com.eldercare.backend.administration.account.api.spi.AssignmentApi scopeAssignments;
+
+    @Autowired
     SwitchableUser current;
 
     @Autowired
@@ -216,15 +219,57 @@ class PersonalHandoverIT extends MySqlIntegrationTestBase {
         assertThat(service.visible()).extracting(PersonalHandoverView::key).contains(given.key());
         service.receive(given.key());
         assertThat(tasks.performer(t1)).isEqualTo(staff(nextNurse));
-        // Q-514: người ca sau nhận trước giờ: phân công ở ca sau, bắt đầu từ đầu ca sau.
+        // Q-514: người ca sau nhận trước giờ: phân công ở ca sau, có hiệu lực từ lúc nhận để thấy việc trên checklist
+        // ngay (không chờ CFG-M15-07 trước giờ vào ca sau).
         assertThat(support(staff(nextNurse), next)).containsExactlyInAnyOrder(t1, t2);
         assertThat(jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM staff_assignment WHERE staff_id=? AND shift_id=? AND status='SCHEDULED' AND starts_at=?",
+                        "SELECT COUNT(*) FROM staff_assignment WHERE staff_id=? AND shift_id=? AND status='ACTIVE' AND starts_at>=? AND starts_at<?",
                         Integer.class,
                         staff(nextNurse),
                         next,
+                        ShiftStore.sql(starts),
                         ShiftStore.sql(ends)))
                 .isEqualTo(2);
+        // Phạm vi (002) phải có phân công này ngay lúc nhận dù ca sau còn xa: người nhận thấy việc trên checklist.
+        var at = clock.instant();
+        assertThat(scopeAssignments.history(staff(nextNurse), at.minusSeconds(1), at.plusSeconds(1)))
+                .anySatisfy(a -> {
+                    assertThat(a.shiftId()).isEqualTo(next);
+                    assertThat(a.from()).isBeforeOrEqualTo(at);
+                });
+    }
+
+    @Test
+    void nguoiCaSau_daCoPhanCongTuDauCa_vanDuocMoPhamViNgay() {
+        // Phân công thường của ca sau chỉ mở phạm vi từ CFG-M15-07 trước giờ vào ca; nhận bàn giao sớm hơn thì vẫn phải
+        // có phân công hiệu lực từ lúc nhận.
+        jdbc.update(
+                "INSERT INTO staff_assignment(shift_id,staff_id,target_type,target_id,role,assignment_kind,assigned_nurse,starts_at,ends_at,status,source,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                next,
+                staff(nextNurse),
+                "RESIDENT",
+                t1,
+                Role.NURSING_STAFF.name(),
+                "PRIMARY",
+                false,
+                ShiftStore.sql(ends),
+                ShiftStore.sql(ends.plusSeconds(8 * 3600)),
+                "SCHEDULED",
+                "MANUAL",
+                ShiftStore.sql(starts),
+                1);
+        var given = service.give(shift);
+        approve(given.key(), nextNurse);
+        service.receive(given.key());
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM staff_assignment WHERE staff_id=? AND shift_id=? AND target_id=? AND status='ACTIVE' AND starts_at>=? AND starts_at<?",
+                        Integer.class,
+                        staff(nextNurse),
+                        next,
+                        t1,
+                        ShiftStore.sql(starts),
+                        ShiftStore.sql(ends)))
+                .isEqualTo(1);
     }
 
     private List<Long> support(long staffId, long shiftId) {

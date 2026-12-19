@@ -240,23 +240,27 @@ public class PersonalHandoverService {
 
     /**
      * Q-514: phạm vi xem, ghi công việc của nhân viên theo phân công người cao tuổi, nên người nhận được giao thêm
-     * (Hỗ trợ) các người cao tuổi của việc nhận trong ca nhận, từ lúc nhận (người ca sau: từ đầu ca sau) tới hết ca;
-     * đã có phân công người đó trong ca thì thôi. Việc gắn vị trí, không gắn người cao tuổi thì không cần.
+     * (Hỗ trợ) các người cao tuổi của việc nhận trong ca nhận, từ lúc nhận tới hết ca (người ca sau cũng từ lúc nhận,
+     * không chờ CFG-M15-07 trước giờ vào ca sau, để thấy việc trên checklist ngay; chủ dự án 2026-12-18); đã có phân
+     * công người đó trong ca và đã mở phạm vi tại lúc nhận thì thôi. Việc gắn vị trí, không gắn người cao tuổi thì
+     * không cần.
      */
     private void assignResidents(
             Collection<Long> taskIds, WorkShift shift, long me, Role role, PersonalHandoverGiven given) {
         if (taskIds.isEmpty()) return;
         var now = time.now();
-        var from = later(now, shift.startsAt());
-        if (!shift.endsAt().isAfter(from)) return;
+        if (!shift.endsAt().isAfter(now)) return;
         var residents = new TreeSet<Long>();
         for (var t : tasks.currentStatus(taskIds).values())
             if (t.residentId() != null && OPEN_TASK.contains(t.status())) residents.add(t.residentId());
         var existing = new HashSet<Long>();
-        for (var a : assignments.history(me, from, shift.endsAt()))
+        for (var a : assignments.history(me, now, shift.endsAt()))
             if (a.shiftId() == shift.id()
                     && "RESIDENT".equals(a.targetType())
-                    && a.effectiveEnd().isAfter(from)) existing.add(a.targetId());
+                    && a.effectiveEnd().isAfter(now)
+                    && !a.startsAt()
+                            .minus(parameters.read(ParameterCode.CFG_M15_07).asDuration())
+                            .isAfter(now)) existing.add(a.targetId());
         for (long resident : residents) {
             if (existing.contains(resident)) continue;
             long id = assignments.insert(
@@ -270,9 +274,9 @@ public class PersonalHandoverService {
                             role,
                             "SUPPORT",
                             false,
-                            from,
+                            now,
                             shift.endsAt(),
-                            from.isAfter(now) ? "SCHEDULED" : "ACTIVE",
+                            "ACTIVE",
                             null,
                             "MANUAL",
                             0),

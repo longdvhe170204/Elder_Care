@@ -228,7 +228,7 @@ Thông báo Nhẹ chỉ nằm trong ứng dụng (hoặc cổng người thân);
 
 ### User Story 4 - Người thân nhận thông báo theo quyền và giờ yên tĩnh (Priority: P2)
 
-Người thân chỉ nhận thông báo mà quyền của họ cho phép. Thông báo không khẩn cấp phát sinh trong giờ yên tĩnh CFG-M13-02 (mặc định \[21:00–07:00\]) được giữ lại và gửi lúc hết giờ yên tĩnh; thông báo Khẩn cấp gửi ngay.
+Người thân chỉ nhận thông báo mà quyền của họ cho phép. Thông báo không khẩn cấp phát sinh trong giờ yên tĩnh CFG-M13-02 được giữ lại và gửi lúc hết giờ yên tĩnh; thông báo Khẩn cấp gửi ngay.
 
 **Why this priority**: Người thân là người ngoài viện; gửi sai quyền là lộ dữ liệu cá nhân, gửi ban đêm việc không gấp làm mất lòng tin.
 
@@ -347,7 +347,7 @@ Mỗi nhân viên và người thân có hộp thông báo của mình: thấy s
 
 #### D. Giờ yên tĩnh cho người thân và người cao tuổi
 
-- **FR-022**: Thông báo mức Nhẹ hoặc Trung bình gửi người thân mà thời điểm gửi rơi vào giờ yên tĩnh CFG-M13-02 (mặc định \[21:00–07:00\]) MUST NOT được gửi qua bất kỳ kênh nào (kể cả cổng người thân); thông báo chuyển Chờ hết giờ yên tĩnh với thời điểm gửi dự kiến là thời điểm kết thúc giờ yên tĩnh gần nhất. Giờ yên tĩnh MUST NOT áp cho nhân viên. **(Bổ sung 2026-10-18, Q-366)** Quy tắc này MUST áp như vậy cho nhóm người nhận (f). *(Nguồn: BR-M13-03, CFG-M13-02)*
+- **FR-022** *(sửa 2026-12-19, chủ dự án bỏ giờ yên tĩnh: CFG-M13-02 mặc định \[00:00–00:00\], hai mốc bằng nhau là không áp dụng, nên mọi thông báo cho người thân, người cao tuổi gửi ngay; phần dưới và FR-023 → FR-025 chỉ áp khi Quản lý viện đặt lại một khoảng giờ)*: Thông báo mức Nhẹ hoặc Trung bình gửi người thân mà thời điểm gửi rơi vào giờ yên tĩnh CFG-M13-02 MUST NOT được gửi qua bất kỳ kênh nào (kể cả cổng người thân); thông báo chuyển Chờ hết giờ yên tĩnh với thời điểm gửi dự kiến là thời điểm kết thúc giờ yên tĩnh gần nhất. Giờ yên tĩnh MUST NOT áp cho nhân viên. **(Bổ sung 2026-10-18, Q-366)** Quy tắc này MUST áp như vậy cho nhóm người nhận (f). *(Nguồn: BR-M13-03, CFG-M13-02)*
 - **FR-022a** *(bổ sung 2026-10-18, Q-366)*: Yêu cầu có nhóm người nhận (f) MUST ở mức Nhẹ (chỉ thông báo trong ứng dụng, BR-M13-01) và MUST NOT mang loại thông tin sức khỏe hay chi phí; yêu cầu sai MUST bị từ chối và ghi vào danh sách lỗi gửi (FR-003). Người cao tuổi chỉ nhận các thông báo do feature 012, 014 khai: nhắc lượt thăm, nhắc hoạt động trong ngày của mình, phản hồi của mình đã được trả lời. *(Nguồn: 14.6a, BR-M13-04 "Người cao tuổi nhận thông báo")*
 - **FR-023**: Thông báo mức Khẩn cấp MUST được gửi ngay bất kể giờ yên tĩnh. Mọi thông báo mức Nhẹ và Trung bình gửi người thân MUST chịu giờ yên tĩnh, không có ngoại lệ theo loại sự kiện; module nguồn cần báo ngay trong đêm (ví dụ báo tin qua đời, chuyển viện) MUST gửi ở mức Khẩn cấp, và khi đó FR-026 → FR-032 áp đầy đủ. *(Nguồn: BR-M13-03; Clarification 2026-09-26, đề xuất Q-97)*
 - **FR-024**: Giờ yên tĩnh MUST được hiểu là khoảng giờ có thể qua nửa đêm, tính theo giờ máy chủ múi giờ Asia/Ho_Chi_Minh; mốc bắt đầu thuộc giờ yên tĩnh, mốc kết thúc không thuộc. Khi CFG-M13-02 thay đổi, thời điểm gửi dự kiến của các thông báo đang Chờ hết giờ yên tĩnh MUST được tính lại theo giá trị mới. *(Nguồn: CFG-M13-02, NFR-09, NFR-12, NFR-13)*
