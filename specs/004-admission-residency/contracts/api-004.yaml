@@ -440,7 +440,7 @@ paths:
       x-family-member: true
       parameters:
         - { name: contractId, in: query, required: true, schema: { type: integer, format: int64 } }
-        - { name: residencyFeeBillingPeriod, in: query, required: false, schema: { type: string, enum: [MONTH, DAY, SESSION] } }
+        - { name: residencyFeeBillingPeriod, in: query, required: false, description: 'Kỳ tính phí lưu trú sau khi đổi (MONTH, DAY, SESSION); kỳ khác không có phí lưu trú nên trả giá rỗng', schema: { type: string, enum: [MONTH, DAY, SESSION, OCCURRENCE, UNIT] } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RoomTypeOption' } } } } }
         '403': { $ref: '#/components/responses/Problem' }

@@ -158,6 +158,8 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
     @Test
     void Q564_doctorAssessesDifferently_familyDecidesToContinue_thenOfficeSubmits() throws Exception {
         Setup s = activeSetup();
+        // Gửi duyệt kiểm đủ như duyệt (D yêu cầu 2026-12-19): mức Đặc biệt cần dịch vụ chăm sóc có đơn giá
+        service("CARE", "Chăm sóc đặc biệt", "SPECIAL", 9_000_000);
         currentRoomAllows(s.contractId(), CareLevel.SPECIAL);
         long id = familyAsks(s, "SPECIAL");
 

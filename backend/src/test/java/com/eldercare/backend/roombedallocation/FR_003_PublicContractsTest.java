@@ -35,8 +35,10 @@ class FR_003_PublicContractsTest {
                 "LocationHistoryApi",
                 4,
                 "BedAllocationCommandApi",
-                16, // 2026-11-17: checkFirstAllocationReservation, reserveFirstAllocation (mục 1.4a); 2026-12-14:
-                // releaseForDayCare (Q-529)
+                18, // 2026-11-17: checkFirstAllocationReservation, reserveFirstAllocation (mục 1.4a); 2026-12-14:
+                // releaseForDayCare (Q-529); 2026-12-19: checkScheduledReservation, reserveScheduledTransfer theo mức
+                // mới
+                // (assumedLevel, 004 Q-546)
                 "DayCareCapacityApi",
                 3,
                 "LocationStructureApi",
