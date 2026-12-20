@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Map;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
@@ -381,6 +382,44 @@ public final class PdfDocument {
         }
         add(table);
         return this;
+    }
+
+    /**
+     * Bảng tiền hai cột chia nhóm (bảng quyết toán, 017): mỗi nhóm có một dòng tên nhóm gộp ngang rồi các dòng "nội dung,
+     * số tiền"; dòng cuối là tổng. Tên nhóm rỗng thì không in dòng tên nhóm.
+     */
+    public PdfDocument groupedAmounts(Map<String, Map<String, String>> groups, String totalLabel, String total) {
+        PdfPTable table = new PdfPTable(new float[] {7f, 3f});
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(style.tableBefore());
+        table.setSpacingAfter(style.tableAfter());
+        groups.forEach((title, rows) -> {
+            if (!title.isEmpty()) {
+                PdfPCell cell = amountCell(title, style.bold(), false);
+                cell.setColspan(2);
+                cell.setBackgroundColor(new Color(0xEE, 0xEE, 0xEE));
+                table.addCell(cell);
+            }
+            rows.forEach((label, amount) -> {
+                table.addCell(amountCell(label, style.text(), false));
+                table.addCell(amountCell(amount, style.text(), true));
+            });
+        });
+        PdfPCell label = amountCell(totalLabel, style.bold(), false);
+        label.disableBorderSide(Rectangle.RIGHT);
+        table.addCell(label);
+        PdfPCell amount = amountCell(total, style.bold(), true);
+        amount.disableBorderSide(Rectangle.LEFT);
+        table.addCell(amount);
+        add(table);
+        return this;
+    }
+
+    private PdfPCell amountCell(String text, Font font, boolean rightAligned) {
+        PdfPCell cell = new PdfPCell(new Phrase(text, font));
+        cell.setPadding(style.cellPadding());
+        if (rightAligned) cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        return cell;
     }
 
     /**
