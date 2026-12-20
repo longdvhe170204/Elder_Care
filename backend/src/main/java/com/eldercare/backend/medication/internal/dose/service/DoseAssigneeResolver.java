@@ -43,8 +43,15 @@ public class DoseAssigneeResolver {
             DoseAuthorityBasis authorityBasis,
             List<Long> eligibleNurseIds) {}
 
-    public DoseAssignee resolve(Long residentId, Long floorAreaId, Instant scheduledTime, Instant now) {
-        Optional<Long> assigned = residentId != null ? shiftNursePort.assignedNurse(residentId, now) : Optional.empty();
+    private Optional<Long> nurse(Long residentId, String doseKey, Instant now) {
+        if (residentId == null) return Optional.empty();
+        if (doseKey == null) return shiftNursePort.assignedNurse(residentId, now);
+        return shiftNursePort.handoverNurse(residentId, doseKey, now)
+                .or(() -> shiftNursePort.assignedNurse(residentId, now));
+    }
+
+    public DoseAssignee resolve(Long residentId, Long floorAreaId, String doseKey, Instant now) {
+        Optional<Long> assigned = nurse(residentId, doseKey, now);
 
         if (assigned.isPresent()) {
             return new DoseAssignee(assigned.get(), false, DoseAuthorityBasis.ASSIGNED, List.of(assigned.get()));
@@ -58,12 +65,25 @@ public class DoseAssigneeResolver {
      * trống Điều dưỡng) mới có quyền xác nhận liều.
      */
     public void requireAuthorizedNurse(Long residentId, Long floorAreaId, Long recorderAccountId, Instant now) {
+        requireAuthorizedNurse(residentId, floorAreaId, recorderAccountId, now, null);
+    }
+
+    public void requireAuthorizedNurse(
+            Long residentId, Long floorAreaId, Long recorderAccountId, Instant now, String doseKey) {
+        requireAuthorizedNurse(residentId, floorAreaId, recorderAccountId, now, doseKey, now);
+    }
+
+    public void requireAuthorizedNurse(Long residentId, Long floorAreaId, Long recorderAccountId,
+            Instant now, String doseKey, Instant submittedAt) {
         CurrentUser user = currentUsers != null ? currentUsers.getIfAvailable() : null;
         if (user != null && user.isScheduler()) {
             return;
         }
         long actorStaffId = user != null ? user.staffId().orElse(recorderAccountId) : recorderAccountId;
-        Optional<Long> assigned = residentId != null ? shiftNursePort.assignedNurse(residentId, now) : Optional.empty();
+        Optional<Long> assigned = residentId != null && !submittedAt.equals(now)
+                ? shiftNursePort.handoverNurse(residentId, doseKey, submittedAt)
+                        .or(() -> nurse(residentId, doseKey, now))
+                : nurse(residentId, doseKey, now);
         if (assigned.isPresent()) {
             if (!assigned.get().equals(actorStaffId)) {
                 throw new BusinessException(

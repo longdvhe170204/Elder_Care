@@ -180,14 +180,9 @@ public class MedicationScheduleService {
             Medication med = medicationRepository.findById(d.getMedicationId()).orElse(null);
             String medName = med != null ? med.getName() : "Medication";
 
+            String doseKey = MedicationScheduleCalculator.doseKey(d.getPrescriptionId(), d.getScheduledTime());
             DoseAssigneeResolver.DoseAssignee assignee =
-                    assigneeResolver.resolve(d.getResidentId(), d.getFloorAreaId(), d.getScheduledTime(), now);
-
-            String doseKey = String.format(
-                    "%d-%s",
-                    d.getPrescriptionId(),
-                    MedicationScheduleCalculator.DOSE_KEY_FORMATTER.format(
-                            d.getScheduledTime().atZone(MedicationScheduleCalculator.ZONE_VN)));
+                    assigneeResolver.resolve(d.getResidentId(), d.getFloorAreaId(), doseKey, now);
 
             views.add(new DoseDetailView(
                     doseKey,
@@ -244,7 +239,7 @@ public class MedicationScheduleService {
                     continue;
                 }
                 DoseAssigneeResolver.DoseAssignee assignee =
-                        assigneeResolver.resolve(slot.residentId(), residentFloor, slot.scheduledTime(), now);
+                        assigneeResolver.resolve(slot.residentId(), residentFloor, slot.doseKey(), now);
                 views.add(new DoseDetailView(
                         slot.doseKey(),
                         null,

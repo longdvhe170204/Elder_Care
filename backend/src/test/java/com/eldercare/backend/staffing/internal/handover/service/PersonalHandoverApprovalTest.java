@@ -45,6 +45,64 @@ class PersonalHandoverApprovalTest {
     PersonalHandoverGiven given;
     CurrentUser manager = user(10, Role.FLOOR_MANAGER), receiver = user(20, Role.NURSING_STAFF);
 
+    final com.eldercare.backend.medication.api.MedicationScheduleApi medication =
+            mock(com.eldercare.backend.medication.api.MedicationScheduleApi.class);
+    final com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore assignments =
+            mock(com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore.class);
+
+    @Test
+    void Q494_onlyAssignedDosesCanBeGiven() {
+        var shift = shifts.shift(40, true);
+        when(users.getObject()).thenReturn(receiver);
+        when(shift.status()).thenReturn("IN_PROGRESS");
+        when(access.present(shift, receiver)).thenReturn(true);
+        when(access.inWindow(shift)).thenReturn(true);
+        when(access.permitted(any(), eq(shift), eq(true), eq(receiver))).thenReturn(true);
+        var assignment = mock(com.eldercare.backend.staffing.internal.assignment.domain.StaffAssignment.class);
+        when(assignment.shiftId()).thenReturn(40L);
+        when(assignment.targetType()).thenReturn("RESIDENT");
+        when(assignment.targetId()).thenReturn(70L);
+        when(assignment.assignedNurse()).thenReturn(true);
+        when(assignment.activeAt(now)).thenReturn(true);
+        when(assignments.history(20, now, shift.endsAt())).thenReturn(List.of(assignment, assignment));
+        var doses = Arrays.stream(com.eldercare.backend.medication.api.dto.DoseStatus.values())
+                .map(status -> new com.eldercare.backend.medication.api.dto.DoseDisplayView(
+                        "k" + status, 70, 1, now.plusSeconds(status.ordinal()), now, now, status,
+                        false, false, false, false, null, Optional.empty(), Optional.empty()))
+                .toList();
+        when(medication.byResident(70, shift.startsAt(), shift.endsAt())).thenReturn(doses);
+        when(store.give(eq(20L), eq(40L), eq(now), any())).thenAnswer(inv ->
+                new PersonalHandoverGiven(20, 40, 1, now, inv.getArgument(3)));
+        var result = service.give(40);
+        assertThat(result.items()).allMatch(i -> i.type().equals("MEDICATION_DOSE"));
+        assertThat(result.items()).extracting(i -> i.status()).containsExactly("SCHEDULED", "DUE", "LATE", "MISSED");
+        verify(alerts, never()).currentStatus(any());
+    }
+
+    @Test
+    void Q514_doseOnlyReceiptAddsOneSupportAssignmentPerResident() {
+        var bundle = new PersonalHandoverGiven(30, 40, 1, now, new Details("NURSING_STAFF", 50, 40, List.of(
+                new Item("MEDICATION_DOSE", 1, 70L, "k1", now),
+                new Item("MEDICATION_DOSE", 2, 70L, "k2", now.plusSeconds(60)))));
+        when(store.open(30, 40, 1)).thenReturn(Optional.of(bundle));
+        when(store.approval(bundle)).thenReturn(Optional.of(new Approval(20, 10, now)));
+        when(users.getObject()).thenReturn(receiver);
+        var shift = shifts.shift(40, false);
+        when(medication.byResident(70, shift.startsAt(), shift.endsAt())).thenReturn(List.of(
+                new com.eldercare.backend.medication.api.dto.DoseDisplayView(
+                        "k1", 70, 1, now, now, now, com.eldercare.backend.medication.api.dto.DoseStatus.DUE,
+                        false, false, false, false, null, Optional.empty(), Optional.empty()),
+                new com.eldercare.backend.medication.api.dto.DoseDisplayView(
+                        "k2", 70, 1, now, now, now, com.eldercare.backend.medication.api.dto.DoseStatus.ADMINISTERED,
+                        false, false, false, false, null, Optional.empty(), Optional.empty())));
+        service.receive(bundle.key());
+        verify(store).transferDose(bundle, 70, "k1", 40, 20);
+        verify(store, never()).transferDose(bundle, 70, "k2", 40, 20);
+        verify(assignments).insert(argThat(a -> a.targetId() == 70 && a.staffId() == 20
+                && a.shiftId() == 40 && "SUPPORT".equals(a.assignmentKind())), eq(20L), eq(now));
+        verify(alerts).transferHeld(eq(List.of()), eq(130L), eq(120L), anyString());
+    }
+
     @BeforeEach
     void setup() {
         service = new PersonalHandoverService(
@@ -62,7 +120,7 @@ class PersonalHandoverApprovalTest {
                 mock(ParameterApi.class),
                 duties,
                 audit,
-                mock(com.eldercare.backend.staffing.internal.assignment.persistence.AssignmentStore.class));
+                assignments, medication);
         given = new PersonalHandoverGiven(
                 30, 40, 1, now, new Details("CAREGIVER", 50, 40, List.of(new Item("CARE_TASK", 60))));
         when(store.open(30, 40, 1)).thenReturn(Optional.of(given));

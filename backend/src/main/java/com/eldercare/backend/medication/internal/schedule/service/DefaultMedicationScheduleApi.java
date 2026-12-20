@@ -1,5 +1,6 @@
 package com.eldercare.backend.medication.internal.schedule.service;
 
+import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.MedicationScheduleApi;
 import com.eldercare.backend.medication.api.dto.DoseDisplayView;
 import com.eldercare.backend.medication.api.dto.MedicationSummary;
@@ -11,6 +12,7 @@ import com.eldercare.backend.medication.internal.handover.domain.MedicationHando
 import com.eldercare.backend.medication.internal.handover.persistence.MedicationHandoverDoseRepository;
 import java.time.Instant;
 import java.time.LocalDate;
+import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,6 +27,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DefaultMedicationScheduleApi implements MedicationScheduleApi {
 
+    private final ResidentMedicationLock residentLock;
+    private final BusinessTime time;
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockForHandover(long residentId) {
+        residentLock.lock(residentId);
+    }
     private final MedicationScheduleService scheduleService;
     private final MedicationRepository medicationRepository;
     private final MedicationHandoverDoseRepository handoverDoseRepository;
@@ -34,7 +44,10 @@ public class DefaultMedicationScheduleApi implements MedicationScheduleApi {
             MedicationScheduleService scheduleService,
             MedicationRepository medicationRepository,
             MedicationHandoverDoseRepository handoverDoseRepository,
-            DoseResultRepository doseResultRepository) {
+            DoseResultRepository doseResultRepository,
+            BusinessTime time, ResidentMedicationLock residentLock) {
+        this.residentLock = residentLock;
+        this.time = time;
         this.scheduleService = scheduleService;
         this.medicationRepository = medicationRepository;
         this.handoverDoseRepository = handoverDoseRepository;
@@ -47,7 +60,7 @@ public class DefaultMedicationScheduleApi implements MedicationScheduleApi {
         LocalDate fromDate = from.atZone(MedicationScheduleCalculator.ZONE_VN).toLocalDate();
         LocalDate toDate = to.atZone(MedicationScheduleCalculator.ZONE_VN).toLocalDate();
 
-        List<CalculatedDoseSlot> slots = scheduleService.getResidentSchedule(residentId, fromDate, toDate, from);
+        List<CalculatedDoseSlot> slots = scheduleService.getResidentSchedule(residentId, fromDate, toDate, time.now());
         List<DoseDisplayView> views = new ArrayList<>();
 
         for (CalculatedDoseSlot slot : slots) {

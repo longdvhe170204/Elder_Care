@@ -28,6 +28,7 @@ import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.*;
 import com.eldercare.backend.resident.api.dto.IdentityView;
 import com.eldercare.backend.roombedallocation.api.ResidentLocationApi;
+import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -102,6 +103,22 @@ public class CareChecklistService {
         this.schedule = schedule;
     }
 
+    static List<MedicationChecklistPort.DoseView> previousDoses(
+            ShiftStaffPort staffing, MedicationChecklistPort source, ShiftStaffPort.ShiftView shift,
+            Set<Long> assigned, Instant now) {
+        if (assigned.isEmpty() || now.isBefore(shift.startsAt()) || !now.isBefore(shift.endsAt())) return List.of();
+        // DATETIME(6): tìm ca sát trước mốc đổi ca, kể cả ca đã đóng.
+        return staffing.shiftContaining(shift.floorAreaId(), shift.startsAt().minusNanos(1000))
+                .filter(p -> p.endsAt().equals(shift.startsAt()))
+                .map(p -> source.inRange(assigned, p.startsAt(), p.endsAt()).stream()
+                        .filter(d -> assigned.contains(d.residentId()))
+                        .filter(d -> !d.plannedAt().isBefore(p.startsAt()) && d.plannedAt().isBefore(p.endsAt()))
+                        .filter(d -> "LATE".equals(d.status()) || "MISSED".equals(d.status()))
+                        .map(MedicationChecklistPort.DoseView::asPreviousShift)
+                        .toList())
+                .orElseGet(List::of);
+    }
+
     @Transactional(readOnly = true)
     public CareChecklist load(long shiftId) {
         if (Collections.disjoint(
@@ -142,6 +159,7 @@ public class CareChecklistService {
         var ids = new LinkedHashSet<Long>();
         for (var task : rows) if (task.residentId() != null) ids.add(task.residentId());
         var scope = scopes.filter(user, VIEW);
+        var assigned = new LinkedHashSet<Long>();
         var candidates = new LinkedHashSet<Long>(scope.residentIds());
         if (scope.facilityWide()
                 || scope.floorAreaIds().contains(shift.floorAreaId())
@@ -153,7 +171,10 @@ public class CareChecklistService {
                     && permissions
                             .hasPermission(
                                     user, VIEW, new Target("M01.RESIDENT", Long.toString(id), id, shift.floorAreaId()))
-                            .allowed()) ids.add(id);
+                            .allowed()) {
+                assigned.add(id);
+                ids.add(id);
+            }
         // Sửa 2026-12-08 (chủ dự án): checklist chỉ có việc của chính mình và việc chung chưa giao; Điều dưỡng không
         // còn
         // thấy việc của Nhân viên chăm sóc (dễ gây hiểu lầm), vẫn ghi thay được khi được giao lại.
@@ -172,9 +193,15 @@ public class CareChecklistService {
                         HttpStatus.SERVICE_UNAVAILABLE,
                         "CARE_SOURCE_UNAVAILABLE",
                         "Chưa có nguồn thuốc/cảnh báo cho checklist điều dưỡng");
-            doses = medicationSource.inRange(ids, from, shift.endsAt()).stream()
+            var visible = new ArrayList<MedicationChecklistPort.DoseView>();
+            if (member) visible.addAll(previousDoses(staffing, medicationSource, shift, assigned, time.now()));
+            var checkedAt = time.now();
+            medicationSource.inRange(ids, shift.startsAt(), shift.endsAt()).stream()
                     .filter(d -> ids.contains(d.residentId()))
-                    .toList();
+                    .filter(d -> !member || staffing.handoverNurse(d.residentId(), d.doseKey(), checkedAt)
+                            .map(owner -> owner == actor).orElse(true))
+                    .forEach(visible::add);
+            doses = List.copyOf(visible);
             handover = staffing.handoverTasks(actor, shiftId);
         }
         // 005 FR-057 (Q-443): mọi người xem checklist thấy cảnh báo đang mở của người cao tuổi trong phạm vi để hiện

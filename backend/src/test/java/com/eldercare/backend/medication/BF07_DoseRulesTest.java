@@ -182,14 +182,30 @@ class BF07_DoseRulesTest {
     private final String doseKey = MedicationScheduleCalculator.doseKey(10L, SCHEDULED);
 
     @Test
+    void Q494_onlyReceivedDoseChangesNurse() {
+        var port = mock(com.eldercare.backend.medication.api.spi.ShiftNursePort.class);
+        when(port.assignedNurse(100L, NOW)).thenReturn(Optional.of(55L));
+        when(port.handoverNurse(100L, doseKey, NOW)).thenReturn(Optional.of(88L));
+        var resolver = new DoseAssigneeResolver(port);
+        assertThat(resolver.resolve(100L, 1L, doseKey, NOW).assignedNurseId()).isEqualTo(88L);
+        assertThat(resolver.resolve(100L, 1L, "other", NOW).assignedNurseId()).isEqualTo(55L);
+        resolver.requireAuthorizedNurse(100L, 1L, 88L, NOW, doseKey);
+        resolver.requireAuthorizedNurse(100L, 1L, 55L, NOW);
+        assertThat(catchThrowableOfType(BusinessException.class,
+                () -> resolver.requireAuthorizedNurse(100L, 1L, 55L, SCHEDULED, doseKey, NOW))).isNotNull();
+        assertThat(catchThrowableOfType(BusinessException.class,
+                () -> resolver.requireAuthorizedNurse(100L, 1L, 55L, NOW, doseKey))).isNotNull();
+    }
+
+    @Test
     void BR_M07_26_doseAssigneeResolver_disablesFloorSharedAndChecksAssignedNurse() {
         var shiftNursePort = mock(com.eldercare.backend.medication.api.spi.ShiftNursePort.class);
         when(shiftNursePort.assignedNurse(100L, NOW)).thenReturn(Optional.of(55L));
         when(shiftNursePort.assignedNurse(200L, NOW)).thenReturn(Optional.empty());
         var resolver = new DoseAssigneeResolver(shiftNursePort);
 
-        var assigned = resolver.resolve(100L, 1L, SCHEDULED, NOW);
-        var unassigned = resolver.resolve(200L, 1L, SCHEDULED, NOW);
+        var assigned = resolver.resolve(100L, 1L, doseKey, NOW);
+        var unassigned = resolver.resolve(200L, 1L, doseKey, NOW);
 
         assertThat(assigned.assignedNurseId()).isEqualTo(55L);
         assertThat(assigned.floorShared()).isFalse();

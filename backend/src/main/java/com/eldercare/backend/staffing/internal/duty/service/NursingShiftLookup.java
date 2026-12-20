@@ -2,6 +2,7 @@ package com.eldercare.backend.staffing.internal.duty.service;
 
 import com.eldercare.backend.medication.api.dto.NursingShiftView;
 import com.eldercare.backend.medication.api.spi.NursingShiftPort;
+import com.eldercare.backend.staffing.internal.handover.persistence.PersonalHandoverStore;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -42,10 +43,18 @@ class NursingShiftLookup implements NursingShiftPort, com.eldercare.backend.medi
     private final com.eldercare.backend.staffing.internal.handover.service.HandoverQueries handovers;
     private final com.eldercare.backend.staffing.internal.assignment.service.AssignmentQueries assignments;
 
+    private final PersonalHandoverStore doseHandovers;
+
+    @Override
+    public Optional<Long> handoverNurse(long residentId, String doseKey, Instant at) {
+        return doseHandovers.handoverNurse(residentId, doseKey, at);
+    }
+
     NursingShiftLookup(
             ShiftQueries query,
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentQueries assignments,
-            com.eldercare.backend.staffing.internal.handover.service.HandoverQueries handovers) {
+            com.eldercare.backend.staffing.internal.handover.service.HandoverQueries handovers, PersonalHandoverStore doseHandovers) {
+        this.doseHandovers = doseHandovers;
         this.query = query;
         this.handovers = handovers;
         this.assignments = assignments;

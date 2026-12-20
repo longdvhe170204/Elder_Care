@@ -85,7 +85,7 @@ public class MedicationChecklistPortAdapter implements MedicationChecklistPort {
                         dose.requiresOnline(),
                         dose.source().name(),
                         dose.dispenseRecordId(),
-                        dose.medication().map(medication -> new MedicationSummary(medication.name()))))
+                        dose.medication().map(medication -> new MedicationSummary(medication.name())), false))
                 .toList();
     }
 

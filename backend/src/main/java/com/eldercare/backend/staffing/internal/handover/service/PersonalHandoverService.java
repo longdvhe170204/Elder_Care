@@ -15,6 +15,9 @@ import com.eldercare.backend.common.error.*;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.incident.api.AlertHandoverApi;
 import com.eldercare.backend.incident.api.AlertHandoverApi.SourceRef;
+import com.eldercare.backend.medication.api.MedicationScheduleApi;
+import com.eldercare.backend.medication.api.dto.DoseDisplayView;
+import com.eldercare.backend.medication.api.dto.DoseStatus;
 import com.eldercare.backend.staffing.api.events.AssignmentChanged;
 import com.eldercare.backend.staffing.api.events.PersonalHandoverChanged;
 import com.eldercare.backend.staffing.internal.assignment.domain.StaffAssignment;
@@ -28,6 +31,7 @@ import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -59,6 +63,12 @@ public class PersonalHandoverService {
     private final ParameterApi parameters;
     private final DutyApi duties;
     private final AuditLogApi audit;
+    private static final String DOSE = "MEDICATION_DOSE";
+    private static final Set<DoseStatus> HANDOVER_DOSES =
+            Set.of(DoseStatus.SCHEDULED, DoseStatus.DUE, DoseStatus.LATE, DoseStatus.MISSED);
+    private static final DateTimeFormatter DOSE_TIME =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM").withZone(BusinessTime.ZONE);
+    private final MedicationScheduleApi medication;
     private final AssignmentStore assignments;
 
     public PersonalHandoverService(
@@ -76,7 +86,8 @@ public class PersonalHandoverService {
             ParameterApi parameters,
             DutyApi duties,
             AuditLogApi audit,
-            AssignmentStore assignments) {
+            AssignmentStore assignments, MedicationScheduleApi medication) {
+        this.medication = medication;
         this.assignments = assignments;
         this.duties = duties;
         this.audit = audit;
@@ -115,8 +126,22 @@ public class PersonalHandoverService {
         var items = new ArrayList<Item>();
         tasks.openOf(shiftId, me).forEach(id -> items.add(new Item(TASK, id)));
         alerts.heldBy(user.accountId(), s.scopeId()).forEach(r -> items.add(new Item(r.group(), r.id())));
-        if (items.isEmpty()) throw blocked("Không còn việc, sự cố hay cảnh báo để bàn giao");
         var now = time.now();
+        if (role == Role.NURSING_STAFF) {
+            var residents = new TreeSet<Long>();
+            var primary = new HashSet<Long>();
+            for (var a : assignments.history(me, now, s.endsAt()))
+                if (a.shiftId() == shiftId && "RESIDENT".equals(a.targetType()) && a.activeAt(now)) {
+                    residents.add(a.targetId());
+                    if (a.assignedNurse()) primary.add(a.targetId());
+                }
+            for (var d : shiftDoses(s, residents).values())
+                if (HANDOVER_DOSES.contains(d.status())
+                        && store.handoverNurse(d.residentId(), d.doseKey(), now)
+                                .map(owner -> owner == me).orElse(primary.contains(d.residentId())))
+                    items.add(new Item(DOSE, items.size() + 1L, d.residentId(), d.doseKey(), d.scheduledTime()));
+        }
+        if (items.isEmpty()) throw blocked("Không còn việc, liều thuốc, sự cố hay cảnh báo để bàn giao");
         store.pendingOf(me, shiftId).ifPresent(old -> store.close(old, false, Map.of("replacedAt", now.toString())));
         var given = store.give(me, shiftId, now, new Details(role.name(), s.scopeId(), shiftId, items));
         events.publishEvent(new PersonalHandoverChanged(
@@ -132,6 +157,21 @@ public class PersonalHandoverService {
                         null)));
         log(given, "PERSONAL_HANDOVER_GIVEN", null);
         return view(given, me);
+    }
+
+    private Map<String, DoseDisplayView> shiftDoses(WorkShift shift, Set<Long> residents) {
+        var result = new LinkedHashMap<String, DoseDisplayView>();
+        for (long id : residents)
+            for (var d : medication.byResident(id, shift.startsAt(), shift.endsAt()))
+                if (d.residentId() == id && !d.scheduledTime().isBefore(shift.startsAt())
+                        && d.scheduledTime().isBefore(shift.endsAt())) result.put(d.doseKey(), d);
+        return result;
+    }
+
+    private static Set<Long> doseResidents(PersonalHandoverGiven given) {
+        var ids = new TreeSet<Long>();
+        for (var i : given.details().items()) if (DOSE.equals(i.type())) ids.add(i.residentId());
+        return ids;
     }
 
     @Transactional
@@ -181,7 +221,8 @@ public class PersonalHandoverService {
     public Set<String> pendingSources() {
         var out = new HashSet<String>();
         for (var g : store.pending(Instant.EPOCH))
-            for (var i : g.details().items()) out.add((TASK.equals(i.type()) ? "TASK" : i.type()) + ":" + i.id());
+            for (var i : g.details().items())
+                if (!DOSE.equals(i.type())) out.add((TASK.equals(i.type()) ? "TASK" : i.type()) + ":" + i.id());
         return out;
     }
 
@@ -205,7 +246,7 @@ public class PersonalHandoverService {
                 .map(Item::id)
                 .toList();
         var refs = given.details().items().stream()
-                .filter(i -> !TASK.equals(i.type()))
+                .filter(i -> !TASK.equals(i.type()) && !DOSE.equals(i.type()))
                 .map(i -> new SourceRef(i.type(), i.id()))
                 .toList();
         var problems = new ArrayList<String>();
@@ -216,7 +257,19 @@ public class PersonalHandoverService {
                     problems.stream().map(p -> new UnmetCondition("Q-476", p)).toList());
         String note = "Nhận bàn giao từ " + name(given.staffId());
         tasks.transfer(taskIds, given.staffId(), me, receiving.id());
-        assignResidents(taskIds, receiving, me, careRole(user), given);
+        var residents = new TreeSet<Long>();
+        var inBundle = doseResidents(given);
+        inBundle.forEach(medication::lockForHandover);
+        var current = shiftDoses(shifts.shift(given.shiftId(), false), inBundle);
+        for (var item : given.details().items()) {
+            if (!DOSE.equals(item.type())) continue;
+            var d = current.get(item.doseKey());
+            if (d == null || !HANDOVER_DOSES.contains(d.status())) continue;
+            residents.add(d.residentId());
+            if (d.status() != DoseStatus.MISSED)
+                store.transferDose(given, d.residentId(), d.doseKey(), receiving.id(), me);
+        }
+        assignResidents(taskIds, receiving, me, careRole(user), residents, given.shiftId());
         long fromAccount = accounts.byStaff(given.staffId())
                 .orElseThrow(() -> blocked("Người giao chưa có tài khoản"))
                 .accountId();
@@ -246,11 +299,10 @@ public class PersonalHandoverService {
      * không cần.
      */
     private void assignResidents(
-            Collection<Long> taskIds, WorkShift shift, long me, Role role, PersonalHandoverGiven given) {
-        if (taskIds.isEmpty()) return;
+            Collection<Long> taskIds, WorkShift shift, long me, Role role, Set<Long> residents, long sourceShiftId) {
+        if (taskIds.isEmpty() && residents.isEmpty()) return;
         var now = time.now();
         if (!shift.endsAt().isAfter(now)) return;
-        var residents = new TreeSet<Long>();
         for (var t : tasks.currentStatus(taskIds).values())
             if (t.residentId() != null && OPEN_TASK.contains(t.status())) residents.add(t.residentId());
         var existing = new HashSet<Long>();
@@ -286,7 +338,7 @@ public class PersonalHandoverService {
                     .action(new AuditAction("ASSIGNMENT_ADDED_BY_HANDOVER", false))
                     .entity("M09.ASSIGNMENT", id)
                     .after(Map.of("staffId", me, "residentId", resident, "shiftId", shift.id()))
-                    .basis(new Basis("Q-514", null, given.shiftId(), null))
+                    .basis(new Basis("Q-514", null, sourceShiftId, null))
                     .build());
         }
         if (!residents.isEmpty()) events.publishEvent(new AssignmentChanged(shift.id(), me, now));
@@ -328,7 +380,7 @@ public class PersonalHandoverService {
                 .map(Item::id)
                 .toList();
         var refs = g.details().items().stream()
-                .filter(i -> !TASK.equals(i.type()))
+                .filter(i -> !TASK.equals(i.type()) && !DOSE.equals(i.type()))
                 .map(i -> new SourceRef(i.type(), i.id()))
                 .toList();
         var taskRows = taskIds.isEmpty()
@@ -337,11 +389,18 @@ public class PersonalHandoverService {
         var alertRows = refs.isEmpty()
                 ? Map.<SourceRef, com.eldercare.backend.incident.api.dto.AlertHandoverView>of()
                 : alerts.currentStatus(refs);
+        var shift = shifts.shift(g.shiftId(), false);
+        var doses = shiftDoses(shift, doseResidents(g));
         var items = new ArrayList<PersonalHandoverView.Item>();
         for (var i : g.details().items()) {
             if (TASK.equals(i.type())) {
                 var t = taskRows.get(i.id());
                 if (t != null) items.add(new PersonalHandoverView.Item(TASK, i.id(), t.description(), t.status()));
+            } else if (DOSE.equals(i.type())) {
+                var d = doses.get(i.doseKey());
+                String title = "Người cao tuổi #" + i.residentId() + " · " + DOSE_TIME.format(i.plannedAt());
+                items.add(new PersonalHandoverView.Item(DOSE, i.id(), title,
+                        d == null ? "UNAVAILABLE" : d.status().name()));
             } else {
                 var a = alertRows.get(new SourceRef(i.type(), i.id()));
                 if (a != null) {
@@ -353,7 +412,6 @@ public class PersonalHandoverService {
         }
         var approval = store.approval(g);
         var commands = new ArrayList<String>();
-        var shift = shifts.shift(g.shiftId(), false);
         if (g.staffId() == viewer && access.permitted(Operation.UPDATE, shift, true, users.getObject()))
             commands.add("cancel");
         boolean manages =
@@ -399,7 +457,7 @@ public class PersonalHandoverService {
                 .map(Item::id)
                 .toList();
         var refs = g.details().items().stream()
-                .filter(i -> !TASK.equals(i.type()))
+                .filter(i -> !TASK.equals(i.type()) && !DOSE.equals(i.type()))
                 .map(i -> new SourceRef(i.type(), i.id()))
                 .toList();
         var problems = new ArrayList<String>(tasks.takeoverProblems(taskIds, recipient, account.roles()));
@@ -475,7 +533,7 @@ public class PersonalHandoverService {
                         .toList();
                 if (!tasks.takeoverProblems(taskIds, id, account.get().roles()).isEmpty()) continue;
                 var refs = g.details().items().stream()
-                        .filter(i -> !TASK.equals(i.type()))
+                        .filter(i -> !TASK.equals(i.type()) && !DOSE.equals(i.type()))
                         .map(i -> new SourceRef(i.type(), i.id()))
                         .toList();
                 if (!alerts.takeoverProblems(refs, account.get().accountId()).isEmpty()) continue;
