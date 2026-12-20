@@ -761,6 +761,14 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
+    void service_removingTheDayCareFeeIsRejected() {
+        // Q-566: phí bán trú luôn thu khi còn bán trú; D chốt 2026-12-20 không bớt trong loại Dịch vụ
+        when(contracts.serviceKind(5L)).thenReturn(Optional.of(kind("DAY_CARE_SESSION")));
+        assertThat(codes(handler.serviceTypeConditions(services(remove(5)))))
+                .containsExactly("DAY_CARE_FEE_NOT_ALLOWED");
+    }
+
+    @Test
     void service_removingANonCareServiceIsAccepted() {
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(kind("REHABILITATION")));
         assertThat(handler.serviceTypeConditions(services(remove(5)))).isEmpty();
@@ -1310,14 +1318,19 @@ class ResidencyChangeHandlerBranchTest {
     }
 
     @Test
-    void mayCancel_Q561_doctorSeesButMayNotCancelTheRepresentativesLoweringDraft() {
+    void mayCancel_Q565_doctorCancelsOnlyWhileAwaitingTheFamilyDecision() {
         account(60, AccountType.FAMILY_MEMBER, Set.of());
         when(user.type()).thenReturn(AccountType.STAFF);
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
-        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.REGULAR)));
         String lowering = "{\"contractId\":1,\"changeTypes\":[\"CARE_LEVEL\"],\"newValue\":{\"careLevel\":\"BASIC\"}}";
+        // Q-565: đánh giá khác mức đề nghị, Bác sĩ ghi "gia đình rút đề nghị" (hủy) lúc xác nhận đánh giá
+        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.REGULAR)));
         assertThat(handler.mayViewDraft(user, request(ApprovalStatus.DRAFT, 60, lowering)))
                 .isTrue();
+        assertThat(handler.mayCancel(user, request(ApprovalStatus.DRAFT, 60, lowering)))
+                .isTrue();
+        // Q-561: ngoài bước đó Bác sĩ chỉ xem, không hủy nháp của người đại diện
+        when(assessments.latestConfirmed(20L)).thenReturn(Optional.of(assessment(CareLevel.BASIC)));
         assertThat(handler.mayCancel(user, request(ApprovalStatus.DRAFT, 60, lowering)))
                 .isFalse();
     }

@@ -138,6 +138,24 @@ class FR_029_ScheduledTransferIT extends StructureTestSupport {
         assertThat(conditions(() -> commands.checkScheduledTransfer(request))).isEmpty();
     }
 
+    @Test
+    void Q_546_levelChangeWithBed_applyConditionUsesTheAssumedLevelNotTheCurrentOne() {
+        // Phòng của giường mới chỉ cho mức Đặc biệt; người cao tuổi đang ở mức Cơ bản, mức mới chỉ có sau khi phụ lục
+        // áp dụng
+        jdbc.update("UPDATE room SET allowed_care_levels=JSON_ARRAY('SPECIAL') WHERE id=?", room);
+        var special = com.eldercare.backend.roombedallocation.api.spi.CareLevelCode.SPECIAL;
+        assertThat(conditions(() -> commands.checkScheduledReservation(resident, next, effective)))
+                .as("không giả định mức thì theo mức hiện tại, bị chặn")
+                .isNotEmpty();
+        long id = tx.execute(s -> commands.reserveScheduledTransfer(request, resident, next, effective, special));
+        assertThat(conditions(() -> commands.checkScheduledTransfer(request)))
+                .as("điều kiện áp dụng kiểm theo mức đã giả định lúc đặt trước")
+                .extracting(c -> c.code())
+                .doesNotContain("ALLOCATION_CARE_LEVEL");
+        assertThat(conditions(() -> commands.checkScheduledTransfer(request))).isEmpty();
+        assertThat(allocation(id)).isEqualTo("FUTURE");
+    }
+
     void floorManagerOf(long bedId) {
         var actor = new TestUsers(jdbc, time).staff(Role.FLOOR_MANAGER);
         user.set(actor.user());

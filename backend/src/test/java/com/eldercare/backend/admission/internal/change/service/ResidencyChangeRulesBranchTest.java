@@ -354,6 +354,10 @@ class ResidencyChangeRulesBranchTest {
         when(contracts.serviceKind(5L))
                 .thenReturn(Optional.of(new ServiceKind("RESIDENCY_FEE", null, null, null, true)));
         assertThat(codes(services(remove(5)))).containsExactly("RESIDENCY_FEE_NOT_ALLOWED");
+        // Q-566: phí bán trú cũng không bớt được
+        when(contracts.serviceKind(5L))
+                .thenReturn(Optional.of(new ServiceKind("DAY_CARE_SESSION", null, null, null, true)));
+        assertThat(codes(services(remove(5)))).containsExactly("DAY_CARE_FEE_NOT_ALLOWED");
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(new ServiceKind("EXTRA", null, null, null, true)));
         assertThat(services(remove(5))).isEmpty();
         when(contracts.serviceKind(5L)).thenReturn(Optional.empty());
@@ -386,6 +390,10 @@ class ResidencyChangeRulesBranchTest {
         ResidencyChangeContent fine =
                 change(types(ChangeType.DURATION), null, null, List.of(), LocalDate.of(2027, 1, 1), null, List.of());
         assertThat(check(base(), fine, 1L)).isEmpty();
+        // Kiểm thử BF-08 2026-12-20: trùng ngày kết thúc hiện hành
+        JsonNode withEnd = json("{\"residenceType\":\"LONG_TERM_RESIDENTIAL\",\"careLevel\":\"BASIC\","
+                + "\"endDate\":\"2027-01-01\",\"services\":[]}");
+        assertThat(codes(check(withEnd, fine, 1L))).containsExactly("END_DATE_UNCHANGED");
     }
 
     @Test

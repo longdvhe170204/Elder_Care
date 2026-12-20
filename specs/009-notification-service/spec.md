@@ -444,6 +444,7 @@ Mỗi nhân viên và người thân có hộp thông báo của mình: thấy s
 | 004 | *(bổ sung 2026-11-20, Q-419)* Yêu cầu thay đổi lưu trú bị Trả về nháp (`RESIDENCY_CHANGE_RETURNED_TO_DRAFT`) | Người lập, Hành chính | Nhẹ |
 | 004 | *(bổ sung 2026-12-03, BF-08 bước 3a)* Yêu cầu thay đổi lưu trú đã duyệt, phụ lục Chờ ký: Hành chính sẽ liên hệ hẹn ký (`ADDENDUM_PENDING_SIGNATURE`, không kèm giá) | Mọi người đại diện hiện tại | Nhẹ |
 | 004 | *(bổ sung 2026-11-20, Q-422)* Yêu cầu thay đổi lưu trú bị Từ chối, Áp dụng không thành, Hủy (`RESIDENCY_CHANGE_OUTCOME`, không kèm giá) | Mọi người đại diện hiện tại | Nhẹ |
+| 004 | *(bổ sung 2026-12-20, Q-568)* Yêu cầu thay đổi lưu trú bị Từ chối (kèm ý kiến người duyệt), Hủy (`RESIDENCY_CHANGE_OUTCOME_STAFF`) | Người lập, Hành chính | Nhẹ |
 | 004 | *(bổ sung 2026-11-20, Q-422)* Yêu cầu thay đổi lưu trú được gửi duyệt (`RESIDENCY_CHANGE_SUBMITTED`) | Người đại diện hiện tại, trừ người đã xác nhận | Nhẹ |
 | 005 | Nhắc công việc quá hạn (FR-043) | Người thực hiện (hoặc mọi nhân viên đủ điều kiện của tầng với công việc chung) | Nhẹ (Q-117) |
 | 005 | Báo leo thang công việc Thường, Quan trọng quá hạn (FR-044) | Người phụ trách ca, Trưởng tầng | Trung bình |

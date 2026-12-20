@@ -27,7 +27,7 @@ final class RepresentativeNotices {
             "CARE_LEVEL", "mức chăm sóc",
             "SERVICE", "dịch vụ",
             "DURATION", "ngày kết thúc",
-            "BED", "giường",
+            "BED", "loại phòng",
             "ARRIVAL_SCHEDULE", "lịch đến");
 
     private RepresentativeNotices() {}

@@ -210,7 +210,8 @@ class ResidencyChangeWorkItemsTest {
                 Optional.empty(),
                 Optional.empty(),
                 false,
-                List.of());
+                List.of(),
+                null);
     }
 
     private static Addendum addendum(Addendum.Status status) {
