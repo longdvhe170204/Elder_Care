@@ -143,7 +143,8 @@ class ResidencyChangeRules {
             for (ChangeType type : addenda.pendingConflicts(contract.residentId(), change.changeTypes(), requestId)) {
                 unmet.add(new UnmetCondition(
                         "DUPLICATE_PENDING_ATTRIBUTE",
-                        "Đã có yêu cầu khác được duyệt và đang chờ tới ngày hiệu lực với cùng loại thay đổi (" + type
+                        "Đã có yêu cầu khác được duyệt và đang chờ tới ngày hiệu lực với cùng loại thay đổi ("
+                                + ResidencyChangeHandler.TYPE_LABELS.get(type)
                                 + "); vui lòng kiểm tra lại hoặc hủy yêu cầu đó trước."));
             }
         }
@@ -162,6 +163,14 @@ class ResidencyChangeRules {
         LocalDate endDate = change.endDate();
         if (change.has(ChangeType.DURATION) || (change.has(ChangeType.RESIDENCE_TYPE) && endDate != null)) {
             duration(unmet, contract, endDate, effective);
+            // Kiểm thử BF-08 2026-12-20: gia hạn trùng ngày kết thúc hiện hành thì không có gì để đổi
+            JsonNode currentEnd = base.get("endDate");
+            if (!change.has(ChangeType.RESIDENCE_TYPE)
+                    && currentEnd != null
+                    && !currentEnd.isNull()
+                    && endDate.toString().equals(currentEnd.asString())) {
+                unmet.add(new UnmetCondition("END_DATE_UNCHANGED", "Ngày kết thúc mới trùng ngày kết thúc hiện hành"));
+            }
         }
         if (change.has(ChangeType.BED)) {
             if (resultType == ResidenceType.DAY_CARE) {
@@ -270,6 +279,10 @@ class ResidencyChangeRules {
                     unmet.add(new UnmetCondition(
                             ResidencyChangeHandler.RESIDENCY_FEE_NOT_ALLOWED,
                             ResidencyChangeHandler.RESIDENCY_FEE_NOT_ALLOWED_TEXT));
+                } else if (kind.map(k -> "DAY_CARE_SESSION".equals(k.type())).orElse(false)) {
+                    unmet.add(new UnmetCondition(
+                            ResidencyChangeHandler.DAY_CARE_FEE_NOT_ALLOWED,
+                            ResidencyChangeHandler.DAY_CARE_FEE_NOT_ALLOWED_TEXT));
                 }
                 continue;
             }
@@ -439,9 +452,23 @@ class ResidencyChangeRules {
                     BillingPeriod.valueOf(base.path("residencyFeeBillingPeriod").asString(BillingPeriod.MONTH.name()));
             BillingPeriod nextPeriod =
                     change.residencyFeeBillingPeriod() != null ? change.residencyFeeBillingPeriod() : basePeriod;
-            BigDecimal previous = base.path("roomTypeId").isNumber()
-                    ? residencyFeeAt(base.path("roomTypeId").asLong(), basePeriod, effective)
-                    : BigDecimal.ZERO;
+            // Giá trước là đơn giá đã ghi trên dòng phí lưu trú của hợp đồng (như CARE_SERVICE), không lấy bảng giá
+            // hiện hành;
+            // hợp đồng chưa có dòng đó thì mới theo bảng giá của loại phòng hiện tại (kiểm thử 2026-12-20)
+            BigDecimal previous = null;
+            for (JsonNode line : base.path("services")) {
+                if (contracts
+                        .serviceKind(line.path("serviceId").asLong())
+                        .map(k -> "RESIDENCY_FEE".equals(k.type()))
+                        .orElse(false)) {
+                    previous = line.path("recordedUnitPrice").decimalValue();
+                }
+            }
+            if (previous == null) {
+                previous = base.path("roomTypeId").isNumber()
+                        ? residencyFeeAt(base.path("roomTypeId").asLong(), basePeriod, effective)
+                        : BigDecimal.ZERO;
+            }
             BigDecimal next = structure
                     .getObject()
                     .roomTypeOfBed(change.newBedId())

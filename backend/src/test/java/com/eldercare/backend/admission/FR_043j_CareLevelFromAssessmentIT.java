@@ -146,7 +146,7 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
         reassess(s, CareLevel.REGULAR);
         assertThat(assessedNotices(s.residentId(), 2))
                 .hasSize(2)
-                .allMatch(text -> text.contains("mức Thường xuyên, đúng mức gia đình đề nghị"));
+                .allMatch(text -> text.contains("mức Thường xuyên, đúng mức"));
         assertThat(review(id)).isEqualTo("MATCHED");
         assertThat(stepsOf(workItems(doctor), id)).isEmpty();
         // D yêu cầu 2026-12-19: Bác sĩ đánh giá xong thì Hành chính có việc mở lại phiếu
@@ -163,31 +163,34 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
         currentRoomAllows(s.contractId(), CareLevel.SPECIAL);
         long id = familyAsks(s, "SPECIAL");
 
-        // Chưa có đánh giá lại thì chưa chọn tiếp tục được
+        // Chưa có đánh giá lại thì chưa ghi quyết định được; gia đình không tự ghi
+        user.set(doctor.user());
+        decide(id, "KEEP_REQUESTED").andExpect(status().isConflict());
         user.set(representative.user());
-        mvc.perform(post("/api/v1/residency-change-requests/" + id + "/continue-after-assessment")
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
-                .andExpect(status().isConflict());
+        decide(id, "KEEP_REQUESTED").andExpect(status().isForbidden());
 
         reassess(s, CareLevel.REGULAR);
         assertThat(assessedNotices(s.residentId(), 2))
                 .hasSize(2)
-                .allMatch(text -> text.contains("mức Thường xuyên, khác mức gia đình đề nghị (Đặc biệt)"));
+                .allMatch(text -> text.contains("mức Thường xuyên, khác mức") && text.contains("(Đặc biệt)"));
         assertThat(review(id)).isEqualTo("AWAITING_FAMILY_DECISION");
         assertThat(submitConflict(id)).contains("CARE_LEVEL_AWAITING_FAMILY_DECISION");
-        // Gia đình gửi trên app: chờ gia đình quyết định, không phải việc của ai trong viện
+        // Chờ Bác sĩ ghi quyết định sau khi trao đổi với gia đình, chưa phải việc của Hành chính
         assertThat(stepsOf(workItems(office), id)).isEmpty();
-        assertThat(stepsOf(workItems(doctor), id)).isEmpty();
+        // Q-565: chỉ Bác sĩ ghi, Hành chính không ghi thay (D bỏ 2026-12-20)
+        user.set(office.user());
+        decide(id, "KEEP_REQUESTED").andExpect(status().isForbidden());
 
-        user.set(representative.user());
-        JsonNode continued =
-                JSON.readTree(mvc.perform(post("/api/v1/residency-change-requests/" + id + "/continue-after-assessment")
-                                .header("Idempotency-Key", UUID.randomUUID().toString()))
-                        .andExpect(status().isOk())
-                        .andReturn()
-                        .getResponse()
-                        .getContentAsString());
+        user.set(doctor.user());
+        JsonNode continued = JSON.readTree(decide(id, "KEEP_REQUESTED", "Đã gọi người nhà")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
         assertThat(continued.get("careLevelReview").asString()).isEqualTo("CONTINUED");
+        assertThat(continued.get("careLevelDecision").get("decision").asString())
+                .isEqualTo("KEEP_REQUESTED");
+        assertThat(continued.get("careLevelDecision").get("note").asString()).isEqualTo("Đã gọi người nhà");
         assertThat(stepsOf(workItems(office), id)).containsExactly("COMPLETE_CHANGE_REQUEST");
         user.set(office.user());
         generic(id, "submit", "{}").andExpect(status().isOk());
@@ -198,16 +201,60 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
         Setup s = activeSetup();
         long id = familyAsks(s, "SPECIAL");
         reassess(s, CareLevel.REGULAR);
-        user.set(representative.user());
-        mvc.perform(post("/api/v1/residency-change-requests/" + id + "/continue-after-assessment")
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
-                .andExpect(status().isOk());
+        user.set(doctor.user());
+        decide(id, "KEEP_REQUESTED").andExpect(status().isOk());
         assertThat(review(id)).isEqualTo("CONTINUED");
 
         // Bác sĩ đánh giá lại lần nữa, vẫn khác mức đề nghị: gia đình quyết định lại; yêu cầu không bị thay thế
         reassess(s, CareLevel.BASIC);
         assertThat(review(id)).isEqualTo("AWAITING_FAMILY_DECISION");
         assertThat(requestStatus(id)).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void Q564_doctorRecordsFollowAssessment_requestLevelChangesAndOfficeContinues() throws Exception {
+        Setup s = activeSetup();
+        long id = familyAsks(s, "SPECIAL");
+        reassess(s, CareLevel.REGULAR);
+        user.set(doctor.user());
+        JsonNode followed = JSON.readTree(decide(id, "FOLLOW_ASSESSMENT")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        assertThat(followed.get("newValue").get("careLevel").asString()).isEqualTo("REGULAR");
+        assertThat(followed.get("careLevelReview").asString()).isEqualTo("MATCHED");
+        assertThat(followed.get("careLevelDecision").get("decision").asString()).isEqualTo("FOLLOW_ASSESSMENT");
+        // Q-565: giữ mức đề nghị ban đầu để chú thích cho Hành chính, Quản lý viện
+        assertThat(followed.get("careLevelDecision").get("requestedCareLevel").asString())
+                .isEqualTo("SPECIAL");
+        assertThat(stepsOf(workItems(office), id)).containsExactly("CARE_LEVEL_ASSESSED");
+    }
+
+    @Test
+    void Q564_doctorRecordsFamilyWithdraws_requestIsCancelledAtOnce() throws Exception {
+        Setup s = activeSetup();
+        long id = familyAsks(s, "SPECIAL");
+        reassess(s, CareLevel.REGULAR);
+        user.set(doctor.user());
+        generic(id, "cancel", "{\"reason\":\"Gia đình rút đề nghị sau khi Bác sĩ đánh giá lại\"}")
+                .andExpect(status().isOk());
+        assertThat(requestStatus(id)).isEqualTo("CANCELLED");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions decide(long id, String decision) throws Exception {
+        return decide(id, decision, null);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions decide(long id, String decision, String note)
+            throws Exception {
+        String body = note == null
+                ? "{\"decision\":\"" + decision + "\"}"
+                : "{\"decision\":\"" + decision + "\",\"note\":\"" + note + "\"}";
+        return mvc.perform(post("/api/v1/residency-change-requests/" + id + "/continue-after-assessment")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private JsonNode workItems(TestUser who) throws Exception {

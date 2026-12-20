@@ -119,7 +119,7 @@ public class AllocationChecker {
         if (bed.state() == BedStatus.HELD && !Objects.equals(bed.heldForResidentId(), residentId))
             add(errors, "f", "Giường đang giữ chỗ cho người hoặc hồ sơ khác");
         if (store.overlaps(bedId, start, end, excludedAllocationId, current))
-            add(errors, "g", "Khoảng phân bổ chồng với phân bổ khác của giường");
+            add(errors, "g", "Giường đã được xếp cho người khác trong thời gian này, chọn giường khác");
         if (residents.isFinalStatus(residentId)) add(errors, "h", "Hồ sơ đã ở trạng thái cuối");
         if (asset.awaitingResidentTransfer(bedId)) add(errors, "i", "Tài sản giường đang chờ chuyển người");
         return List.copyOf(errors);

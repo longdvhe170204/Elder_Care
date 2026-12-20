@@ -3,6 +3,7 @@ package com.eldercare.backend.admission.web;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.internal.change.service.ResidencyChangeService;
 import com.eldercare.backend.admission.web.request.AddendumSignatureBody;
+import com.eldercare.backend.admission.web.request.CareLevelDecisionBody;
 import com.eldercare.backend.admission.web.request.ResidencyChangeRequestInputBody;
 import com.eldercare.backend.admission.web.request.ResidentOpinionInputBody;
 import com.eldercare.backend.admission.web.request.SigningAppointmentBody;
@@ -176,15 +177,15 @@ class ResidencyChangeRequestController {
     }
 
     /**
-     * Q-564: Bác sĩ đánh giá lại khác mức đề nghị, gia đình chọn tiếp tục với mức đã đề nghị; Hành chính được báo hoàn
-     * thiện. Không tiếp tục thì hủy yêu cầu như thường.
+     * Q-564: Bác sĩ đánh giá lại khác mức đề nghị; Bác sĩ ghi quyết định của gia đình (giữ mức đề nghị hoặc theo mức Bác
+     * sĩ); Hành chính được báo hoàn thiện. Gia đình rút đề nghị thì hủy yêu cầu như thường.
      */
     @PostMapping("/residency-change-requests/{id}/continue-after-assessment")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Đã ghi lựa chọn tiếp tục"),
         @ApiResponse(
                 responseCode = "403",
-                description = "Không phải người lập hoặc Hành chính",
+                description = "Không phải Bác sĩ, người lập hoặc Hành chính",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class))),
         @ApiResponse(
                 responseCode = "409",
@@ -192,8 +193,11 @@ class ResidencyChangeRequestController {
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
     })
     ResponseEntity<ResidencyChangeRequestBody> continueAfterAssessment(
-            @PathVariable long id, @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        ResidencyChangeService.View view = changes.continueAfterAssessment(id);
+            @PathVariable long id,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
+            @Valid @RequestBody(required = false) CareLevelDecisionBody body) {
+        ResidencyChangeService.View view = changes.continueAfterAssessment(
+                id, body == null ? null : body.decision(), body == null ? null : body.note());
         return ResponseEntity.ok()
                 .eTag(VersionEtag.of(view.details().request().version()))
                 .body(ResidencyChangeRequestBody.of(view));

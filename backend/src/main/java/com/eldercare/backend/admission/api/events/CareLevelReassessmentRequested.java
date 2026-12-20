@@ -8,8 +8,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Người đại diện đề nghị hạ mức chăm sóc xuống dưới mức Bác sĩ đánh giá gần nhất (Q-561, D chốt 2026-12-18): Bác sĩ đánh
- * giá lại trước; ra mức đề nghị thì Hành chính hoàn thiện, gửi duyệt; giữ mức thì Hành chính hủy yêu cầu kèm lý do. Mức Nhẹ.
+ * Gia đình đề nghị đổi mức chăm sóc, tăng hay hạ (Q-561, Q-564): Bác sĩ đánh giá lại trước; mức khác đề nghị thì Bác sĩ
+ * ghi quyết định của gia đình (Q-565); sau đó Hành chính hoàn thiện, gửi duyệt. Mức Nhẹ.
  */
 public record CareLevelReassessmentRequested(long requestId, long residentId, Instant at)
         implements HasNotificationRequests {
@@ -23,8 +23,8 @@ public record CareLevelReassessmentRequested(long requestId, long residentId, In
                 NotificationLevel.LOW,
                 residentId,
                 Notices.DOCTOR,
-                "Gia đình đề nghị hạ mức chăm sóc",
-                "Người đại diện đề nghị hạ mức chăm sóc, Bác sĩ đánh giá lại mức chăm sóc của người cao tuổi.",
+                "Người đại diện đề nghị đổi mức chăm sóc",
+                "Người đại diện đề nghị đổi mức chăm sóc, Bác sĩ đánh giá lại mức chăm sóc của người cao tuổi.",
                 at));
     }
 }
