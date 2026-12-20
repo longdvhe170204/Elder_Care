@@ -101,7 +101,7 @@ public class DoseAdministrationService {
 
     /**
      * Kiểm phân công Điều dưỡng (FR-026) luôn chạy, kể cả bản ghi sau mất kết nối hoặc đồng bộ ngoại tuyến; các bản
-     * này kiểm theo giờ cho uống của liều, không theo giờ hiện tại.
+     * này kiểm theo giờ cho uống của liều, ưu tiên người đang nhận bàn giao nếu có.
      */
     private void requireAssigned(
             MedicationDose dose, Long floorAreaId, Long recorderId, boolean recordedLater, Instant now) {
@@ -109,7 +109,9 @@ public class DoseAdministrationService {
                 dose.getResidentId(),
                 dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
                 recorderId,
-                recordedLater ? dose.getScheduledTime() : now);
+                recordedLater ? dose.getScheduledTime() : now,
+                MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()),
+                now);
     }
 
     /**
@@ -558,8 +560,11 @@ public class DoseAdministrationService {
         Medication med = medicationRepository.findById(dose.getMedicationId()).orElse(null);
         String medName = med != null ? med.getName() : "Thuốc";
 
-        DoseAssigneeResolver.DoseAssignee assignee =
-                assigneeResolver.resolve(dose.getResidentId(), dose.getFloorAreaId(), dose.getScheduledTime(), now);
+        DoseAssigneeResolver.DoseAssignee assignee = assigneeResolver.resolve(
+                dose.getResidentId(),
+                dose.getFloorAreaId(),
+                MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()),
+                now);
 
         return new DoseDetailView(
                 doseKey,

@@ -44,7 +44,7 @@ public record PersonalHandoverBody(
     public record Item(
             @Schema(
                     requiredMode = Schema.RequiredMode.REQUIRED,
-                    allowableValues = {"CARE_TASK", "INCIDENT", "ALERT"})
+                    allowableValues = {"CARE_TASK", "INCIDENT", "ALERT", "MEDICATION_DOSE"})
             String type,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)

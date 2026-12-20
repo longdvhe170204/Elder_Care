@@ -10,6 +10,9 @@ import java.util.Set;
  * Used by Module M04 (005 via checklist SPI), M09 (008), M14 (016).
  */
 public interface MedicationScheduleApi {
+    /** Đồng bộ việc nhận bàn giao với lệnh ghi liều trên cùng người cao tuổi. */
+    void lockForHandover(long residentId);
+
     /** Medication administration schedule of a resident within a time range. */
     List<DoseDisplayView> byResident(long residentId, Instant from, Instant to);
 

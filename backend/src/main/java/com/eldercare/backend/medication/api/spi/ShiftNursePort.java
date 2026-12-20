@@ -9,6 +9,10 @@ import java.util.Optional;
  * Read-only.
  */
 public interface ShiftNursePort {
+    default Optional<Long> handoverNurse(long residentId, String doseKey, Instant at) {
+        return Optional.empty();
+    }
+
     /** Shift on the floor covering the specified time. */
     Optional<ShiftView> shiftContaining(long floorAreaId, Instant time);
 

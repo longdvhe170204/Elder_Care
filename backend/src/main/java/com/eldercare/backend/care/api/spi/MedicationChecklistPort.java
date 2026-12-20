@@ -30,7 +30,27 @@ public interface MedicationChecklistPort {
             boolean onlineRequired,
             String medicationSource,
             Optional<Long> deliveryId,
-            Optional<MedicationSummary> medication) {}
+            Optional<MedicationSummary> medication,
+            boolean previousShift) {
+        public DoseView asPreviousShift() {
+            return new DoseView(
+                    doseKey,
+                    residentId,
+                    prescriptionId,
+                    plannedAt,
+                    windowFrom,
+                    windowTo,
+                    status,
+                    sharedOnFloor,
+                    awaitingHandoverConfirmation,
+                    awaitingRecordingAfterReturn,
+                    onlineRequired,
+                    medicationSource,
+                    deliveryId,
+                    medication,
+                    true);
+        }
+    }
 
     record MedicationSummary(String description) {}
 }

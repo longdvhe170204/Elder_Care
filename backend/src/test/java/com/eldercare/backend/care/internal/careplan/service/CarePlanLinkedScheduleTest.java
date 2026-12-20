@@ -44,7 +44,8 @@ class CarePlanLinkedScheduleTest {
                 false,
                 "PHARMACY",
                 Optional.empty(),
-                Optional.of(new MedicationSummary(name)));
+                Optional.of(new MedicationSummary(name)),
+                false);
     }
 
     @Test

@@ -6,6 +6,10 @@ import java.util.*;
 
 /** Nguồn ca và phân công của 008, contracts 005 mục 2.1. */
 public interface ShiftStaffPort {
+    default Optional<Long> handoverNurse(long residentId, String doseKey, Instant at) {
+        return Optional.empty();
+    }
+
     Optional<ShiftView> shift(long shiftId);
 
     /** Thành viên còn có mặt trong lịch ca đã công bố; kiểm vai trò công việc gắn vị trí. */

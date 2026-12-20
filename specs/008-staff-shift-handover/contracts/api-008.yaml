@@ -1159,7 +1159,7 @@ components:
       type: object
       required: [type, id, title, status]
       properties:
-        type: { type: string, enum: [CARE_TASK, INCIDENT, ALERT] }
+        type: { type: string, enum: [CARE_TASK, INCIDENT, ALERT, MEDICATION_DOSE] }
         id: { type: integer, format: int64 }
         title: { type: string }
         status: { type: string }

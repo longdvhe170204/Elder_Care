@@ -24,7 +24,7 @@ public record PersonalHandoverView(
         recipients = List.copyOf(recipients);
     }
 
-    /** {@code type}: CARE_TASK, INCIDENT, ALERT. */
+    /** {@code type}: CARE_TASK, INCIDENT, ALERT, MEDICATION_DOSE. */
     public record Item(String type, long id, String title, String status) {}
 
     public record Recipient(long staffId, String fullName, String role) {}
