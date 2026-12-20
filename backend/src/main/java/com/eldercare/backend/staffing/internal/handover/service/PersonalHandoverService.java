@@ -86,7 +86,8 @@ public class PersonalHandoverService {
             ParameterApi parameters,
             DutyApi duties,
             AuditLogApi audit,
-            AssignmentStore assignments, MedicationScheduleApi medication) {
+            AssignmentStore assignments,
+            MedicationScheduleApi medication) {
         this.medication = medication;
         this.assignments = assignments;
         this.duties = duties;
@@ -138,7 +139,8 @@ public class PersonalHandoverService {
             for (var d : shiftDoses(s, residents).values())
                 if (HANDOVER_DOSES.contains(d.status())
                         && store.handoverNurse(d.residentId(), d.doseKey(), now)
-                                .map(owner -> owner == me).orElse(primary.contains(d.residentId())))
+                                .map(owner -> owner == me)
+                                .orElse(primary.contains(d.residentId())))
                     items.add(new Item(DOSE, items.size() + 1L, d.residentId(), d.doseKey(), d.scheduledTime()));
         }
         if (items.isEmpty()) throw blocked("Không còn việc, liều thuốc, sự cố hay cảnh báo để bàn giao");
@@ -163,7 +165,8 @@ public class PersonalHandoverService {
         var result = new LinkedHashMap<String, DoseDisplayView>();
         for (long id : residents)
             for (var d : medication.byResident(id, shift.startsAt(), shift.endsAt()))
-                if (d.residentId() == id && !d.scheduledTime().isBefore(shift.startsAt())
+                if (d.residentId() == id
+                        && !d.scheduledTime().isBefore(shift.startsAt())
                         && d.scheduledTime().isBefore(shift.endsAt())) result.put(d.doseKey(), d);
         return result;
     }
@@ -399,7 +402,10 @@ public class PersonalHandoverService {
             } else if (DOSE.equals(i.type())) {
                 var d = doses.get(i.doseKey());
                 String title = "Người cao tuổi #" + i.residentId() + " · " + DOSE_TIME.format(i.plannedAt());
-                items.add(new PersonalHandoverView.Item(DOSE, i.id(), title,
+                items.add(new PersonalHandoverView.Item(
+                        DOSE,
+                        i.id(),
+                        title,
                         d == null ? "UNAVAILABLE" : d.status().name()));
             } else {
                 var a = alertRows.get(new SourceRef(i.type(), i.id()));

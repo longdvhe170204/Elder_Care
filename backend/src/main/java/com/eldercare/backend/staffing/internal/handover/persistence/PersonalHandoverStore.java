@@ -45,8 +45,12 @@ public class PersonalHandoverStore {
     }
 
     public void transferDose(PersonalHandoverGiven given, long resident, String key, long shift, long nurse) {
-        markers.mark("PERSONAL_HANDOVER_DOSE", "RESIDENT", resident,
-                key + ":" + given.staffId() + ":" + given.millis(), Map.of("shift", shift, "nurse", nurse, "package", given.key()));
+        markers.mark(
+                "PERSONAL_HANDOVER_DOSE",
+                "RESIDENT",
+                resident,
+                key + ":" + given.staffId() + ":" + given.millis(),
+                Map.of("shift", shift, "nurse", nurse, "package", given.key()));
     }
 
     /** Chỉ xét lần nhận gần nhất và chỉ trong thời gian người nhận còn phụ trách cụ trong ca. */
@@ -67,8 +71,8 @@ public class PersonalHandoverStore {
                   AND a.kind='CARE' AND a.target_type='RESIDENT' AND a.target_id=?
                   AND a.status IN ('SCHEDULED','ACTIVE') AND a.starts_at<=? AND COALESCE(a.actual_end_at,a.ends_at)>?
                 LIMIT 1
-                """, (rs, i) -> rs.getLong(1), resident, key + ":%", t, t, t, resident, t, t)
-                .stream().findFirst();
+                """, (rs, i) -> rs.getLong(1), resident, key + ":%", t, t, t, resident, t, t).stream()
+                .findFirst();
     }
 
     public void close(PersonalHandoverGiven given, boolean received, Map<String, Object> details) {
