@@ -2,6 +2,7 @@ package com.eldercare.backend.admission.internal.contract.service;
 
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.RequiresPermission;
+import com.eldercare.backend.administration.account.api.dto.AccountType;
 import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.Target;
@@ -430,13 +431,20 @@ public class ContractService {
     /**
      * Bản hợp đồng PDF để in, ký (Q-482). Hợp đồng Nháp chỉ xuất được khi đã đạt các điều kiện của Ghi nhận đã ký trừ giường
      * và bản scan (409 {@code CONDITION_NOT_MET}), để bản đem ký trùng nội dung sẽ ghi nhận; hợp đồng đã ký xuất lại được;
-     * hợp đồng Đã hủy thì 409 {@code INVALID_TRANSITION}. Chỉ Hành chính.
+     * hợp đồng Đã hủy thì 409 {@code INVALID_TRANSITION}. Hành chính; người đại diện hiệu lực (Q-558, chú thích ⁷ của ô
+     * người thân ở lớp quyền chặn người thân khác) chỉ tải hợp đồng đã ký, hợp đồng Nháp thì 404.
      */
     @RequiresPermission(function = Function.ADMISSION_CONTRACT_DEPOSIT, operation = Operation.VIEW)
     @Transactional(readOnly = true)
     public byte[] document(Target target, long contractId) {
-        requireOffice();
         Contract contract = store.find(contractId).orElseThrow(NotFoundException::new);
+        if (currentUser.getObject().type() == AccountType.FAMILY_MEMBER) {
+            if (contract.status() == ContractStatus.DRAFT) {
+                throw new NotFoundException();
+            }
+        } else {
+            requireOffice();
+        }
         if (contract.status() == ContractStatus.CANCELLED) {
             throw invalidTransition(contract);
         }

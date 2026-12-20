@@ -119,6 +119,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     static final AuditAction ADDENDUM_NOT_APPLIED = new AuditAction("M02_ADDENDUM_NOT_APPLIED", false);
     static final AuditAction ADDENDUM_CANCELLED = new AuditAction("M02_ADDENDUM_CANCELLED", false);
     static final AuditAction ADDENDUM_SIGNED = new AuditAction("M02_ADDENDUM_SIGNED", false);
+    static final AuditAction ADDENDUM_SIGNING_APPOINTED = new AuditAction("M02_ADDENDUM_SIGNING_APPOINTED", true);
 
     private final ContractStore contracts;
     private final AddendumStore addenda;
@@ -198,10 +199,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     public void validateContent(JsonNode content) {
         ResidencyChangeContent change = ResidencyChangeContent.parse(content);
         CurrentUser user = currentUser.getObject();
-        if (user.roles().contains(Role.DOCTOR)
-                && !user.roles().contains(Role.OFFICE_STAFF)
-                && !change.changeTypes().equals(Set.of(ChangeType.CARE_LEVEL))) {
-            throw new PermissionDeniedException("Bác sĩ chỉ có quyền lập yêu cầu thay đổi mức chăm sóc.");
+        // Q-564 (D chốt 2026-12-19): điều chỉnh hợp đồng chỉ bắt đầu từ gia đình (gửi đề nghị, hoặc Hành chính lập tại
+        // quầy); Bác sĩ đánh giá lại khi có đề nghị, không tự lập yêu cầu
+        if (user.roles().contains(Role.DOCTOR) && !user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException(
+                    "Bác sĩ không lập yêu cầu điều chỉnh; gia đình gửi đề nghị hoặc Hành chính lập tại viện (Q-564).");
         }
         requireRepresentativeIfFamily(change.contractId());
         // Q-550 (D chốt 2026-12-18, thay phần cổng của Q-492): người đại diện chỉ đề nghị thêm dịch vụ qua cổng
@@ -306,17 +308,26 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     /**
      * Q-548 (D chốt 2026-12-18): loại phòng đang Hiệu lực kèm phí lưu trú theo kỳ tính phí hiện hành của hợp đồng, để người
-     * đại diện chọn loại phòng mong muốn; đánh dấu loại phòng hiện tại. Hợp đồng bán trú (không có kỳ phí lưu trú nội trú,
-     * không có loại phòng) thì rỗng.
+     * đại diện chọn loại phòng mong muốn; đánh dấu loại phòng hiện tại. Hợp đồng bán trú chuyển sang nội trú thì giá theo
+     * kỳ tính phí gia đình chọn ({@code wanted}, D chốt 2026-12-19); bán trú không nêu kỳ thì rỗng.
      */
     public List<RoomTypeOption> roomTypeOptions(long contractId) {
+        return roomTypeOptions(contractId, null);
+    }
+
+    public List<RoomTypeOption> roomTypeOptions(long contractId, BillingPeriod wanted) {
         Optional<ContractVersion> base = base(contractId);
-        JsonNode period =
-                base.map(v -> v.content().get("residencyFeeBillingPeriod")).orElse(null);
-        if (base.isEmpty() || baseType(base.get()) == ResidenceType.DAY_CARE || period == null || !period.isString()) {
+        if (base.isEmpty()) {
             return List.of();
         }
-        BillingPeriod billing = BillingPeriod.valueOf(period.asString());
+        JsonNode period = base.get().content().get("residencyFeeBillingPeriod");
+        boolean dayCare = baseType(base.get()) == ResidenceType.DAY_CARE;
+        BillingPeriod billing = wanted != null
+                ? wanted
+                : !dayCare && period != null && period.isString() ? BillingPeriod.valueOf(period.asString()) : null;
+        if (billing == null) {
+            return List.of();
+        }
         JsonNode current = base.get().content().get("roomTypeId");
         LocalDate today = time.today();
         return structure.getObject().activeRoomTypes().stream()
@@ -343,7 +354,12 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             current.add(line.path("serviceId").asLong());
         }
         LocalDate today = time.today();
+        // D yêu cầu 2026-12-19: chưa ở mức Chăm sóc đặc biệt thì không đưa phụ phí chăm sóc (Q-509), tránh chọn được mà
+        // gửi bị từ chối CARE_SUPPLEMENT_REQUIRES_SPECIAL
+        boolean supplementsAllowed = CareSupplementRule.allowed(
+                levelOf(base.get().content().path("careLevel").asString("")));
         return RegistrableServiceTypes.REGISTRABLE.stream()
+                .filter(type -> supplementsAllowed || !CareSupplementRule.TYPE.equals(type))
                 .sorted()
                 .flatMap(type -> prices.activeServicesOf(ServiceType.valueOf(type)).stream())
                 .filter(s -> !current.contains(s.id()))
@@ -597,14 +613,26 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (policy == null || contract == null) {
             return false;
         }
-        CareLevelCode level = switch (change.careLevel()) {
+        return !policy.currentRoomAllows(contract.residentId(), levelCode(change));
+    }
+
+    /**
+     * Mức chăm sóc mới của yêu cầu theo mã của 003; không đổi mức thì null (giường mới kiểm theo mức hiện tại). D chốt
+     * 2026-12-19: đổi mức kèm giường thì giường mới kiểm theo mức mới (Q-546).
+     */
+    static CareLevelCode levelCode(ResidencyChangeContent change) {
+        if (!change.has(ChangeType.CARE_LEVEL) || change.careLevel() == null) return null;
+        return switch (change.careLevel()) {
             case BASIC -> CareLevelCode.BASIC;
             case REGULAR -> CareLevelCode.FREQUENT;
             case SPECIAL -> CareLevelCode.SPECIAL;
         };
-        return !policy.currentRoomAllows(contract.residentId(), level);
     }
 
+    /**
+     * FR-043j sửa theo Q-564 (D chốt 2026-12-19, thay Q-561): mức mới khác mức của hợp đồng; tăng hay hạ đều chờ Bác sĩ
+     * đánh giá lại ({@link #careLevelReview}), không còn mức sàn.
+     */
     List<UnmetCondition> careLevelConditions(ResidencyChangeContent change) {
         if (!change.has(ChangeType.CARE_LEVEL) && !change.has(ChangeType.RESIDENCE_TYPE)) {
             return List.of();
@@ -614,27 +642,105 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (contract == null || base.isEmpty()) {
             return List.of();
         }
+        // Bán trú chỉ nhận mức Cơ bản (DayCareRule)
         var dayCare = ResidencyChangeRules.dayCareConditions(base.get().content(), change);
-        if (!dayCare.isEmpty() || !change.has(ChangeType.CARE_LEVEL)) {
+        if (!dayCare.isEmpty() || !change.has(ChangeType.CARE_LEVEL) || change.careLevel() == null) {
             return dayCare;
         }
-        String contractLevel = base.get().content().path("careLevel").asString("");
-        Optional<AssessmentSummary> latest = assessments.getObject().latestConfirmed(contract.residentId());
-        if (latest.isEmpty()
-                || latest.get().careLevel() == null
-                || latest.get().careLevel().name().equals(contractLevel)) {
+        if (change.careLevel()
+                .name()
+                .equals(base.get().content().path("careLevel").asString(""))) {
             return List.of(new UnmetCondition(
                     CARE_LEVEL_NOT_FROM_ASSESSMENT,
-                    "Chưa có lần đánh giá lại đã xác nhận ra mức chăm sóc khác mức của hợp đồng; Bác sĩ đánh giá lại trước"
-                            + " khi lập yêu cầu đổi mức"));
-        }
-        if (latest.get().careLevel() != change.careLevel()) {
-            return List.of(new UnmetCondition(
-                    CARE_LEVEL_NOT_FROM_ASSESSMENT,
-                    "Mức chăm sóc mới phải là mức của lần đánh giá gần nhất đã xác nhận ("
-                            + levelName(latest.get().careLevel()) + "); sửa mức trong yêu cầu cho khớp"));
+                    "Mức chăm sóc mới trùng mức của hợp đồng (" + levelName(change.careLevel()) + ")"));
         }
         return List.of();
+    }
+
+    /** Trạng thái đánh giá lại của yêu cầu đổi mức (Q-564). */
+    public enum CareLevelReview {
+        /** Chờ Bác sĩ đánh giá lại. */
+        AWAITING_ASSESSMENT,
+        /** Bác sĩ đánh giá khác mức đề nghị; chờ gia đình tiếp tục hoặc hủy. */
+        AWAITING_FAMILY_DECISION,
+        /** Bác sĩ đánh giá trùng mức đề nghị. */
+        MATCHED,
+        /** Bác sĩ đánh giá khác mức đề nghị, gia đình chọn tiếp tục. */
+        CONTINUED
+    }
+
+    /** Trường nội dung ghi lần đánh giá mà gia đình chọn tiếp tục dù khác mức đề nghị (Q-564). */
+    static final String CONTINUED_AFTER_ASSESSMENT = "continuedAfterAssessment";
+
+    static final String CARE_LEVEL_AWAITING_ASSESSMENT = "CARE_LEVEL_AWAITING_ASSESSMENT";
+    static final String CARE_LEVEL_AWAITING_FAMILY_DECISION = "CARE_LEVEL_AWAITING_FAMILY_DECISION";
+
+    /**
+     * Q-564: yêu cầu có đổi mức thì Bác sĩ đánh giá lại sau khi yêu cầu được lập; trùng mức đề nghị thì đi tiếp, khác thì gia
+     * đình quyết định tiếp tục với mức đã đề nghị hoặc hủy. Không có đổi mức thì rỗng.
+     */
+    public Optional<CareLevelReview> careLevelReview(ApprovalRequestView request) {
+        ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
+        if (!change.has(ChangeType.CARE_LEVEL)
+                || change.careLevel() == null
+                || request.target() == null
+                || request.target().residentId() == null) {
+            return Optional.empty();
+        }
+        Optional<AssessmentSummary> assessed = reassessment(request);
+        if (assessed.isEmpty()) {
+            return Optional.of(CareLevelReview.AWAITING_ASSESSMENT);
+        }
+        if (assessed.get().careLevel() == change.careLevel()) {
+            return Optional.of(CareLevelReview.MATCHED);
+        }
+        return Optional.of(
+                continuedAfter(request.content(), assessed.get().id())
+                        ? CareLevelReview.CONTINUED
+                        : CareLevelReview.AWAITING_FAMILY_DECISION);
+    }
+
+    /** Lần đánh giá Bác sĩ xác nhận sau khi yêu cầu được lập (Q-564); lần đánh giá trước đó không tính. */
+    public Optional<AssessmentSummary> reassessment(ApprovalRequestView request) {
+        if (request.target() == null || request.target().residentId() == null || request.createdAt() == null) {
+            return Optional.empty();
+        }
+        return assessments
+                .getObject()
+                .latestConfirmed(request.target().residentId())
+                .filter(a -> a.confirmedAt() != null && a.confirmedAt().isAfter(request.createdAt()));
+    }
+
+    static boolean continuedAfter(JsonNode content, long assessmentId) {
+        JsonNode decided = content == null ? null : content.get(CONTINUED_AFTER_ASSESSMENT);
+        return decided != null && decided.path("assessmentId").asLong(-1L) == assessmentId;
+    }
+
+    /** Điều kiện gửi duyệt của bước đánh giá lại (Q-564). */
+    List<UnmetCondition> careLevelReviewConditions(ApprovalRequestView request) {
+        return careLevelReview(request)
+                .map(review -> switch (review) {
+                    case AWAITING_ASSESSMENT ->
+                        List.of(new UnmetCondition(
+                                CARE_LEVEL_AWAITING_ASSESSMENT, "Chờ Bác sĩ đánh giá lại mức chăm sóc (Q-564)"));
+                    case AWAITING_FAMILY_DECISION ->
+                        List.of(new UnmetCondition(
+                                CARE_LEVEL_AWAITING_FAMILY_DECISION,
+                                "Bác sĩ đánh giá mức "
+                                        + reassessment(request)
+                                                .map(a -> levelName(a.careLevel()))
+                                                .orElse("")
+                                        + ", khác mức đề nghị; chờ gia đình chọn tiếp tục hoặc hủy (Q-564)"));
+                    case MATCHED, CONTINUED -> List.<UnmetCondition>of();
+                })
+                .orElse(List.of());
+    }
+
+    /** Yêu cầu đổi mức đang chờ Bác sĩ đánh giá lại (Q-564): Bác sĩ xem nháp, có việc "Đánh giá lại mức chăm sóc". */
+    public boolean awaitsReassessment(ApprovalRequestView request) {
+        return careLevelReview(request)
+                .filter(r -> r == CareLevelReview.AWAITING_ASSESSMENT)
+                .isPresent();
     }
 
     /**
@@ -721,13 +827,30 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
+     * Q-562: yêu cầu do Hành chính (hoặc Quản lý viện) lập khi người nhà đến viện làm trực tiếp; không phải người đại
+     * diện gửi qua app, không phải Bác sĩ lập. Ký phụ lục tại viện nên web không hiện hẹn ngày ký.
+     */
+    public boolean requestedAtFacility(long requesterId) {
+        return accounts.getObject()
+                .byId(requesterId)
+                .filter(requester -> requester.type() != AccountType.FAMILY_MEMBER
+                        && !(requester.roles().contains(Role.DOCTOR)
+                                && !requester.roles().contains(Role.OFFICE_STAFF)))
+                .isPresent();
+    }
+
+    /**
      * Chỉ người lập, Hành chính (xem nháp cùng bộ phận, của Bác sĩ và của người đại diện) được xem bản Nháp; Quản lý
      * viện chỉ xem khi yêu cầu đã gửi duyệt hoặc do chính mình lập.
      */
     @Override
     public boolean mayViewDraft(CurrentUser user, ApprovalRequestView request) {
         return mayActOnDraft(user, request)
-                || (user.type() != AccountType.FAMILY_MEMBER && user.roles().contains(Role.OFFICE_STAFF));
+                || (user.type() != AccountType.FAMILY_MEMBER && user.roles().contains(Role.OFFICE_STAFF))
+                // Q-564: Bác sĩ xem nháp đổi mức của gia đình để đánh giá lại
+                || (user.type() != AccountType.FAMILY_MEMBER
+                        && user.roles().contains(Role.DOCTOR)
+                        && careLevelReview(request).isPresent());
     }
 
     /** Hành chính, Bác sĩ, người đại diện lập (Phụ lục 27 dòng "Yêu cầu thay đổi lưu trú", ô T). */
@@ -766,12 +889,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (base.isEmpty()) {
             return List.of(new UnmetCondition("CONTRACT_NOT_ACTIVE", "Hợp đồng chưa có nội dung đã ký"));
         }
-        List<UnmetCondition> unmet = new ArrayList<>(
-                rules.check(contract, base.get().content(), change, effectiveOn(request), request.id()));
-        checkOnSubmit(request).stream()
-                .filter(condition -> !unmet.contains(condition))
-                .forEach(unmet::add);
-        return unmet;
+        // D yêu cầu 2026-12-19: gửi duyệt kiểm đủ như duyệt (cả điều kiện giường), duyệt kiểm lại cùng bộ điều kiện
+        return checkOnSubmit(request);
     }
 
     /**
@@ -786,18 +905,34 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     "Bác sĩ không tự gửi duyệt; Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1)");
         }
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
-        List<UnmetCondition> content = new ArrayList<>(serviceTypeConditions(change));
-        content.addAll(careLevelConditions(change));
-        content.addAll(roomLevelConditions(change));
-        content.addAll(bedChoiceConditions(change));
-        content.addAll(supplementLevelConditions(change));
-        content.addAll(roomTypeConditions(change));
-        content.addAll(residenceTypeConditions(change));
-        content.addAll(residenceTypeCompleteness(change));
-        content.addAll(billingPeriodConditions(change));
-        content.addAll(arrivalScheduleConditions(change));
+        // D yêu cầu 2026-12-19: điều kiện của hợp đồng và giường (FR-041: mức chăm sóc, giới tính, loại hình của
+        // phòng…)
+        // kiểm ngay khi Hành chính gửi duyệt, không đợi Quản lý viện duyệt mới chặn
+        List<UnmetCondition> content = new ArrayList<>();
+        contracts
+                .find(change.contractId())
+                .ifPresent(contract -> base(contract.id())
+                        .ifPresent(base -> content.addAll(
+                                rules.check(contract, base.content(), change, effectiveOn(request), request.id()))));
+        for (UnmetCondition condition : serviceTypeConditions(change)) {
+            if (!content.contains(condition)) content.add(condition);
+        }
+        addNew(content, careLevelConditions(change));
+        addNew(content, careLevelReviewConditions(request));
+        addNew(content, roomLevelConditions(change));
+        addNew(content, bedChoiceConditions(change));
+        addNew(content, supplementLevelConditions(change));
+        addNew(content, roomTypeConditions(change));
+        addNew(content, residenceTypeConditions(change));
+        addNew(content, residenceTypeCompleteness(change));
+        addNew(content, billingPeriodConditions(change));
+        addNew(content, arrivalScheduleConditions(change));
         // Q-557: không còn bước xác nhận với người đại diện trước khi gửi duyệt; gia đình đồng ý bằng việc ký phụ lục
         return content;
+    }
+
+    private static void addNew(List<UnmetCondition> into, List<UnmetCondition> more) {
+        more.stream().filter(condition -> !into.contains(condition)).forEach(into::add);
     }
 
     /** Ý kiến ghi khi phần thực chất của yêu cầu còn khác hiện tại (R18). */
@@ -853,7 +988,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         } else if (change.has(ChangeType.BED) && change.newBedId() != null) {
             beds.getObject()
                     .reserveScheduledTransfer(
-                            request.id(), contract.residentId(), change.newBedId(), actualEffectiveDate);
+                            request.id(),
+                            contract.residentId(),
+                            change.newBedId(),
+                            actualEffectiveDate,
+                            levelCode(change));
         }
         auditLog.write(AuditLogEntry.builder()
                 .action(ADDENDUM_CREATED)
@@ -866,13 +1005,16 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 .basis(new Basis(null, request.id(), contract.id(), null))
                 .build());
         // BF-08 bước 3a (Q-420, Q-422): người đại diện biết đã duyệt và còn phải ký phụ lục
-        events.publishEvent(new AddendumPendingSignatureNotice(
-                request.id(),
-                addendumId,
-                contract.residentId(),
-                names(change.changeTypes()),
-                actualEffectiveDate,
-                time.now()));
+        // Q-562: người nhà đến viện làm trực tiếp thì không báo, chỉ báo khi phụ lục có hiệu lực
+        if (!requestedAtFacility(request.requesterId())) {
+            events.publishEvent(new AddendumPendingSignatureNotice(
+                    request.id(),
+                    addendumId,
+                    contract.residentId(),
+                    names(change.changeTypes()),
+                    actualEffectiveDate,
+                    time.now()));
+        }
     }
 
     /**
@@ -900,7 +1042,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                         newDate,
                         ResidencyChangeRules.firstBedExpectedEnd(change),
                         ResidencyChangeRules.residencyType(change.residenceType()))
-                : api.checkScheduledReservation(contract.residentId(), change.newBedId(), newDate);
+                : api.checkScheduledReservation(contract.residentId(), change.newBedId(), newDate, levelCode(change));
         if (!unmet.isEmpty()) {
             throw new ConditionNotMetException(unmet);
         }
@@ -913,7 +1055,8 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     ResidencyChangeRules.firstBedExpectedEnd(change),
                     ResidencyChangeRules.residencyType(change.residenceType()));
         } else {
-            api.reserveScheduledTransfer(request.id(), contract.residentId(), change.newBedId(), newDate);
+            api.reserveScheduledTransfer(
+                    request.id(), contract.residentId(), change.newBedId(), newDate, levelCode(change));
         }
     }
 
@@ -942,7 +1085,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     @Override
     public boolean mayCancel(CurrentUser user, ApprovalRequestView request) {
         if (ApprovalStatus.DRAFT.equals(request.status())) {
-            return mayViewDraft(user, request);
+            // Q-564: Bác sĩ chỉ xem nháp đổi mức để đánh giá lại; gia đình (hoặc Hành chính) hủy khi không tiếp tục
+            return mayActOnDraft(user, request)
+                    || (user.type() != AccountType.FAMILY_MEMBER && user.roles().contains(Role.OFFICE_STAFF));
         }
         if (request.requesterId() == user.accountId()) {
             return true;
@@ -954,6 +1099,10 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     /** FR-043g (Q-422): gửi duyệt yêu cầu liên quan tới gia đình thì người đại diện khác được báo. */
     @Override
     public void onSubmit(ApprovalRequestView submitted) {
+        // Q-562: người nhà đến viện làm trực tiếp thì không báo gửi duyệt, chỉ báo khi phụ lục có hiệu lực
+        if (requestedAtFacility(submitted.requesterId())) {
+            return;
+        }
         ResidencyChangeContent change = ResidencyChangeContent.parse(submitted.content());
         events.publishEvent(new ResidencyChangeSubmittedNotice(
                 submitted.id(),

@@ -5,6 +5,7 @@ import com.eldercare.backend.common.Reason;
 import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.roombedallocation.api.dto.HoldCancellationReason;
 import com.eldercare.backend.roombedallocation.api.dto.ScheduledTransferResult;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import com.eldercare.backend.roombedallocation.api.spi.ResidencyType;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,10 +28,26 @@ public interface BedAllocationCommandApi {
     void extendExpectedEnd(long residentId, Instant expectedEnd);
 
     @Transactional(propagation = Propagation.MANDATORY)
-    List<UnmetCondition> checkScheduledReservation(long residentId, long nextBedId, LocalDate effectiveDate);
+    default List<UnmetCondition> checkScheduledReservation(long residentId, long nextBedId, LocalDate effectiveDate) {
+        return checkScheduledReservation(residentId, nextBedId, effectiveDate, null);
+    }
+
+    /**
+     * Như trên; {@code assumedLevel} khác null thì FR-018 (a) xét theo mức chăm sóc này thay cho mức hiện tại, dùng khi
+     * yêu cầu đổi mức kèm giường ở tầng có mức mới (004 Q-546; D chốt 2026-12-19).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    List<UnmetCondition> checkScheduledReservation(
+            long residentId, long nextBedId, LocalDate effectiveDate, CareLevelCode assumedLevel);
 
     @Transactional(propagation = Propagation.MANDATORY)
-    long reserveScheduledTransfer(long requestId, long residentId, long nextBedId, LocalDate effectiveDate);
+    default long reserveScheduledTransfer(long requestId, long residentId, long nextBedId, LocalDate effectiveDate) {
+        return reserveScheduledTransfer(requestId, residentId, nextBedId, effectiveDate, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    long reserveScheduledTransfer(
+            long requestId, long residentId, long nextBedId, LocalDate effectiveDate, CareLevelCode assumedLevel);
 
     /**
      * Mục 1.4a (chủ dự án duyệt 2026-11-17; 004 FR-041): điều kiện đặt trước phân bổ đầu tiên cho người chưa có giường

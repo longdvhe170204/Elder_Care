@@ -18,7 +18,9 @@ public final class CostStatementBatchRequests {
     public record Submit(@NotEmpty @Size(max = 200) List<@NotNull @Positive Long> statementIds) {}
 
     @Schema(name = "CostStatementFinalizeBatch")
-    public record Finalize(@NotEmpty @Size(max = 200) List<@NotNull @Valid Target> statements) {
+    public record Finalize(
+            @NotEmpty @Size(max = 200) List<@NotNull @Valid Target> statements,
+            @Size(max = 2000) String excessApprovalReason) {
         public Map<Long, Long> expectedTotals() {
             var totals = new LinkedHashMap<Long, Long>();
             statements.forEach(t -> totals.putIfAbsent(t.statementId(), t.expectedTotal()));

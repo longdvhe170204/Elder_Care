@@ -31,18 +31,14 @@ import com.eldercare.backend.medication.internal.prescription.domain.FrequencyBo
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberBody;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriberType;
 import com.eldercare.backend.medication.internal.prescription.domain.Prescription;
-import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionCheckResult;
-import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionIssueType;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionResponse;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionStatus;
 import com.eldercare.backend.medication.internal.prescription.domain.PrescriptionType;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionBasisRepository;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionIssueRepository;
 import com.eldercare.backend.medication.internal.prescription.persistence.PrescriptionRepository;
-import com.eldercare.backend.medication.internal.prescription.service.HealthAllergyPort;
 import com.eldercare.backend.medication.internal.prescription.service.PrescribingAuthority;
 import com.eldercare.backend.medication.internal.prescription.service.PrescriptionService;
-import com.eldercare.backend.medication.internal.prescription.service.PrescriptionValidator;
 import com.eldercare.backend.medication.internal.reconciliation.domain.MedicationReconciliation;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationDecision;
 import com.eldercare.backend.medication.internal.reconciliation.domain.ReconciliationItem;
@@ -122,57 +118,6 @@ class MedicationFlowRedesignTest {
         // Không ghi hàm lượng thì không tự khớp thuốc có hàm lượng (tránh gắn sai hàm lượng): tạo bản ghi riêng
         Medication noConc = resolver.resolveOrCreate(null, "Paracetamol", "", "viên", "Uống", "viên", null, null);
         assertThat(noConc.getId()).isNotEqualTo(50L);
-    }
-
-    @Test
-    void REDESIGN_02_validator_catchesDuplicateIngredientByFreeTextAndFallbackName() {
-        PrescriptionValidator validator = new PrescriptionValidator();
-        Prescription rx = new Prescription(
-                9L,
-                51L,
-                BigDecimal.ONE,
-                "viên",
-                "Uống",
-                PrescriptionType.PERIODIC,
-                null,
-                "[\"08:00\"]",
-                null,
-                null,
-                null,
-                null,
-                null,
-                NOW,
-                LocalDate.of(2026, 12, 20),
-                MedicationSource.FAMILY_SENT,
-                PrescriberType.EXTERNAL,
-                "BV Bạch Mai",
-                "BS An",
-                1L,
-                LocalDate.of(2026, 12, 5),
-                null,
-                null,
-                PrescriptionStatus.ACTIVE,
-                false,
-                null,
-                null,
-                1L,
-                NOW,
-                Set.of(),
-                NOW);
-        setField(rx, "id", 77L);
-
-        PrescriptionCheckResult res = validator.validate(
-                Set.of(),
-                Map.of("acid ascorbic", "Acid ascorbic"),
-                Map.of(77L, Set.of("acid ascorbic")),
-                List.of(rx),
-                List.of(),
-                null);
-
-        assertThat(res.issues()).hasSize(1);
-        assertThat(res.issues().get(0).issueType()).isEqualTo(PrescriptionIssueType.DUPLICATE_ACTIVE_INGREDIENT);
-        assertThat(res.issues().get(0).duplicatePrescriptionId()).isEqualTo(77L);
-        assertThat(res.issues().get(0).activeIngredient()).isEqualTo("Acid ascorbic");
     }
 
     @Test
@@ -403,7 +348,6 @@ class MedicationFlowRedesignTest {
         MedicationRepository medRepo = mock(MedicationRepository.class);
         MedicationDoseRepository doseRepo = mock(MedicationDoseRepository.class);
         ResidentMedicationLock lock = mock(ResidentMedicationLock.class);
-        HealthAllergyPort allergyPort = mock(HealthAllergyPort.class);
         ParameterApi params = mock(ParameterApi.class);
         PrescribingAuthority authority = mock(PrescribingAuthority.class);
         MedicationAutoResolver resolver = mock(MedicationAutoResolver.class);
@@ -417,8 +361,6 @@ class MedicationFlowRedesignTest {
                 medRepo,
                 doseRepo,
                 lock,
-                new PrescriptionValidator(),
-                allergyPort,
                 id -> true, // Kể cả đang có phiếu đối chiếu dở vẫn lập được đơn dùng khi cần theo hướng dẫn gia đình
                 TIME,
                 params,

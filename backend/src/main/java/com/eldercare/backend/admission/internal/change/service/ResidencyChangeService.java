@@ -18,9 +18,11 @@ import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView
 import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
+import com.eldercare.backend.admission.api.events.AddendumSigningAppointmentNotice;
+import com.eldercare.backend.admission.api.events.CareLevelReassessmentRequested;
 import com.eldercare.backend.admission.api.events.RepresentativeRequestNeedsCompletion;
-import com.eldercare.backend.admission.api.events.ResidencyChangeNeedsConfirmation;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent;
@@ -75,6 +77,8 @@ public class ResidencyChangeService {
             ResidencyChangeContent content,
             Long addendumId,
             String requestedBy,
+            boolean requestedAtFacility,
+            ResidencyChangeHandler.CareLevelReview careLevelReview,
             boolean financeVisible,
             Target target,
             Optional<Addendum> addendum,
@@ -183,12 +187,12 @@ public class ResidencyChangeService {
                 request.id(), contract.id(), contract.residentId(), change.changeTypes(), request.requesterId());
         handler.created(change, request.id());
         CurrentUser user = currentUser.getObject();
-        if (user.type() == AccountType.FAMILY_MEMBER) {
+        if (handler.careLevelReview(request).isPresent()) {
+            // Q-564: đổi mức (tăng hay hạ) chờ Bác sĩ đánh giá lại trước, Hành chính hoàn thiện sau
+            events.publishEvent(new CareLevelReassessmentRequested(request.id(), contract.residentId(), time.now()));
+        } else if (user.type() == AccountType.FAMILY_MEMBER) {
             events.publishEvent(
                     new RepresentativeRequestNeedsCompletion(request.id(), contract.residentId(), time.now()));
-        } else if (!mayConfirm(user)) {
-            // Bác sĩ lập: Hành chính hoàn thiện rồi gửi duyệt (Q-557: không còn xác nhận với người đại diện)
-            events.publishEvent(new ResidencyChangeNeedsConfirmation(request.id(), contract.residentId(), time.now()));
         }
         return view(approvals.getObject().detail(request.id()));
     }
@@ -220,6 +224,14 @@ public class ResidencyChangeService {
         ResidencyChangeContent change = ResidencyChangeContent.parse(input);
         Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
         ObjectNode content = withSystemValues(input, change, contract, requestedEffectiveDate);
+        // Q-564: giữ lựa chọn tiếp tục của gia đình khi sửa nháp mà không đổi mức đề nghị
+        JsonNode continued = current.content().get(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT);
+        if (continued != null
+                && !content.has(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT)
+                && java.util.Objects.equals(
+                        ResidencyChangeContent.parse(current.content()).careLevel(), change.careLevel())) {
+            content.set(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT, continued);
+        }
         approvals.getObject().editDraft(approvalRequestId, ifMatch, content, requestedEffectiveDate, reason);
         addenda.replaceAttributes(
                 approvalRequestId,
@@ -227,6 +239,52 @@ public class ResidencyChangeService {
                 contract.residentId(),
                 change.changeTypes(),
                 currentUser.getObject().accountId());
+        return view(approvals.getObject().detail(approvalRequestId));
+    }
+
+    /**
+     * Q-564 (D chốt 2026-12-19): Bác sĩ đánh giá lại khác mức đề nghị, gia đình chọn tiếp tục với mức đã đề nghị (không
+     * tiếp tục thì hủy yêu cầu). Người lập (người đại diện; Hành chính khi lập tại viện) hoặc Hành chính hoàn thiện nháp của
+     * người đại diện; yêu cầu phải đang chờ gia đình quyết định (409 {@code CARE_LEVEL_DECISION_NOT_PENDING}). Ghi lần đánh
+     * giá được chấp nhận vào nội dung; Hành chính được báo hoàn thiện rồi gửi duyệt.
+     */
+    @BusinessCommand(requiresReason = false)
+    @Transactional
+    public View continueAfterAssessment(long approvalRequestId) {
+        ApprovalRequestView current =
+                approvals.getObject().detail(approvalRequestId).request();
+        if (!ResidencyChangeHandler.TYPE.equals(current.type())) {
+            throw new NotFoundException();
+        }
+        CurrentUser user = currentUser.getObject();
+        if (!handler.mayActOnDraft(user, current)) {
+            throw new PermissionDeniedException("Chỉ người lập yêu cầu hoặc Hành chính được chọn tiếp tục");
+        }
+        if (!"DRAFT".equals(current.status())
+                || handler.careLevelReview(current)
+                        .filter(r -> r == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION)
+                        .isEmpty()) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "CARE_LEVEL_DECISION_NOT_PENDING",
+                    "Yêu cầu không ở bước chờ gia đình quyết định sau khi Bác sĩ đánh giá lại.");
+        }
+        long assessmentId = handler.reassessment(current).orElseThrow().id();
+        ObjectNode content = (ObjectNode) current.content().deepCopy();
+        content.putObject(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT)
+                .put("assessmentId", assessmentId)
+                .put("decidedBy", user.accountId())
+                .put("decidedAt", time.now().toString());
+        approvals
+                .getObject()
+                .editDraft(
+                        approvalRequestId,
+                        "\"" + current.version() + "\"",
+                        content,
+                        current.requestedEffectiveDate(),
+                        current.reason() == null ? null : new Reason(current.reason()));
+        events.publishEvent(new RepresentativeRequestNeedsCompletion(
+                approvalRequestId, current.target().residentId(), time.now()));
         return view(approvals.getObject().detail(approvalRequestId));
     }
 
@@ -409,6 +467,14 @@ public class ResidencyChangeService {
                     "ADDENDUM_NOT_PENDING_SIGNATURE",
                     "Phụ lục của yêu cầu này không ở Chờ ký; chỉ ghi nhận bản đã ký một lần, sau khi yêu cầu được duyệt");
         }
+        // D chốt 2026-12-19 (Q-559, Q-562): người đại diện gửi đề nghị trên app thì phải hẹn ngày ký trước khi ghi nhận
+        // bản đã ký; người nhà đến viện làm trực tiếp thì ký tại chỗ, không cần hẹn
+        if (addendum.signingAppointmentDate() == null && !handler.requestedAtFacility(request.requesterId())) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "SIGNING_APPOINTMENT_REQUIRED",
+                    "Yêu cầu do người đại diện gửi trên app: hẹn ngày ký với gia đình trước khi ghi nhận phụ lục đã ký");
+        }
         LocalDate approvedOn = request.decidedAt() == null
                 ? addendum.createdAt().atZone(BusinessTime.ZONE).toLocalDate()
                 : request.decidedAt().atZone(BusinessTime.ZONE).toLocalDate();
@@ -473,6 +539,63 @@ public class ResidencyChangeService {
     }
 
     /**
+     * Hẹn ngày ký phụ lục (FR-043m, Q-559): chỉ Hành chính (403); yêu cầu Đã duyệt, phụ lục Chờ ký (409 {@code
+     * ADDENDUM_NOT_PENDING_SIGNATURE}); ngày không trước hôm nay (422 {@code SIGNING_APPOINTMENT_DATE_INVALID}). Đặt lại
+     * ghi đè ngày cũ. Báo mọi người đại diện hiện tại, ghi nhật ký; không đổi ngày hiệu lực.
+     */
+    @BusinessCommand(requiresReason = true)
+    @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
+    @Transactional
+    public View appointSigning(Target target, long approvalRequestId, LocalDate date, Reason reason) {
+        CurrentUser user = currentUser.getObject();
+        if (user.type() == AccountType.FAMILY_MEMBER || !user.roles().contains(Role.OFFICE_STAFF)) {
+            throw new PermissionDeniedException("Chỉ Hành chính hẹn ngày ký phụ lục (Q-559)");
+        }
+        if (date == null) {
+            throw new InvalidValueException("Cần ngày hẹn ký");
+        }
+        ApprovalRequestView request =
+                approvals.getObject().detail(approvalRequestId).request();
+        if (!ResidencyChangeHandler.TYPE.equals(request.type())) {
+            throw new NotFoundException();
+        }
+        long residentId = request.target().residentId();
+        residencyLock.lock(residentId);
+        Addendum addendum = addenda.lockByRequest(approvalRequestId).orElse(null);
+        if (!"APPROVED".equals(request.status())
+                || addendum == null
+                || addendum.status() != Addendum.Status.PENDING_SIGNATURE) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "ADDENDUM_NOT_PENDING_SIGNATURE",
+                    "Chỉ hẹn ngày ký khi phụ lục của yêu cầu đang Chờ ký");
+        }
+        if (date.isBefore(time.today())) {
+            throw new BusinessException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "SIGNING_APPOINTMENT_DATE_INVALID",
+                    "Ngày hẹn ký không được trước hôm nay");
+        }
+        addenda.setSigningAppointment(addendum.id(), date);
+        Map<String, Object> before = new java.util.LinkedHashMap<>();
+        if (addendum.signingAppointmentDate() != null) {
+            before.put(
+                    "signingAppointmentDate", addendum.signingAppointmentDate().toString());
+        }
+        auditLog.write(AuditLogEntry.builder()
+                .action(ResidencyChangeHandler.ADDENDUM_SIGNING_APPOINTED)
+                .entity(ResidencyChangeHandler.ADDENDUM_ENTITY, addendum.id())
+                .resident(residentId)
+                .before(before)
+                .after(Map.of("signingAppointmentDate", date.toString()))
+                .reason(reason)
+                .build());
+        events.publishEvent(new AddendumSigningAppointmentNotice(
+                approvalRequestId, addendum.id(), residentId, addendum.addendumNo(), date, time.now()));
+        return view(approvals.getObject().detail(approvalRequestId));
+    }
+
+    /**
      * Hồ sơ nhân viên có và đang làm việc. Kiểm tồn tại bằng {@code fullName} trước: {@code status} ném 404 trong
      * transaction của 008, sẽ đánh dấu rollback cả lệnh.
      */
@@ -516,11 +639,6 @@ public class ResidencyChangeService {
         return content;
     }
 
-    private static boolean mayConfirm(CurrentUser user) {
-        return user.type() != AccountType.FAMILY_MEMBER
-                && (user.roles().contains(Role.OFFICE_STAFF) || user.roles().contains(Role.NURSING_HOME_MANAGER));
-    }
-
     /** Xem một yêu cầu; không phải loại này hoặc không xem được thì 404. */
     @Transactional(readOnly = true)
     public View get(long approvalRequestId) {
@@ -543,9 +661,9 @@ public class ResidencyChangeService {
      */
     @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
     @Transactional(readOnly = true)
-    public List<RoomTypeOption> roomTypeOptions(Target target, long contractId) {
+    public List<RoomTypeOption> roomTypeOptions(Target target, long contractId, BillingPeriod wanted) {
         handler.requireRepresentativeIfFamily(contractId);
-        return handler.roomTypeOptions(contractId);
+        return handler.roomTypeOptions(contractId, wanted);
     }
 
     /** Q-550: dịch vụ người đại diện đề nghị thêm được; người thân phải là người đại diện hiệu lực (403). */
@@ -600,6 +718,8 @@ public class ResidencyChangeService {
                 content,
                 addendum.map(Addendum::id).orElse(null),
                 accounts.getObject().fullName(request.requesterId()).orElse(null),
+                handler.requestedAtFacility(request.requesterId()),
+                handler.careLevelReview(request).orElse(null),
                 financeVisible(request.target()),
                 request.target(),
                 addendum,

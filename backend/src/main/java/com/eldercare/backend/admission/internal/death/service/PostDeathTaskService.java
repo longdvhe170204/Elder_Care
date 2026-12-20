@@ -25,8 +25,10 @@ import com.eldercare.backend.common.time.BusinessTime;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -49,6 +51,10 @@ public class PostDeathTaskService implements PostDeathTaskApi {
     static final AuditAction ITEM_CHANGED = new AuditAction("M02_POST_DEATH_ITEM_CHANGED", false);
 
     private static final String NO_PORT = "Module sở hữu mục này chưa công bố trạng thái";
+
+    /** Các mục của danh sách; cảnh báo, sự cố không còn là việc bắt buộc (nhóm chốt 2026-12-19). */
+    private static final Set<PostDeathItemCode> ITEMS =
+            EnumSet.complementOf(EnumSet.of(PostDeathItemCode.ALERTS_INCIDENTS));
 
     private final DeathStore store;
     private final ObjectProvider<PostDeathItemPort> ports;
@@ -100,7 +106,9 @@ public class PostDeathTaskService implements PostDeathTaskApi {
         long residentId = record.residentId();
         residencyLock.lock(residentId);
         Map<PostDeathItemCode, PostDeathTask> stored = new EnumMap<>(PostDeathItemCode.class);
-        store.tasks(record.id()).forEach(task -> stored.put(task.code(), task));
+        store.tasks(record.id()).stream()
+                .filter(task -> ITEMS.contains(task.code()))
+                .forEach(task -> stored.put(task.code(), task));
         Instant closedAt = store.closedAt(residentId).orElse(null);
         if (closedAt != null) {
             return viewOf(stored, closedAt);
@@ -108,7 +116,7 @@ public class PostDeathTaskService implements PostDeathTaskApi {
         // DATETIME(6): cắt về micro giây để giá trị trả ngay bằng giá trị đọc lại từ cơ sở dữ liệu
         Instant now = time.now().truncatedTo(ChronoUnit.MICROS);
         Map<PostDeathItemCode, PostDeathItemStatusView> current = current(residentId);
-        for (PostDeathItemCode code : PostDeathItemCode.values()) {
+        for (PostDeathItemCode code : ITEMS) {
             PostDeathItemStatusView fresh = current.get(code);
             PostDeathTask old = stored.get(code);
             if (old != null && old.status() == fresh.status() && java.util.Objects.equals(old.basis(), fresh.basis())) {
@@ -149,7 +157,7 @@ public class PostDeathTaskService implements PostDeathTaskApi {
                 .collect(Collectors.toMap(
                         PostDeathItemPort::code, port -> port.status(residentId), (first, second) -> first));
         Map<PostDeathItemCode, PostDeathItemStatusView> all = new EnumMap<>(PostDeathItemCode.class);
-        for (PostDeathItemCode code : PostDeathItemCode.values()) {
+        for (PostDeathItemCode code : ITEMS) {
             all.put(
                     code,
                     byCode.getOrDefault(code, new PostDeathItemStatusView(PostDeathItemStatus.NOT_COMPLETED, NO_PORT)));

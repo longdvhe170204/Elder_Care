@@ -6,6 +6,7 @@ import com.eldercare.backend.common.error.UnmetCondition;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.dto.HoldCancellationReason;
 import com.eldercare.backend.roombedallocation.api.dto.ScheduledTransferResult;
+import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import com.eldercare.backend.roombedallocation.api.spi.ResidencyType;
 import com.eldercare.backend.roombedallocation.internal.allocation.persistence.AllocationCommandStore;
 import com.eldercare.backend.roombedallocation.internal.bed.service.BedHoldService;
@@ -69,13 +70,15 @@ public class BedAllocationCommands implements BedAllocationCommandApi {
     }
 
     @Override
-    public List<UnmetCondition> checkScheduledReservation(long residentId, long nextBedId, LocalDate effectiveDate) {
-        return scheduled.checkReservation(residentId, nextBedId, effectiveDate);
+    public List<UnmetCondition> checkScheduledReservation(
+            long residentId, long nextBedId, LocalDate effectiveDate, CareLevelCode assumedLevel) {
+        return scheduled.checkReservation(residentId, nextBedId, effectiveDate, assumedLevel);
     }
 
     @Override
-    public long reserveScheduledTransfer(long requestId, long residentId, long nextBedId, LocalDate effectiveDate) {
-        return scheduled.reserve(requestId, residentId, nextBedId, effectiveDate);
+    public long reserveScheduledTransfer(
+            long requestId, long residentId, long nextBedId, LocalDate effectiveDate, CareLevelCode assumedLevel) {
+        return scheduled.reserve(requestId, residentId, nextBedId, effectiveDate, assumedLevel);
     }
 
     @Override

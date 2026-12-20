@@ -52,6 +52,17 @@ public record ResidencyChangeRequestBody(
 
         String requestedBy,
 
+        @Schema(
+                accessMode = Schema.AccessMode.READ_ONLY,
+                description = "Hành chính lập khi người nhà đến viện làm trực tiếp, ký phụ lục tại viện (Q-562)")
+        boolean requestedAtFacility,
+
+        @Schema(
+                accessMode = Schema.AccessMode.READ_ONLY,
+                description =
+                        "Q-564: bước Bác sĩ đánh giá lại của yêu cầu đổi mức: AWAITING_ASSESSMENT, AWAITING_FAMILY_DECISION, MATCHED, CONTINUED; không đổi mức thì null")
+        String careLevelReview,
+
         List<String> hiddenFields,
         @JsonIgnore @Schema(hidden = true) boolean financeVisible,
         @JsonIgnore @Schema(hidden = true) Target target)
@@ -83,6 +94,8 @@ public record ResidencyChangeRequestBody(
                         .orElse(null),
                 view.warnings(),
                 view.requestedBy(),
+                view.requestedAtFacility(),
+                view.careLevelReview() == null ? null : view.careLevelReview().name(),
                 List.of(),
                 view.financeVisible(),
                 view.target());
@@ -117,7 +130,8 @@ public record ResidencyChangeRequestBody(
             Long signedByFamilyMemberId,
             Long facilitySignatoryStaffId,
             Long signedFileId,
-            Instant createdAt) {
+            Instant createdAt,
+            LocalDate signingAppointmentDate) {
 
         static AddendumSummary of(com.eldercare.backend.admission.internal.change.domain.Addendum addendum) {
             return new AddendumSummary(
@@ -130,7 +144,8 @@ public record ResidencyChangeRequestBody(
                     addendum.signedByFamilyMemberId(),
                     addendum.facilitySignatoryStaffId(),
                     addendum.signedFileId(),
-                    addendum.createdAt());
+                    addendum.createdAt(),
+                    addendum.signingAppointmentDate());
         }
     }
 

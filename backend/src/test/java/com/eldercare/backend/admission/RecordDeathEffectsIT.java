@@ -46,7 +46,7 @@ class RecordDeathEffectsIT extends DeathTestBase {
                                 + " FROM resident_module_state WHERE resident_id = ? AND module = 'M02'",
                         Integer.class,
                         residentId))
-                .isEqualTo(5);
+                .isEqualTo(4);
         assertThat(residencyClosed(residentId)).isFalse();
     }
 }

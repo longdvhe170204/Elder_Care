@@ -32,12 +32,6 @@ public class FakeM01Config {
 
     @Bean
     @Primary
-    FakeCareLevelChangeRequests fakeCareLevelChangeRequests() {
-        return new FakeCareLevelChangeRequests();
-    }
-
-    @Bean
-    @Primary
     FakeContracts fakeContracts() {
         return new FakeContracts();
     }

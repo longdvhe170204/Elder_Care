@@ -70,7 +70,6 @@ abstract class SosTestBase extends EmergencyTestBase {
         residentAccount = residentAccount(resident);
         deviceId = "dev-" + resident;
         deviceToken = bindDevice(residentAccount, deviceId);
-        doReturn(Optional.of("Điều Dưỡng Hoa")).when(accounts).fullName(nurse.accountId());
         doReturn(Optional.of(ResidenceType.LONG_TERM_RESIDENTIAL))
                 .when(contracts)
                 .currentResidenceType(anyLong(), any());

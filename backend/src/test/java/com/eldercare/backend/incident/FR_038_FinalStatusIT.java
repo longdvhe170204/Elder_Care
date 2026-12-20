@@ -2,6 +2,7 @@ package com.eldercare.backend.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.eldercare.backend.admission.api.dto.PostDeathItemCode;
 import com.eldercare.backend.admission.api.spi.PostDeathItemPort;
 import com.eldercare.backend.incident.internal.governance.service.IncidentStatusParticipant;
 import com.eldercare.backend.incident.internal.incident.persistence.FallMonitoringStore;
@@ -16,9 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Bean tham gia lệnh trạng thái của {@code incident} (T060; research S-17; quickstart Q57): điều kiện
- * {@code END_D_ALERTS_INCIDENTS} miễn được cho Kết thúc lưu trú, tác động trạng thái cuối (dừng leo thang cảnh báo và sự
- * cố, khoảng theo dõi sau ngã Đã hết) và mục việc sau qua đời {@code ALERTS_INCIDENTS}.
+ * Bean tham gia lệnh trạng thái của {@code incident} (T060; research S-17; quickstart Q57): cảnh báo, sự cố đang mở không
+ * chặn Kết thúc lưu trú, không là việc sau qua đời (nhóm chốt 2026-12-19); tác động trạng thái cuối (dừng leo thang cảnh
+ * báo và sự cố, khoảng theo dõi sau ngã Đã hết).
  */
 class FR_038_FinalStatusIT extends IncidentHttpTestBase {
     @Autowired
@@ -31,17 +32,12 @@ class FR_038_FinalStatusIT extends IncidentHttpTestBase {
     FallMonitoringStore windows;
 
     @Test
-    void Q57_endResidencyBlockedByOpenAlert_waivable() {
-        assertThat(participant.checkConditions(context(StatusCommand.END_RESIDENCY)))
-                .isEmpty();
-
+    void openAlert_doesNotBlockEndResidency_norPostDeathClosing() {
         alert("RECEIVED");
 
-        var conditions = participant.checkConditions(context(StatusCommand.END_RESIDENCY));
-        assertThat(conditions).singleElement().satisfies(condition -> {
-            assertThat(condition.code()).isEqualTo("END_D_ALERTS_INCIDENTS");
-            assertThat(condition.waivable()).isTrue();
-        });
+        assertThat(participant.checkConditions(context(StatusCommand.END_RESIDENCY)))
+                .isEmpty();
+        assertThat(postDeathItems).noneMatch(item -> item.code() == PostDeathItemCode.ALERTS_INCIDENTS);
         assertThat(participant.checkConditions(context(StatusCommand.RECORD_DEATH)))
                 .isEmpty();
     }
