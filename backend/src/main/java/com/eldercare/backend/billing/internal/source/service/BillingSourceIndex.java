@@ -5,6 +5,7 @@ import com.eldercare.backend.billing.internal.source.persistence.BillingSourceIn
 import com.eldercare.backend.common.data.ReminderMarkers;
 import com.eldercare.backend.common.time.BusinessTime;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,11 +16,17 @@ public class BillingSourceIndex {
     private final BillingSourceIndexStore store;
     private final ReminderMarkers markers;
     private final BusinessTime time;
+    private final ApplicationEventPublisher events;
 
-    public BillingSourceIndex(BillingSourceIndexStore store, ReminderMarkers markers, BusinessTime time) {
+    public BillingSourceIndex(
+            BillingSourceIndexStore store,
+            ReminderMarkers markers,
+            BusinessTime time,
+            ApplicationEventPublisher events) {
         this.store = store;
         this.markers = markers;
         this.time = time;
+        this.events = events;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -33,5 +40,6 @@ public class BillingSourceIndex {
             return;
         }
         store.insertIfAbsent(source, time.now());
+        events.publishEvent(new BillingSourceRecorded(source.residentId(), source.sourceType(), source.incurredOn()));
     }
 }

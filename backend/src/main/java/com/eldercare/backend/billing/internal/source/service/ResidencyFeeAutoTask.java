@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Q-306 (sửa 2026-11-29): mỗi ngày tự lập khoản Nháp phí lưu trú của các ngày đã kết thúc trong tháng. Nguồn đã có khoản
- * thì bỏ qua (FR-006), nên chạy lại hay chạy bù không lập trùng. Các loại nguồn khác vẫn do Hành chính lập.
+ * thì bỏ qua (FR-006), nên chạy lại hay chạy bù không lập trùng. Các loại nguồn khác do {@link EventFeeAutoTask}.
  */
 @Service
 public class ResidencyFeeAutoTask implements CostTimedTask {

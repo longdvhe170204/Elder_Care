@@ -57,19 +57,26 @@ class ResidencyChangeWorkItems implements WorkItemSource {
         for (ResidencyChangeService.View view : changes.list(null, Set.of("DRAFT", "APPROVED"))) {
             var request = view.details().request();
             Long residentId = view.target().residentId();
-            // Q-564: nháp đổi mức chờ Bác sĩ đánh giá lại là việc của Bác sĩ; Bác sĩ đánh giá khác mức đề nghị thì chờ
-            // gia
-            // đình quyết định, chưa phải việc của ai trong viện
+            // Q-564: nháp đổi mức chờ Bác sĩ đánh giá lại là việc của Bác sĩ; đánh giá khác mức đề nghị thì việc vẫn
+            // của Bác sĩ tới khi ghi quyết định của người đại diện (Q-565)
             var review = "DRAFT".equals(request.status()) ? view.careLevelReview() : null;
-            // D yêu cầu 2026-12-19: yêu cầu lập tại quầy thì gia đình không quyết trên app, việc về Hành chính
-            if (review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION
+            boolean decide = doctor && review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION;
+            // D yêu cầu 2026-12-19: yêu cầu lập tại quầy thì Hành chính cũng được báo để mở phiếu
+            if (!decide
+                    && review == ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION
                     && !view.requestedAtFacility()) {
                 continue;
             }
             boolean reassess = review == ResidencyChangeHandler.CareLevelReview.AWAITING_ASSESSMENT;
             WorkStep step;
             Instant since;
-            if (reassess) {
+            if (decide) {
+                step = WorkStep.DECIDE_CARE_LEVEL;
+                since = view.assessed()
+                        .map(a -> a.confirmedAt())
+                        .filter(at -> at != null)
+                        .orElse(request.createdAt());
+            } else if (reassess) {
                 if (!doctor) continue;
                 step = WorkStep.REASSESS_CARE_LEVEL;
                 since = request.createdAt();
