@@ -878,7 +878,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 // Q-564: Bác sĩ xem nháp đổi mức của gia đình để đánh giá lại
                 || (user.type() != AccountType.FAMILY_MEMBER
                         && user.roles().contains(Role.DOCTOR)
-                        && careLevelReview(request).isPresent());
+                        // Q-571: sau khi bỏ phần đổi mức, Bác sĩ vừa ghi vẫn đọc được kết quả
+                        && (careLevelReview(request).isPresent()
+                                || request.content().has(CONTINUED_AFTER_ASSESSMENT)));
     }
 
     /**

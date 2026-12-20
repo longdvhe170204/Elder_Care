@@ -27,6 +27,7 @@ import com.eldercare.backend.admission.api.events.CareLevelReassessmentRequested
 import com.eldercare.backend.admission.api.events.RepresentativeRequestNeedsCompletion;
 import com.eldercare.backend.admission.api.spi.RepresentativePort;
 import com.eldercare.backend.admission.internal.change.domain.Addendum;
+import com.eldercare.backend.admission.internal.change.domain.ChangeType;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeContent;
 import com.eldercare.backend.admission.internal.change.domain.ResidencyChangeDigest;
 import com.eldercare.backend.admission.internal.change.domain.ResidentOpinion;
@@ -62,6 +63,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -297,9 +299,20 @@ public class ResidencyChangeService {
         String requestedBefore = content.path("newValue").path("careLevel").asString("");
         CareLevelDecision chosen = decision == null ? CareLevelDecision.KEEP_REQUESTED : decision;
         if (chosen == CareLevelDecision.FOLLOW_ASSESSMENT) {
-            // Mức đề nghị đổi thành mức Bác sĩ đánh giá; giá trị trước và chi phí tính lại như khi sửa nháp
-            ((ObjectNode) content.get("newValue"))
-                    .put("careLevel", assessed.careLevel().name());
+            // Mức đề nghị đổi thành mức Bác sĩ đánh giá; giá trị trước và chi phí tính lại như khi sửa nháp. Q-571: mức
+            // đó trùng mức hợp đồng thì bỏ phần đổi mức, các thay đổi khác giữ nguyên (chỉ có đổi mức thì web gọi Hủy)
+            if (assessed.careLevel()
+                    .name()
+                    .equals(content.path("previousValue").path("careLevel").asString(""))) {
+                var types = (ArrayNode) content.get("changeTypes");
+                for (int i = types.size() - 1; i >= 0; i--) {
+                    if (ChangeType.CARE_LEVEL.name().equals(types.get(i).asString())) types.remove(i);
+                }
+                ((ObjectNode) content.get("newValue")).remove("careLevel");
+            } else {
+                ((ObjectNode) content.get("newValue"))
+                        .put("careLevel", assessed.careLevel().name());
+            }
             ResidencyChangeContent change = ResidencyChangeContent.parse(content);
             Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
             content = withSystemValues(content, change, contract, current.requestedEffectiveDate());
