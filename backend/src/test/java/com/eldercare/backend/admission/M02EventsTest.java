@@ -79,10 +79,27 @@ class M02EventsTest {
                 .contains(
                         new RecipientGroup.FacilityRole(Role.OFFICE_STAFF), new RecipientGroup.Staff(40L, "REQUESTER"));
 
-        NotificationRequest outcome = single(new ResidencyChangeOutcomeNotice(
-                9L, 11L, ResidencyChangeOutcomeNotice.Outcome.REJECTED, Set.of("BED"), AT));
-        assertThat(outcome.level()).contains(NotificationLevel.LOW);
-        assertThat(outcome.recipientGroups()).containsExactly(new RecipientGroup.Representative(11L));
+        var rejected = new ResidencyChangeOutcomeNotice(
+                        9L, 11L, ResidencyChangeOutcomeNotice.Outcome.REJECTED, Set.of("BED"), 40L, "Chưa phù hợp", AT)
+                .notificationRequests();
+        assertThat(rejected).hasSize(2);
+        assertThat(rejected.get(0).level()).contains(NotificationLevel.LOW);
+        assertThat(rejected.get(0).recipientGroups()).containsExactly(new RecipientGroup.Representative(11L));
+        // Q-568: người lập, Hành chính biết bị từ chối kèm ý kiến người duyệt
+        assertThat(rejected.get(1).recipientGroups())
+                .containsExactly(
+                        new RecipientGroup.FacilityRole(Role.OFFICE_STAFF), new RecipientGroup.Staff(40L, "REQUESTER"));
+        assertThat(rejected.get(1).shortContent().orElseThrow()).contains("bị từ chối", "Chưa phù hợp");
+        assertThat(single(new ResidencyChangeOutcomeNotice(
+                                9L,
+                                11L,
+                                ResidencyChangeOutcomeNotice.Outcome.APPLY_FAILED,
+                                Set.of("BED"),
+                                40L,
+                                null,
+                                AT))
+                        .recipientGroups())
+                .containsExactly(new RecipientGroup.Representative(11L));
 
         NotificationRequest submitted = single(
                 new ResidencyChangeSubmittedNotice(9L, 11L, Set.of("CARE_LEVEL"), LocalDate.of(2030, 3, 9), 77L, AT));

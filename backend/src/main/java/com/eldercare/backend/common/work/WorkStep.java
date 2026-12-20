@@ -33,13 +33,15 @@ public enum WorkStep {
     COMPLETE_CHANGE_REQUEST,
     REVISE_CHANGE_REQUEST,
     SIGN_ADDENDUM,
-    /** Bác sĩ đánh giá lại mức chăm sóc theo đề nghị hạ mức của người đại diện (Q-561) */
+    /** Bác sĩ đánh giá lại mức chăm sóc theo đề nghị đổi mức của gia đình (Q-561, Q-564) */
     REASSESS_CARE_LEVEL,
     /**
      * Bác sĩ đã đánh giá lại mức chăm sóc của nháp: Hành chính mở phiếu để tiếp tục (D yêu cầu 2026-12-19). Trùng mức đề nghị
      * thì hoàn thiện, gửi duyệt; khác mức mà yêu cầu lập tại quầy thì báo gia đình tiếp tục hoặc hủy.
      */
     CARE_LEVEL_ASSESSED,
+    /** Bác sĩ ghi quyết định của người đại diện khi mức đánh giá khác mức đề nghị (Q-565; D yêu cầu 2026-12-20) */
+    DECIDE_CARE_LEVEL,
     FINALIZE_STATEMENTS,
     DECIDE_PURCHASE_ASSISTANCE,
     DECIDE_PICKUP_EXCEPTION,

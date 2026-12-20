@@ -63,6 +63,17 @@ public record ResidencyChangeRequestBody(
                         "Q-564: bước Bác sĩ đánh giá lại của yêu cầu đổi mức: AWAITING_ASSESSMENT, AWAITING_FAMILY_DECISION, MATCHED, CONTINUED; không đổi mức thì null")
         String careLevelReview,
 
+        @Schema(
+                accessMode = Schema.AccessMode.READ_ONLY,
+                description =
+                        "Q-564: quyết định của gia đình sau khi Bác sĩ đánh giá khác mức đề nghị (KEEP_REQUESTED, FOLLOW_ASSESSMENT) kèm ghi chú; null nếu chưa có")
+        CareLevelDecisionView careLevelDecision,
+
+        @Schema(
+                accessMode = Schema.AccessMode.READ_ONLY,
+                description = "Lý do của lần trả về Nháp gần nhất (FR-043e); chỉ có khi yêu cầu đang Nháp")
+        String returnReason,
+
         List<String> hiddenFields,
         @JsonIgnore @Schema(hidden = true) boolean financeVisible,
         @JsonIgnore @Schema(hidden = true) Target target)
@@ -96,9 +107,34 @@ public record ResidencyChangeRequestBody(
                 view.requestedBy(),
                 view.requestedAtFacility(),
                 view.careLevelReview() == null ? null : view.careLevelReview().name(),
+                CareLevelDecisionView.of(content.get("continuedAfterAssessment")),
+                view.returnReason(),
                 List.of(),
                 view.financeVisible(),
                 view.target());
+    }
+
+    /** Quyết định ghi ở nội dung yêu cầu (Q-564); nội dung cũ chưa có {@code decision} thì coi là giữ mức đề nghị. */
+    @Schema(name = "CareLevelDecisionView")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CareLevelDecisionView(String decision, String note, Instant decidedAt, String requestedCareLevel) {
+
+        static CareLevelDecisionView of(JsonNode marker) {
+            if (marker == null || marker.isNull()) {
+                return null;
+            }
+            String at = marker.path("decidedAt").asString("");
+            return new CareLevelDecisionView(
+                    marker.path("decision").asString("KEEP_REQUESTED"),
+                    marker.hasNonNull("note") ? marker.get("note").asString() : null,
+                    at.isEmpty() ? null : Instant.parse(at),
+                    marker.hasNonNull("requestedCareLevel")
+                                    && !marker.get("requestedCareLevel")
+                                            .asString()
+                                            .isEmpty()
+                            ? marker.get("requestedCareLevel").asString()
+                            : null);
+        }
     }
 
     @Override

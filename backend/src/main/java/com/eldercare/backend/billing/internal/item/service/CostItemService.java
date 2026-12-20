@@ -181,8 +181,13 @@ public class CostItemService {
     @RequiresPermission(function = Function.COST_ADJUSTMENT, operation = Operation.UPDATE)
     public void cancel(long id, Reason reason) {
         var item = locked(id, Role.OFFICE_STAFF, Operation.UPDATE);
-        if (!item.status().equals("DRAFT") || item.createdBy() != access.user().accountId())
-            throw invalid("CONDITION_NOT_MET", "Chỉ hủy khoản nháp do chính mình lập");
+        // Q-570: khoản theo sự kiện do hệ thống tự lập thì Hành chính hủy được; phí lưu trú và dòng phí theo hợp đồng
+        // thì không
+        boolean ownOrAutoEvent = item.createdBy() == access.user().accountId()
+                || item.createdBy() == 0 && store.fromEventSource(item.id());
+        if (!item.status().equals("DRAFT") || !ownOrAutoEvent)
+            throw invalid(
+                    "CONDITION_NOT_MET", "Chỉ hủy khoản nháp do mình lập hoặc khoản theo sự kiện hệ thống tự lập");
         change(item, "CANCELLED", reason);
     }
 

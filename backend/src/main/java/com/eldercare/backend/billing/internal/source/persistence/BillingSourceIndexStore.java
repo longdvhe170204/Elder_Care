@@ -8,8 +8,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -57,6 +59,16 @@ public class BillingSourceIndexStore {
                 },
                 parameters.toArray());
         return result;
+    }
+
+    /** Q-570: đơn vị nguồn có khoản đã bị người dùng hủy; hệ thống không tự lập lại. */
+    public Set<BillingSourceKey> cancelledByUser(long residentId, String sourceType) {
+        return new HashSet<>(jdbc.query(
+                "SELECT source_id,billing_unit FROM cost_item WHERE resident_id=? AND source_type=?"
+                        + " AND status='CANCELLED' AND cancelled_by>0",
+                (row, index) -> new BillingSourceKey(row.getString("source_id"), row.getString("billing_unit")),
+                residentId,
+                sourceType));
     }
 
     private List<IndexedSourceMatch> findMatching(String condition, Object... parameters) {

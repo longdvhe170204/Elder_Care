@@ -176,6 +176,18 @@ public class AllocationCommandStore {
                 jdbc.queryForObject("SELECT previous_allocation_id FROM bed_allocation WHERE id=?", Long.class, id));
     }
 
+    /** Mức chăm sóc đã giả định lúc đặt trước (004 Q-546: đổi mức kèm giường, nguồn CONTRACT); rỗng nếu theo mức hiện tại. */
+    public java.util.Optional<com.eldercare.backend.roombedallocation.api.spi.CareLevelCode> assumedLevelOf(long id) {
+        return jdbc
+                .query(
+                        "SELECT checked_care_level FROM bed_allocation WHERE id=? AND care_level_source='CONTRACT'",
+                        (rs, i) -> com.eldercare.backend.roombedallocation.api.spi.CareLevelCode.valueOf(
+                                rs.getString("checked_care_level")),
+                        id)
+                .stream()
+                .findFirst();
+    }
+
     public long previousOf(long id) {
         Long previous =
                 jdbc.queryForObject("SELECT previous_allocation_id FROM bed_allocation WHERE id=?", Long.class, id);

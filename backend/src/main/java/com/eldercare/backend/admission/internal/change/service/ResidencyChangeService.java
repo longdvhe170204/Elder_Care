@@ -17,7 +17,9 @@ import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestDeta
 import com.eldercare.backend.administration.approval.api.dto.ApprovalRequestView;
 import com.eldercare.backend.administration.approval.api.dto.CreateRequest;
 import com.eldercare.backend.administration.auditlog.api.AuditLogApi;
+import com.eldercare.backend.administration.auditlog.api.dto.AuditAction;
 import com.eldercare.backend.administration.auditlog.api.dto.AuditLogEntry;
+import com.eldercare.backend.administration.auditlog.api.dto.AuditLogRecord;
 import com.eldercare.backend.admission.api.dto.BillingPeriod;
 import com.eldercare.backend.admission.api.dto.ContractStatus;
 import com.eldercare.backend.admission.api.events.AddendumSigningAppointmentNotice;
@@ -85,7 +87,13 @@ public class ResidencyChangeService {
             Optional<com.eldercare.backend.resident.api.dto.AssessmentSummary> assessed,
             Optional<ResidentOpinion> currentOpinion,
             boolean currentOpinionOutdated,
-            List<String> warnings) {}
+            List<String> warnings,
+            String returnReason) {}
+
+    /** Hành động Trả về nháp do 000 ghi nhật ký kèm lý do (FR-043e); đọc lại để Hành chính thấy lý do trên chi tiết. */
+    private static final AuditAction RETURNED_TO_DRAFT = new AuditAction("REQUEST_RETURNED_TO_DRAFT", true);
+
+    private static final String APPROVAL_ENTITY = "M15.APPROVAL_REQUEST";
 
     private final ContractStore contracts;
     private final AddendumStore addenda;
@@ -180,6 +188,8 @@ public class ResidencyChangeService {
         ResidencyChangeContent change = ResidencyChangeContent.parse(input);
         Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
         ObjectNode content = withSystemValues(input, change, contract, requestedEffectiveDate);
+        // Dấu quyết định của người đại diện chỉ do lệnh continue-after-assessment ghi (Q-565)
+        content.remove(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT);
         ApprovalRequestView request = approvals
                 .getObject()
                 .create(new CreateRequest(ResidencyChangeHandler.TYPE, content, requestedEffectiveDate, reason, false));
@@ -242,23 +252,34 @@ public class ResidencyChangeService {
         return view(approvals.getObject().detail(approvalRequestId));
     }
 
+    /** Quyết định của gia đình sau khi Bác sĩ đánh giá khác mức đề nghị (Q-564); rút đề nghị thì hủy yêu cầu như thường. */
+    public enum CareLevelDecision {
+        /** Giữ mức gia đình đề nghị dù Bác sĩ đánh giá khác. */
+        KEEP_REQUESTED,
+        /** Đồng ý theo mức Bác sĩ đánh giá: mức đề nghị của yêu cầu đổi thành mức đó. */
+        FOLLOW_ASSESSMENT
+    }
+
     /**
-     * Q-564 (D chốt 2026-12-19): Bác sĩ đánh giá lại khác mức đề nghị, gia đình chọn tiếp tục với mức đã đề nghị (không
-     * tiếp tục thì hủy yêu cầu). Người lập (người đại diện; Hành chính khi lập tại viện) hoặc Hành chính hoàn thiện nháp của
-     * người đại diện; yêu cầu phải đang chờ gia đình quyết định (409 {@code CARE_LEVEL_DECISION_NOT_PENDING}). Ghi lần đánh
-     * giá được chấp nhận vào nội dung; Hành chính được báo hoàn thiện rồi gửi duyệt.
+     * Q-564 (D chốt 2026-12-19): Bác sĩ đánh giá lại khác mức đề nghị; Bác sĩ trao đổi với gia đình rồi ghi quyết định ngay
+     * lúc xác nhận đánh giá: giữ mức đề nghị, hoặc theo mức Bác sĩ (mức đề nghị đổi thành mức đánh giá, tính lại chi phí).
+     * Rút đề nghị thì hủy yêu cầu như thường. Chỉ Bác sĩ ghi (D bỏ phần Hành chính ghi thay 2026-12-20, Q-565); yêu cầu
+     * phải đang chờ quyết định (409 {@code CARE_LEVEL_DECISION_NOT_PENDING}). Ghi quyết định vào nội dung để Hành chính
+     * xem; Hành chính được báo hoàn thiện rồi gửi duyệt.
      */
     @BusinessCommand(requiresReason = false)
     @Transactional
-    public View continueAfterAssessment(long approvalRequestId) {
+    public View continueAfterAssessment(long approvalRequestId, CareLevelDecision decision, String note) {
         ApprovalRequestView current =
                 approvals.getObject().detail(approvalRequestId).request();
         if (!ResidencyChangeHandler.TYPE.equals(current.type())) {
             throw new NotFoundException();
         }
         CurrentUser user = currentUser.getObject();
-        if (!handler.mayActOnDraft(user, current)) {
-            throw new PermissionDeniedException("Chỉ người lập yêu cầu hoặc Hành chính được chọn tiếp tục");
+        // Gia đình không tự ghi (D chốt 2026-12-19): Bác sĩ trao đổi rồi ghi; không còn Hành chính ghi thay (D
+        // 2026-12-20)
+        if (user.type() == AccountType.FAMILY_MEMBER || !user.roles().contains(Role.DOCTOR)) {
+            throw new PermissionDeniedException("Chỉ Bác sĩ được ghi quyết định của người đại diện");
         }
         if (!"DRAFT".equals(current.status())
                 || handler.careLevelReview(current)
@@ -267,14 +288,31 @@ public class ResidencyChangeService {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     "CARE_LEVEL_DECISION_NOT_PENDING",
-                    "Yêu cầu không ở bước chờ gia đình quyết định sau khi Bác sĩ đánh giá lại.");
+                    "Yêu cầu không ở bước chờ người đại diện quyết định sau khi Bác sĩ đánh giá lại.");
         }
-        long assessmentId = handler.reassessment(current).orElseThrow().id();
+        var assessed = handler.reassessment(current).orElseThrow();
         ObjectNode content = (ObjectNode) current.content().deepCopy();
-        content.putObject(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT)
-                .put("assessmentId", assessmentId)
+        // Mức người đại diện đề nghị trước khi ghi quyết định, để chú thích "đề nghị ban đầu" khi theo mức Bác sĩ
+        // (Q-565)
+        String requestedBefore = content.path("newValue").path("careLevel").asString("");
+        CareLevelDecision chosen = decision == null ? CareLevelDecision.KEEP_REQUESTED : decision;
+        if (chosen == CareLevelDecision.FOLLOW_ASSESSMENT) {
+            // Mức đề nghị đổi thành mức Bác sĩ đánh giá; giá trị trước và chi phí tính lại như khi sửa nháp
+            ((ObjectNode) content.get("newValue"))
+                    .put("careLevel", assessed.careLevel().name());
+            ResidencyChangeContent change = ResidencyChangeContent.parse(content);
+            Contract contract = contracts.find(change.contractId()).orElseThrow(NotFoundException::new);
+            content = withSystemValues(content, change, contract, current.requestedEffectiveDate());
+        }
+        ObjectNode marker = content.putObject(ResidencyChangeHandler.CONTINUED_AFTER_ASSESSMENT);
+        marker.put("assessmentId", assessed.id())
+                .put("decision", chosen.name())
+                .put("requestedCareLevel", requestedBefore)
                 .put("decidedBy", user.accountId())
                 .put("decidedAt", time.now().toString());
+        if (note != null && !note.isBlank()) {
+            marker.put("note", note.trim());
+        }
         approvals
                 .getObject()
                 .editDraft(
@@ -730,7 +768,24 @@ public class ResidencyChangeService {
                 currentOpinion.map(o -> handler.outdated(request, o)).orElse(false),
                 // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417), không còn cảnh báo thiếu
                 // hoặc cũ
-                List.of());
+                List.of(),
+                returnReason(request));
+    }
+
+    /**
+     * Lý do của lần Trả về nháp gần nhất khi yêu cầu đang Nháp, hoặc ý kiến từ chối khi Từ chối (kiểm thử BF-08 2026-12-20).
+     */
+    private String returnReason(ApprovalRequestView request) {
+        if ("REJECTED".equals(request.status())) {
+            return request.decisionComment();
+        }
+        if (!"DRAFT".equals(request.status())) {
+            return null;
+        }
+        return auditLog.recorded(RETURNED_TO_DRAFT, APPROVAL_ENTITY, String.valueOf(request.id()), null).stream()
+                .findFirst()
+                .map(AuditLogRecord::reason)
+                .orElse(null);
     }
 
     /**

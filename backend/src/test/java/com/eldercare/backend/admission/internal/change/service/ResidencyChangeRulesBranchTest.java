@@ -187,13 +187,13 @@ class ResidencyChangeRulesBranchTest {
     }
 
     @Test
-    void check_finalStatusAndEarlyEffectiveDateAreReported() {
+    void check_finalStatusIsReported() {
         when(residents.isFinalStatus(20L)).thenReturn(true);
         ResidencyChangeContent c =
                 change(types(ChangeType.ARRIVAL_SCHEDULE), null, null, List.of(), null, null, List.of());
         List<UnmetCondition> unmet =
                 rules.check(contract(ContractStatus.ACTIVE), base(), c, LocalDate.of(2025, 1, 1), null);
-        assertThat(codes(unmet)).contains("RESIDENT_IN_FINAL_STATUS", "EFFECTIVE_DATE_BEFORE_CONTRACT_START");
+        assertThat(codes(unmet)).contains("RESIDENT_IN_FINAL_STATUS");
     }
 
     @Test
@@ -298,19 +298,21 @@ class ResidencyChangeRulesBranchTest {
     }
 
     @Test
-    void residenceType_applyingUsesTheScheduledTransferCheck() {
-        ResidencyChangeContent withBed = change(
-                types(ChangeType.RESIDENCE_TYPE),
-                ResidenceType.LONG_TERM_RESIDENTIAL,
-                null,
-                List.of(),
-                null,
-                4L,
-                List.of());
-        when(beds.checkScheduledTransfer(77L)).thenReturn(List.of(new UnmetCondition("SCHEDULE", "x")));
-        List<UnmetCondition> unmet =
-                rules.checkApply(contract(ContractStatus.ACTIVE), dayCareBase(), withBed, EFFECTIVE, 77L);
-        assertThat(codes(unmet)).containsExactly("SCHEDULE");
+    void checkApply_onlyTheThreeHardConditions() {
+        ResidencyChangeContent noEnd =
+                change(types(ChangeType.CARE_LEVEL), null, CareLevel.REGULAR, List.of(), null, null, List.of());
+        assertThat(rules.checkApply(contract(ContractStatus.ACTIVE), noEnd)).isEmpty();
+        assertThat(codes(rules.checkApply(contract(ContractStatus.ENDED), noEnd)))
+                .containsExactly("CONTRACT_NOT_ACTIVE");
+        when(residents.isFinalStatus(20L)).thenReturn(true);
+        assertThat(codes(rules.checkApply(contract(ContractStatus.ACTIVE), noEnd)))
+                .containsExactly("RESIDENT_IN_FINAL_STATUS");
+        when(residents.isFinalStatus(20L)).thenReturn(false);
+        ResidencyChangeContent withEnd =
+                change(types(ChangeType.DURATION), null, null, List.of(), LocalDate.of(2027, 1, 1), null, List.of());
+        when(contracts.overlapsActive(anyLong(), anyLong(), any(), any())).thenReturn(true);
+        assertThat(codes(rules.checkApply(contract(ContractStatus.ACTIVE), withEnd)))
+                .containsExactly("CONTRACT_OVERLAP");
     }
 
     // --- mức chăm sóc -----------------------------------------------------------------------------------------
@@ -354,6 +356,10 @@ class ResidencyChangeRulesBranchTest {
         when(contracts.serviceKind(5L))
                 .thenReturn(Optional.of(new ServiceKind("RESIDENCY_FEE", null, null, null, true)));
         assertThat(codes(services(remove(5)))).containsExactly("RESIDENCY_FEE_NOT_ALLOWED");
+        // Q-566: phí bán trú cũng không bớt được
+        when(contracts.serviceKind(5L))
+                .thenReturn(Optional.of(new ServiceKind("DAY_CARE_SESSION", null, null, null, true)));
+        assertThat(codes(services(remove(5)))).containsExactly("DAY_CARE_FEE_NOT_ALLOWED");
         when(contracts.serviceKind(5L)).thenReturn(Optional.of(new ServiceKind("EXTRA", null, null, null, true)));
         assertThat(services(remove(5))).isEmpty();
         when(contracts.serviceKind(5L)).thenReturn(Optional.empty());
@@ -396,18 +402,11 @@ class ResidencyChangeRulesBranchTest {
     }
 
     @Test
-    void bed_scheduledReservationAndApplyChecks() {
+    void bed_scheduledReservationIsChecked() {
         ResidencyChangeContent withBed = change(types(ChangeType.BED), null, null, List.of(), null, 4L, List.of());
         when(beds.checkScheduledReservation(20L, 4L, EFFECTIVE, null))
                 .thenReturn(List.of(new UnmetCondition("TAKEN", "x")));
         assertThat(codes(check(base(), withBed, 1L))).containsExactly("TAKEN");
-        when(beds.checkScheduledTransfer(77L)).thenReturn(List.of());
-        assertThat(rules.checkApply(contract(ContractStatus.ACTIVE), base(), withBed, EFFECTIVE, 77L))
-                .isEmpty();
-        // áp dụng nhưng chưa có giường mới thì vẫn kiểm theo lịch
-        ResidencyChangeContent noBed = change(types(ChangeType.BED), null, null, List.of(), null, null, List.of());
-        assertThat(codes(rules.checkApply(contract(ContractStatus.ACTIVE), base(), noBed, EFFECTIVE, 77L)))
-                .containsExactly("BED_ALLOCATION_CHECK_UNAVAILABLE");
     }
 
     @Test

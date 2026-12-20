@@ -5,9 +5,12 @@ import static com.eldercare.backend.billing.balance.internal.document.domain.Doc
 import static com.eldercare.backend.billing.balance.internal.document.domain.DocumentFormat.money;
 import static com.eldercare.backend.billing.balance.internal.document.domain.DocumentFormat.transactionType;
 
+import com.eldercare.backend.billing.balance.internal.document.domain.PaymentNoticeData.TypeTotal;
 import com.eldercare.backend.billing.balance.internal.settlement.domain.SettlementStatementData;
 import com.eldercare.backend.common.document.PdfDocument;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Dựng bảng quyết toán PDF (017 FR-034, BR-M11-22, DBR-38; research E-09). Hàm thuần: nhận số liệu chụp lúc xác nhận,
@@ -54,32 +57,34 @@ public final class SettlementStatementDocument {
         return pdf.toBytes();
     }
 
-    /** Nhóm chốt 2026-12-19: mọi kỳ của lần gom (Q-556) trong một bảng; phiên bản chụp trước Q-556 không có kỳ. */
+    /**
+     * Nhóm chốt 2026-12-19, 2026-12-20: mọi kỳ của lần gom (Q-556) trong một bảng, mỗi tháng một dòng gộp rồi các loại chi
+     * phí, cuối bảng là tổng. Nhiều bảng cùng tháng (bảng bổ sung) cộng chung; phiên bản chụp trước Q-556 không có kỳ.
+     */
     private static void costs(PdfDocument pdf, SettlementStatementData data) {
+        Map<String, Map<String, Long>> months = new LinkedHashMap<>();
+        long sum = 0;
         if (data.periods() == null || data.periods().isEmpty()) {
-            pdf.table(
-                    List.of("Loại chi phí", "Thành tiền (đ)"),
-                    data.finalPeriodTotalsByType().stream()
-                            .map(total -> List.of(total.costType(), money(total.total())))
-                            .toList(),
-                    new float[] {7f, 3f},
-                    new boolean[] {false, true});
-            pdf.paragraph("Tổng chi phí: " + money(data.finalPeriodTotal()) + " đ");
-            return;
+            addTypes(months, "", data.finalPeriodTotalsByType());
+            sum = data.finalPeriodTotal();
+        } else {
+            for (SettlementStatementData.PeriodCosts period : data.periods()) {
+                addTypes(months, month(period.period()), period.totalsByType());
+                sum += period.total();
+            }
         }
-        pdf.table(
-                List.of("Kỳ chi phí", "Loại chi phí", "Thành tiền (đ)"),
-                data.periods().stream()
-                        .flatMap(period -> period.totalsByType().stream()
-                                .map(total -> List.of(month(period.period()), total.costType(), money(total.total()))))
-                        .toList(),
-                new float[] {3f, 4f, 3f},
-                new boolean[] {false, false, true});
-        pdf.paragraph("Tổng chi phí: "
-                + money(data.periods().stream()
-                        .mapToLong(SettlementStatementData.PeriodCosts::total)
-                        .sum())
-                + " đ");
+        Map<String, Map<String, String>> printed = new LinkedHashMap<>();
+        months.forEach((month, types) -> {
+            Map<String, String> rows = new LinkedHashMap<>();
+            types.forEach((type, total) -> rows.put(type, money(total) + " đ"));
+            printed.put(month, rows);
+        });
+        pdf.groupedAmounts(printed, "Tổng", money(sum) + " đ");
+    }
+
+    private static void addTypes(Map<String, Map<String, Long>> months, String month, List<TypeTotal> totals) {
+        Map<String, Long> types = months.computeIfAbsent(month, key -> new LinkedHashMap<>());
+        totals.forEach(total -> types.merge(total.costType(), total.total(), Long::sum));
     }
 
     private static String month(String period) {

@@ -88,4 +88,22 @@ class BR_09_ApplyAddendumIT extends ChangeTestBase {
                         && e.changeTypes().contains("CARE_LEVEL")
                         && e.effectiveDate().equals(effective));
     }
+
+    /** D chốt 2026-12-20: yêu cầu thứ nhất đã áp dụng xong thì yêu cầu đổi mức thứ hai cùng ngày hiệu lực vẫn áp dụng được. */
+    @Test
+    void secondCareLevelChangeOnSameEffectiveDate_stillApplies() throws Exception {
+        Setup s = activeSetup();
+        LocalDate effective = today().plusDays(1);
+        long first = createAndApprove(
+                request(s.contractId(), "[\"CARE_LEVEL\"]", "{\"careLevel\": \"REGULAR\"}", effective));
+        applyDueOn(effective);
+        assertThat(requestStatus(first)).isEqualTo("APPLIED");
+
+        long second =
+                createAndApprove(request(s.contractId(), "[\"CARE_LEVEL\"]", "{\"careLevel\": \"BASIC\"}", effective));
+        applyDueOn(effective);
+
+        assertThat(requestStatus(second)).isEqualTo("APPLIED");
+        assertThat(careLevels.current(s.residentId())).contains(CareLevel.BASIC);
+    }
 }

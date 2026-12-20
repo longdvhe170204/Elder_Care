@@ -107,6 +107,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
 
     static final String RESIDENCY_FEE_NOT_ALLOWED_TEXT =
             "Phí lưu trú luôn thu khi người cao tuổi còn ở; muốn đổi thì dùng loại thay đổi Loại phòng hoặc Loại lưu trú.";
+    /** Bớt dòng phí bán trú trong loại Dịch vụ (Q-566; D chốt 2026-12-20). */
+    static final String DAY_CARE_FEE_NOT_ALLOWED = "DAY_CARE_FEE_NOT_ALLOWED";
+
+    static final String DAY_CARE_FEE_NOT_ALLOWED_TEXT =
+            "Phí bán trú luôn thu khi người cao tuổi còn bán trú; muốn đổi thì dùng loại thay đổi Loại lưu trú.";
     static final String RESIDENCE_TYPE_UNCHANGED = "RESIDENCE_TYPE_UNCHANGED";
     static final String ARRIVAL_SCHEDULE_UNCHANGED = "ARRIVAL_SCHEDULE_UNCHANGED";
     static final String ARRIVAL_SCHEDULE_DUPLICATE_DAY = "ARRIVAL_SCHEDULE_DUPLICATE_DAY";
@@ -192,6 +197,18 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
+     * Q-564: Bác sĩ (không kiêm Hành chính) không lập yêu cầu điều chỉnh, kể cả qua đường lập chung của 000; chặn ở
+     * đây vì {@link #validateContent} cho Bác sĩ qua khi sửa nháp kèm dấu quyết định (Q-565).
+     */
+    @Override
+    public Optional<Boolean> creatorInOwnScope(CurrentUser user, JsonNode content) {
+        if (user.roles().contains(Role.DOCTOR) && !user.roles().contains(Role.OFFICE_STAFF)) {
+            return Optional.of(false);
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Hình dạng nội dung (422) và ai được lập loại nào (FR-039): Bác sĩ chỉ loại đổi mức chăm sóc; người thân phải là
      * người đại diện hiệu lực của người cao tuổi.
      */
@@ -200,8 +217,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         ResidencyChangeContent change = ResidencyChangeContent.parse(content);
         CurrentUser user = currentUser.getObject();
         // Q-564 (D chốt 2026-12-19): điều chỉnh hợp đồng chỉ bắt đầu từ gia đình (gửi đề nghị, hoặc Hành chính lập tại
-        // quầy); Bác sĩ đánh giá lại khi có đề nghị, không tự lập yêu cầu
-        if (user.roles().contains(Role.DOCTOR) && !user.roles().contains(Role.OFFICE_STAFF)) {
+        // quầy); Bác sĩ đánh giá lại khi có đề nghị, không tự lập yêu cầu. Bác sĩ ghi quyết định của người đại diện
+        // (Q-565) sửa nháp kèm dấu continuedAfterAssessment; lúc lập, dấu này bị bỏ khỏi nội dung nên không giả được
+        if (user.roles().contains(Role.DOCTOR)
+                && !user.roles().contains(Role.OFFICE_STAFF)
+                && !content.has(CONTINUED_AFTER_ASSESSMENT)) {
             throw new PermissionDeniedException(
                     "Bác sĩ không lập yêu cầu điều chỉnh; gia đình gửi đề nghị hoặc Hành chính lập tại viện (Q-564).");
         }
@@ -565,6 +585,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                                 "Dịch vụ chăm sóc chỉ được thay đổi thông qua chức năng đổi mức chăm sóc."));
                     } else if ("RESIDENCY_FEE".equals(kind.type())) {
                         unmet.add(new UnmetCondition(RESIDENCY_FEE_NOT_ALLOWED, RESIDENCY_FEE_NOT_ALLOWED_TEXT));
+                    } else if ("DAY_CARE_SESSION".equals(kind.type())) {
+                        // Q-566: phí bán trú luôn thu khi còn bán trú, như phí lưu trú
+                        unmet.add(new UnmetCondition(DAY_CARE_FEE_NOT_ALLOWED, DAY_CARE_FEE_NOT_ALLOWED_TEXT));
                     }
                 });
                 continue;
@@ -816,6 +839,11 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (request.requesterId() == user.accountId()) {
             return true;
         }
+        // Q-565: Bác sĩ ghi quyết định của người đại diện vào nháp (continue-after-assessment); chỉ ở bước chờ quyết
+        // định, lúc đó gửi duyệt vẫn bị chặn bởi điều kiện CARE_LEVEL_AWAITING_FAMILY_DECISION
+        if (mayDecideCareLevel(user, request)) {
+            return true;
+        }
         // Hành chính hoàn thiện cả nháp của Bác sĩ rồi gửi duyệt (Bác sĩ không tự gửi duyệt)
         return user.roles().contains(Role.OFFICE_STAFF)
                 && accounts.getObject()
@@ -851,6 +879,19 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 || (user.type() != AccountType.FAMILY_MEMBER
                         && user.roles().contains(Role.DOCTOR)
                         && careLevelReview(request).isPresent());
+    }
+
+    /**
+     * Q-564 (D chốt 2026-12-19): Bác sĩ trao đổi với gia đình rồi ghi quyết định ngay sau khi đánh giá khác mức đề nghị;
+     * yêu cầu đang chờ quyết định đó. Chỉ Bác sĩ ghi (D bỏ phần Hành chính ghi thay 2026-12-20, Q-565).
+     */
+    public boolean mayDecideCareLevel(CurrentUser user, ApprovalRequestView request) {
+        return user.type() != AccountType.FAMILY_MEMBER
+                && user.roles().contains(Role.DOCTOR)
+                && ApprovalStatus.DRAFT.equals(request.status())
+                && careLevelReview(request)
+                        .filter(r -> r == CareLevelReview.AWAITING_FAMILY_DECISION)
+                        .isPresent();
     }
 
     /** Hành chính, Bác sĩ, người đại diện lập (Phụ lục 27 dòng "Yêu cầu thay đổi lưu trú", ô T). */
@@ -1069,13 +1110,17 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     /** FR-043e: người lập, Hành chính được báo khi yêu cầu bị trả về nháp. */
     @Override
     public void onReturnToDraft(ApprovalRequestView request, com.eldercare.backend.common.Reason reason) {
-        Long requesterStaff = accounts.getObject()
+        events.publishEvent(new ResidencyChangeReturnedToDraft(
+                request.id(), request.target().residentId(), requesterStaff(request), reason.value(), time.now()));
+    }
+
+    /** Hồ sơ nhân viên của người lập; người đại diện tự lập qua cổng thì không có. */
+    private Long requesterStaff(ApprovalRequestView request) {
+        return accounts.getObject()
                 .byId(request.requesterId())
                 .filter(a -> a.type() != AccountType.FAMILY_MEMBER)
                 .map(a -> a.staffId())
                 .orElse(null);
-        events.publishEvent(new ResidencyChangeReturnedToDraft(
-                request.id(), request.target().residentId(), requesterStaff, reason.value(), time.now()));
     }
 
     /**
@@ -1085,9 +1130,12 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     @Override
     public boolean mayCancel(CurrentUser user, ApprovalRequestView request) {
         if (ApprovalStatus.DRAFT.equals(request.status())) {
-            // Q-564: Bác sĩ chỉ xem nháp đổi mức để đánh giá lại; gia đình (hoặc Hành chính) hủy khi không tiếp tục
+            // Q-564: Bác sĩ chỉ xem nháp đổi mức để đánh giá lại, nhưng ghi được việc gia đình rút đề nghị (hủy) sau
+            // khi
+            // đánh giá khác mức đề nghị; gia đình (hoặc Hành chính) hủy như thường
             return mayActOnDraft(user, request)
-                    || (user.type() != AccountType.FAMILY_MEMBER && user.roles().contains(Role.OFFICE_STAFF));
+                    || (user.type() != AccountType.FAMILY_MEMBER && user.roles().contains(Role.OFFICE_STAFF))
+                    || mayDecideCareLevel(user, request);
         }
         if (request.requesterId() == user.accountId()) {
             return true;
@@ -1113,7 +1161,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 time.now()));
     }
 
-    private static final Map<ChangeType, String> TYPE_LABELS = Map.of(
+    static final Map<ChangeType, String> TYPE_LABELS = Map.of(
             ChangeType.RESIDENCE_TYPE, "Loại lưu trú",
             ChangeType.CARE_LEVEL, "Mức chăm sóc",
             ChangeType.SERVICE, "Dịch vụ",
@@ -1146,13 +1194,15 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                 + ".");
     }
 
-    /** Báo người đại diện kết quả (FR-043g). */
+    /** Báo người đại diện kết quả (FR-043g); Từ chối, Hủy báo cả người lập, Hành chính (Q-568). */
     void outcome(ApprovalRequestView request, ResidencyChangeOutcomeNotice.Outcome outcome) {
         events.publishEvent(new ResidencyChangeOutcomeNotice(
                 request.id(),
                 request.target().residentId(),
                 outcome,
                 names(ResidencyChangeContent.parse(request.content()).changeTypes()),
+                requesterStaff(request),
+                outcome == ResidencyChangeOutcomeNotice.Outcome.REJECTED ? request.decisionComment() : null,
                 time.now()));
     }
 
@@ -1174,7 +1224,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * FR-045: hợp đồng gốc còn Hiệu lực, người cao tuổi chưa ở trạng thái cuối, điều kiện FR-041 còn thỏa. Không thỏa thì
+     * FR-045: hợp đồng gốc còn Hiệu lực, người cao tuổi chưa ở trạng thái cuối, ngày kết thúc mới không chồng hợp đồng khác (Q-569). Không thỏa thì
      * yêu cầu chuyển Áp dụng không thành ngay sau hàm này, cùng transaction, nên đóng phụ lục tại đây (phụ lục Không áp dụng,
      * thuộc tính được nhả); module không nghe {@code RequestApplyFailed} được (M13ArchTest).
      */
@@ -1205,7 +1255,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (base.isEmpty()) {
             return List.of(new UnmetCondition("CONTRACT_NOT_ACTIVE", "Hợp đồng chưa có nội dung đã ký"));
         }
-        return rules.checkApply(contract, base.get().content(), change, request.actualEffectiveDate(), request.id());
+        return rules.checkApply(contract, change);
     }
 
     @Override

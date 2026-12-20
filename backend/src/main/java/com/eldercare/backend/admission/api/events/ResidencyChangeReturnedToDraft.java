@@ -16,7 +16,7 @@ import java.util.Optional;
 
 /**
  * Người duyệt trả yêu cầu thay đổi lưu trú về Nháp kèm lý do (FR-043e, Q-419): báo người lập (nhân viên) và Hành chính,
- * mức Nhẹ. Xác nhận người đại diện cũ đã bị bỏ, phải xác nhận lại trước khi gửi duyệt.
+ * mức Nhẹ. Không còn bước xác nhận với người đại diện trước khi gửi duyệt (Q-557).
  */
 public record ResidencyChangeReturnedToDraft(
         long requestId, long residentId, Long requesterStaffId, String reason, Instant at)
@@ -28,8 +28,7 @@ public record ResidencyChangeReturnedToDraft(
         if (requesterStaffId != null) {
             recipients.add(new RecipientGroup.Staff(requesterStaffId, "REQUESTER"));
         }
-        String text = "Yêu cầu điều chỉnh hợp đồng được trả về Nháp để sửa: " + reason
-                + ". Xác nhận với người đại diện trước đó đã bị bỏ, cần xác nhận lại rồi gửi duyệt.";
+        String text = "Yêu cầu điều chỉnh hợp đồng được trả về Nháp để sửa: " + reason;
         return List.of(new NotificationRequest(
                 "M02",
                 "RESIDENCY_CHANGE_RETURNED_TO_DRAFT",

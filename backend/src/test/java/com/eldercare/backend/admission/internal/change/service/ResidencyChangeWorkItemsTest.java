@@ -112,12 +112,14 @@ class ResidencyChangeWorkItemsTest {
     }
 
     @Test
-    void items_Q564_awaitingTheFamilysDecisionOnTheAppIsNobodysWork() {
+    void items_Q565_awaitingTheFamilysDecisionStaysWithTheDoctor() {
         when(user.roles()).thenReturn(Set.of(Role.OFFICE_STAFF, Role.DOCTOR));
         List<ResidencyChangeService.View> views =
                 List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION));
         when(changes.list(any(), any())).thenReturn(views);
-        assertThat(source.items()).isEmpty();
+        assertThat(source.items())
+                .singleElement()
+                .satisfies(i -> assertThat(i.steps()).containsExactly(WorkStep.DECIDE_CARE_LEVEL));
     }
 
     @Test
@@ -143,12 +145,14 @@ class ResidencyChangeWorkItemsTest {
     }
 
     @Test
-    void items_Q564_doctorDoesNotGetTheAssessedFollowUp() {
+    void items_Q565_doctorDecidesEvenWhenRequestedAtFacility() {
         when(user.roles()).thenReturn(Set.of(Role.DOCTOR));
         List<ResidencyChangeService.View> views =
                 List.of(view(5, "DRAFT", null, ResidencyChangeHandler.CareLevelReview.AWAITING_FAMILY_DECISION, true));
         when(changes.list(any(), any())).thenReturn(views);
-        assertThat(source.items()).isEmpty();
+        assertThat(source.items())
+                .singleElement()
+                .satisfies(x -> assertThat(x.steps()).containsExactly(WorkStep.DECIDE_CARE_LEVEL));
     }
 
     @Test
@@ -210,7 +214,8 @@ class ResidencyChangeWorkItemsTest {
                 Optional.empty(),
                 Optional.empty(),
                 false,
-                List.of());
+                List.of(),
+                null);
     }
 
     private static Addendum addendum(Addendum.Status status) {
