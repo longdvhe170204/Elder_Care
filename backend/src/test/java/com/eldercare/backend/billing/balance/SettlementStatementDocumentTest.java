@@ -80,8 +80,8 @@ class SettlementStatementDocumentTest {
     }
 
     /**
-     * Q-556, nhóm chốt 2026-12-19: mọi kỳ của lần gom chi phí kết thúc lưu trú nằm trong một bảng (kỳ, loại, thành tiền),
-     * không tách bảng theo kỳ, không ghi loại bảng.
+     * Q-556, nhóm chốt 2026-12-19, 2026-12-20: mọi kỳ của lần gom nằm trong một bảng, mỗi tháng một dòng gộp rồi các loại
+     * chi phí, cuối bảng là tổng; bảng bổ sung cùng tháng cộng chung, không ghi loại bảng.
      */
     @Test
     void Q_556_listsEveryPeriodOfTheEndingGather() {
@@ -98,16 +98,16 @@ class SettlementStatementDocumentTest {
                                 "2026-11",
                                 "Bảng kỳ cuối",
                                 List.of(new TypeTotal("Phí lưu trú", 4_500_000), new TypeTotal("Thuốc", 120_000)),
-                                4_620_000)))));
+                                4_620_000),
+                        new SettlementStatementData.PeriodCosts(
+                                "2026-11", "Bảng bổ sung", List.of(new TypeTotal("Thuốc", 30_000)), 30_000)))));
 
         assertThat(pdf)
-                .contains("Tháng 10/2026")
-                .contains("Suất ăn người thân")
-                .contains("Tháng 11/2026")
-                .contains("Tổng chi phí: 4.920.000")
-                .containsOnlyOnce("Kỳ chi phí")
+                .containsPattern("Tháng 10/2026\\s*Suất ăn người thân\\s*300\\.000 đ\\s*Tháng 11/2026\\s*Phí lưu trú"
+                        + "\\s*4\\.500\\.000 đ\\s*Thuốc\\s*150\\.000 đ\\s*Tổng\\s*4\\.950\\.000 đ")
+                .containsOnlyOnce("Tháng 11/2026")
                 .doesNotContainIgnoringCase("kỳ cuối")
-                .doesNotContain("Bảng thường")
+                .doesNotContain("Bảng thường", "Bảng bổ sung")
                 .doesNotContain("Cộng tháng");
     }
 
@@ -118,7 +118,7 @@ class SettlementStatementDocumentTest {
 
         assertThat(pdf)
                 .contains("Phí lưu trú")
-                .contains("Tổng chi phí: 4.620.000")
+                .containsPattern("Tổng\\s*4\\.620\\.000 đ")
                 .doesNotContainIgnoringCase("kỳ cuối");
     }
 
