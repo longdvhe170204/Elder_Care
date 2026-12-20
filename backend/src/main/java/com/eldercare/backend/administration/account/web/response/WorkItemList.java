@@ -2,6 +2,7 @@ package com.eldercare.backend.administration.account.web.response;
 
 import com.eldercare.backend.common.work.WorkFlow;
 import com.eldercare.backend.common.work.WorkItem;
+import com.eldercare.backend.common.work.WorkPriority;
 import com.eldercare.backend.common.work.WorkStep;
 import com.eldercare.backend.common.work.WorkSubjectType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,7 +39,14 @@ public record WorkItemList(
             List<WorkStep> steps,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            Instant since) {
+            Instant since,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            WorkPriority priority,
+
+            @Schema(types = {"string", "null"}) String alertType,
+
+            @Schema(types = {"string", "null"}) String alertTypeName) {
 
         static Item of(WorkItem item) {
             return new Item(
@@ -47,7 +55,10 @@ public record WorkItemList(
                     item.residentId(),
                     item.title(),
                     item.steps(),
-                    item.since());
+                    item.since(),
+                    item.priority(),
+                    item.alertType(),
+                    item.alertTypeName());
         }
     }
 

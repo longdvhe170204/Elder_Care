@@ -6,9 +6,11 @@ import com.eldercare.backend.administration.shared.api.SimpleRecordApi;
 import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.belongings.internal.inventorycheck.domain.InventoryCheck;
 import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.common.work.WorkFlow;
 import com.eldercare.backend.common.work.WorkItem;
 import com.eldercare.backend.common.work.WorkItemSource;
+import com.eldercare.backend.common.work.WorkPriority;
 import com.eldercare.backend.common.work.WorkStep;
 import com.eldercare.backend.common.work.WorkSubject;
 import com.eldercare.backend.common.work.WorkSubjectType;
@@ -29,7 +31,10 @@ class InventoryWorkItems implements WorkItemSource {
     private final SimpleRecordApi records;
     private final ObjectProvider<CurrentUser> currentUser;
 
-    InventoryWorkItems(SimpleRecordApi records, ObjectProvider<CurrentUser> currentUser) {
+    private final BusinessTime time;
+
+    InventoryWorkItems(SimpleRecordApi records, ObjectProvider<CurrentUser> currentUser, BusinessTime time) {
+        this.time = time;
         this.records = records;
         this.currentUser = currentUser;
     }
@@ -50,7 +55,10 @@ class InventoryWorkItems implements WorkItemSource {
                             + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
                                     .format(r.content().dueDate()),
                     List.of(WorkStep.COUNT_INVENTORY),
-                    r.createdAt()));
+                    r.createdAt(),
+                    r.content().late() || time.today().isAfter(r.content().dueDate())
+                            ? WorkPriority.HIGH
+                            : WorkPriority.NORMAL));
         }
         return result;
     }

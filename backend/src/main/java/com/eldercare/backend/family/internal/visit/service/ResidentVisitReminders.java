@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Nhắc người cao tuổi có tài khoản Hoạt động về lượt thăm Đã duyệt trong ngày (012 T069; FR-069, research F-18): việc
- * nửa đêm cho mọi lượt của ngày, lượt lập trong ngày nhắc ngay khi lập. Không lập bản ghi (Q-306).
+ * nửa đêm nhắc lượt của ngày. Khi lập lượt, báo ngay cả khi đặt trước. Không lập bản ghi (Q-306).
  */
 @Component
 public class ResidentVisitReminders {
@@ -49,21 +49,20 @@ public class ResidentVisitReminders {
         LocalDate day = scheduledAt.atZone(BusinessTime.ZONE).toLocalDate();
         int sent = 0;
         for (SimpleRecord<Visit> v : records.listByStatus(Visit.KIND, Set.of(Status.APPROVED.name()))) {
-            if (v.content().date().equals(day) && remind(v, actualAt)) {
+            if (v.content().date().equals(day) && remind(v, actualAt, null)) {
                 sent++;
             }
         }
         return sent;
     }
 
-    /** Lượt vừa lập cho chính ngày hôm nay. */
+    /** Báo ngay khi đăng ký. Lượt trong ngày dùng chung khóa với lời nhắc để tránh gửi hai lần. */
     void onRegistered(SimpleRecord<Visit> v) {
-        if (v.content().date().equals(time.today())) {
-            remind(v, time.now());
-        }
+        LocalDate day = v.content().date();
+        remind(v, time.now(), day.isAfter(time.today()) ? day : null);
     }
 
-    private boolean remind(SimpleRecord<Visit> v, Instant at) {
+    private boolean remind(SimpleRecord<Visit> v, Instant at, LocalDate advanceDate) {
         long residentId = v.residentId();
         boolean hasAccount = accounts.byResident(residentId)
                 .filter(a -> a.status() == AccountStatus.ACTIVE)
@@ -78,8 +77,8 @@ public class ResidentVisitReminders {
                 .map(FamilyMember::fullName)
                 .ifPresent(visitors::add);
         visit.companions().forEach(c -> visitors.add(c.fullName()));
-        events.publishEvent(
-                new ResidentVisitReminder(v.id(), residentId, visit.startTime(), visit.endTime(), visitors, at));
+        events.publishEvent(new ResidentVisitReminder(
+                v.id(), residentId, visit.startTime(), visit.endTime(), visitors, at, advanceDate));
         return true;
     }
 }

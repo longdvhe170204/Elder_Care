@@ -10,10 +10,12 @@ import com.eldercare.backend.administration.account.api.dto.Function;
 import com.eldercare.backend.administration.account.api.dto.Operation;
 import com.eldercare.backend.administration.account.api.dto.PermissionKey;
 import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.work.WorkPriority;
 import com.eldercare.backend.common.work.WorkStep;
 import com.eldercare.backend.incident.internal.alert.domain.AlertDetails;
 import com.eldercare.backend.incident.internal.alert.domain.AlertRecord;
 import com.eldercare.backend.incident.internal.alert.domain.IncidentLevel;
+import com.eldercare.backend.incident.internal.alert.domain.IncidentTypeView;
 import com.eldercare.backend.resident.api.ResidentApi;
 import com.eldercare.backend.resident.api.dto.IdentityView;
 import com.eldercare.backend.support.FakePermissions;
@@ -43,6 +45,8 @@ class AlertWorkItemsTest {
 
     private static AlertDetails row(long id, Long resident, IncidentLevel level, int escalation, String... commands) {
         var alert = mock(AlertRecord.class);
+        when(alert.type()).thenReturn(id == 1 ? "CHI_SO" : "FALL");
+        when(alert.typeLock()).thenReturn(id == 1 ? "VUOT_NGUONG:1" : "THU_CONG:2");
         when(alert.id()).thenReturn(id);
         when(alert.residentId()).thenReturn(resident);
         when(alert.level()).thenReturn(level);
@@ -57,7 +61,12 @@ class AlertWorkItemsTest {
         var permissions = mock(PermissionApi.class);
         when(permissions.permissions(user))
                 .thenReturn(Set.of(new PermissionKey(Function.ALERT_HANDLING, Operation.VIEW)));
-        return new AlertWorkItems(alerts, residents(), permissions, provider(user));
+        var catalog = mock(IncidentCatalogService.class);
+        var type = mock(IncidentTypeView.class);
+        when(type.code()).thenReturn("FALL");
+        when(type.name()).thenReturn("Té ngã");
+        when(catalog.incidentTypes()).thenReturn(List.of(type));
+        return new AlertWorkItems(alerts, residents(), permissions, provider(user), catalog);
     }
 
     @Test
@@ -72,6 +81,10 @@ class AlertWorkItemsTest {
 
         assertThat(items).extracting(i -> i.subject().id()).containsExactly(1L, 2L);
         assertThat(items).allSatisfy(i -> assertThat(i.steps()).containsExactly(WorkStep.RECEIVE_ALERT));
+        assertThat(items).extracting(i -> i.priority()).containsExactly(WorkPriority.CRITICAL, WorkPriority.MEDIUM);
+        assertThat(items.get(0).alertType()).isEqualTo("CHI_SO");
+        assertThat(items.get(0).since()).isEqualTo(Instant.parse("2026-12-15T09:00:00Z"));
+        assertThat(items.get(1).alertTypeName()).isEqualTo("Té ngã");
         assertThat(items.get(0).title()).isEqualTo("Vũ Văn Hải · NCT-2026-009105 · mức Khẩn cấp");
         assertThat(items.get(1).title()).isEqualTo("Cảnh báo số 2 · mức Trung bình");
     }
