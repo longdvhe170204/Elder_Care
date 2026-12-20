@@ -303,7 +303,12 @@ paths:
       summary: "Thông tin chung: họ tên, ảnh, phòng, trạng thái, lượt vắng, lịch đến/về, lượt thăm và phản hồi của mình, thực đơn chung (bản tin bỏ theo Q-396)"
       x-fr: [FR-046, FR-047]
       x-family-member: true
-      parameters: [ { $ref: '#/components/parameters/ResidentId' } ]
+      parameters:
+        - { $ref: '#/components/parameters/ResidentId' }
+        - name: week
+          in: query
+          description: Ngày bất kỳ trong tuần thực đơn từ thứ Hai đến Chủ nhật. Nếu bỏ trống, trả bảy ngày từ hôm nay. Chỉ áp dụng cho thực đơn.
+          schema: { type: string, format: date }
       responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Problem' } }
   /family-portal/residents/{residentId}/daily-care-schedule:
     get:

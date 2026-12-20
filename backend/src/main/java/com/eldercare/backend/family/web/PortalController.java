@@ -78,8 +78,8 @@ class PortalController {
                 description = "PERMISSION_DENIED",
                 content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemBody.class)))
     })
-    PortalService.General general(@PathVariable long residentId) {
-        return portal.general(residentId);
+    PortalService.General general(@PathVariable long residentId, @RequestParam(required = false) LocalDate week) {
+        return portal.general(residentId, week);
     }
 
     @GetMapping("/family-portal/residents/{residentId}/health/{section}")
