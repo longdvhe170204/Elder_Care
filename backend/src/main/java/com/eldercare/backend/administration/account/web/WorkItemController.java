@@ -22,8 +22,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 000 T116 (FR-073 → FR-076; api-000 {@code GET /me/work-items}): gộp việc của mọi {@link WorkItemSource}, sắp theo lúc
- * bắt đầu chờ (cũ trước). Nguồn lỗi bị bỏ qua và ghi log, không làm hỏng cả danh sách. Chỉ tài khoản nhân viên.
+ * 000 T116 (FR-073 → FR-076; api-000 {@code GET /me/work-items}): gộp việc của mọi {@link WorkItemSource}, sắp theo mức
+ * ưu tiên rồi thời điểm bắt đầu chờ (cũ trước). Nguồn lỗi bị bỏ qua và ghi log, không làm hỏng cả danh sách. Chỉ tài khoản nhân viên.
  */
 @RestController
 class WorkItemController {
@@ -62,7 +62,10 @@ class WorkItemController {
                 LOG.warn("Bỏ qua nguồn việc {} bị lỗi", source.getClass().getSimpleName(), e);
             }
         }
-        items.sort(Comparator.comparing(WorkItem::since));
+        items.sort(Comparator.comparing(WorkItem::priority)
+                .thenComparing(WorkItem::since)
+                .thenComparing(WorkItem::flow)
+                .thenComparingLong(i -> i.subject().id()));
         return WorkItemList.of(items);
     }
 }

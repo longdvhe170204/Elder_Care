@@ -137,7 +137,7 @@ class WorkItemsIT extends M02TestBase {
     }
 
     @Test
-    void T115_sortedBySince_oldestFirst() throws Exception {
+    void T115_sortedByPriorityThenSince() throws Exception {
         long first = admissionResident();
         application(first);
         long second = admissionResident();
@@ -146,8 +146,14 @@ class WorkItemsIT extends M02TestBase {
         JsonNode items = workItems(office).get("items");
 
         for (int i = 1; i < items.size(); i++) {
-            assertThat(items.get(i - 1).get("since").asString())
-                    .isLessThanOrEqualTo(items.get(i).get("since").asString());
+            var priorities = java.util.List.of("CRITICAL", "HIGH", "MEDIUM", "NORMAL");
+            int previous = priorities.indexOf(items.get(i - 1).get("priority").asString());
+            int current = priorities.indexOf(items.get(i).get("priority").asString());
+            assertThat(previous).isBetween(0, current);
+            if (previous == current) {
+                assertThat(items.get(i - 1).get("since").asString())
+                        .isLessThanOrEqualTo(items.get(i).get("since").asString());
+            }
         }
     }
 

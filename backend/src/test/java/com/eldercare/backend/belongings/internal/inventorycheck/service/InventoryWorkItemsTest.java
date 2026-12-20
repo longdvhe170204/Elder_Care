@@ -8,6 +8,8 @@ import com.eldercare.backend.administration.shared.api.SimpleRecordApi;
 import com.eldercare.backend.administration.shared.api.dto.SimpleRecord;
 import com.eldercare.backend.belongings.internal.inventorycheck.domain.InventoryCheck;
 import com.eldercare.backend.common.Role;
+import com.eldercare.backend.common.time.BusinessTime;
+import com.eldercare.backend.common.work.WorkPriority;
 import com.eldercare.backend.common.work.WorkStep;
 import com.eldercare.backend.support.FakePermissions;
 import java.time.Instant;
@@ -34,7 +36,9 @@ class InventoryWorkItemsTest {
                 .thenReturn(List.of(row));
         ObjectProvider<CurrentUser> provider = mock(ObjectProvider.class);
         when(provider.getObject()).thenReturn(user);
-        return new InventoryWorkItems(records, provider).items();
+        var time = mock(BusinessTime.class);
+        when(time.today()).thenReturn(LocalDate.of(2026, 12, 1));
+        return new InventoryWorkItems(records, provider, time).items();
     }
 
     @Test
@@ -44,6 +48,7 @@ class InventoryWorkItemsTest {
                 .satisfies(i -> {
                     var item = (com.eldercare.backend.common.work.WorkItem) i;
                     assertThat(item.steps()).containsExactly(WorkStep.COUNT_INVENTORY);
+                    assertThat(item.priority()).isEqualTo(WorkPriority.HIGH);
                     assertThat(item.title()).isEqualTo("Phiếu kiểm kê kỳ 2026-11, hạn 30/11/2026");
                 });
         assertThat(itemsFor(FakePermissions.user(2, Role.NURSING_STAFF))).isEmpty();
