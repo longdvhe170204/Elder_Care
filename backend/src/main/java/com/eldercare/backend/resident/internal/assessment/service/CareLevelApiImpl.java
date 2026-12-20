@@ -18,6 +18,7 @@ import com.eldercare.backend.resident.internal.assessment.persistence.CareLevelH
 import com.eldercare.backend.resident.internal.health.service.M01Catalogs;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -91,6 +92,14 @@ public class CareLevelApiImpl implements CareLevelApi {
     public void applyChange(long residentId, CareLevel level, LocalDate effectiveDate, long approvalRequestId) {
         Optional<CareLevel> previous = history.current(residentId);
         Instant effectiveFrom = time.startOfDay(effectiveDate);
+        // Khóa lịch sử là (người, thời điểm hiệu lực): lần đổi mức thứ hai cùng ngày hiệu lực lùi 1 micro giây để áp
+        // dụng được (D chốt 2026-12-20)
+        Set<Instant> taken = history.history(residentId).stream()
+                .map(CareLevelAtDate::effectiveFrom)
+                .collect(Collectors.toSet());
+        while (taken.contains(effectiveFrom)) {
+            effectiveFrom = effectiveFrom.plus(1, ChronoUnit.MICROS);
+        }
         history.apply(
                 residentId,
                 level,

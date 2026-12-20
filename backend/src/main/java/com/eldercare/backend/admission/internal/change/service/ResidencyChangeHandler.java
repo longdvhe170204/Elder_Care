@@ -1224,7 +1224,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /**
-     * FR-045: hợp đồng gốc còn Hiệu lực, người cao tuổi chưa ở trạng thái cuối, điều kiện FR-041 còn thỏa. Không thỏa thì
+     * FR-045: hợp đồng gốc còn Hiệu lực, người cao tuổi chưa ở trạng thái cuối, ngày kết thúc mới không chồng hợp đồng khác (Q-569). Không thỏa thì
      * yêu cầu chuyển Áp dụng không thành ngay sau hàm này, cùng transaction, nên đóng phụ lục tại đây (phụ lục Không áp dụng,
      * thuộc tính được nhả); module không nghe {@code RequestApplyFailed} được (M13ArchTest).
      */
@@ -1255,7 +1255,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         if (base.isEmpty()) {
             return List.of(new UnmetCondition("CONTRACT_NOT_ACTIVE", "Hợp đồng chưa có nội dung đã ký"));
         }
-        return rules.checkApply(contract, base.get().content(), change, request.actualEffectiveDate(), request.id());
+        return rules.checkApply(contract, change);
     }
 
     @Override

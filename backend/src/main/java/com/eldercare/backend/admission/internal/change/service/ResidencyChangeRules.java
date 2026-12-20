@@ -81,25 +81,31 @@ class ResidencyChangeRules {
     }
 
     /**
-     * @param requestId yêu cầu đang xét để loại khỏi kiểm trùng thuộc tính (FR-046); {@code null} khi áp dụng, vì lúc đó
-     *     chính yêu cầu giữ thuộc tính
+     * Điều kiện lúc áp dụng (FR-045, D chốt 2026-12-20, Q-569): chỉ còn ba điều kiện cứng mà lúc gửi duyệt chưa thể biết
+     * trước, là hợp đồng gốc còn Hiệu lực, người cao tuổi chưa ở trạng thái cuối, ngày kết thúc mới không chồng hợp đồng đang
+     * hiệu lực khác; luật nghiệp vụ còn lại đã kiểm lúc gửi duyệt và lúc duyệt.
      */
-    List<UnmetCondition> check(
-            Contract contract, JsonNode base, ResidencyChangeContent change, LocalDate effective, Long requestId) {
-        return check(contract, base, change, effective, requestId, null);
-    }
-
-    /**
-     * Điều kiện áp dụng (FR-045): giường mới kiểm qua phân bổ đã đặt trước lúc duyệt ({@code checkScheduledTransfer}), không
-     * kiểm lại như lúc đặt trước (chính phân bổ Tương lai đó sẽ chặn).
-     */
-    List<UnmetCondition> checkApply(
-            Contract contract,
-            JsonNode base,
-            ResidencyChangeContent change,
-            LocalDate effective,
-            long applyingRequestId) {
-        return check(contract, base, change, effective, null, applyingRequestId);
+    List<UnmetCondition> checkApply(Contract contract, ResidencyChangeContent change) {
+        List<UnmetCondition> unmet = new ArrayList<>();
+        if (contract.status() != ContractStatus.ACTIVE) {
+            unmet.add(new UnmetCondition("CONTRACT_NOT_ACTIVE", "Hợp đồng gốc không còn ở trạng thái Hiệu lực."));
+            return unmet;
+        }
+        if (residents.isFinalStatus(contract.residentId())) {
+            unmet.add(new UnmetCondition(
+                    "RESIDENT_IN_FINAL_STATUS",
+                    "Người cao tuổi đã hoàn tất hoặc kết thúc lưu trú, không thể điều chỉnh hợp đồng."));
+        }
+        LocalDate endDate = change.endDate();
+        if ((change.has(ChangeType.DURATION) || change.has(ChangeType.RESIDENCE_TYPE))
+                && endDate != null
+                && contracts.overlapsActive(
+                        contract.residentId(), contract.id(), contract.content().startDate(), endDate)) {
+            unmet.add(new UnmetCondition(
+                    "CONTRACT_OVERLAP",
+                    "Ngày kết thúc mới làm hợp đồng bị trùng khoảng thời gian với một hợp đồng đang hiệu lực khác."));
+        }
+        return unmet;
     }
 
     static List<UnmetCondition> dayCareConditions(JsonNode base, ResidencyChangeContent change) {
@@ -117,13 +123,9 @@ class ResidencyChangeRules {
         return dayCare && !basic ? List.of(new UnmetCondition(DayCareRule.CODE, DayCareRule.MESSAGE)) : List.of();
     }
 
-    private List<UnmetCondition> check(
-            Contract contract,
-            JsonNode base,
-            ResidencyChangeContent change,
-            LocalDate effective,
-            Long requestId,
-            Long applyingRequestId) {
+    /** @param requestId yêu cầu đang xét để loại khỏi kiểm trùng thuộc tính (FR-046); {@code null} khi chưa có yêu cầu */
+    List<UnmetCondition> check(
+            Contract contract, JsonNode base, ResidencyChangeContent change, LocalDate effective, Long requestId) {
         List<UnmetCondition> unmet = new ArrayList<>();
         if (contract.status() != ContractStatus.ACTIVE) {
             unmet.add(new UnmetCondition("CONTRACT_NOT_ACTIVE", "Hợp đồng gốc không còn ở trạng thái Hiệu lực."));
@@ -133,11 +135,6 @@ class ResidencyChangeRules {
             unmet.add(new UnmetCondition(
                     "RESIDENT_IN_FINAL_STATUS",
                     "Người cao tuổi đã hoàn tất hoặc kết thúc lưu trú, không thể điều chỉnh hợp đồng."));
-        }
-        if (effective.isBefore(contract.content().startDate())) {
-            unmet.add(new UnmetCondition(
-                    "EFFECTIVE_DATE_BEFORE_CONTRACT_START",
-                    "Ngày hiệu lực không được sớm hơn ngày bắt đầu của hợp đồng gốc."));
         }
         if (requestId != null) {
             for (ChangeType type : addenda.pendingConflicts(contract.residentId(), change.changeTypes(), requestId)) {
@@ -152,7 +149,7 @@ class ResidencyChangeRules {
         ResidenceType baseType = ResidenceType.valueOf(base.get("residenceType").asString());
         ResidenceType resultType = change.residenceType() != null ? change.residenceType() : baseType;
         if (change.has(ChangeType.RESIDENCE_TYPE)) {
-            residenceType(unmet, contract.residentId(), change, baseType, effective, applyingRequestId);
+            residenceType(unmet, contract.residentId(), change, baseType, effective);
         }
         if (change.has(ChangeType.CARE_LEVEL)) {
             careLevel(unmet, base, change, effective);
@@ -163,14 +160,6 @@ class ResidencyChangeRules {
         LocalDate endDate = change.endDate();
         if (change.has(ChangeType.DURATION) || (change.has(ChangeType.RESIDENCE_TYPE) && endDate != null)) {
             duration(unmet, contract, endDate, effective);
-            // Kiểm thử BF-08 2026-12-20: gia hạn trùng ngày kết thúc hiện hành thì không có gì để đổi
-            JsonNode currentEnd = base.get("endDate");
-            if (!change.has(ChangeType.RESIDENCE_TYPE)
-                    && currentEnd != null
-                    && !currentEnd.isNull()
-                    && endDate.toString().equals(currentEnd.asString())) {
-                unmet.add(new UnmetCondition("END_DATE_UNCHANGED", "Ngày kết thúc mới trùng ngày kết thúc hiện hành"));
-            }
         }
         if (change.has(ChangeType.BED)) {
             if (resultType == ResidenceType.DAY_CARE) {
@@ -181,14 +170,8 @@ class ResidencyChangeRules {
             // Sau chuyển gấp (003 FR-030): người đã ở giường mới, không đặt trước nên không kiểm như chuyển theo lịch.
             // Bán trú sang nội trú kèm giường: đã kiểm ở nhánh đổi loại lưu trú (phân bổ đầu tiên).
             if (!change.afterUrgentTransfer() && !change.firstBed(baseType)) {
-                unmet.addAll(
-                        applyingRequestId != null && change.newBedId() != null
-                                ? beds.getObject().checkScheduledTransfer(applyingRequestId)
-                                : bedConditions(
-                                        contract.residentId(),
-                                        change.newBedId(),
-                                        effective,
-                                        ResidencyChangeHandler.levelCode(change)));
+                unmet.addAll(bedConditions(
+                        contract.residentId(), change.newBedId(), effective, ResidencyChangeHandler.levelCode(change)));
             }
         }
         if (change.has(ChangeType.ARRIVAL_SCHEDULE)) {
@@ -206,8 +189,7 @@ class ResidencyChangeRules {
             long residentId,
             ResidencyChangeContent change,
             ResidenceType baseType,
-            LocalDate effective,
-            Long applyingRequestId) {
+            LocalDate effective) {
         ResidenceType target = change.residenceType();
         if (target == baseType) {
             unmet.add(new UnmetCondition("RESIDENCE_TYPE_UNCHANGED", "Loại lưu trú mới trùng loại hiện hành"));
@@ -230,17 +212,14 @@ class ResidencyChangeRules {
                         "BED_REQUIRED", "Chuyển từ bán trú sang nội trú bắt buộc phải chọn giường mới."));
                 return;
             }
-            // 003 mục 1.4a: người bán trú chưa có giường; lúc áp dụng kiểm qua phân bổ đã đặt trước lúc duyệt
-            unmet.addAll(
-                    applyingRequestId != null
-                            ? beds.getObject().checkScheduledTransfer(applyingRequestId)
-                            : beds.getObject()
-                                    .checkFirstAllocationReservation(
-                                            residentId,
-                                            change.newBedId(),
-                                            effective,
-                                            firstBedExpectedEnd(change),
-                                            residencyType(target)));
+            // 003 mục 1.4a: người bán trú chưa có giường
+            unmet.addAll(beds.getObject()
+                    .checkFirstAllocationReservation(
+                            residentId,
+                            change.newBedId(),
+                            effective,
+                            firstBedExpectedEnd(change),
+                            residencyType(target)));
         }
     }
 

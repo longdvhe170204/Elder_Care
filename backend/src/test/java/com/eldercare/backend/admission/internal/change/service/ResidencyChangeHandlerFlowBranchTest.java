@@ -632,7 +632,7 @@ class ResidencyChangeHandlerFlowBranchTest {
     void checkApplyConditions_satisfiedConditionsCloseNothing() {
         base(LONG_TERM_BASE, null, null);
         when(addenda.findByRequest(7L)).thenReturn(Optional.of(addendum(Addendum.Status.PENDING_EFFECTIVE)));
-        when(rules.checkApply(any(), any(), any(), any(), anyLong())).thenReturn(List.of());
+        when(rules.checkApply(any(), any())).thenReturn(List.of());
         assertThat(handler.checkApplyConditions(request(DURATION))).isEmpty();
         verify(closing, never()).close(anyLong(), anyLong(), any());
     }
@@ -684,7 +684,7 @@ class ResidencyChangeHandlerFlowBranchTest {
     void checkApplyConditions_failedRulesAreReturnedAndTheAddendumIsClosed() {
         base(LONG_TERM_BASE, null, null);
         when(addenda.findByRequest(7L)).thenReturn(Optional.of(addendum(Addendum.Status.PENDING_EFFECTIVE)));
-        when(rules.checkApply(any(), any(), any(), any(), anyLong()))
+        when(rules.checkApply(any(), any()))
                 .thenReturn(List.of(new UnmetCondition("RESIDENT_IN_FINAL_STATUS", "Đã ở trạng thái cuối")));
         assertThat(handler.checkApplyConditions(request(DURATION)))
                 .extracting(UnmetCondition::code)
