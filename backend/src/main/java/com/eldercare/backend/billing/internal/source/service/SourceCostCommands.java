@@ -120,7 +120,10 @@ public class SourceCostCommands {
                 skipped.add(new SourceCostResult.Skipped(key, source.blockedCode(), source.blockedReason()));
                 continue;
             }
-            boolean advance = !source.date().isBefore(time.today());
+            // Q-570: khoản theo sự kiện lập được ngay trong ngày; phí cố định (lưu trú, buổi bán trú) chờ ngày kết thúc
+            boolean advance = advanceType(source.sourceType())
+                    ? !source.date().isBefore(time.today())
+                    : source.date().isAfter(time.today());
             if (advance) {
                 if (!advanceType(source.sourceType()) || !window.advanceAllowed(source.residentId(), source.date())) {
                     skipped.add(new SourceCostResult.Skipped(

@@ -83,6 +83,14 @@ public class CostItemStore {
                 .toList();
     }
 
+    /** Q-570: khoản theo sự kiện (không phải phí lưu trú, dòng phí theo hợp đồng). */
+    public boolean fromEventSource(long id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT origin='EVENT_BASED' AND source_type<>'RESIDENCY_DAY' FROM cost_item WHERE id=?",
+                Boolean.class,
+                id));
+    }
+
     public void transition(CostItemRecord item, String status, long actor, Instant at, String reason) {
         jdbc.update(
                 """

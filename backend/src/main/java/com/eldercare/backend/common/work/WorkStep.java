@@ -40,6 +40,8 @@ public enum WorkStep {
      * thì hoàn thiện, gửi duyệt; khác mức mà yêu cầu lập tại quầy thì báo gia đình tiếp tục hoặc hủy.
      */
     CARE_LEVEL_ASSESSED,
+    /** Bác sĩ ghi quyết định của người đại diện khi mức đánh giá khác mức đề nghị (Q-565; D yêu cầu 2026-12-20) */
+    DECIDE_CARE_LEVEL,
     FINALIZE_STATEMENTS,
     DECIDE_PURCHASE_ASSISTANCE,
     DECIDE_PICKUP_EXCEPTION,
