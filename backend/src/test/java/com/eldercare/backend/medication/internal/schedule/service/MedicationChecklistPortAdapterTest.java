@@ -3,9 +3,8 @@ package com.eldercare.backend.medication.internal.schedule.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-import com.eldercare.backend.common.time.BusinessTime;
-
 import com.eldercare.backend.care.api.spi.MedicationChecklistPort;
+import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.medication.api.MedicationScheduleApi;
 import com.eldercare.backend.medication.api.dto.DoseDisplayView;
 import com.eldercare.backend.medication.api.dto.DoseStatus;
@@ -30,7 +29,6 @@ class MedicationChecklistPortAdapterTest {
         verify(schedule).getResidentSchedule(eq(70L), any(), any(), eq(now));
     }
 
-
     @Test
     void FR_029_checklistReadsDosesInShiftAndKeepsMedicationSourceFields() {
         var from = Instant.parse("2026-11-03T00:00:00Z");
@@ -38,7 +36,9 @@ class MedicationChecklistPortAdapterTest {
         var summary = new MedicationSummary(4, "Thuốc mẫu", "", "10 mg", "");
         var schedule = new MedicationScheduleApi() {
             @Override
-            public void lockForHandover(long residentId) { throw new AssertionError(); }
+            public void lockForHandover(long residentId) {
+                throw new AssertionError();
+            }
 
             @Override
             public List<DoseDisplayView> byResident(long residentId, Instant start, Instant end) {
@@ -101,6 +101,7 @@ class MedicationChecklistPortAdapterTest {
                         true,
                         "FAMILY_SENT",
                         Optional.of(12L),
-                        Optional.of(new MedicationChecklistPort.MedicationSummary("Thuốc mẫu")), false));
+                        Optional.of(new MedicationChecklistPort.MedicationSummary("Thuốc mẫu")),
+                        false));
     }
 }

@@ -191,10 +191,13 @@ class BF07_DoseRulesTest {
         assertThat(resolver.resolve(100L, 1L, "other", NOW).assignedNurseId()).isEqualTo(55L);
         resolver.requireAuthorizedNurse(100L, 1L, 88L, NOW, doseKey);
         resolver.requireAuthorizedNurse(100L, 1L, 55L, NOW);
-        assertThat(catchThrowableOfType(BusinessException.class,
-                () -> resolver.requireAuthorizedNurse(100L, 1L, 55L, SCHEDULED, doseKey, NOW))).isNotNull();
-        assertThat(catchThrowableOfType(BusinessException.class,
-                () -> resolver.requireAuthorizedNurse(100L, 1L, 55L, NOW, doseKey))).isNotNull();
+        assertThat(catchThrowableOfType(
+                        BusinessException.class,
+                        () -> resolver.requireAuthorizedNurse(100L, 1L, 55L, SCHEDULED, doseKey, NOW)))
+                .isNotNull();
+        assertThat(catchThrowableOfType(
+                        BusinessException.class, () -> resolver.requireAuthorizedNurse(100L, 1L, 55L, NOW, doseKey)))
+                .isNotNull();
     }
 
     @Test

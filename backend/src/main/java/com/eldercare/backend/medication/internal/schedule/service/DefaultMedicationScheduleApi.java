@@ -10,9 +10,9 @@ import com.eldercare.backend.medication.internal.dose.domain.DoseResult;
 import com.eldercare.backend.medication.internal.dose.persistence.DoseResultRepository;
 import com.eldercare.backend.medication.internal.handover.domain.MedicationHandoverDose;
 import com.eldercare.backend.medication.internal.handover.persistence.MedicationHandoverDoseRepository;
+import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import java.time.Instant;
 import java.time.LocalDate;
-import com.eldercare.backend.medication.internal.reconciliation.persistence.ResidentMedicationLock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +35,7 @@ public class DefaultMedicationScheduleApi implements MedicationScheduleApi {
     public void lockForHandover(long residentId) {
         residentLock.lock(residentId);
     }
+
     private final MedicationScheduleService scheduleService;
     private final MedicationRepository medicationRepository;
     private final MedicationHandoverDoseRepository handoverDoseRepository;
@@ -45,7 +46,8 @@ public class DefaultMedicationScheduleApi implements MedicationScheduleApi {
             MedicationRepository medicationRepository,
             MedicationHandoverDoseRepository handoverDoseRepository,
             DoseResultRepository doseResultRepository,
-            BusinessTime time, ResidentMedicationLock residentLock) {
+            BusinessTime time,
+            ResidentMedicationLock residentLock) {
         this.residentLock = residentLock;
         this.time = time;
         this.scheduleService = scheduleService;

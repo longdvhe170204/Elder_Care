@@ -3,9 +3,9 @@ package com.eldercare.backend.staffing.internal.duty.service;
 import com.eldercare.backend.care.api.spi.ShiftStaffPort;
 import com.eldercare.backend.common.Role;
 import com.eldercare.backend.staffing.internal.assignment.service.AssignmentQueries;
+import com.eldercare.backend.staffing.internal.handover.persistence.PersonalHandoverStore;
 import com.eldercare.backend.staffing.internal.handover.service.HandoverQueries;
 import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
-import com.eldercare.backend.staffing.internal.handover.persistence.PersonalHandoverStore;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -26,7 +26,11 @@ class CareStaffLookup implements ShiftStaffPort {
         return doseHandovers.handoverNurse(residentId, doseKey, at);
     }
 
-    CareStaffLookup(ShiftQueries shifts, AssignmentQueries assignments, HandoverQueries handovers, PersonalHandoverStore doseHandovers) {
+    CareStaffLookup(
+            ShiftQueries shifts,
+            AssignmentQueries assignments,
+            HandoverQueries handovers,
+            PersonalHandoverStore doseHandovers) {
         this.doseHandovers = doseHandovers;
         this.shifts = shifts;
         this.assignments = assignments;

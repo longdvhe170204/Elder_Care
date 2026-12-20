@@ -33,9 +33,22 @@ public interface MedicationChecklistPort {
             Optional<MedicationSummary> medication,
             boolean previousShift) {
         public DoseView asPreviousShift() {
-            return new DoseView(doseKey, residentId, prescriptionId, plannedAt, windowFrom, windowTo, status,
-                    sharedOnFloor, awaitingHandoverConfirmation, awaitingRecordingAfterReturn, onlineRequired,
-                    medicationSource, deliveryId, medication, true);
+            return new DoseView(
+                    doseKey,
+                    residentId,
+                    prescriptionId,
+                    plannedAt,
+                    windowFrom,
+                    windowTo,
+                    status,
+                    sharedOnFloor,
+                    awaitingHandoverConfirmation,
+                    awaitingRecordingAfterReturn,
+                    onlineRequired,
+                    medicationSource,
+                    deliveryId,
+                    medication,
+                    true);
         }
     }
 

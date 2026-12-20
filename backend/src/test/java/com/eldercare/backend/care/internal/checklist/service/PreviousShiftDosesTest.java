@@ -21,19 +21,37 @@ class PreviousShiftDosesTest {
         var source = mock(MedicationChecklistPort.class);
         when(staff.shiftContaining(9, start.minusNanos(1000))).thenReturn(Optional.of(previous));
         var ids = Set.of(1L);
-        when(source.inRange(ids, previous.startsAt(), start)).thenReturn(List.of(
-                dose(1, "LATE", previous.startsAt()), dose(1, "MISSED", start.minusSeconds(1)),
-                dose(1, "SCHEDULED", start.minusSeconds(3)), dose(2, "LATE", start.minusSeconds(2)),
-                dose(1, "LATE", start), dose(1, "MISSED", previous.startsAt().minusSeconds(1))));
+        when(source.inRange(ids, previous.startsAt(), start))
+                .thenReturn(List.of(
+                        dose(1, "LATE", previous.startsAt()), dose(1, "MISSED", start.minusSeconds(1)),
+                        dose(1, "SCHEDULED", start.minusSeconds(3)), dose(2, "LATE", start.minusSeconds(2)),
+                        dose(1, "LATE", start),
+                                dose(1, "MISSED", previous.startsAt().minusSeconds(1))));
         var result = CareChecklistService.previousDoses(staff, source, shift, ids, start);
         assertThat(result).extracting(DoseView::status).containsExactly("LATE", "MISSED");
         assertThat(result).allMatch(DoseView::previousShift);
-        assertThat(CareChecklistService.previousDoses(staff, source, shift, ids, start.minusSeconds(1))).isEmpty();
-        assertThat(CareChecklistService.previousDoses(staff, source, shift, ids, shift.endsAt())).isEmpty();
+        assertThat(CareChecklistService.previousDoses(staff, source, shift, ids, start.minusSeconds(1)))
+                .isEmpty();
+        assertThat(CareChecklistService.previousDoses(staff, source, shift, ids, shift.endsAt()))
+                .isEmpty();
     }
 
     private DoseView dose(long id, String status, Instant at) {
-        return new DoseView(status + at, id, 1, at, at, at, status, false, false, false, false,
-                "FAMILY_SENT", Optional.empty(), Optional.empty(), false);
+        return new DoseView(
+                status + at,
+                id,
+                1,
+                at,
+                at,
+                at,
+                status,
+                false,
+                false,
+                false,
+                false,
+                "FAMILY_SENT",
+                Optional.empty(),
+                Optional.empty(),
+                false);
     }
 }

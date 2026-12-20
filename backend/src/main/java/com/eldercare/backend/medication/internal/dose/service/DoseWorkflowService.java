@@ -61,7 +61,11 @@ public class DoseWorkflowService {
                     List.of(new UnmetCondition("REASON_REQUIRED", "Lý do hoãn có chủ đích bắt buộc (BR-M07-26)")));
         }
         MedicationDose dose = lockedOpenDose(doseKey, now);
-        assigneeResolver.requireAuthorizedNurse(dose.getResidentId(), dose.getFloorAreaId(), accountId, now,
+        assigneeResolver.requireAuthorizedNurse(
+                dose.getResidentId(),
+                dose.getFloorAreaId(),
+                accountId,
+                now,
                 MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()));
         dose.postpone(accountId, reason.trim(), now);
         doses.save(dose);
@@ -76,7 +80,11 @@ public class DoseWorkflowService {
                     List.of(new UnmetCondition("REASON_REQUIRED", "Bắt buộc nhập lý do tạm giữ liều")));
         }
         MedicationDose dose = lockedOpenDose(doseKey, now);
-        assigneeResolver.requireAuthorizedNurse(dose.getResidentId(), dose.getFloorAreaId(), accountId, now,
+        assigneeResolver.requireAuthorizedNurse(
+                dose.getResidentId(),
+                dose.getFloorAreaId(),
+                accountId,
+                now,
                 MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()));
         dose.hold(accountId, reason.trim(), now);
         doses.save(dose);
@@ -93,7 +101,11 @@ public class DoseWorkflowService {
             }
             return administration.getDoseDetail(doseKey, now);
         }
-        assigneeResolver.requireAuthorizedNurse(dose.getResidentId(), dose.getFloorAreaId(), accountId, now,
+        assigneeResolver.requireAuthorizedNurse(
+                dose.getResidentId(),
+                dose.getFloorAreaId(),
+                accountId,
+                now,
                 MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()));
         dose.receive(accountId, now);
         doses.save(dose);
@@ -161,7 +173,11 @@ public class DoseWorkflowService {
                     "ALREADY_RECEIVED_BY_YOU",
                     "Chính bạn đang giữ lượt nhận thuốc này; hãy dùng Trả lại thuốc hoặc Xác nhận liều.");
         }
-        assigneeResolver.requireAuthorizedNurse(dose.getResidentId(), dose.getFloorAreaId(), accountId, now,
+        assigneeResolver.requireAuthorizedNurse(
+                dose.getResidentId(),
+                dose.getFloorAreaId(),
+                accountId,
+                now,
                 MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()));
         Map<String, Object> before = Map.of(
                 "receivedBy",

@@ -104,15 +104,19 @@ public class CareChecklistService {
     }
 
     static List<MedicationChecklistPort.DoseView> previousDoses(
-            ShiftStaffPort staffing, MedicationChecklistPort source, ShiftStaffPort.ShiftView shift,
-            Set<Long> assigned, Instant now) {
+            ShiftStaffPort staffing,
+            MedicationChecklistPort source,
+            ShiftStaffPort.ShiftView shift,
+            Set<Long> assigned,
+            Instant now) {
         if (assigned.isEmpty() || now.isBefore(shift.startsAt()) || !now.isBefore(shift.endsAt())) return List.of();
         // DATETIME(6): tìm ca sát trước mốc đổi ca, kể cả ca đã đóng.
         return staffing.shiftContaining(shift.floorAreaId(), shift.startsAt().minusNanos(1000))
                 .filter(p -> p.endsAt().equals(shift.startsAt()))
                 .map(p -> source.inRange(assigned, p.startsAt(), p.endsAt()).stream()
                         .filter(d -> assigned.contains(d.residentId()))
-                        .filter(d -> !d.plannedAt().isBefore(p.startsAt()) && d.plannedAt().isBefore(p.endsAt()))
+                        .filter(d -> !d.plannedAt().isBefore(p.startsAt())
+                                && d.plannedAt().isBefore(p.endsAt()))
                         .filter(d -> "LATE".equals(d.status()) || "MISSED".equals(d.status()))
                         .map(MedicationChecklistPort.DoseView::asPreviousShift)
                         .toList())
@@ -198,8 +202,10 @@ public class CareChecklistService {
             var checkedAt = time.now();
             medicationSource.inRange(ids, shift.startsAt(), shift.endsAt()).stream()
                     .filter(d -> ids.contains(d.residentId()))
-                    .filter(d -> !member || staffing.handoverNurse(d.residentId(), d.doseKey(), checkedAt)
-                            .map(owner -> owner == actor).orElse(true))
+                    .filter(d -> !member
+                            || staffing.handoverNurse(d.residentId(), d.doseKey(), checkedAt)
+                                    .map(owner -> owner == actor)
+                                    .orElse(true))
                     .forEach(visible::add);
             doses = List.copyOf(visible);
             handover = staffing.handoverTasks(actor, shiftId);

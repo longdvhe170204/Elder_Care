@@ -110,7 +110,8 @@ public class DoseAdministrationService {
                 dose.getFloorAreaId() != null ? dose.getFloorAreaId() : floorAreaId,
                 recorderId,
                 recordedLater ? dose.getScheduledTime() : now,
-                MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()), now);
+                MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()),
+                now);
     }
 
     /**
@@ -559,8 +560,11 @@ public class DoseAdministrationService {
         Medication med = medicationRepository.findById(dose.getMedicationId()).orElse(null);
         String medName = med != null ? med.getName() : "Thuốc";
 
-        DoseAssigneeResolver.DoseAssignee assignee =
-                assigneeResolver.resolve(dose.getResidentId(), dose.getFloorAreaId(), MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()), now);
+        DoseAssigneeResolver.DoseAssignee assignee = assigneeResolver.resolve(
+                dose.getResidentId(),
+                dose.getFloorAreaId(),
+                MedicationScheduleCalculator.doseKey(dose.getPrescriptionId(), dose.getScheduledTime()),
+                now);
 
         return new DoseDetailView(
                 doseKey,

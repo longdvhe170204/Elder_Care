@@ -53,7 +53,8 @@ class NursingShiftLookup implements NursingShiftPort, com.eldercare.backend.medi
     NursingShiftLookup(
             ShiftQueries query,
             com.eldercare.backend.staffing.internal.assignment.service.AssignmentQueries assignments,
-            com.eldercare.backend.staffing.internal.handover.service.HandoverQueries handovers, PersonalHandoverStore doseHandovers) {
+            com.eldercare.backend.staffing.internal.handover.service.HandoverQueries handovers,
+            PersonalHandoverStore doseHandovers) {
         this.doseHandovers = doseHandovers;
         this.query = query;
         this.handovers = handovers;
