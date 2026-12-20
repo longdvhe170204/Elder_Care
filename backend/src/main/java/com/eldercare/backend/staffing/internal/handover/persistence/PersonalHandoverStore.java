@@ -44,6 +44,37 @@ public class PersonalHandoverStore {
         return new PersonalHandoverGiven(staffId, shiftId, millis, at, details);
     }
 
+    public void transferDose(PersonalHandoverGiven given, long resident, String key, long shift, long nurse) {
+        markers.mark(
+                "PERSONAL_HANDOVER_DOSE",
+                "RESIDENT",
+                resident,
+                key + ":" + given.staffId() + ":" + given.millis(),
+                Map.of("shift", shift, "nurse", nurse, "package", given.key()));
+    }
+
+    /** Chỉ xét lần nhận gần nhất và chỉ trong thời gian người nhận còn phụ trách cụ trong ca. */
+    public Optional<Long> handoverNurse(long resident, String key, Instant at) {
+        var t = LocalDateTime.ofInstant(at, ZoneOffset.UTC);
+        return jdbc.query("""
+                SELECT m.staff_id FROM (
+                    SELECT details FROM reminder_marker
+                    WHERE kind='PERSONAL_HANDOVER_DOSE' AND entity_type='RESIDENT' AND entity_id=?
+                      AND marker LIKE ? AND marked_at<=? ORDER BY id DESC LIMIT 1
+                ) r JOIN work_shift s ON s.id=JSON_EXTRACT(r.details,'$.shift')
+                JOIN shift_staff m ON m.shift_id=s.id AND m.staff_id=JSON_EXTRACT(r.details,'$.nurse')
+                JOIN staff_assignment a ON a.shift_id=s.id AND a.staff_id=m.staff_id
+                WHERE s.status IN ('PUBLISHED','IN_PROGRESS') AND m.approved_leave_request_id IS NULL
+                  AND GREATEST(s.starts_at,COALESCE(m.added_at,s.starts_at))<=?
+                  AND LEAST(s.ends_at,COALESCE(m.absent_at,s.ends_at),
+                      COALESCE(m.withdrawn_on_resignation_at,s.ends_at),COALESCE(m.left_at,s.ends_at))>?
+                  AND a.kind='CARE' AND a.target_type='RESIDENT' AND a.target_id=?
+                  AND a.status IN ('SCHEDULED','ACTIVE') AND a.starts_at<=? AND COALESCE(a.actual_end_at,a.ends_at)>?
+                LIMIT 1
+                """, (rs, i) -> rs.getLong(1), resident, key + ":%", t, t, t, resident, t, t).stream()
+                .findFirst();
+    }
+
     public void close(PersonalHandoverGiven given, boolean received, Map<String, Object> details) {
         markers.mark(KIND, ENTITY, given.staffId(), (received ? "RECEIVED:" : "CANCELLED:") + given.suffix(), details);
     }

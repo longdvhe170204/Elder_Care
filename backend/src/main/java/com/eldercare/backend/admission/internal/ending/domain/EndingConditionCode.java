@@ -6,6 +6,7 @@ package com.eldercare.backend.admission.internal.ending.domain;
  * {@code END_E_HANDOVER} do 004 cài. Dòng (h) gộp {@code END_H_SETTLEMENT} (ba ý về tiền) và
  * {@code END_H_SETTLEMENT_CONFIRMATION} (không còn giao dịch Chờ duyệt, Kế toán đã xác nhận quyết toán). Không điều kiện
  * nào có ngoại lệ (Q-541 cho (a) → (d), Q-522 cho (h)); ngoại lệ đã duyệt trước đây chỉ còn để tra cứu.
+ * {@code END_D_ALERTS_INCIDENTS} không còn là điều kiện (nhóm chốt 2026-12-19), giữ mã để đọc ngoại lệ cũ.
  */
 public enum EndingConditionCode {
     END_A_COSTS(false),
