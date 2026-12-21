@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -38,6 +39,8 @@ public class CallReminderCreation implements M13FastTask {
     private final ParameterApi parameters;
     private final TransactionTemplate tx;
     private final BusinessTime time;
+    /** Công tắc `eldercare.notification.call-reminders`: mặc định tắt, không tạo lượt nhắc gọi mới (chủ dự án quyết 2026-12-21). */
+    private final boolean enabled;
 
     CallReminderCreation(
             CallReminderStore store,
@@ -47,7 +50,9 @@ public class CallReminderCreation implements M13FastTask {
             CallReminderActions actions,
             ParameterApi parameters,
             TransactionTemplate tx,
-            BusinessTime time) {
+            BusinessTime time,
+            @Value("${eldercare.notification.call-reminders:false}") boolean enabled) {
+        this.enabled = enabled;
         this.store = store;
         this.notifications = notifications;
         this.routing = routing;
@@ -65,6 +70,7 @@ public class CallReminderCreation implements M13FastTask {
 
     @Override
     public int run() {
+        if (!enabled) return 0;
         Instant now = time.now();
         int created = 0;
         for (DueNotification d :
