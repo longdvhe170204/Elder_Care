@@ -68,6 +68,7 @@ import com.eldercare.backend.resident.api.dto.ResidenceType;
 import com.eldercare.backend.roombedallocation.api.BedAllocationCommandApi;
 import com.eldercare.backend.roombedallocation.api.LocationStructureApi;
 import com.eldercare.backend.roombedallocation.api.RoomPolicyApi;
+import com.eldercare.backend.roombedallocation.api.RoomTypeAvailabilityApi;
 import com.eldercare.backend.roombedallocation.api.dto.RoomTypeRef;
 import com.eldercare.backend.roombedallocation.api.spi.CareLevelCode;
 import java.math.BigDecimal;
@@ -147,6 +148,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     private final ParameterApi parameters;
     private final ObjectProvider<ResidentApi> residents;
     private final ObjectProvider<RoomPolicyApi> roomPolicy;
+    private final ObjectProvider<RoomTypeAvailabilityApi> roomTypes;
 
     ResidencyChangeHandler(
             ObjectProvider<AssessmentApi> assessments,
@@ -168,7 +170,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
             ObjectProvider<AccountApi> accounts,
             ObjectProvider<ResidentApi> residents,
             ParameterApi parameters,
-            ObjectProvider<RoomPolicyApi> roomPolicy) {
+            ObjectProvider<RoomPolicyApi> roomPolicy,
+            ObjectProvider<RoomTypeAvailabilityApi> roomTypes) {
+        this.roomTypes = roomTypes;
         this.parameters = parameters;
         this.assessments = assessments;
         this.beds = beds;
@@ -350,6 +354,24 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         }
         JsonNode current = base.get().content().get("roomTypeId");
         LocalDate today = time.today();
+        // D chốt 2026-12-21: chỉ loại phòng còn giường Trống chuyển tới được (tầng đúng mức chăm sóc, giới tính...);
+        // hợp
+        // đồng bán trú chưa có giường nên chưa lọc
+        RoomTypeAvailabilityApi bedApi = roomTypes.getIfAvailable();
+        Contract contract = contracts.find(contractId).orElse(null);
+        Set<Long> freeTypes = null;
+        if (bedApi != null && contract != null) {
+            if (!dayCare) {
+                freeTypes = bedApi.roomTypeIdsWithFreeBed(contract.residentId(), today);
+            } else if (billing == BillingPeriod.MONTH || billing == BillingPeriod.DAY) {
+                // bán trú sang nội trú: chưa có giường, xét theo điều kiện đặt trước phân bổ đầu tiên (mục 1.4a)
+                freeTypes = bedApi.roomTypeIdsWithFreeBedForFirstAllocation(
+                        contract.residentId(), today, billing == BillingPeriod.DAY);
+            }
+        }
+        final Set<Long> free = freeTypes;
+        boolean pending =
+                bedApi != null && contract != null && !dayCare && bedApi.hasPendingTransfer(contract.residentId());
         return structure.getObject().activeRoomTypes().stream()
                 .map(t -> new RoomTypeOption(
                         t.id(),
@@ -359,7 +381,9 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                                 .flatMap(s -> prices.unitPriceAt(s.id(), today, false))
                                 .map(UnitPriceView::unitPrice)
                                 .orElse(null),
-                        billing))
+                        billing,
+                        free == null || free.contains(t.id()),
+                        pending))
                 .toList();
     }
 
@@ -678,6 +702,25 @@ class ResidencyChangeHandler implements RequestTypeHandler {
                     "Mức chăm sóc mới trùng mức của hợp đồng (" + levelName(change.careLevel()) + ")"));
         }
         return List.of();
+    }
+
+    /**
+     * Vị trí giường mới của yêu cầu đổi giường để người đại diện biết đi thăm ở đâu: chỉ khi yêu cầu đã duyệt hoặc đã áp
+     * dụng (D 2026-12-21; người đại diện đã xem được vị trí hiện tại của người cao tuổi ở cổng).
+     */
+    public Optional<String> newBedLocation(ApprovalRequestView request) {
+        if (!ApprovalStatus.APPROVED.equals(request.status()) && !ApprovalStatus.APPLIED.equals(request.status())) {
+            return Optional.empty();
+        }
+        ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
+        if (!change.has(ChangeType.BED) || change.newBedId() == null) {
+            return Optional.empty();
+        }
+        return structure
+                .getObject()
+                .bed(change.newBedId())
+                .map(v -> (v.floorName() == null ? "" : v.floorName() + ", ") + "phòng " + v.roomName() + ", giường "
+                        + v.bedCode());
     }
 
     /** Trạng thái đánh giá lại của yêu cầu đổi mức (Q-564). */

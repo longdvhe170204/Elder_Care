@@ -90,7 +90,8 @@ public class ResidencyChangeService {
             Optional<ResidentOpinion> currentOpinion,
             boolean currentOpinionOutdated,
             List<String> warnings,
-            String returnReason) {}
+            String returnReason,
+            String newBedLocation) {}
 
     /** Hành động Trả về nháp do 000 ghi nhật ký kèm lý do (FR-043e); đọc lại để Hành chính thấy lý do trên chi tiết. */
     private static final AuditAction RETURNED_TO_DRAFT = new AuditAction("REQUEST_RETURNED_TO_DRAFT", true);
@@ -782,7 +783,8 @@ public class ResidencyChangeService {
                 // D chốt 2026-12-18: bỏ ý kiến người cao tuổi khỏi BF-08 (Q-547, thay Q-417), không còn cảnh báo thiếu
                 // hoặc cũ
                 List.of(),
-                returnReason(request));
+                returnReason(request),
+                handler.newBedLocation(request).orElse(null));
     }
 
     /**
@@ -791,6 +793,10 @@ public class ResidencyChangeService {
     private String returnReason(ApprovalRequestView request) {
         if ("REJECTED".equals(request.status())) {
             return request.decisionComment();
+        }
+        // D 2026-12-21: yêu cầu bị hủy (vd. Hành chính ghi "không có phòng trống") thì người đại diện thấy lý do hủy
+        if ("CANCELLED".equals(request.status())) {
+            return request.closingReason();
         }
         if (!"DRAFT".equals(request.status())) {
             return null;

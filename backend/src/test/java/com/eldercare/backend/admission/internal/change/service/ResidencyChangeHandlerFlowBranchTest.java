@@ -144,7 +144,8 @@ class ResidencyChangeHandlerFlowBranchTest {
                 provider(accounts),
                 provider(residents),
                 parameters,
-                provider(roomPolicy()));
+                provider(roomPolicy()),
+                provider(mock(com.eldercare.backend.roombedallocation.api.RoomTypeAvailabilityApi.class)));
     }
 
     private static RoomPolicyApi roomPolicy() {

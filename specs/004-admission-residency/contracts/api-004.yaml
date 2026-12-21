@@ -1151,6 +1151,8 @@ components:
         current: { type: boolean, description: 'Loại phòng của hợp đồng hiện hành' }
         unitPrice: { type: [number, 'null'], description: 'Phí lưu trú theo billingPeriod; rỗng khi chưa có đơn giá' }
         billingPeriod: { type: string, enum: [MONTH, DAY, SESSION, OCCURRENCE, UNIT], description: 'Kỳ tính phí lưu trú của hợp đồng (MONTH, DAY, SESSION)' }
+        hasFreeBed: { type: boolean, description: 'Có giường Trống mà người cao tuổi chuyển tới được (tầng đúng mức chăm sóc, giới tính, loại lưu trú...); app ẩn loại phòng không còn giường (bổ sung 2026-12-21)' }
+        transferPending: { type: boolean, description: 'Người cao tuổi đã có lịch chuyển giường chờ thực hiện nên chưa chuyển thêm được; app dùng để giải thích vì sao không còn loại phòng nào (bổ sung 2026-12-21)' }
     ResidencyChangeRequest:
       allOf:
         - $ref: '#/components/schemas/ResidencyChangeRequestInput'
@@ -1169,7 +1171,8 @@ components:
             requestedAtFacility: { type: boolean, readOnly: true, description: 'Hành chính lập khi người nhà đến viện làm trực tiếp, ký phụ lục tại viện, không hẹn ngày ký (Q-562)' }
             careLevelReview: { type: string, nullable: true, readOnly: true, enum: [AWAITING_ASSESSMENT, AWAITING_FAMILY_DECISION, MATCHED, CONTINUED], description: 'Q-564: bước Bác sĩ đánh giá lại của yêu cầu đổi mức; không đổi mức thì null' }
             careLevelDecision: { allOf: [ { $ref: '#/components/schemas/CareLevelDecisionView' } ], readOnly: true, description: 'Q-564: quyết định của gia đình sau khi Bác sĩ đánh giá khác mức đề nghị, hiện chú thích cho Hành chính; chưa có thì bỏ trường' }
-            returnReason: { type: [string, 'null'], readOnly: true, description: 'Lý do của lần trả về Nháp gần nhất (FR-043e); chỉ có khi yêu cầu đang Nháp; yêu cầu Từ chối thì là ý kiến từ chối (bổ sung 2026-12-20)' }
+            newBedLocation: { type: [string, 'null'], readOnly: true, description: 'Vị trí giường mới (tầng, phòng, giường) của yêu cầu đổi giường; chỉ có khi yêu cầu đã duyệt hoặc đã áp dụng (bổ sung 2026-12-21)' }
+            returnReason: { type: [string, 'null'], readOnly: true, description: 'Lý do của lần trả về Nháp gần nhất (FR-043e); chỉ có khi yêu cầu đang Nháp; yêu cầu Từ chối thì là ý kiến từ chối (bổ sung 2026-12-20); yêu cầu Đã hủy thì là lý do hủy (bổ sung 2026-12-21)' }
             hiddenFields: { type: array, items: { type: string }, description: 'Trường tài chính bị bỏ theo 002 (FINANCE), quy ước đầu file (bổ sung 2026-11-10)' }
     CareLevelDecision:
       type: object

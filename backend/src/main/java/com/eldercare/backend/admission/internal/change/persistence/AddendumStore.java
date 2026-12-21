@@ -252,14 +252,14 @@ public class AddendumStore {
     }
 
     /** Thuộc tính mà yêu cầu khác của người này đang giữ ở trạng thái Đã duyệt chờ hiệu lực. */
-    public Set<ChangeType> pendingConflicts(long residentId, Set<ChangeType> types, long excludeRequestId) {
-        Set<ChangeType> conflicts = EnumSet.noneOf(ChangeType.class);
+    public java.util.Map<ChangeType, Long> pendingConflicts(
+            long residentId, Set<ChangeType> types, long excludeRequestId) {
+        java.util.Map<ChangeType, Long> conflicts = new java.util.EnumMap<>(ChangeType.class);
         records.listByResident(ChangeAttribute.KIND, residentId, Set.of(PENDING)).stream()
                 .map(SimpleRecord::content)
                 .filter(content -> content.approvalRequestId() != excludeRequestId)
-                .map(ChangeAttribute::attribute)
-                .filter(types::contains)
-                .forEach(conflicts::add);
+                .filter(content -> types.contains(content.attribute()))
+                .forEach(content -> conflicts.putIfAbsent(content.attribute(), content.approvalRequestId()));
         return conflicts;
     }
 

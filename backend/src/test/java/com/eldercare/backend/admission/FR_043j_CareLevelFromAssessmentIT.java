@@ -262,6 +262,8 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
         assertThat(followed.get("newValue").has("careLevel")).isFalse();
         assertThat(followed.path("careLevelReview").asString("")).isEmpty();
         assertThat(requestStatus(id)).isEqualTo("DRAFT");
+        // Hành chính có việc ngay trong Việc của tôi để xem lại rồi gửi duyệt
+        assertThat(stepsOf(workItems(office), id)).containsExactly("COMPLETE_CHANGE_REQUEST");
         user.set(office.user());
         generic(id, "submit", "{}").andExpect(status().isOk());
     }
