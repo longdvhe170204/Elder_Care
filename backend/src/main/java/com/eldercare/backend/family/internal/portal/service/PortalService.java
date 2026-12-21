@@ -240,6 +240,11 @@ public class PortalService {
 
     @Transactional(readOnly = true)
     public General general(long residentId) {
+        return general(residentId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public General general(long residentId, LocalDate week) {
         long self = related(residentId);
         Instant now = time.now();
         LocalDate today = time.today();
@@ -293,12 +298,13 @@ public class PortalService {
         }
         // Thực đơn chung của viện, cùng khoảng 7 ngày với lịch đến/về (011 FR-028: món của chế độ ăn mặc định)
         List<Map<String, Object>> menu = new ArrayList<>();
+        LocalDate menuStart = week == null ? today : week.with(java.time.DayOfWeek.MONDAY);
         GeneralMenuApi generalMenu = menus.getIfAvailable();
         if (generalMenu == null) {
             unavailable.add("menu");
         } else {
             generalMenu
-                    .generalMenu(today, today.plusDays(6))
+                    .generalMenu(menuStart, menuStart.plusDays(6))
                     .forEach(d -> menu.add(row(
                             "date", d.date(),
                             "mealName", d.mealName(),

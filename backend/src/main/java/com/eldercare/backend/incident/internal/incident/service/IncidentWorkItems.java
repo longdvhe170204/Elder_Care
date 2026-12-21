@@ -72,7 +72,8 @@ class IncidentWorkItems implements WorkItemSource {
                     EmergencyWorkTitle.of(
                             residents, incident.residentId(), "Sự cố số " + incident.id(), incident.level()),
                     List.of(step),
-                    incident.discoveredAt()));
+                    incident.discoveredAt(),
+                    EmergencyWorkTitle.priority(incident.level())));
         }
         return result;
     }

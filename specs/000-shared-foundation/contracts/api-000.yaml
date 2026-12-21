@@ -509,7 +509,7 @@ components:
         nextCursor: { type: [string, 'null'] }
     WorkItem:
       type: object
-      required: [flow, subject, title, steps, since]
+      required: [flow, subject, title, steps, since, priority]
       properties:
         flow: { type: string, enum: [ADMISSION, APPROVAL, SHIFT_SWAP, HANDOVER, PROCUREMENT, RESIDENCY_ENDING, FAMILY_RIGHT_REQUEST, FAMILY_STAY, FEEDBACK, INVENTORY_CHECK, SHIFT_ASSIGNMENT, MEDICATION_RECONCILIATION, WEEKLY_MENU, CARE_PLAN_REVIEW, RESIDENCY_CHANGE, COST_STATEMENT, PURCHASE_ASSISTANCE, PICKUP_EXCEPTION, BED_READINESS, ALERT, INCIDENT, CALL_REMINDER, POST_DEATH, COST_CLOSING], description: 'Luồng (BF-01 = ADMISSION; yêu cầu phê duyệt = APPROVAL, FR-075a; luồng khác FR-075b); thêm dần theo luồng' }
         subject:
@@ -525,6 +525,9 @@ components:
           description: 'Bước của người dùng ở đối tượng, theo thứ tự của luồng (FR-075)'
           items: { type: string, enum: [CONTACTS, ASSESSMENT, BED, CONTRACT, DEPOSIT, COMPLETE_ADMISSION, APPROVE, ACCEPT_SWAP, CONFIRM_HANDOVER, APPROVE_PURCHASE, RECORD_PURCHASE, RECONCILE_PURCHASE, RESOLVE_DISCREPANCY, ENDING_COSTS, ENDING_BELONGINGS, ENDING_MEDICATION, ENDING_HANDOVER, ENDING_SETTLEMENT, COMPLETE_ENDING, CONFIRM_FAMILY_REQUEST, CONFIRM_STAY, HANDLE_FEEDBACK, COUNT_INVENTORY, ASSIGN_CARE, CONFIRM_RECONCILIATION, REVISE_RECONCILIATION, PUBLISH_MENU, REVIEW_CARE_PLAN, COMPLETE_CHANGE_REQUEST, REVISE_CHANGE_REQUEST, SIGN_ADDENDUM, REASSESS_CARE_LEVEL, CARE_LEVEL_ASSESSED, DECIDE_CARE_LEVEL, FINALIZE_STATEMENTS, DECIDE_PURCHASE_ASSISTANCE, DECIDE_PICKUP_EXCEPTION, CONFIRM_BED_READY, RECEIVE_ALERT, ASSIGN_ALERT, RECEIVE_INCIDENT, ASSIGN_INCIDENT, RECORD_CALL, FINALIZE_STATEMENT] }
         since: { type: string, format: date-time, description: 'Thời điểm đối tượng bắt đầu chờ' }
+        priority: { type: string, enum: [CRITICAL, HIGH, MEDIUM, NORMAL], description: 'Mức ưu tiên cao trước, cùng mức chờ lâu trước (FR-076)' }
+        alertType: { type: [string, 'null'], description: 'Mã loại cảnh báo (007). Với ALERT, since là thời điểm phát sinh đầu tiên (firstAt).' }
+        alertTypeName: { type: [string, 'null'], description: 'Tên loại thủ công theo danh mục hoặc nút khẩn cấp cố định, ưu tiên trước mã loại.' }
     WorkItemList:
       type: object
       required: [items, total]

@@ -102,6 +102,17 @@ class FR_046_PortalMenuDietTest {
     }
 
     @Test
+    void FR_046_selectedWeekRunsFromMondayThroughSunday() {
+        GeneralMenuApi api = mock(GeneralMenuApi.class);
+        when(menus.getIfAvailable()).thenReturn(api);
+        LocalDate monday = LocalDate.of(2026, 11, 23);
+        when(api.generalMenu(monday, monday.plusDays(6)))
+                .thenReturn(List.of(new DishByMealView(monday, 2, "Bữa trưa", "11:00", 30, "Canh bí đỏ", null, null)));
+        assertThat(portal.general(RESIDENT, monday.plusDays(6)).menu().getFirst())
+                .containsEntry("date", monday);
+    }
+
+    @Test
     void FR_046_generalShowsTheGeneralMenuOfTheComingSevenDays() {
         GeneralMenuApi api = mock(GeneralMenuApi.class);
         when(menus.getIfAvailable()).thenReturn(api);
