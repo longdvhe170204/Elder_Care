@@ -198,10 +198,12 @@ class ResidencyChangeRulesBranchTest {
 
     @Test
     void check_pendingConflictsAreOnlyCheckedWhenARequestIsGiven() {
-        when(addenda.pendingConflicts(20L, types(ChangeType.DURATION), 9L)).thenReturn(Set.of(ChangeType.DURATION));
+        when(addenda.pendingConflicts(20L, types(ChangeType.DURATION), 9L))
+                .thenReturn(java.util.Map.of(ChangeType.DURATION, 5L));
         ResidencyChangeContent c =
                 change(types(ChangeType.DURATION), null, null, List.of(), LocalDate.of(2027, 1, 1), null, List.of());
         assertThat(codes(check(base(), c, 9L))).contains("DUPLICATE_PENDING_ATTRIBUTE");
+        assertThat(check(base(), c, 9L)).anyMatch(u -> u.description().contains("Yêu cầu mã 5"));
         assertThat(codes(check(base(), c, null))).doesNotContain("DUPLICATE_PENDING_ATTRIBUTE");
     }
 

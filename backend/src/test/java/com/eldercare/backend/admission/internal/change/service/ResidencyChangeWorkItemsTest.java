@@ -215,6 +215,7 @@ class ResidencyChangeWorkItemsTest {
                 Optional.empty(),
                 false,
                 List.of(),
+                null,
                 null);
     }
 

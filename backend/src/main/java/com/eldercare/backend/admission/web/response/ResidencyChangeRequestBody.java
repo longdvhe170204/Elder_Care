@@ -74,6 +74,12 @@ public record ResidencyChangeRequestBody(
                 description = "Lý do của lần trả về Nháp gần nhất (FR-043e); chỉ có khi yêu cầu đang Nháp")
         String returnReason,
 
+        @Schema(
+                accessMode = Schema.AccessMode.READ_ONLY,
+                description =
+                        "Vị trí giường mới (tầng, phòng, giường) của yêu cầu đổi giường, chỉ có khi yêu cầu đã duyệt hoặc đã áp dụng (D 2026-12-21)")
+        String newBedLocation,
+
         List<String> hiddenFields,
         @JsonIgnore @Schema(hidden = true) boolean financeVisible,
         @JsonIgnore @Schema(hidden = true) Target target)
@@ -109,6 +115,7 @@ public record ResidencyChangeRequestBody(
                 view.careLevelReview() == null ? null : view.careLevelReview().name(),
                 CareLevelDecisionView.of(content.get("continuedAfterAssessment")),
                 view.returnReason(),
+                view.newBedLocation(),
                 List.of(),
                 view.financeVisible(),
                 view.target());

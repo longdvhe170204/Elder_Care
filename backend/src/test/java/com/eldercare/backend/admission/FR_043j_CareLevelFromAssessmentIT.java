@@ -232,6 +232,43 @@ class FR_043j_CareLevelFromAssessmentIT extends ChangeTestBase {
     }
 
     @Test
+    void Q571_agreedLevelEqualsContract_dropsTheCareLevelChangeAndKeepsTheOthers() throws Exception {
+        Setup s = activeSetup();
+        families.representative(families.relate(lastRepresentative, s.residentId()));
+        representative = users.family(lastRepresentative);
+        user.set(representative.user());
+        ObjectNode body = request(
+                s.contractId(),
+                "[\"CARE_LEVEL\",\"DURATION\"]",
+                "{\"careLevel\":\"SPECIAL\",\"endDate\":\"%s\"}".formatted(today().plusDays(500)),
+                today().plusDays(3));
+        JsonNode created = JSON.readTree(createRaw("/api/v1/residency-change-requests", body)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        long id = created.get("approvalRequestId").asLong();
+        reassess(
+                s,
+                CareLevel.valueOf(created.get("previousValue").get("careLevel").asString()));
+
+        user.set(doctor.user());
+        JsonNode followed = JSON.readTree(decide(id, "FOLLOW_ASSESSMENT")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        assertThat(followed.get("changeTypes").toString()).isEqualTo("[\"DURATION\"]");
+        assertThat(followed.get("newValue").has("careLevel")).isFalse();
+        assertThat(followed.path("careLevelReview").asString("")).isEmpty();
+        assertThat(requestStatus(id)).isEqualTo("DRAFT");
+        // Hành chính có việc ngay trong Việc của tôi để xem lại rồi gửi duyệt
+        assertThat(stepsOf(workItems(office), id)).containsExactly("COMPLETE_CHANGE_REQUEST");
+        user.set(office.user());
+        generic(id, "submit", "{}").andExpect(status().isOk());
+    }
+
+    @Test
     void Q564_doctorRecordsFamilyWithdraws_requestIsCancelledAtOnce() throws Exception {
         Setup s = activeSetup();
         long id = familyAsks(s, "SPECIAL");

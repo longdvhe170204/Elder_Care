@@ -5,4 +5,10 @@ import java.math.BigDecimal;
 
 /** Một loại phòng chọn được khi đề nghị đổi loại phòng (Q-548); {@code unitPrice} rỗng khi chưa có đơn giá. */
 public record RoomTypeOption(
-        long roomTypeId, String name, boolean current, BigDecimal unitPrice, BillingPeriod billingPeriod) {}
+        long roomTypeId,
+        String name,
+        boolean current,
+        BigDecimal unitPrice,
+        BillingPeriod billingPeriod,
+        boolean hasFreeBed,
+        boolean transferPending) {}
