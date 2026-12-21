@@ -268,15 +268,41 @@ public final class IncidentNotices {
             long incidentId, long residentId, Long floorAreaId, long actorId, Instant at) {
         var groups = new LinkedHashSet<RecipientGroup>();
         groups.add(new RecipientGroup.OnDutyDoctor(new Substitution.Default()));
-        return List.of(task(
-                incidentId,
-                "INCIDENT_MONITORING",
-                residentId,
-                floorAreaId,
-                List.copyOf(groups),
-                "Sự cố chuyển sang theo dõi. Mở hồ sơ sự cố để xem và quyết định có lập thêm kế hoạch, công việc theo dõi cho người cao tuổi không.",
-                actorId,
-                at));
+        return List.of(withTitle(
+                task(
+                        incidentId,
+                        "INCIDENT_MONITORING",
+                        residentId,
+                        floorAreaId,
+                        List.copyOf(groups),
+                        "Sự cố đã chuyển sang theo dõi, cần bác sĩ lập kế hoạch theo dõi. Mở hồ sơ sự cố để xem diễn biến, rồi lập kế hoạch chăm sóc hoặc công việc theo dõi cho người cao tuổi.",
+                        actorId,
+                        at),
+                "Cần lập kế hoạch theo dõi sau sự cố"));
+    }
+
+    /** Đổi tiêu đề và nội dung ngắn của một thông báo để người nhận phân biệt được trong danh sách dài. */
+    private static NotificationRequest withTitle(NotificationRequest r, String title) {
+        return new NotificationRequest(
+                r.sourceModule(),
+                r.eventType(),
+                r.sourceGroup(),
+                r.sourceRecord(),
+                r.eventKey(),
+                r.level(),
+                r.residentId(),
+                r.floorAreaId(),
+                r.recipientGroups(),
+                r.content(),
+                Optional.of(title),
+                r.title(),
+                r.causedBy(),
+                r.notifyCauser(),
+                r.occurredAt(),
+                r.displayParams(),
+                r.afterDeath(),
+                r.informationSubject(),
+                r.q354Case());
     }
 
     /** FR-051: Người phụ trách ca của tầng lập công việc theo dõi sau ngã (research S-19, mức Trung bình). */

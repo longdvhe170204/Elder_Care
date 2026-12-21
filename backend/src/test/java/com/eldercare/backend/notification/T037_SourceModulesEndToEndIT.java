@@ -91,6 +91,8 @@ class T037_SourceModulesEndToEndIT extends M13IntegrationTestBase {
                         + " WHERE kind = 'ROLE_ASSIGNMENT' AND role = ? AND reason = 'Test' AND effective_to IS NULL",
                 Role.NURSING_HOME_MANAGER.code());
         TestUser manager = users.staff(Role.NURSING_HOME_MANAGER);
+        // Người ghi sự cố là Quản lý khác: người gây ra không nhận thông báo của chính mình
+        TestUser recorder = users.staff(Role.NURSING_HOME_MANAGER);
         String token = "t037-" + UUID.randomUUID();
         jdbc.update(
                 "INSERT INTO simple_record (kind, module, entity_type, entity_id, status, content, created_at, created_by)"
@@ -136,7 +138,7 @@ class T037_SourceModulesEndToEndIT extends M13IntegrationTestBase {
                 + " AND code = 'FACILITY')");
 
         // 007: lệnh ghi nhận sự cố cơ sở vật chất mức Khẩn cấp; đo từ lúc gọi lệnh tới lần đẩy FCM
-        currentUser.set(manager.user());
+        currentUser.set(recorder.user());
         Instant started = Instant.now();
         // lệnh của 007 chạy trong transaction của module gọi (propagation MANDATORY)
         long incidentId = tx.execute(st -> incidents.record(
@@ -154,7 +156,7 @@ class T037_SourceModulesEndToEndIT extends M13IntegrationTestBase {
                         null,
                         "Ngắt cầu dao",
                         false),
-                manager.user()));
+                recorder.user()));
 
         // các sự kiện 002, 004 ở trên cũng gửi Quản lý viện (Trung bình): chỉ đo lần đẩy Khẩn cấp
         await().atMost(Duration.ofSeconds(10)).until(() -> urgentPushes(token).size() > 0);

@@ -28,6 +28,19 @@ class FR_047d_SosLocationConditionIT extends SosTestBase {
                 this::refused);
     }
 
+    @Test
+    void FR_047d_dayCareNotPresentRefusedButContactsKept() throws Exception {
+        dayCare(com.eldercare.backend.care.api.dto.AttendanceStatus.NOT_ARRIVED);
+
+        press("k-daycare")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("NOT_PRESENT"))
+                .andExpect(jsonPath("$.contacts.emergencyNumber").value("115"));
+
+        assertThat(sosAlerts()).isZero();
+        assertThat(presses()).isZero();
+    }
+
     private void refused(ResidentStatus residentStatus) throws Exception {
         // doReturn: luồng nền gọi residents.finalStatusAt() cùng lúc làm when(...) gán nhầm phương thức (CI 2026-12-18)
         doReturn(residentStatus).when(residents).status(resident);
