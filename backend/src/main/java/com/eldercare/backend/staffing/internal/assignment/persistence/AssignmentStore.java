@@ -124,6 +124,15 @@ public class AssignmentStore {
                 resident);
     }
 
+    /** Như {@link #directResident}, thêm phân công Nháp: Nháp ở ca khác cũng chặn lập nhân viên chính (FR-028). */
+    public List<StaffAssignment> openForResident(long resident, boolean lock) {
+        return jdbc.query(
+                "SELECT * FROM staff_assignment WHERE kind='CARE' AND target_type='RESIDENT' AND target_id=? AND status IN ('DRAFT','SCHEDULED','ACTIVE') ORDER BY id"
+                        + (lock ? " FOR UPDATE" : ""),
+                ROW,
+                resident);
+    }
+
     public List<StaffAssignment> duplicateCandidates(StaffAssignment a, Long exclude, boolean lock) {
         return jdbc.query(
                 "SELECT a.* FROM staff_assignment a JOIN work_shift s ON s.id=a.shift_id WHERE a.target_type=? AND a.target_id=? AND a.role=? AND a.assignment_kind='PRIMARY' AND a.task_type_id<=>? AND a.status<>'CANCELLED' AND s.status<>'CANCELLED' AND a.starts_at<? AND COALESCE(a.actual_end_at,a.ends_at)>? AND (? IS NULL OR a.id<>?) ORDER BY a.id"

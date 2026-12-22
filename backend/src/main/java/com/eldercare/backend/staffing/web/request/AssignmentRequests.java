@@ -69,5 +69,5 @@ public final class AssignmentRequests {
             Reason reason) {}
 
     @Schema(name = "CopyAssignmentsRequest")
-    public record Copy(@NotNull Long sourceShiftId) {}
+    public record Copy(@NotNull Long sourceShiftId, Boolean residentPrimaryOnly) {}
 }

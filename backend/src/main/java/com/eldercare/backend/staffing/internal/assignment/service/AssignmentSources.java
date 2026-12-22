@@ -5,6 +5,7 @@ import com.eldercare.backend.care.api.*;
 import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.time.BusinessTime;
 import com.eldercare.backend.resident.api.ResidentApi;
+import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import com.eldercare.backend.roombedallocation.api.*;
 import com.eldercare.backend.roombedallocation.api.dto.*;
 import com.eldercare.backend.staffing.internal.assignment.domain.StaffAssignment;
@@ -79,6 +80,10 @@ public class AssignmentSources {
 
     public com.eldercare.backend.care.api.dto.TaskRequirements requirements(long id) {
         return required(types).requirements(id);
+    }
+
+    public boolean inResidence(long resident) {
+        return required(residents).status(resident) == ResidentStatus.IN_RESIDENCE;
     }
 
     public Set<Long> taskTypes(long resident) {

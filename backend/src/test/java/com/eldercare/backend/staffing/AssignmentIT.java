@@ -60,6 +60,9 @@ class AssignmentIT extends MySqlIntegrationTestBase {
     ResidentFinalAssignmentEffects residentEffects;
 
     @Autowired
+    ResidentTransferAssignmentEffects transferEffects;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -234,6 +237,114 @@ class AssignmentIT extends MySqlIntegrationTestBase {
         } catch (BusinessException ex) {
             return false;
         }
+    }
+
+    /** Lỗi 2026-12-23: chuyển tầng mà phân công ở ca tầng cũ còn nguyên thì tầng mới không phân được ai. */
+    @Test
+    void FR_026_floorTransferReleasesOldFloorAssignmentsSoNewFloorCanAssign() {
+        published();
+        var direct = input(worker, "RESIDENT", resident, null, Role.CAREGIVER, "PRIMARY");
+        long running = create(direct);
+        long byFloor = create(usual());
+        long oldFloor = floor, oldShift = shift;
+        // Mỗi ca một tháng: shift() lập lịch riêng, mỗi tầng một lịch mỗi tháng
+        Instant laterFrom = from.plusSeconds(35L * 86_400), laterTo = to.plusSeconds(35L * 86_400);
+        shift = shift(worker, "PUBLISHED", laterFrom, laterTo);
+        long future = create(direct);
+        shift = shift(worker, "DRAFT", laterFrom.plusSeconds(35L * 86_400), laterTo.plusSeconds(35L * 86_400));
+        long draft = create(direct);
+
+        clock.setTo(from.plusSeconds(60));
+        lifecycle.run(time.now(), time.now());
+        long nextRoom = TestUsers.nextId();
+        floor = TestUsers.nextId();
+        locations.floor(floor, TestUsers.nextId()).room(nextRoom, floor);
+        locations.closeStays(resident, time.now()).stay(resident, nextRoom, time.now(), null);
+        long colleague = staff(Role.CAREGIVER);
+        shift = shift(colleague, "PUBLISHED", laterFrom, laterTo);
+        var next = input(colleague, "RESIDENT", resident, null, Role.CAREGIVER, "PRIMARY");
+        assertThatThrownBy(() -> create(next))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("[Nhân viên kiểm thử phân công]")
+                .hasMessageContaining("[Tầng kiểm thử]");
+
+        var event = new com.eldercare.backend.roombedallocation.api.events.BedTransferred(
+                resident, TestUsers.nextId(), TestUsers.nextId(), oldFloor, floor, time.now());
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        // Sự kiện thật sau commit, xử lý bất đồng bộ
+        tx.executeWithoutResult(s -> publisher.publishEvent(event));
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(20))
+                .until(() -> "CANCELLED".equals(status(future)));
+
+        assertThat(status(running)).isEqualTo("ENDED");
+        assertThat(status(future)).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM staff_assignment WHERE id=?", Integer.class, draft))
+                .isZero();
+        assertThat(status(byFloor)).isEqualTo("ACTIVE");
+        assertThat(tasks.endedAssignments()).contains(running).doesNotContain(future);
+        long created = create(next);
+        // Sự kiện chạy lại không gỡ phân công vừa lập ở tầng mới
+        // (gọi thẳng đối tượng gốc để chạy đồng bộ, không qua proxy bất đồng bộ)
+        ResidentTransferAssignmentEffects effects =
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(transferEffects);
+        tx.executeWithoutResult(s -> effects.moved(event));
+        assertThat(status(created)).isEqualTo("SCHEDULED");
+        assertThat(shifts.shift(oldShift, false).scopeId()).isEqualTo(oldFloor);
+    }
+
+    /** Gửi cả tuần (Q-478): một lệnh chép mọi người phụ trách của ca, giữ người đã chọn, báo vị trí không chép được. */
+    @Test
+    void FR_032_copyResidentPrimariesFillsOnlyVacantPositions() {
+        published();
+        long source = shift;
+        long kept = residentHere(ResidentStatus.IN_RESIDENCE), missing = residentHere(ResidentStatus.IN_RESIDENCE);
+        long absent = residentHere(ResidentStatus.IN_RESIDENCE), replaced = residentHere(ResidentStatus.IN_RESIDENCE);
+        long colleague = staff(Role.CAREGIVER), outsider = staff(Role.CAREGIVER), nurse = staff(Role.NURSING_STAFF);
+        for (long person : List.of(colleague, outsider, nurse))
+            jdbc.update("INSERT INTO shift_staff(shift_id,staff_id) VALUES (?,?)", source, person);
+        create(usual());
+        for (long person : List.of(resident, kept, absent))
+            create(input(worker, "RESIDENT", person, null, Role.CAREGIVER, "PRIMARY"));
+        long unlicensed = create(input(nurse, "RESIDENT", resident, null, Role.NURSING_STAFF, "PRIMARY"));
+        long notInTarget = create(input(outsider, "RESIDENT", missing, null, Role.CAREGIVER, "PRIMARY"));
+        long early = create(input(worker, "RESIDENT", replaced, null, Role.CAREGIVER, "PRIMARY"));
+        jdbc.update("UPDATE staff_assignment SET status='CANCELLED' WHERE id=?", early);
+        residents.changeStatus(absent, ResidentStatus.HOSPITALIZED, time.now());
+
+        long next = insert(
+                "INSERT INTO work_shift(schedule_id,template_id,scope_type,scope_id,starts_at,ends_at,requires_handover,status) SELECT schedule_id,template_id,scope_type,scope_id,starts_at + INTERVAL 1 DAY,ends_at + INTERVAL 1 DAY,FALSE,'PUBLISHED' FROM work_shift WHERE id=?",
+                source);
+        for (long person : List.of(worker, colleague, nurse))
+            jdbc.update("INSERT INTO shift_staff(shift_id,staff_id) VALUES (?,?)", next, person);
+        shift = next;
+        long chosen = create(input(colleague, "RESIDENT", kept, null, Role.CAREGIVER, "PRIMARY"));
+
+        var result = service.copy(source, next, true, target());
+
+        assertThat(result.copiedIds()).hasSize(1);
+        assertThat(result.notCopied())
+                .extracting(AssignmentService.NotCopied::sourceAssignmentId)
+                .containsExactlyInAnyOrder(unlicensed, notInTarget);
+        assertThat(service.list(next))
+                .extracting(a -> a.targetId() + ":" + a.staffId())
+                .containsExactlyInAnyOrder(resident + ":" + worker, kept + ":" + colleague);
+        assertThat(status(chosen)).isEqualTo("SCHEDULED");
+
+        // Gửi lại không lập trùng
+        assertThat(service.copy(source, next, true, target()).copiedIds()).isEmpty();
+        assertThat(service.list(next)).hasSize(2);
+    }
+
+    private long residentHere(ResidentStatus status) {
+        long id = TestUsers.nextId();
+        locations.stay(id, room, from.minusSeconds(7200), null);
+        residents.resident(id, "[Họ tên NCT kiểm thử]", null, status);
+        return id;
+    }
+
+    private String status(long id) {
+        return jdbc.queryForObject("SELECT status FROM staff_assignment WHERE id=?", String.class, id);
     }
 
     @Test

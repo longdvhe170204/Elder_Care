@@ -479,7 +479,7 @@ paths:
       summary: Sao chép phân công từ ca nguồn cùng phạm vi (Trưởng tầng); trả danh sách không sao chép kèm lý do
       x-fr: [FR-032]
       parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sourceShiftId], properties: { sourceShiftId: { type: integer, format: int64 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sourceShiftId], properties: { sourceShiftId: { type: integer, format: int64 }, residentPrimaryOnly: { type: boolean, description: "true (Gửi cả tuần, Q-478): chỉ chép người phụ trách chính của từng người cao tuổi vào chỗ còn trống" } } } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { copiedIds: { type: array, items: { type: integer, format: int64 } }, notCopied: { type: array, items: { type: object, properties: { sourceAssignmentId: { type: integer, format: int64 }, reason: { type: string } } } } } } } } } }
 
   # ---------------- Tỷ lệ phục vụ ----------------

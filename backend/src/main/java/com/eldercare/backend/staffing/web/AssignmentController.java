@@ -332,7 +332,11 @@ class AssignmentController {
             @PathVariable long id,
             @RequestHeader("Idempotency-Key") UUID key,
             @Valid @RequestBody AssignmentRequests.Copy body) {
-        var result = assignments.copy(body.sourceShiftId(), id, assignments.targetOfShift(id));
+        var result = assignments.copy(
+                body.sourceShiftId(),
+                id,
+                Boolean.TRUE.equals(body.residentPrimaryOnly()),
+                assignments.targetOfShift(id));
         return new AssignmentResponses.Copy(
                 result.copiedIds(),
                 result.notCopied().stream()
