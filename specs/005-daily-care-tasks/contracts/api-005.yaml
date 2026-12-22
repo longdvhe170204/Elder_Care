@@ -1346,6 +1346,16 @@ components:
       properties:
         medications: { type: array, items: { $ref: '#/components/schemas/CarePlanLinkedEntry' } }
         meals: { type: array, items: { $ref: '#/components/schemas/CarePlanLinkedEntry' } }
+        careLevelTasks: { type: array, items: { $ref: '#/components/schemas/CarePlanLevelTask' }, description: 'Q-571: việc riêng của mức chăm sóc, tự có trong kế hoạch; bỏ việc kế hoạch đã có cùng loại, cùng giờ' }
+    CarePlanLevelTask:
+      type: object
+      properties:
+        time: { type: string, description: 'HH:mm' }
+        name: { type: string }
+        taskTypeId: { type: integer, format: int64 }
+        performerRole: { type: string }
+        importance: { $ref: '#/components/schemas/Importance' }
+        effectiveFrom: { type: string, format: date, description: 'Ngày mốc áp dụng; sau hôm nay thì chưa áp dụng' }
     CarePlanLinkedEntry:
       type: object
       properties:

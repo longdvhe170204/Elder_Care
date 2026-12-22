@@ -736,6 +736,104 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
                 .isZero();
     }
 
+    // Q-571: người đã có kế hoạch vẫn nhận việc riêng của mức chăm sóc; mốc mọi mức theo kế hoạch, việc trùng không lập
+    @Test
+    void Q571_careLevelRoutineAppliesToResidentWithPlan() throws Exception {
+        careLevel(residentId, "SPECIAL");
+        var later = planned.plusSeconds(3600);
+        shifts.onShift(caregiver.staffId(), later, true);
+        long own = levelRoutine(later, "[\"SPECIAL\"]");
+        long everyLevel = levelRoutine(later, "[]");
+        long otherLevel = levelRoutine(later, "[\"REGULAR\"]");
+        long sameAsPlan = levelRoutine(planned, "[\"SPECIAL\"]");
+
+        planShift().andExpect(status().isOk());
+        planShift().andExpect(status().isOk());
+
+        assertThat(routineTasks(own)).containsExactly("NOT_YET_DUE");
+        assertThat(routineTasks(everyLevel)).isEmpty();
+        assertThat(routineTasks(otherLevel)).isEmpty();
+        assertThat(routineTasks(sameAsPlan)).isEmpty();
+    }
+
+    // Q-571: Quản lý viện thêm mốc của mức thì ca đã gửi có việc ngay, cả với người đã có kế hoạch
+    @Test
+    void Q571_newCareLevelRoutineReachesSentShiftOfResidentWithPlan() throws Exception {
+        careLevel(residentId, "SPECIAL");
+        planShift().andExpect(status().isOk());
+        var later = planned.plusSeconds(3600);
+        shifts.onShift(caregiver.staffId(), later, true);
+        long own = levelRoutine(later, "[\"SPECIAL\"]");
+        long everyLevel = levelRoutine(later, "[]");
+        for (long id : new long[] {own, everyLevel})
+            context.publishEvent(
+                    new com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineChanged(id, time.today()));
+
+        assertThat(routineTasks(own)).containsExactly("NOT_YET_DUE");
+        assertThat(routineTasks(everyLevel)).isEmpty();
+    }
+
+    // Q-571: đổi mức thì ca đã gửi bỏ việc riêng của mức cũ, thêm việc riêng của mức mới; kế hoạch Bác sĩ giữ nguyên
+    @Test
+    void Q571_careLevelChangeSwapsLevelTasksInSentShift() throws Exception {
+        careLevel(residentId, "REGULAR");
+        var later = planned.plusSeconds(3600);
+        shifts.onShift(caregiver.staffId(), later, true);
+        long regular = levelRoutine(later, "[\"REGULAR\"]");
+        long special = levelRoutine(later, "[\"SPECIAL\"]");
+        planShift().andExpect(status().isOk());
+        assertThat(routineTasks(regular)).containsExactly("NOT_YET_DUE");
+        assertThat(routineTasks(special)).isEmpty();
+
+        var from = time.startOfDay(time.today());
+        ResidentHistoryRows.insertCareLevel(
+                jdbc, residentId, "SPECIAL", from, "ASSESSMENT", TestUsers.nextId(), caregiver.staffId());
+        context.publishEvent(new com.eldercare.backend.resident.api.events.CareLevelChanged(
+                residentId,
+                Optional.of(com.eldercare.backend.resident.api.dto.CareLevel.REGULAR),
+                com.eldercare.backend.resident.api.dto.CareLevel.SPECIAL,
+                from,
+                com.eldercare.backend.resident.api.dto.CareLevelBasisType.RESIDENCY_CHANGE_REQUEST,
+                1));
+
+        assertThat(routineTasks(regular)).containsExactly("CANCELLED");
+        assertThat(routineTasks(special)).containsExactly("NOT_YET_DUE");
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM care_task WHERE basis_type='CARE_PLAN_ITEM' AND basis_id=?",
+                        String.class,
+                        sourceId))
+                .isEqualTo("NOT_YET_DUE");
+    }
+
+    private List<String> routineTasks(long routine) {
+        return jdbc.queryForList(
+                "SELECT status FROM care_task WHERE basis_type='DAILY_ROUTINE' AND basis_id=?", String.class, routine);
+    }
+
+    private long levelRoutine(Instant at, String careLevels) {
+        long id = TestUsers.nextId();
+        String name = "Mốc theo mức kiểm thử " + id;
+        jdbc.update(
+                "INSERT INTO catalog_item(id,catalog_type,module,name,status,attributes) VALUES(?,'M04.DAILY_ROUTINE','M04',?,'ACTIVE',?)",
+                id,
+                name,
+                "{\"versions\":[{\"from\":\"" + time.today() + "\",\"name\":\"" + name + "\",\"time\":\""
+                        + at.atZone(BusinessTime.ZONE).toLocalTime() + "\",\"active\":true,\"taskTypeId\":" + typeId
+                        + ",\"careLevels\":" + careLevels + "}]}");
+        return id;
+    }
+
+    private void careLevel(long id, String level) {
+        ResidentHistoryRows.insertCareLevel(
+                jdbc,
+                id,
+                level,
+                time.startOfDay(time.today().minusDays(1)),
+                "ASSESSMENT",
+                TestUsers.nextId(),
+                caregiver.staffId());
+    }
+
     private long residentWithoutPlan(String name, String careLevel) {
         long id = TestUsers.nextId();
         residents.resident(id, name, Gender.FEMALE, ResidentStatus.IN_RESIDENCE);

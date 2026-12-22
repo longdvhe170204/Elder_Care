@@ -96,6 +96,21 @@ public class CarePlanQueries implements CarePlanApi {
                         .findFirst());
     }
 
+    /** Các mục của kế hoạch đang mở: bản Chờ hiệu lực nếu có, không thì bản Hiệu lực; chưa có kế hoạch thì rỗng. */
+    public List<CarePlanItemView> openItems(long residentId) {
+        var revisions = store.list(residentId, false);
+        return revisions.stream()
+                .filter(p -> p.status() == CarePlanStatus.PENDING_EFFECT)
+                .findFirst()
+                .or(() -> revisions.stream()
+                        .filter(p -> p.status() == CarePlanStatus.EFFECTIVE)
+                        .findFirst())
+                .map(p -> store.items(p.id()).stream()
+                        .map(i -> i.data().view(i.id()))
+                        .toList())
+                .orElseGet(List::of);
+    }
+
     /** Q-477: có bản Chờ hiệu lực thì đó là kế hoạch đang mở để sửa. */
     public boolean hasPendingEffect(long residentId) {
         return store.list(residentId, false).stream().anyMatch(p -> p.status() == CarePlanStatus.PENDING_EFFECT);

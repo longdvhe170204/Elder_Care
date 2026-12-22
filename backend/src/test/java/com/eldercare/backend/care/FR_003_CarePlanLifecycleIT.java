@@ -538,6 +538,45 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.content=='" + all + "')]").isNotEmpty())
                 .andExpect(jsonPath("$[?(@.content=='" + special + "')]").isEmpty());
+        mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-linked-schedule"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.careLevelTasks[?(@.name=='" + special + "')]")
+                        .isEmpty());
+    }
+
+    /** Q-571: việc riêng của mức có ngay trong kế hoạch, kể cả khi Bác sĩ chưa lập gì; không chép vào mẫu. */
+    @Test
+    void Q571_careLevelTasksArePartOfThePlanWithoutDoctorSaving() throws Exception {
+        long hygiene = taskType("PERSONAL_HYGIENE");
+        user.set(new TestUsers(jdbc, time).staff(Role.NURSING_HOME_MANAGER).user());
+        String own = "Hỗ trợ thay đồ kiểm thử " + hygiene;
+        routine("{\"name\":\"" + own + "\",\"time\":\"06:30\",\"taskTypeId\":" + hygiene
+                        + ",\"careLevels\":[\"REGULAR\"]}")
+                .andExpect(status().isCreated());
+        ResidentHistoryRows.insertCareLevel(
+                jdbc,
+                residentId,
+                "REGULAR",
+                time.startOfDay(time.today().minusDays(1)),
+                "ASSESSMENT",
+                TestUsers.nextId(),
+                author.staffId());
+
+        user.set(author.user());
+        mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-template"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.content=='" + own + "')]").isEmpty());
+        var mine = "$.careLevelTasks[?(@.name=='" + own + "')]";
+        mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-linked-schedule"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(mine + ".time").value(org.hamcrest.Matchers.contains("06:30")))
+                .andExpect(jsonPath(mine + ".performerRole").value(org.hamcrest.Matchers.contains("CAREGIVER")))
+                .andExpect(jsonPath(mine + ".effectiveFrom")
+                        .value(org.hamcrest.Matchers.contains(
+                                time.today().plusDays(1).toString())));
+        effectivePlan();
+        mvc.perform(get("/api/v1/residents/" + residentId + "/care-plan-linked-schedule"))
+                .andExpect(jsonPath(mine).isNotEmpty());
     }
 
     @Test

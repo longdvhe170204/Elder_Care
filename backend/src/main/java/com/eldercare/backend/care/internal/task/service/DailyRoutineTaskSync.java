@@ -3,6 +3,7 @@ package com.eldercare.backend.care.internal.task.service;
 import com.eldercare.backend.administration.account.api.CurrentUser;
 import com.eldercare.backend.administration.account.api.spi.BedAllocationApi;
 import com.eldercare.backend.care.api.dto.CareEventContext;
+import com.eldercare.backend.care.api.dto.CarePlanItemView;
 import com.eldercare.backend.care.api.dto.Importance;
 import com.eldercare.backend.care.api.dto.TaskStatus;
 import com.eldercare.backend.care.api.events.CareTaskAdded;
@@ -23,6 +24,7 @@ import com.eldercare.backend.resident.api.ResidentApi;
 import com.eldercare.backend.resident.api.dto.ResidentStatus;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -33,8 +35,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Chủ dự án 2026-12-08: Quản lý viện thêm, sửa, ngừng mốc sinh hoạt có loại công việc thì các ca Trưởng tầng đã gửi việc,
- * từ ngày mốc áp dụng, tự cập nhật, không chờ Trưởng tầng gửi lại; ngày cũ giữ nguyên. Chỉ người cao tuổi chưa có kế hoạch
- * Hiệu lực (Q-475: người có kế hoạch làm theo kế hoạch) và ở mức chăm sóc mốc áp dụng (Q-506). Việc mới giao theo vai trò
+ * từ ngày mốc áp dụng, tự cập nhật, không chờ Trưởng tầng gửi lại; ngày cũ giữ nguyên. Chỉ người cao tuổi ở mức chăm
+ * sóc mốc áp dụng (Q-506); người đã có kế hoạch Hiệu lực chỉ nhận mốc riêng của mức (Q-571). Việc mới giao theo vai trò
  * cho người đã phân trong ca và báo người đó (CareTaskAdded); việc Chưa đến hạn của mốc nay không còn (ngừng, đổi giờ, đổi
  * mức) tự hủy. Ca chưa gửi việc nào để nguyên. Là tác động kèm lệnh của Quản lý viện, cùng giao dịch (như Q-507).
  */
@@ -121,16 +123,15 @@ public class DailyRoutineTaskSync {
         for (long resident : residents.byStatus(PRESENT)) {
             if (!inFloor(resident, shift)
                     && commands.staff().assignments(resident, shift.id()).isEmpty()) continue;
-            boolean hasPlan = false;
+            var items = new ArrayList<CarePlanItemView>();
             var last = shift.endsAt().minusNanos(1).atZone(BusinessTime.ZONE).toLocalDate();
             for (var day = from.atZone(BusinessTime.ZONE).toLocalDate(); !day.isAfter(last); day = day.plusDays(1))
-                hasPlan |= plans.effectiveOn(resident, day)
-                        .map(p -> !p.items().isEmpty())
-                        .orElse(false);
+                plans.effectiveOn(resident, day).ifPresent(p -> items.addAll(p.items()));
             Set<Instant> wanted = new HashSet<>();
-            if (!hasPlan)
-                for (var source : routines.sources(resident, from, shift.endsAt()))
-                    if (source.id() == routineId && !source.at().isBefore(now)) wanted.add(source.at());
+            for (var source : routines.sources(resident, from, shift.endsAt()))
+                if (source.id() == routineId
+                        && !source.at().isBefore(now)
+                        && routines.applies(routineId, source.at(), items)) wanted.add(source.at());
             for (var task : inShift) {
                 if (task.residentId() == null
                         || task.residentId() != resident
@@ -141,11 +142,12 @@ public class DailyRoutineTaskSync {
                         && task.status() == TaskStatus.NOT_YET_DUE
                         && !task.plannedAt().isBefore(from)) cancel(task);
             }
-            for (var at : wanted) add(routineId, resident, shift, at, now);
+            for (var at : wanted) add(routineId, resident, shift, at, now, user.accountId());
         }
     }
 
-    private void add(long routineId, long resident, ShiftStaffPort.ShiftView shift, Instant at, Instant now) {
+    /** Lập việc của mốc trong ca đã gửi và báo người làm; mốc đã có việc thì bỏ qua. */
+    void add(long routineId, long resident, ShiftStaffPort.ShiftView shift, Instant at, Instant now, long actor) {
         var typeId = routines.taskType(routineId, at);
         if (typeId.isEmpty()) return;
         var type = catalogs.require(CareCatalogKinds.TASK_TYPES, typeId.get());
@@ -167,7 +169,7 @@ public class DailyRoutineTaskSync {
                 Importance.valueOf(type.attributes().defaultImportance()),
                 performer.orElse(null),
                 performer.isEmpty());
-        var result = validator.validate(draft, shift, now, user.accountId(), null);
+        var result = validator.validate(draft, shift, now, actor, null);
         if (!result.codes().isEmpty()) return;
         CareTask task;
         try {

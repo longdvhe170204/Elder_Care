@@ -12,6 +12,7 @@ import com.eldercare.backend.care.api.spi.ShiftStaffPort;
 import com.eldercare.backend.care.api.spi.TaskSourcePort;
 import com.eldercare.backend.care.internal.careplan.domain.CarePlanItemSequence;
 import com.eldercare.backend.care.internal.careplan.service.CarePlanQueries;
+import com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource;
 import com.eldercare.backend.care.internal.task.domain.*;
 import com.eldercare.backend.care.internal.task.persistence.CareTaskStore;
 import com.eldercare.backend.common.error.*;
@@ -35,6 +36,7 @@ public class CareTaskQueries {
     private final CurrentUser user;
     private final BusinessTime time;
     private final ContractReadApi contracts;
+    private final DailyRoutineTaskSource routines;
 
     public CareTaskQueries(
             CareTaskStore tasks,
@@ -46,7 +48,9 @@ public class CareTaskQueries {
             PermissionApi permissions,
             CurrentUser user,
             BusinessTime time,
-            ContractReadApi contracts) {
+            ContractReadApi contracts,
+            DailyRoutineTaskSource routines) {
+        this.routines = routines;
         this.tasks = tasks;
         this.commands = commands;
         this.residents = residents;
@@ -95,16 +99,13 @@ public class CareTaskQueries {
                             new PermissionKey(Function.SHIFT_TASK_PLANNING, Operation.VIEW),
                             new Target("M04.TASK", "0", resident, s.floorAreaId()))
                     .allowed()) continue;
-            var other = sources.stream()
-                    .flatMap(source -> source.sources(resident, s.startsAt(), s.endsAt()).stream())
-                    .toList();
             var planItems = new LinkedHashMap<Long, CarePlanItemView>();
             var planOccurrences = new ArrayList<CareShiftSources.PlanOccurrence>();
             for (var day = date; !day.isAfter(lastDate); day = day.plusDays(1)) {
-                var items = plans.effectiveOn(resident, day)
+                var effective = plans.effectiveOn(resident, day)
                         .map(CarePlanView::items)
                         .orElseGet(List::of);
-                for (var item : items) {
+                for (var item : effective) {
                     planItems.putIfAbsent(item.id(), item);
                     for (var at : CarePlanItemSequence.withinShift(item, s.startsAt(), s.endsAt())) {
                         if (at.atZone(BusinessTime.ZONE).toLocalDate().equals(day)) {
@@ -113,13 +114,15 @@ public class CareTaskQueries {
                     }
                 }
             }
+            var items = List.copyOf(planItems.values());
+            // Q-571: đã có kế hoạch thì chỉ còn mốc riêng của mức chăm sóc
+            var other = sources.stream()
+                    .flatMap(source -> source.sources(resident, s.startsAt(), s.endsAt()).stream())
+                    .filter(v -> v.type() != TaskSourcePort.SourceType.DAILY_ROUTINE
+                            || routines.applies(v.id(), v.at(), items))
+                    .toList();
             rows.add(new CareShiftSources.ResidentSources(
-                    resident,
-                    residents.status(resident).name(),
-                    assigned,
-                    List.copyOf(planItems.values()),
-                    List.copyOf(planOccurrences),
-                    other));
+                    resident, residents.status(resident).name(), assigned, items, List.copyOf(planOccurrences), other));
         }
         return new CareShiftSources(s, List.copyOf(staff.members(id)), List.copyOf(rows));
     }
