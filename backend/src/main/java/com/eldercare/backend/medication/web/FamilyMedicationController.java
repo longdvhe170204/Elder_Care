@@ -79,6 +79,16 @@ public class FamilyMedicationController {
     }
 
     /** Tiếp nhận, báo sắp hết, dùng hết, hoàn trả, hủy thuộc thao tác kho/vật lý của Điều dưỡng (mục 11.4). */
+    /** Tiếp nhận thuốc gia đình gửi chỉ Bác sĩ (D yêu cầu 2026-12-22, thay mục 11.4: trước đây chỉ Điều dưỡng). */
+    private void requireDoctorIntake(String message) {
+        if (!currentUser.roles().contains(Role.DOCTOR)
+                || !permissions
+                        .permissions(currentUser)
+                        .contains(new PermissionKey(Function.MEDICATION_RECONCILIATION, Operation.CREATE))) {
+            throw new PermissionDeniedException("PERMISSION_DENIED", message, Map.of("failedLayer", "ROLE"));
+        }
+    }
+
     private void requireNursingIntake(Operation operation, String message) {
         if (!currentUser.roles().contains(Role.NURSING_STAFF)
                 || !permissions
@@ -124,7 +134,7 @@ public class FamilyMedicationController {
             @PathVariable("residentId") Long residentId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ReceiveFamilyMedicationRequest body) {
-        requireNursingIntake(Operation.CREATE, "Chỉ Điều dưỡng có quyền tiếp nhận thuốc gia đình gửi (11.4)");
+        requireDoctorIntake("Chỉ Bác sĩ có quyền tiếp nhận thuốc gia đình gửi (D yêu cầu 2026-12-22)");
         access.requireFamilyIntake(MedicationAccess.resident(residentId));
         ReceiveBatchBody command = new ReceiveBatchBody();
         command.setMedicationId(body.medicationId());
