@@ -1,0 +1,51 @@
+{
+  "users": 60,
+  "durationSeconds": 300,
+  "assignedResidents": 2,
+  "total": 17695,
+  "errors": {},
+  "summary": {
+    "PER-02 resident search": {
+      "requests": 2880,
+      "p50": 59,
+      "p95": 171,
+      "p99": 303,
+      "max": 499
+    },
+    "PER-03 care plan retrieval": {
+      "requests": 2175,
+      "p50": 43,
+      "p95": 239,
+      "p99": 551,
+      "max": 968
+    },
+    "PER-04 medication schedule": {
+      "requests": 3160,
+      "p50": 29,
+      "p95": 115,
+      "p99": 242,
+      "max": 457
+    },
+    "PER-05 vital sign submission": {
+      "requests": 3160,
+      "p50": 76,
+      "p95": 265,
+      "p99": 507,
+      "max": 1005
+    },
+    "PER-06 work handover load": {
+      "requests": 3160,
+      "p50": 45,
+      "p95": 134,
+      "p99": 249,
+      "max": 513
+    },
+    "PER-06 work handover shifts": {
+      "requests": 3160,
+      "p50": 145,
+      "p95": 279,
+      "p99": 413,
+      "max": 715
+    }
+  }
+}
