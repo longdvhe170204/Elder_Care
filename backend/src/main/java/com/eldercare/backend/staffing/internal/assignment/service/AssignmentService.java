@@ -19,6 +19,7 @@ import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import com.eldercare.backend.staffing.internal.shift.service.PublicationWarning;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,6 +39,9 @@ public class AssignmentService {
     public record CopyResult(List<Long> copiedIds, List<NotCopied> notCopied) {}
 
     public record InvalidDraft(long assignmentId, String reason) {}
+
+    private static final DateTimeFormatter SHIFT_TIME =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(BusinessTime.ZONE);
 
     private final AssignmentStore store;
     private final ShiftStore shifts;
@@ -344,12 +348,12 @@ public class AssignmentService {
                     "ASSIGNMENT_CREDENTIAL_REQUIRED",
                     "Thiếu giấy phép hoặc đào tạo còn hiệu lực cho toàn bộ khoảng phân công");
         // Khi xem trước chỉ đọc; khi ghi, khóa tầng đã giữ và phép đọc hiện hành chặn lệnh đồng thời.
-        if ("PRIMARY".equals(row.assignmentKind())
-                && !store.duplicateCandidates(row, exclude, lock).isEmpty())
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    "PRIMARY_ASSIGNMENT_OVERLAP",
-                    "Đã có nhân viên chính trùng đối tượng, vai trò, loại công việc và thời gian");
+        if ("PRIMARY".equals(row.assignmentKind())) {
+            var overlaps = store.duplicateCandidates(row, exclude, lock);
+            if (!overlaps.isEmpty())
+                throw new BusinessException(
+                        HttpStatus.CONFLICT, "PRIMARY_ASSIGNMENT_OVERLAP", overlapDetail(overlaps.getFirst()));
+        }
         var warnings = new ArrayList<PublicationWarning>();
         if ("PRIMARY".equals(row.assignmentKind()) && row.taskTypeId() == null) {
             var missed = new TreeSet<Long>();
@@ -367,6 +371,20 @@ public class AssignmentService {
                         Map.of("taskTypeIds", List.copyOf(missed), "staffId", row.staffId())));
         }
         return List.copyOf(warnings);
+    }
+
+    /** Nêu người, ca, tầng đang giữ chỗ: màn phân công chỉ thấy ca đang mở, trùng ở ca khác thì không tự tìm ra được. */
+    private String overlapDetail(StaffAssignment other) {
+        var s = shifts.shift(other.shiftId(), false);
+        String name = staff.find(other.staffId()).map(p -> p.fullName()).orElse("một nhân viên khác");
+        String place = "FLOOR".equals(s.scopeType())
+                ? sources.structure()
+                        .floor(s.scopeId())
+                        .map(f -> " của " + f.name())
+                        .orElse("")
+                : "";
+        return "Đã có nhân viên chính cùng vai trò, trùng giờ: " + name + ", ca " + SHIFT_TIME.format(s.startsAt())
+                + " đến " + SHIFT_TIME.format(s.endsAt()) + place + ". Hủy phân công đó trước rồi phân lại";
     }
 
     public boolean qualified(long person, Set<String> required, Instant from, Instant to) {
@@ -464,10 +482,15 @@ public class AssignmentService {
         events.publishEvent(new AssignmentChanged(s.id(), a.staffId(), now));
     }
 
+    /**
+     * FR-032. residentPrimaryOnly (Gửi cả tuần, Q-478): chỉ chép người phụ trách chính của từng người cao tuổi vào chỗ
+     * còn trống; bỏ qua, không báo: giờ trực chung, người đã thay giữa ca, chỗ đã có người, người cao tuổi vắng hoặc
+     * không ở tầng trong ca đích.
+     */
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.SHIFT_SCHEDULE, operation = Operation.CREATE)
     @Transactional
-    public CopyResult copy(long source, long targetShift, Target target) {
+    public CopyResult copy(long source, long targetShift, boolean residentPrimaryOnly, Target target) {
         var original = shifts.shift(source, false);
         var destination = shifts.shift(targetShift, false);
         require(Operation.CREATE, destination);
@@ -511,7 +534,12 @@ public class AssignmentService {
                     "Phân công nguồn đã thay đổi; hãy sao chép lại sau khi tải lại ca");
         var copied = new ArrayList<Long>();
         var skipped = new ArrayList<NotCopied>();
+        var existing = residentPrimaryOnly ? store.inShift(targetShift, true) : List.<StaffAssignment>of();
         for (var a : rows) {
+            if (residentPrimaryOnly
+                    && (!residentPrimary(a)
+                            || existing.stream().anyMatch(e -> samePosition(e, a))
+                            || !sources.inResidence(a.targetId()))) continue;
             if (Set.of("CANCELLED").contains(a.status())) {
                 skipped.add(new NotCopied(a.id(), "Phân công nguồn đã hủy"));
                 continue;
@@ -523,7 +551,8 @@ public class AssignmentService {
                     a.taskTypeId(),
                     a.role(),
                     a.assignmentKind(),
-                    a.assignedNurse(),
+                    // Điều dưỡng chính của người cao tuổi luôn là điều dưỡng phụ trách (ghi được liều thuốc)
+                    residentPrimaryOnly ? a.role() == Role.NURSING_STAFF : a.assignedNurse(),
                     null,
                     null);
             var candidate = row(destination, input, "COPIED");
@@ -531,12 +560,29 @@ public class AssignmentService {
             try {
                 warnings = validate(candidate, destination, null, true);
             } catch (BusinessException ex) {
+                if (residentPrimaryOnly && "INVALID_ASSIGNMENT_TARGET".equals(ex.errorCode())) continue;
                 skipped.add(new NotCopied(a.id(), ex.getMessage()));
                 continue;
             }
             copied.add(save(candidate, warnings).id());
         }
         return new CopyResult(List.copyOf(copied), List.copyOf(skipped));
+    }
+
+    /** Người phụ trách chính của một người cao tuổi, chưa bị hủy hay kết thúc sớm. */
+    private static boolean residentPrimary(StaffAssignment a) {
+        return "RESIDENT".equals(a.targetType())
+                && "PRIMARY".equals(a.assignmentKind())
+                && Set.of(Role.CAREGIVER, Role.NURSING_STAFF).contains(a.role())
+                && !"CANCELLED".equals(a.status())
+                && !a.effectiveEnd().isBefore(a.endsAt());
+    }
+
+    private static boolean samePosition(StaffAssignment existing, StaffAssignment a) {
+        return residentPrimary(existing)
+                && existing.targetId() == a.targetId()
+                && existing.role() == a.role()
+                && Objects.equals(existing.taskTypeId(), a.taskTypeId());
     }
 
     public List<InvalidDraft> invalidDrafts(long schedule) {
