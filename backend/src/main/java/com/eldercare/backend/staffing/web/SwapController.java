@@ -5,6 +5,7 @@ import com.eldercare.backend.common.error.BusinessException;
 import com.eldercare.backend.common.error.ReasonRequiredException;
 import com.eldercare.backend.staffing.internal.swap.domain.RecipientShift;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapChecks;
+import com.eldercare.backend.staffing.internal.swap.domain.SwapRecipient;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapView;
 import com.eldercare.backend.staffing.internal.swap.service.SwapService;
 import com.eldercare.backend.staffing.web.request.SwapRequests;
@@ -65,6 +66,11 @@ class SwapController {
                 swaps.create(body.kind(), body.shiftXId(), body.recipientId(), body.shiftYId(), body.reason());
         response.setHeader("Location", "/api/v1/shift-swaps/" + created.id());
         return created.checks();
+    }
+
+    @GetMapping("/recipients")
+    List<SwapRecipient> recipients(@RequestParam long shiftXId) {
+        return swaps.recipients(shiftXId);
     }
 
     @GetMapping("/recipient-shifts")

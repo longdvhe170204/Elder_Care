@@ -210,38 +210,36 @@ public class CareWeekPlanning {
                 if (insert(draft, shift, now, asDraft, lookups)) created++;
                 else skipped++;
             }
-            // Q-475 (chủ dự án 2026-12-01): người chưa có kế hoạch Hiệu lực thì mốc sinh hoạt có loại công việc (Tắm,
-            // xoa
-            // bóp…) thành việc mặc định của người đó; đã có kế hoạch thì theo kế hoạch (Bác sĩ đã giữ, bỏ mục mặc
-            // định).
-            if (resident.planItems().isEmpty())
-                for (var source : resident.otherSources()) {
-                    if (source.type() != SourceType.DAILY_ROUTINE
-                            || source.at().isBefore(from)
-                            || !source.at().isBefore(to)
-                            || source.at().isBefore(now)) continue;
-                    var typeId = routines.taskType(source.id(), source.at());
-                    if (typeId.isEmpty()) continue;
-                    var type = lookups.taskType(typeId.get());
-                    var performer =
-                            performer(resident.assignments(), type.attributes().defaultRole());
-                    var draft = new CareTaskDraft(
-                            resident.residentId(),
-                            null,
-                            null,
-                            type.id(),
-                            SourceType.DAILY_ROUTINE,
-                            source.id(),
-                            source.description(),
-                            source.at(),
-                            null,
-                            null,
-                            Importance.valueOf(type.attributes().defaultImportance()),
-                            performer.orElse(null),
-                            performer.isEmpty());
-                    if (insert(draft, shift, now, asDraft, lookups)) created++;
-                    else skipped++;
-                }
+            // Q-475, Q-572: mốc sinh hoạt có loại công việc thành việc của người cao tuổi. Chưa có kế hoạch thì mọi
+            // mốc; đã
+            // có thì chỉ mốc riêng của mức chăm sóc (CareTaskQueries đã lọc).
+            for (var source : resident.otherSources()) {
+                if (source.type() != SourceType.DAILY_ROUTINE
+                        || source.at().isBefore(from)
+                        || !source.at().isBefore(to)
+                        || source.at().isBefore(now)) continue;
+                var typeId = routines.taskType(source.id(), source.at());
+                if (typeId.isEmpty()) continue;
+                var type = lookups.taskType(typeId.get());
+                var performer =
+                        performer(resident.assignments(), type.attributes().defaultRole());
+                var draft = new CareTaskDraft(
+                        resident.residentId(),
+                        null,
+                        null,
+                        type.id(),
+                        SourceType.DAILY_ROUTINE,
+                        source.id(),
+                        source.description(),
+                        source.at(),
+                        null,
+                        null,
+                        Importance.valueOf(type.attributes().defaultImportance()),
+                        performer.orElse(null),
+                        performer.isEmpty());
+                if (insert(draft, shift, now, asDraft, lookups)) created++;
+                else skipped++;
+            }
             // Q-508: việc của phụ phí chăm sóc trong hợp đồng (sonde, thay băng, oxy…) lập theo giờ làm của loại công
             // việc, cả khi người cao tuổi đã có kế hoạch; giao theo vai trò mặc định của loại (thường là Điều dưỡng).
             for (var source : resident.otherSources()) {

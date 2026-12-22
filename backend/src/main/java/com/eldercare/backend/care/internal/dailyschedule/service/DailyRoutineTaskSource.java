@@ -2,7 +2,9 @@ package com.eldercare.backend.care.internal.dailyschedule.service;
 
 import static com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineKinds.DAILY_ROUTINES;
 
+import com.eldercare.backend.care.api.dto.CarePlanItemView;
 import com.eldercare.backend.care.api.spi.TaskSourcePort;
+import com.eldercare.backend.care.internal.careplan.domain.CarePlanItemSequence;
 import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
 import com.eldercare.backend.care.internal.dailyschedule.domain.DailyRoutineAttributes.Version;
 import com.eldercare.backend.common.time.BusinessTime;
@@ -11,7 +13,9 @@ import com.eldercare.backend.resident.api.dto.CareLevel;
 import com.eldercare.backend.resident.api.dto.CareLevelAtDate;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -69,6 +73,45 @@ public class DailyRoutineTaskSource implements TaskSourcePort {
                         });
         }
         return out;
+    }
+
+    /**
+     * Q-572: mốc có thành việc của người cao tuổi có các mục kế hoạch {@code items} không. Chưa có kế hoạch thì mọi mốc;
+     * đã có thì chỉ mốc riêng của mức chăm sóc (mốc mọi mức theo kế hoạch, Bác sĩ đã giữ hoặc bỏ), trừ khi kế hoạch đã có
+     * mục cùng loại công việc vào đúng giờ đó.
+     */
+    public boolean applies(long routineId, Instant at, List<CarePlanItemView> items) {
+        if (items.isEmpty()) return true;
+        return version(routineId, LocalDate.ofInstant(at, BusinessTime.ZONE))
+                .filter(v -> !v.careLevels().isEmpty())
+                .filter(v -> items.stream().noneMatch(item -> sameTask(item, v.taskTypeId(), at)))
+                .isPresent();
+    }
+
+    private static boolean sameTask(CarePlanItemView item, long taskTypeId, Instant at) {
+        if (item.taskTypeId() != taskTypeId) return false;
+        var day = LocalDate.ofInstant(at, BusinessTime.ZONE);
+        return CarePlanItemSequence.withinShift(
+                        item,
+                        day.atStartOfDay(BusinessTime.ZONE).toInstant(),
+                        day.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant())
+                .contains(at);
+    }
+
+    /** Q-572: việc riêng của mức chăm sóc, hiện trong kế hoạch của người cao tuổi. */
+    public record LevelTask(LocalTime time, String name, long taskTypeId, LocalDate effectiveFrom) {}
+
+    /** Q-572: các việc riêng của mức vào ngày {@code day}, theo giờ, bỏ việc kế hoạch đã có. */
+    public List<LevelTask> levelTasks(long residentId, LocalDate day, List<CarePlanItemView> items) {
+        var level = level(residentId, day);
+        return catalogs.list(DAILY_ROUTINES).stream()
+                .flatMap(r -> r.attributes().on(day).stream())
+                .filter(DailyRoutineTaskSource::isTask)
+                .filter(v -> !v.careLevels().isEmpty() && v.appliesTo(level))
+                .filter(v -> items.stream().noneMatch(item -> sameTask(item, v.taskTypeId(), at(day, v))))
+                .map(v -> new LevelTask(v.time(), v.name(), v.taskTypeId(), v.from()))
+                .sorted(Comparator.comparing(LevelTask::time).thenComparing(LevelTask::name))
+                .toList();
     }
 
     /**

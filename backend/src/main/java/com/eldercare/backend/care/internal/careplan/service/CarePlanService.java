@@ -159,7 +159,7 @@ public class CarePlanService {
     /**
      * Q-475: bản Nháp đầu tiên điền sẵn lịch sinh hoạt chung: mỗi mốc đang dùng có loại công việc thành một mục làm mỗi
      * ngày đúng giờ mốc; vai trò, kết quả, mức quan trọng, tính phí lấy theo loại công việc. Bác sĩ bỏ, sửa trước khi ban
-     * hành. Q-506: chỉ lấy mốc áp dụng cho mức chăm sóc hiện tại của người cao tuổi.
+     * hành. Q-506, Q-572: chỉ lấy mốc áp dụng cho mọi mức; mốc riêng của mức tự có trong kế hoạch.
      */
     private List<CarePlanItem> defaultItems(
             long planId, Optional<com.eldercare.backend.resident.api.dto.CareLevel> level) {
@@ -169,6 +169,8 @@ public class CarePlanService {
             var version = routine.attributes().latest().orElse(null);
             if (version == null || !version.active() || version.taskTypeId() == null || !version.appliesTo(level))
                 continue;
+            // Q-572: việc riêng của mức tự có trong kế hoạch, không chép vào mục để đổi mức, sửa mốc là theo ngay
+            if (!version.careLevels().isEmpty()) continue;
             var type = catalogs.require(CareCatalogKinds.TASK_TYPES, version.taskTypeId());
             if (type.status() != CatalogStatus.ACTIVE
                     || "MEDICATION".equals(type.attributes().group())) continue;

@@ -40,16 +40,19 @@ import com.eldercare.backend.staffing.internal.assignment.service.AssignmentComm
 import com.eldercare.backend.staffing.internal.ratio.service.StaffingRatioService;
 import com.eldercare.backend.staffing.internal.shift.domain.ContinuousShiftChain;
 import com.eldercare.backend.staffing.internal.shift.domain.ContinuousShiftChain.Interval;
+import com.eldercare.backend.staffing.internal.shift.domain.FloorShiftStaff;
 import com.eldercare.backend.staffing.internal.shift.domain.WorkShift;
 import com.eldercare.backend.staffing.internal.shift.persistence.ShiftStore;
 import com.eldercare.backend.staffing.internal.shift.service.ShiftCommandPort;
 import com.eldercare.backend.staffing.internal.shift.service.ShiftDepartureBasis;
 import com.eldercare.backend.staffing.internal.shift.service.ShiftEntryBasis;
+import com.eldercare.backend.staffing.internal.staff.domain.StaffProfile;
 import com.eldercare.backend.staffing.internal.staff.persistence.StaffStore;
 import com.eldercare.backend.staffing.internal.swap.domain.RecipientShift;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapChecks;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapDetail;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapKind;
+import com.eldercare.backend.staffing.internal.swap.domain.SwapRecipient;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapRules;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapStatus;
 import com.eldercare.backend.staffing.internal.swap.domain.SwapView;
@@ -66,6 +69,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -592,6 +596,37 @@ public class SwapService {
             throw new NotFoundException();
         }
         return view(row, me, myStaff);
+    }
+
+    /** FR-019: đọc theo ca của chính người nhường, không mở rộng quyền đọc hồ sơ nhân viên. */
+    @Transactional(readOnly = true)
+    public List<SwapRecipient> recipients(long shiftXId) {
+        long giver = currentStaff();
+        WorkShift x = shifts.shift(shiftXId, false);
+        requirePresent(x, giver, true);
+        requireSwappable(x);
+        var members = shifts.members(shiftXId).stream().map(m -> m.staffId()).collect(Collectors.toSet());
+        var floors = scopeStaff.floors(x.scopeType(), x.scopeId());
+        var candidates = staff.all().stream()
+                .filter(p -> "WORKING".equals(p.status()) && !members.contains(p.id()))
+                .filter(p -> "FACILITY".equals(x.scopeType())
+                        || (p.workFloorId() != null && floors.contains(p.workFloorId())))
+                .toList();
+        if (candidates.isEmpty()) return List.of();
+        var mine = accounts.byStaff(giver).map(AccountView::roles).orElse(Set.of());
+        var usersByStaff =
+                accounts.byStaff(candidates.stream().map(StaffProfile::id).toList());
+        return candidates.stream()
+                .filter(p -> {
+                    var account = usersByStaff.get(p.id());
+                    return account != null
+                            && account.status() != AccountStatus.LOCKED
+                            && mine.stream().anyMatch(account.roles()::contains)
+                            && FloorShiftStaff.problem(x.scopeType(), floors, account.roles(), p.workFloorId())
+                                    .isEmpty();
+                })
+                .map(p -> new SwapRecipient(p.id(), p.fullName(), p.position()))
+                .toList();
     }
 
     /** FR-020: ca của người nhận thỏa FR-019, chỉ ngày, giờ, mẫu ca. */

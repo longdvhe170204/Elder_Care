@@ -9,6 +9,8 @@ import com.eldercare.backend.care.api.spi.DailyMealPort;
 import com.eldercare.backend.care.api.spi.MedicationChecklistPort;
 import com.eldercare.backend.care.api.spi.MedicationChecklistPort.DoseView;
 import com.eldercare.backend.care.api.spi.MedicationChecklistPort.MedicationSummary;
+import com.eldercare.backend.care.internal.catalog.persistence.CareCatalogStore;
+import com.eldercare.backend.care.internal.dailyschedule.service.DailyRoutineTaskSource;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +29,15 @@ class CarePlanLinkedScheduleTest {
         ObjectProvider<T> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(value);
         return provider;
+    }
+
+    private static CarePlanLinkedSchedule schedule(MedicationChecklistPort medications, DailyMealPort meals) {
+        return new CarePlanLinkedSchedule(
+                provider(medications),
+                provider(meals),
+                mock(DailyRoutineTaskSource.class),
+                mock(CarePlanQueries.class),
+                mock(CareCatalogStore.class));
     }
 
     private static DoseView dose(Instant at, String name) {
@@ -57,8 +68,7 @@ class CarePlanLinkedScheduleTest {
         when(meals.mealsOf(7, DAY))
                 .thenReturn(List.of(
                         new DailyMealPort.MealSlot(NOON, "Bữa trưa"), new DailyMealPort.MealSlot(MORNING, "Bữa sáng")));
-        var schedule = new CarePlanLinkedSchedule(provider(medications), provider(meals))
-                .on(new Target("M04.CARE_PLAN", "0", 7L, null), 7, DAY);
+        var schedule = schedule(medications, meals).on(new Target("M04.CARE_PLAN", "0", 7L, null), 7, DAY);
         assertThat(schedule.medications())
                 .extracting(CarePlanLinkedSchedule.Entry::name)
                 .containsExactly("Amlodipin 5 mg", "Metformin 500 mg");
@@ -69,9 +79,9 @@ class CarePlanLinkedScheduleTest {
 
     @Test
     void Q475_missingSourcesGiveEmptyLists() {
-        var schedule = new CarePlanLinkedSchedule(provider(null), provider(null))
-                .on(new Target("M04.CARE_PLAN", "0", 7L, null), 7, DAY);
+        var schedule = schedule(null, null).on(new Target("M04.CARE_PLAN", "0", 7L, null), 7, DAY);
         assertThat(schedule.medications()).isEmpty();
         assertThat(schedule.meals()).isEmpty();
+        assertThat(schedule.careLevelTasks()).isEmpty();
     }
 }
