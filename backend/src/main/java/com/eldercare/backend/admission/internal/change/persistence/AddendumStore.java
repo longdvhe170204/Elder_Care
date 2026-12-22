@@ -283,6 +283,7 @@ public class AddendumStore {
     }
 
     /** Mã mọi yêu cầu đã ghi nhận, mới nhất trước. */
+    // [BF-08 B1] Đọc mã yêu cầu từ bảng simple_record, bỏ trùng, mới nhất trước
     public List<Long> allRequests() {
         return records.listByStatus(ChangeAttribute.KIND, Set.of(NOT_PENDING, PENDING)).stream()
                 .map(row -> row.content().approvalRequestId())

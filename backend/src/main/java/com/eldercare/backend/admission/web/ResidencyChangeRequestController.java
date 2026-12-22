@@ -51,6 +51,7 @@ class ResidencyChangeRequestController {
         this.changes = changes;
     }
 
+    // [BF-08 B2] Lập yêu cầu → ResidencyChangeService.create
     @PostMapping("/residency-change-requests")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Đã lập"),
@@ -114,6 +115,7 @@ class ResidencyChangeRequestController {
     }
 
     /** Ghi nhận phụ lục đã ký (FR-043d, Q-420): phụ lục Chờ ký → Chờ hiệu lực; ký muộn thì dời ngày hiệu lực. */
+    // [BF-08 B5] Ghi nhận phụ lục đã ký → ResidencyChangeService.recordSignature
     @PostMapping("/residency-change-requests/{id}/addendum-signature")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Đã ghi nhận"),
@@ -148,6 +150,7 @@ class ResidencyChangeRequestController {
     }
 
     /** Hẹn ngày ký phụ lục (FR-043m, Q-559): phụ lục Chờ ký; báo người đại diện. */
+    // [BF-08 B5] Hẹn ngày ký → ResidencyChangeService.appointSigning
     @PostMapping("/residency-change-requests/{id}/signing-appointment")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Đã hẹn, người đại diện được báo"),
@@ -278,6 +281,7 @@ class ResidencyChangeRequestController {
                 .toList();
     }
 
+    // [BF-08 B1] Xem danh sách → ResidencyChangeService.list
     @GetMapping("/residency-change-requests")
     List<ResidencyChangeRequestBody> list(
             @RequestParam(name = "contractId", required = false) Long contractId,

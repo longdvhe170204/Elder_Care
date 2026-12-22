@@ -983,6 +983,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
      * Kiểm điều kiện của từng loại thay đổi khi gửi duyệt. Không còn bước xác nhận với người đại diện (Q-557); Bác sĩ
      * không tự gửi duyệt, Hành chính hoàn thiện rồi gửi Quản lý viện duyệt (BF-08 bước 1, D chốt 2026-12-18).
      */
+    // [BF-08 B3] Điều kiện riêng BF-08 khi gửi duyệt: Bác sĩ không tự gửi, mức, phòng, giường...
     @Override
     public List<UnmetCondition> checkOnSubmit(ApprovalRequestView request) {
         CurrentUser user = currentUser.getObject();
@@ -1031,6 +1032,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
      * DBR-07: tạo phụ lục, khóa thuộc tính (FR-046); đổi giường thì giữ giường theo lịch ở 003 (FR-041). Phụ lục ở Chờ ký
      * tới khi Hành chính ghi nhận bản đã ký (FR-043d, Q-420); không còn đường tắt thay đổi nhỏ (Q-492).
      */
+    // [BF-08 B4] Tạo phụ lục Chờ ký, chặn trùng bằng unique_key, giữ giường, báo gia đình
     @Override
     public void onApprove(ApprovalRequestView request, LocalDate actualEffectiveDate) {
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());
@@ -1261,6 +1263,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
     }
 
     /** FR-043d (Q-420): phụ lục còn Chờ ký thì chưa áp dụng; yêu cầu giữ Đã duyệt, không Áp dụng không thành. */
+    // [BF-08 B6] Phụ lục còn Chờ ký thì chưa áp dụng
     @Override
     public boolean readyToApply(ApprovalRequestView request) {
         return addenda.findByRequest(request.id())
@@ -1273,6 +1276,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
      * yêu cầu chuyển Áp dụng không thành ngay sau hàm này, cùng transaction, nên đóng phụ lục tại đây (phụ lục Không áp dụng,
      * thuộc tính được nhả); module không nghe {@code RequestApplyFailed} được (M13ArchTest).
      */
+    // [BF-08 B6] Điều kiện còn đúng không; hỏng → Áp dụng không thành
     @Override
     public List<UnmetCondition> checkApplyConditions(ApprovalRequestView request) {
         List<UnmetCondition> unmet = applyConditions(request);
@@ -1303,6 +1307,7 @@ class ResidencyChangeHandler implements RequestTypeHandler {
         return rules.checkApply(contract, change);
     }
 
+    // [BF-08 B6] Thêm phiên bản hợp đồng mới, đổi mức, chuyển giường, đổi ngày kết thúc
     @Override
     public ResultRef apply(ApprovalRequestView request, LocalDate effective) {
         ResidencyChangeContent change = ResidencyChangeContent.parse(request.content());

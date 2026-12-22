@@ -29,6 +29,7 @@ public class DueRequestApplication {
     }
 
     /** Chạy một đợt, trả mã lần chạy (UUID). */
+    // [BF-08 B6] Lấy yêu cầu Đã duyệt đến hạn, áp dụng từng cái (applySafely)
     public String run() {
         String runId = runs.start(JOB);
         List<Long> due = store.dueApproved(time.today());

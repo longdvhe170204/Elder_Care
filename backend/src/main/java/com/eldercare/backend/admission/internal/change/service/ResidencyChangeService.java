@@ -184,6 +184,7 @@ public class ResidencyChangeService {
      * Lập yêu cầu ở Nháp. {@code input} là {@code {contractId, changeTypes, newValue, reference?}}; ngày hiệu lực mong muốn
      * không sớm hơn ngày bắt đầu hợp đồng gốc (FR-040), hợp đồng phải Hiệu lực (FR-037).
      */
+    // [BF-08 B2] Kiểm lý do + quyền, tự điền giá trị trước khi đổi, tạo yêu cầu Nháp
     @BusinessCommand(requiresReason = true)
     @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
     @Transactional
@@ -488,6 +489,7 @@ public class ResidencyChangeService {
      * Phụ lục chuyển Chờ hiệu lực; ký muộn hơn ngày hiệu lực đang có thì dời ngày hiệu lực của yêu cầu, phụ lục và giữ
      * giường. Đã tới ngày hiệu lực thì yêu cầu áp dụng ngay sau khi lệnh commit (Q-534), không chờ job. {@code If-Match} là ETag của yêu cầu.
      */
+    // [BF-08 B5] Chỉ Hành chính; kiểm ngày ký, người đại diện → phụ lục Chờ hiệu lực, ký muộn thì dời ngày
     @BusinessCommand(requiresReason = false)
     @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
     @Transactional
@@ -595,6 +597,7 @@ public class ResidencyChangeService {
      * ADDENDUM_NOT_PENDING_SIGNATURE}); ngày không trước hôm nay (422 {@code SIGNING_APPOINTMENT_DATE_INVALID}). Đặt lại
      * ghi đè ngày cũ. Báo mọi người đại diện hiện tại, ghi nhật ký; không đổi ngày hiệu lực.
      */
+    // [BF-08 B5] Hẹn ngày ký phụ lục, báo người đại diện
     @BusinessCommand(requiresReason = true)
     @RequiresPermission(function = Function.RESIDENCY_CHANGE_REQUEST, operation = Operation.CREATE)
     @Transactional
@@ -726,6 +729,7 @@ public class ResidencyChangeService {
         return handler.serviceOptions(contractId);
     }
 
+    // [BF-08 B1] Lấy mã mọi yêu cầu (allRequests) → detail + canView lọc theo quyền
     public List<View> list(Long contractId, Set<String> statuses) {
         Stream<Long> ids = contractId == null
                 ? addenda.allRequests().stream()
