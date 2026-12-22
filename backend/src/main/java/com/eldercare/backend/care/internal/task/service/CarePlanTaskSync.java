@@ -84,17 +84,18 @@ public class CarePlanTaskSync {
         // Job (không có người dùng) ghi người lập là Bác sĩ đã lưu kế hoạch
         syncShifts(
                 event.residentId(),
-                Optional.of(user.isScheduler() ? plans.author(event.newVersionId()) : user.accountId()));
+                Optional.of(user.isScheduler() ? plans.author(event.newVersionId()) : user.accountId()),
+                true);
     }
 
     /** Q-572: đổi mức chăm sóc thì việc riêng của mức cũ, mức mới trong ca đã gửi đổi theo từ ngày hiệu lực. */
     @EventListener
     public void on(CareLevelChanged event) {
         // Job (không có người dùng) ghi người lập là người đã gửi việc của ca
-        syncShifts(event.residentId(), user.isScheduler() ? Optional.empty() : Optional.of(user.accountId()));
+        syncShifts(event.residentId(), user.isScheduler() ? Optional.empty() : Optional.of(user.accountId()), false);
     }
 
-    private void syncShifts(long residentId, Optional<Long> actor) {
+    private void syncShifts(long residentId, Optional<Long> actor, boolean planChanged) {
         var now = time.now();
         var floor = BedAllocationApi.floorAt(beds, residentId, now);
         if (floor.isEmpty()) return;
@@ -102,10 +103,11 @@ public class CarePlanTaskSync {
                 .filter(s -> s.endsAt().isAfter(now))
                 .sorted(Comparator.comparing(ShiftStaffPort.ShiftView::startsAt))
                 .toList();
-        for (var shift : shifts) sync(residentId, shift, now, actor);
+        for (var shift : shifts) sync(residentId, shift, now, actor, planChanged);
     }
 
-    private void sync(long residentId, ShiftStaffPort.ShiftView shift, Instant now, Optional<Long> author) {
+    private void sync(
+            long residentId, ShiftStaffPort.ShiftView shift, Instant now, Optional<Long> author, boolean planChanged) {
         var inShift = tasks.inShift(shift.id());
         var sent = inShift.stream()
                 .filter(t -> t.status() != TaskStatus.DRAFT && t.status() != TaskStatus.CANCELLED)
@@ -126,6 +128,8 @@ public class CarePlanTaskSync {
                 day = day.plusDays(1)) {
             var items = plans.effectiveOn(residentId, day).map(p -> p.items()).orElseGet(List::of);
             planItems.addAll(items);
+            // Đổi mức chỉ đồng bộ mốc sinh hoạt, giữ nguyên việc trong kế hoạch của Bác sĩ.
+            if (!planChanged) continue;
             for (var item : items)
                 for (var at : CarePlanItemSequence.withinShift(item, shift.startsAt(), shift.endsAt()))
                     if (at.atZone(BusinessTime.ZONE).toLocalDate().equals(day) && !at.isBefore(now))
@@ -144,7 +148,8 @@ public class CarePlanTaskSync {
 
         for (var task : own) {
             if (task.status() != TaskStatus.NOT_YET_DUE || task.plannedAt().isBefore(now)) continue;
-            boolean stale = task.basisType() == SourceType.CARE_PLAN_ITEM
+            boolean stale = planChanged
+                            && task.basisType() == SourceType.CARE_PLAN_ITEM
                             && !keys.contains(task.basisId() + "@" + task.plannedAt())
                     || task.basisType() == SourceType.DAILY_ROUTINE
                             && !routineKeys.contains(task.basisId() + "@" + task.plannedAt());
