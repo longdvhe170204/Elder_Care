@@ -124,6 +124,7 @@ public class ApprovalRequestController {
         return withEtag(HttpStatus.OK, requests.detail(id));
     }
 
+    // [BF-08 B3] Gửi duyệt → ApprovalRequestService.submit
     @PostMapping("/{id}/submit")
     @CommandResponses
     public ResponseEntity<ApprovalRequestBody> submit(
@@ -149,6 +150,7 @@ public class ApprovalRequestController {
         return withEtag(HttpStatus.OK, details);
     }
 
+    // [BF-08 B4] Duyệt → ApprovalRequestService.approve
     @PostMapping("/{id}/approve")
     @CommandResponses
     public ResponseEntity<ApprovalRequestBody> approve(

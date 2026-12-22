@@ -60,6 +60,7 @@ class ApplyTransaction {
         this.time = time;
     }
 
+    // [BF-08 B6] Mỗi yêu cầu 1 transaction: readyToApply → checkApplyConditions → handler.apply
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Outcome apply(long id, String schedulerRunId) {
         ApprovalRequestView request = store.lock(id).orElse(null);

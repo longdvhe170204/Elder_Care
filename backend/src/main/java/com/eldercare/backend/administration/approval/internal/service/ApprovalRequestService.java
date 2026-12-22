@@ -338,6 +338,7 @@ public class ApprovalRequestService implements ApprovalRequestApi {
     }
 
     /** Gửi duyệt kèm lý do tùy chọn, truyền cho loại yêu cầu và ghi nhật ký (000 FR-041a (5)). */
+    // [BF-08 B3] Khóa dòng, kiểm người bấm, trạng thái Nháp, ETag → submitLocked
     @Transactional
     public ApprovalRequestView submit(long id, String ifMatch, Optional<Reason> reason) {
         CurrentUser user = currentUser.getObject();
@@ -385,6 +386,7 @@ public class ApprovalRequestService implements ApprovalRequestApi {
         return returned;
     }
 
+    // [BF-08 B4] Kiểm quyền duyệt, trạng thái, ETag, tính ngày hiệu lực → handler.onApprove
     @Transactional
     public ApprovalRequestView approve(long id, String ifMatch, String comment) {
         CurrentUser user = currentUser.getObject();
@@ -629,6 +631,7 @@ public class ApprovalRequestService implements ApprovalRequestApi {
                         .allowed());
     }
 
+    // [BF-08 B3] handler.checkOnSubmit → Nháp sang Chờ duyệt, ghi nhật ký, báo Quản lý viện
     private ApprovalRequestView submitLocked(
             CurrentUser user, ApprovalRequestView request, RequestTypeHandler handler, Optional<Reason> reason) {
         // FR-034a: người yêu cầu mất quyền tạo thì Nháp không gửi duyệt được nữa
