@@ -210,7 +210,7 @@ public class CareWeekPlanning {
                 if (insert(draft, shift, now, asDraft, lookups)) created++;
                 else skipped++;
             }
-            // Q-475, Q-571: mốc sinh hoạt có loại công việc thành việc của người cao tuổi. Chưa có kế hoạch thì mọi
+            // Q-475, Q-572: mốc sinh hoạt có loại công việc thành việc của người cao tuổi. Chưa có kế hoạch thì mọi
             // mốc; đã
             // có thì chỉ mốc riêng của mức chăm sóc (CareTaskQueries đã lọc).
             for (var source : resident.otherSources()) {

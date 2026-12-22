@@ -37,6 +37,9 @@ public class FamilyMedicationBatch {
     @Column(name = "initial_quantity", nullable = false, precision = 10, scale = 2)
     private BigDecimal initialQuantity;
 
+    @Column(name = "remaining_quantity", nullable = false, precision = 10, scale = 2)
+    private BigDecimal remainingQuantity;
+
     @Column(name = "unit", nullable = false, length = 50)
     private String unit;
 
@@ -162,6 +165,7 @@ public class FamilyMedicationBatch {
         this.customActiveIngredient = customActiveIngredient;
         this.customConcentration = customConcentration;
         this.initialQuantity = initialQuantity;
+        this.remainingQuantity = initialQuantity;
         this.unit = unit;
         this.expiryDate = expiryDate;
         this.packagingCondition = packagingCondition;
@@ -275,6 +279,17 @@ public class FamilyMedicationBatch {
 
     public BigDecimal getInitialQuantity() {
         return initialQuantity;
+    }
+
+    public BigDecimal getRemainingQuantity() {
+        return remainingQuantity;
+    }
+
+    /** Trừ số lượng khi ghi liều Đã dùng; không âm. Trả phần thực sự trừ được. */
+    public BigDecimal deduct(BigDecimal amount) {
+        BigDecimal taken = amount.min(remainingQuantity);
+        remainingQuantity = remainingQuantity.subtract(taken);
+        return taken;
     }
 
     public String getUnit() {

@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
 /**
  * Chủ dự án 2026-12-08: Quản lý viện thêm, sửa, ngừng mốc sinh hoạt có loại công việc thì các ca Trưởng tầng đã gửi việc,
  * từ ngày mốc áp dụng, tự cập nhật, không chờ Trưởng tầng gửi lại; ngày cũ giữ nguyên. Chỉ người cao tuổi ở mức chăm
- * sóc mốc áp dụng (Q-506); người đã có kế hoạch Hiệu lực chỉ nhận mốc riêng của mức (Q-571). Việc mới giao theo vai trò
+ * sóc mốc áp dụng (Q-506); người đã có kế hoạch Hiệu lực chỉ nhận mốc riêng của mức (Q-572). Việc mới giao theo vai trò
  * cho người đã phân trong ca và báo người đó (CareTaskAdded); việc Chưa đến hạn của mốc nay không còn (ngừng, đổi giờ, đổi
  * mức) tự hủy. Ca chưa gửi việc nào để nguyên. Là tác động kèm lệnh của Quản lý viện, cùng giao dịch (như Q-507).
  */

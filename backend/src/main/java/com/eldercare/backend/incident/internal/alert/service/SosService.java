@@ -223,7 +223,29 @@ public class SosService {
                         .onDate(residentId, time.today())
                         .filter(day -> day.status() == AttendanceStatus.PRESENT)
                         .isEmpty()) {
-            throw refused(HttpStatus.CONFLICT, "NOT_PRESENT", "Người cao tuổi không có mặt tại viện hôm nay");
+            // Cụ bán trú chưa Có mặt: không tạo cảnh báo, nhưng vẫn báo người liên hệ chính kèm vị trí (nhánh "không ở
+            // trong viện" của sơ đồ MF-03). Vị trí sai thì bỏ vị trí, SOS không được hỏng vì GPS.
+            AlertLocationReport place = pressLocation;
+            try {
+                locationService.validate(place);
+            } catch (RuntimeException e) {
+                place = null;
+            }
+            outside.notifyOutside(
+                    residentId,
+                    accountId,
+                    responsibility.floorOf(residentId, now).orElse(null),
+                    residentStatus,
+                    place,
+                    staff.map(port -> port.onDutyDoctors(now).isEmpty()).orElse(true),
+                    now);
+            var dayCareContact = outside.callContact(residentId);
+            throw views.refused(
+                    HttpStatus.CONFLICT,
+                    "NOT_PRESENT",
+                    "Người cao tuổi không có mặt tại viện hôm nay",
+                    dayCareContact.map(c -> c.fullName()).orElse(null),
+                    dayCareContact.flatMap(c -> c.phoneNumber()).orElse(null));
         }
 
         Optional<LocationView> location = locations.flatMap(api -> api.current(residentId));

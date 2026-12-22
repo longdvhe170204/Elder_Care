@@ -544,7 +544,7 @@ class FR_003_CarePlanLifecycleIT extends MySqlIntegrationTestBase {
                         .isEmpty());
     }
 
-    /** Q-571: việc riêng của mức có ngay trong kế hoạch, kể cả khi Bác sĩ chưa lập gì; không chép vào mẫu. */
+    /** Q-572: việc riêng của mức có ngay trong kế hoạch, kể cả khi Bác sĩ chưa lập gì; không chép vào mẫu. */
     @Test
     void Q571_careLevelTasksArePartOfThePlanWithoutDoctorSaving() throws Exception {
         long hygiene = taskType("PERSONAL_HYGIENE");

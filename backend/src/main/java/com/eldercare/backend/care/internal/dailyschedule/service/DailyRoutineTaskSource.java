@@ -76,7 +76,7 @@ public class DailyRoutineTaskSource implements TaskSourcePort {
     }
 
     /**
-     * Q-571: mốc có thành việc của người cao tuổi có các mục kế hoạch {@code items} không. Chưa có kế hoạch thì mọi mốc;
+     * Q-572: mốc có thành việc của người cao tuổi có các mục kế hoạch {@code items} không. Chưa có kế hoạch thì mọi mốc;
      * đã có thì chỉ mốc riêng của mức chăm sóc (mốc mọi mức theo kế hoạch, Bác sĩ đã giữ hoặc bỏ), trừ khi kế hoạch đã có
      * mục cùng loại công việc vào đúng giờ đó.
      */
@@ -98,10 +98,10 @@ public class DailyRoutineTaskSource implements TaskSourcePort {
                 .contains(at);
     }
 
-    /** Q-571: việc riêng của mức chăm sóc, hiện trong kế hoạch của người cao tuổi. */
+    /** Q-572: việc riêng của mức chăm sóc, hiện trong kế hoạch của người cao tuổi. */
     public record LevelTask(LocalTime time, String name, long taskTypeId, LocalDate effectiveFrom) {}
 
-    /** Q-571: các việc riêng của mức vào ngày {@code day}, theo giờ, bỏ việc kế hoạch đã có. */
+    /** Q-572: các việc riêng của mức vào ngày {@code day}, theo giờ, bỏ việc kế hoạch đã có. */
     public List<LevelTask> levelTasks(long residentId, LocalDate day, List<CarePlanItemView> items) {
         var level = level(residentId, day);
         return catalogs.list(DAILY_ROUTINES).stream()

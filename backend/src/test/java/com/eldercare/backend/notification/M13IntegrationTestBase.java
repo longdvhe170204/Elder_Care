@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Lớp cơ sở test tích hợp của 009: phát sự kiện nguồn trong transaction như một lệnh nghiệp vụ, rồi chờ M13 xử lý. */
 @Import(FakeM13Config.class)
+@org.springframework.test.context.TestPropertySource(properties = "eldercare.notification.call-reminders=true")
 abstract class M13IntegrationTestBase extends MySqlIntegrationTestBase {
 
     /** Sự kiện miền giả của một module nguồn. */

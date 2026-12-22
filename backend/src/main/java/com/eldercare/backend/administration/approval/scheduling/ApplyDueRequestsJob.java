@@ -28,6 +28,7 @@ public class ApplyDueRequestsJob implements ScheduledJob {
         this.onStartup = onStartup;
     }
 
+    // [BF-08 B6] Job mỗi phút (+ chạy bù lúc khởi động) áp dụng yêu cầu đến hạn
     @Scheduled(cron = "${eldercare.jobs.apply-due-requests.cron:0 * * * * *}", zone = "Asia/Ho_Chi_Minh")
     @SchedulerLock(name = "APPLY_DUE_REQUESTS")
     public void scheduled() {

@@ -736,7 +736,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
                 .isZero();
     }
 
-    // Q-571: người đã có kế hoạch vẫn nhận việc riêng của mức chăm sóc; mốc mọi mức theo kế hoạch, việc trùng không lập
+    // Q-572: người đã có kế hoạch vẫn nhận việc riêng của mức chăm sóc; mốc mọi mức theo kế hoạch, việc trùng không lập
     @Test
     void Q571_careLevelRoutineAppliesToResidentWithPlan() throws Exception {
         careLevel(residentId, "SPECIAL");
@@ -756,7 +756,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(routineTasks(sameAsPlan)).isEmpty();
     }
 
-    // Q-571: Quản lý viện thêm mốc của mức thì ca đã gửi có việc ngay, cả với người đã có kế hoạch
+    // Q-572: Quản lý viện thêm mốc của mức thì ca đã gửi có việc ngay, cả với người đã có kế hoạch
     @Test
     void Q571_newCareLevelRoutineReachesSentShiftOfResidentWithPlan() throws Exception {
         careLevel(residentId, "SPECIAL");
@@ -773,7 +773,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(routineTasks(everyLevel)).isEmpty();
     }
 
-    // Q-571: đổi mức thì ca đã gửi bỏ việc riêng của mức cũ, thêm việc riêng của mức mới; kế hoạch Bác sĩ giữ nguyên
+    // Q-572: đổi mức thì ca đã gửi bỏ việc riêng của mức cũ, thêm việc riêng của mức mới; kế hoạch Bác sĩ giữ nguyên
     @Test
     void Q571_careLevelChangeSwapsLevelTasksInSentShift() throws Exception {
         careLevel(residentId, "REGULAR");

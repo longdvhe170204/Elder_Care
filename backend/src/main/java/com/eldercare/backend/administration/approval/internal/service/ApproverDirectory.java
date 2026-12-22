@@ -67,6 +67,7 @@ class ApproverDirectory {
     }
 
     /** Xem được: người yêu cầu, hoặc người có quyền tạo hay duyệt loại này trong phạm vi (Nháp xét thêm {@code mayViewDraft}). */
+    // [BF-08 B1] Ai được xem yêu cầu: người lập, hoặc người có quyền duyệt/lập
     boolean canView(CurrentUser user, ApprovalRequestView request, RequestTypeHandler handler) {
         if (request.requesterId() == user.accountId()) {
             return true;

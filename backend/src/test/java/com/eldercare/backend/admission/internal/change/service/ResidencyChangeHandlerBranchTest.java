@@ -95,6 +95,7 @@ class ResidencyChangeHandlerBranchTest {
     private BedAllocationCommandApi beds;
     private LocationStructureApi structure;
     private RoomPolicyApi roomPolicy;
+    private com.eldercare.backend.roombedallocation.api.RoomTypeAvailabilityApi roomTypes;
     private AssessmentApi assessments;
     private BusinessTime time;
     private ResidencyChangeHandler handler;
@@ -111,6 +112,7 @@ class ResidencyChangeHandlerBranchTest {
         beds = mock(BedAllocationCommandApi.class);
         structure = mock(LocationStructureApi.class);
         roomPolicy = mock(RoomPolicyApi.class);
+        roomTypes = mock(com.eldercare.backend.roombedallocation.api.RoomTypeAvailabilityApi.class);
         when(roomPolicy.currentRoomAllows(anyLong(), any())).thenReturn(true);
         assessments = mock(AssessmentApi.class);
         time = mock(BusinessTime.class);
@@ -140,7 +142,8 @@ class ResidencyChangeHandlerBranchTest {
                 provider(accounts),
                 provider(mock(ResidentApi.class)),
                 mock(ParameterApi.class),
-                provider(roomPolicy));
+                provider(roomPolicy),
+                provider(roomTypes));
     }
 
     @SuppressWarnings("unchecked")
@@ -985,7 +988,8 @@ class ResidencyChangeHandlerBranchTest {
                 provider(accounts),
                 provider(mock(ResidentApi.class)),
                 mock(ParameterApi.class),
-                provider(roomPolicy));
+                provider(roomPolicy),
+                provider(roomTypes));
         when(user.type()).thenReturn(AccountType.FAMILY_MEMBER);
         when(user.familyMemberId()).thenReturn(Optional.of(300L));
         when(contracts.find(1L)).thenReturn(Optional.of(contract()));
@@ -1114,6 +1118,10 @@ class ResidencyChangeHandlerBranchTest {
         longTermBase();
         when(structure.activeRoomTypes())
                 .thenReturn(List.of(new RoomTypeRef(3L, "Phòng đôi"), new RoomTypeRef(4L, "Phòng đơn")));
+        // D chốt 2026-12-21: loại phòng không còn giường Trống phù hợp thì cờ hasFreeBed là false
+        when(roomTypes.roomTypeIdsWithFreeBed(
+                        org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Set.of(3L));
         when(prices.residencyFeeServiceOf(4L, BillingPeriod.MONTH))
                 .thenReturn(Optional.of(new ServiceView(
                         44L,
@@ -1127,8 +1135,9 @@ class ResidencyChangeHandlerBranchTest {
                 .thenReturn(Optional.of(new UnitPriceView(44L, 1L, new BigDecimal("6000000"), TODAY, null)));
         assertThat(handler.roomTypeOptions(1L))
                 .containsExactly(
-                        new RoomTypeOption(3L, "Phòng đôi", true, null, BillingPeriod.MONTH),
-                        new RoomTypeOption(4L, "Phòng đơn", false, new BigDecimal("6000000"), BillingPeriod.MONTH));
+                        new RoomTypeOption(3L, "Phòng đôi", true, null, BillingPeriod.MONTH, true, false),
+                        new RoomTypeOption(
+                                4L, "Phòng đơn", false, new BigDecimal("6000000"), BillingPeriod.MONTH, false, false));
     }
 
     /** D chốt 2026-12-19: hợp đồng bán trú chuyển sang nội trú lấy loại phòng theo kỳ phí gia đình chọn; không nêu kỳ thì rỗng. */
@@ -1137,8 +1146,14 @@ class ResidencyChangeHandlerBranchTest {
         dayCareBase("[]");
         when(structure.activeRoomTypes()).thenReturn(List.of(new RoomTypeRef(3L, "Phòng đôi")));
         assertThat(handler.roomTypeOptions(1L)).isEmpty();
+        // bán trú sang nội trú: còn giường theo điều kiện đặt trước phân bổ đầu tiên
+        when(roomTypes.roomTypeIdsWithFreeBedForFirstAllocation(
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.eq(false)))
+                .thenReturn(Set.of(3L));
         assertThat(handler.roomTypeOptions(1L, BillingPeriod.MONTH))
-                .containsExactly(new RoomTypeOption(3L, "Phòng đôi", false, null, BillingPeriod.MONTH));
+                .containsExactly(new RoomTypeOption(3L, "Phòng đôi", false, null, BillingPeriod.MONTH, true, false));
     }
 
     /** Q-550: dịch vụ đăng ký được, đang hiệu lực, chưa có trong hợp đồng, kèm đơn giá hiện hành. */

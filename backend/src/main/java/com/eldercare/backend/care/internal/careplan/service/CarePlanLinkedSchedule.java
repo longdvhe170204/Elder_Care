@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Q-475: thuốc (liều của đơn định kỳ Hiệu lực, 007) và bữa (011) của người cao tuổi trong ngày, hiện chỉ xem cạnh danh
- * sách việc; cùng việc riêng của mức chăm sóc (Q-571). Bác sĩ không nhập tay hai loại này vào kế hoạch; liều thuốc không sinh công việc.
+ * sách việc; cùng việc riêng của mức chăm sóc (Q-572). Bác sĩ không nhập tay hai loại này vào kế hoạch; liều thuốc không sinh công việc.
  */
 @Service
 @Transactional(readOnly = true)
@@ -47,7 +47,7 @@ public class CarePlanLinkedSchedule {
 
     public record Entry(Instant at, String name) {}
 
-    /** Q-571: việc riêng của mức chăm sóc, tự có trong kế hoạch. */
+    /** Q-572: việc riêng của mức chăm sóc, tự có trong kế hoạch. */
     public record LevelTask(
             LocalTime time,
             String name,

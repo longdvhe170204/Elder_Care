@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
  * Q-507 (chủ dự án 2026-12-08): kế hoạch chăm sóc có hiệu lực (lần lưu đầu: ngay; sửa: từ ngày hôm sau, theo các ngày Bác
  * sĩ chọn) thì các ca Trưởng tầng đã gửi việc tự cập nhật, không chờ Trưởng tầng gửi lại: mốc mới thành việc giao theo vai
  * trò cho người đã phân cho người cao tuổi trong ca; việc Chưa đến hạn của mục đã bỏ, đổi giờ (và việc mặc định theo mốc
- * sinh hoạt mọi mức khi người đó nay có kế hoạch; mốc riêng của mức chăm sóc giữ lại, Q-571) tự hủy. Ca chưa gửi việc nào để nguyên,
+ * sinh hoạt mọi mức khi người đó nay có kế hoạch; mốc riêng của mức chăm sóc giữ lại, Q-572) tự hủy. Ca chưa gửi việc nào để nguyên,
  * việc vào ca ở lần gửi của Trưởng tầng.
  * Là tác động kèm lệnh Lưu kế hoạch của Bác sĩ (Q-306 vẫn giữ: không tự sinh khi không có lệnh). Chạy cùng giao dịch với
  * lệnh Lưu hoặc job cho kế hoạch hiệu lực.
@@ -87,7 +87,7 @@ public class CarePlanTaskSync {
                 Optional.of(user.isScheduler() ? plans.author(event.newVersionId()) : user.accountId()));
     }
 
-    /** Q-571: đổi mức chăm sóc thì việc riêng của mức cũ, mức mới trong ca đã gửi đổi theo từ ngày hiệu lực. */
+    /** Q-572: đổi mức chăm sóc thì việc riêng của mức cũ, mức mới trong ca đã gửi đổi theo từ ngày hiệu lực. */
     @EventListener
     public void on(CareLevelChanged event) {
         // Job (không có người dùng) ghi người lập là người đã gửi việc của ca
@@ -134,7 +134,7 @@ public class CarePlanTaskSync {
         Set<String> keys = new HashSet<>();
         wanted.forEach(o -> keys.add(o.item().id() + "@" + o.at()));
 
-        // Q-571: mốc sinh hoạt còn thành việc của người này (theo mức chăm sóc từng ngày và kế hoạch)
+        // Q-572: mốc sinh hoạt còn thành việc của người này (theo mức chăm sóc từng ngày và kế hoạch)
         var from = now.isAfter(shift.startsAt()) ? now : shift.startsAt();
         var wantedRoutines = routines.sources(residentId, from, shift.endsAt()).stream()
                 .filter(s -> routines.applies(s.id(), s.at(), planItems))

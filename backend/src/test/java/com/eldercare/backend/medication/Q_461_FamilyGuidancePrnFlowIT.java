@@ -67,6 +67,9 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
     @Autowired
     ApplicationEvents events;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private final long residentId = TestUsers.nextId();
     private Long otcMedicationId;
     private long nurseAccountId;
@@ -153,6 +156,12 @@ class Q_461_FamilyGuidancePrnFlowIT extends M07IntegrationTestBase {
         take.setReason("Sốt 38,6 °C");
         take.setAdministeredAt(Instant.now().minus(30, ChronoUnit.SECONDS));
         assertThat(prnService.recordPrn(created.id(), take, nurseAccountId)).isNotNull();
+        // Ghi lần dùng thì trừ số lượng lô gia đình gửi (D yêu cầu 2026-12-22): 20 viên, dùng 1 viên còn 19
+        assertThat(jdbc.queryForObject(
+                        "SELECT remaining_quantity FROM family_medication_batch WHERE id = ?",
+                        java.math.BigDecimal.class,
+                        batch.getId()))
+                .isEqualByComparingTo("19");
 
         // dùng lại ngay: chưa đủ khoảng cách tối thiểu (BR-M07-04)
         RecordPrnBody again = new RecordPrnBody();

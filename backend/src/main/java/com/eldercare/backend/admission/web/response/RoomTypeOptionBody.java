@@ -12,10 +12,22 @@ import java.math.BigDecimal;
  */
 @Schema(name = "RoomTypeOption")
 public record RoomTypeOptionBody(
-        long roomTypeId, String name, boolean current, BigDecimal unitPrice, BillingPeriod billingPeriod) {
+        long roomTypeId,
+        String name,
+        boolean current,
+        BigDecimal unitPrice,
+        BillingPeriod billingPeriod,
+        boolean hasFreeBed,
+        boolean transferPending) {
 
     public static RoomTypeOptionBody of(RoomTypeOption option) {
         return new RoomTypeOptionBody(
-                option.roomTypeId(), option.name(), option.current(), option.unitPrice(), option.billingPeriod());
+                option.roomTypeId(),
+                option.name(),
+                option.current(),
+                option.unitPrice(),
+                option.billingPeriod(),
+                option.hasFreeBed(),
+                option.transferPending());
     }
 }

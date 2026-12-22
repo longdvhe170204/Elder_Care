@@ -28,6 +28,7 @@ import com.eldercare.backend.medication.internal.reconciliation.persistence.Resi
 import com.eldercare.backend.medication.internal.status.domain.StoredMedicationClosed;
 import com.eldercare.backend.medication.web.request.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -616,6 +617,42 @@ public class FamilyMedicationService {
         return batchRepo.findByResidentIdAndStatus(residentId, FamilyMedicationBatchStatus.IN_USE).stream()
                 .anyMatch(b -> bound.contains(b.getId())
                         && (b.getExpiryDate() == null || !b.getExpiryDate().isBefore(today)));
+    }
+
+    /**
+     * Trừ số lượng khi Điều dưỡng ghi liều Đã dùng (D yêu cầu 2026-12-22): lấy lô Được sử dụng gắn với đơn, chưa hết hạn
+     * dùng, hạn dùng sớm nhất trước. Lô không đủ thì trừ hết lô đó rồi sang lô sau; thiếu thì dừng ở 0, vẫn ghi liều.
+     * Lô về 0 thì báo gia đình sắp hết.
+     */
+    public void consumeForDose(Long residentId, long prescriptionId, BigDecimal amount, Long actorId) {
+        if (amount == null || amount.signum() <= 0) return;
+        Set<Long> bound = new HashSet<>();
+        batchPrescriptionRepo
+                .findByPrescriptionIdAndBoundToIsNull(prescriptionId)
+                .forEach(l -> bound.add(l.getBatchId()));
+        LocalDate today = businessTime.today();
+        var usable = batchRepo.findByResidentIdAndStatus(residentId, FamilyMedicationBatchStatus.IN_USE).stream()
+                .filter(b ->
+                        bound.contains(b.getId()) && b.getRemainingQuantity().signum() > 0)
+                .filter(b -> b.getExpiryDate() == null || !b.getExpiryDate().isBefore(today))
+                .sorted(Comparator.comparing(
+                        FamilyMedicationBatch::getExpiryDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        BigDecimal left = amount;
+        for (FamilyMedicationBatch batch : usable) {
+            if (left.signum() <= 0) break;
+            left = left.subtract(batch.deduct(left));
+            batchRepo.save(batch);
+            if (batch.getRemainingQuantity().signum() == 0) {
+                events.publishEvent(new FamilyMedicationRunningLow(
+                        batch.getId(),
+                        batch.getResidentId(),
+                        medicationName(batch),
+                        "Hệ thống: lô đã dùng hết số lượng",
+                        actorId,
+                        businessTime.now()));
+            }
+        }
     }
 
     @Transactional(readOnly = true)

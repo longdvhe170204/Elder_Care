@@ -216,9 +216,9 @@ Chủ dự án chốt Q-506 (docs/business/nghiep-vu.md 24.2). Bổ sung FR-056 
 - **Mức áp dụng (FR-056):** mốc có loại công việc có thêm danh sách mức chăm sóc áp dụng (`careLevels`, rỗng hoặc đủ ba mức là mọi mức); Quản lý viện chọn ở danh mục Mốc sinh hoạt cố định, áp dụng từ ngày hôm sau như mọi thay đổi của mốc.
 - **Việc mặc định, mẫu kế hoạch:** khi lập công việc tuần cho người chưa có kế hoạch Hiệu lực, và khi đọc mẫu kế hoạch đầu tiên, chỉ lấy mốc áp dụng cho mức chăm sóc của người cao tuổi vào ngày đó (FR-053 của 001); người chưa có mức chỉ nhận mốc áp dụng cho mọi mức.
 
-### Cập nhật 2026-12-23 (đồng bộ Q-571: việc riêng của mức có sẵn trong kế hoạch)
+### Cập nhật 2026-12-23 (đồng bộ Q-572: việc riêng của mức có sẵn trong kế hoạch)
 
-Chủ dự án chốt Q-571 (docs/business/nghiep-vu.md 24.2). Thay mục "Việc mặc định, mẫu kế hoạch" của Cập nhật 2026-12-06 với mốc có `careLevels` khác rỗng:
+Chủ dự án chốt Q-572 (docs/business/nghiep-vu.md 24.2). Thay mục "Việc mặc định, mẫu kế hoạch" của Cập nhật 2026-12-06 với mốc có `careLevels` khác rỗng:
 
 - **Trong kế hoạch từ lúc tiếp nhận:** hệ thống MUST hiện mốc riêng của mức chăm sóc hiện tại trong kế hoạch của người cao tuổi, cả khi chưa có kế hoạch do Bác sĩ lập; `GET /residents/{residentId}/care-plan-linked-schedule` trả `careLevelTasks`. Mẫu kế hoạch đầu tiên MUST NOT chép các mốc này.
 - **Thành công việc:** khi Trưởng tầng gửi việc của ca, mốc riêng của mức MUST thành công việc cả với người đã có kế hoạch Hiệu lực, trừ khi kế hoạch có mục cùng loại công việc vào đúng giờ đó. Mốc áp dụng cho mọi mức vẫn chỉ dành cho người chưa có kế hoạch.

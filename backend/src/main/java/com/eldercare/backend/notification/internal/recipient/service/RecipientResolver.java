@@ -143,8 +143,18 @@ public class RecipientResolver {
         if (noRecipient && v.level() == NotificationLevel.URGENT) {
             fallback(r, at, found);
         }
-        if (v.level() == NotificationLevel.LOW && !r.notifyCauser()) {
-            r.causedBy().ifPresent(found::removeAccount);
+        if (!r.notifyCauser()) {
+            // Mức Nhẹ: luôn bỏ người gây ra. Mức khác: bỏ khi còn người nhận khác, để thông báo không bị mất
+            // (người tạo sự cố không cần popup, thông báo đẩy về chính việc mình vừa làm).
+            if (v.level() == NotificationLevel.LOW) {
+                r.causedBy().ifPresent(found::removeAccount);
+            } else {
+                r.causedBy().ifPresent(id -> {
+                    if (found.hasOtherThan(id)) {
+                        found.removeAccount(id);
+                    }
+                });
+            }
         }
         return new Resolution(found.list(), outcomes, noRecipient, missingCase);
     }
@@ -481,6 +491,11 @@ public class RecipientResolver {
 
         boolean isEmpty() {
             return byKey.isEmpty();
+        }
+
+        /** Còn người nhận nào không phải tài khoản này (tài khoản trống tính là người khác). */
+        boolean hasOtherThan(long accountId) {
+            return byKey.values().stream().anyMatch(b -> b.accountId == null || b.accountId != accountId);
         }
 
         List<ResolvedRecipient> list() {

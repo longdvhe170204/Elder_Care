@@ -40,7 +40,7 @@ public record CareLevelAssessedNotice(
             case REQUEST_DIFFERENT ->
                 "Bác sĩ đã đánh giá lại: mức " + assessed.label() + ", khác mức người đại diện đề nghị ("
                         + compared.label()
-                        + "). Bác sĩ trao đổi với người đại diện và ghi lại quyết định; Hành chính làm tiếp theo quyết định đó.";
+                        + "). Bác sĩ đã trao đổi với người đại diện về mức này; Hành chính xem lại yêu cầu rồi gửi duyệt.";
             case CONTRACT_DIFFERENT ->
                 "Bác sĩ đánh giá lại: mức " + assessed.label() + ", khác mức trong hợp đồng (" + compared.label()
                         + "). Muốn đổi mức, người đại diện gửi đề nghị hoặc liên hệ Hành chính.";
@@ -51,7 +51,7 @@ public record CareLevelAssessedNotice(
                         + ", đúng mức bạn đề nghị. Viện sẽ hoàn thiện yêu cầu và gửi duyệt.";
             case REQUEST_DIFFERENT ->
                 "Bác sĩ đã đánh giá lại: mức " + assessed.label() + ", khác mức bạn đề nghị (" + compared.label()
-                        + "). Bác sĩ sẽ trao đổi với bạn để chốt mức.";
+                        + "). Đây là mức Bác sĩ đã trao đổi với bạn.";
             case CONTRACT_DIFFERENT ->
                 "Bác sĩ đã đánh giá lại: mức " + assessed.label() + ", khác mức trong hợp đồng (" + compared.label()
                         + "). Muốn đổi mức, bạn gửi đề nghị trên app hoặc liên hệ Hành chính.";

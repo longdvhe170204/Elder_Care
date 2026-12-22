@@ -296,7 +296,7 @@ class FamilyMedicationTest {
     }
 
     @Test
-    void M07_11_4_controllerPermissions_doctorDecidesClinicalUse_nurseHandlesIntakeAndDisposal() {
+    void M07_11_4_controllerPermissions_doctorDecidesClinicalUse_doctorReceivesNurseHandlesDisposal() {
         FamilyMedicationService service = mock(FamilyMedicationService.class);
         CurrentUser user = mock(CurrentUser.class);
         PermissionApi permissionApi = mock(PermissionApi.class);
@@ -342,13 +342,14 @@ class FamilyMedicationTest {
                 null,
                 Instant.now(),
                 null);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.receiveBatch(100L, null, receiveReq))
-                .isInstanceOf(PermissionDeniedException.class);
+        // Q-530: chỉ Bác sĩ tiếp nhận lô; Hoàn trả, Ghi dùng hết vẫn của Điều dưỡng
+        controller.receiveBatch(100L, null, receiveReq);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.markDepleted(1L, null))
                 .isInstanceOf(PermissionDeniedException.class);
 
         when(user.roles()).thenReturn(Set.of(Role.NURSING_STAFF));
-        controller.receiveBatch(100L, null, receiveReq);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.receiveBatch(100L, null, receiveReq))
+                .isInstanceOf(PermissionDeniedException.class);
         controller.confirmUse(1L, null, confirmReq);
         controller.markDepleted(1L, null);
         verify(service).receiveBatch(eq(100L), any(), eq(9L));

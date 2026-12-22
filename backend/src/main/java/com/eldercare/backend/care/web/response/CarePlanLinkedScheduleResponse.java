@@ -18,7 +18,7 @@ public record CarePlanLinkedScheduleResponse(
     @Schema(name = "CarePlanLinkedEntry")
     public record Entry(Instant at, String name) {}
 
-    /** Q-571: việc riêng của mức chăm sóc; {@code time} dạng HH:mm. */
+    /** Q-572: việc riêng của mức chăm sóc; {@code time} dạng HH:mm. */
     @Schema(name = "CarePlanLevelTask")
     public record LevelTask(
             String time,

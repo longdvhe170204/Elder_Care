@@ -137,13 +137,13 @@ class ResidencyChangeRules {
                     "Người cao tuổi đã hoàn tất hoặc kết thúc lưu trú, không thể điều chỉnh hợp đồng."));
         }
         if (requestId != null) {
-            for (ChangeType type : addenda.pendingConflicts(contract.residentId(), change.changeTypes(), requestId)) {
-                unmet.add(new UnmetCondition(
-                        "DUPLICATE_PENDING_ATTRIBUTE",
-                        "Đã có yêu cầu khác được duyệt và đang chờ tới ngày hiệu lực với cùng loại thay đổi ("
-                                + ResidencyChangeHandler.TYPE_LABELS.get(type)
-                                + "); vui lòng kiểm tra lại hoặc hủy yêu cầu đó trước."));
-            }
+            addenda.pendingConflicts(contract.residentId(), change.changeTypes(), requestId)
+                    .forEach((type, otherId) -> unmet.add(new UnmetCondition(
+                            "DUPLICATE_PENDING_ATTRIBUTE",
+                            "Yêu cầu mã " + otherId
+                                    + " đã được duyệt và đang chờ tới ngày hiệu lực với cùng loại thay đổi ("
+                                    + ResidencyChangeHandler.TYPE_LABELS.get(type)
+                                    + "); vui lòng kiểm tra lại hoặc hủy yêu cầu đó trước.")));
         }
         unmet.addAll(dayCareConditions(base, change));
         ResidenceType baseType = ResidenceType.valueOf(base.get("residenceType").asString());

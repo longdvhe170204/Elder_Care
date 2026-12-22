@@ -408,6 +408,11 @@ public class PrnMedicationService {
                     now,
                     List.of()));
         }
+        // Thuốc gia đình gửi: ghi lần dùng thì trừ số lượng lô (D yêu cầu 2026-12-22); ghi theo báo lại không áp
+        if (prescription.getMedicationSource() == MedicationSource.FAMILY_SENT && body.getReportedBy() == null) {
+            familyMedication.consumeForDose(
+                    prescription.getResidentId(), prescriptionId, saved.getDosage(), currentUserId);
+        }
         if (prescription.getMedicationSource() == MedicationSource.FACILITY) {
             events.publishEvent(new MedicationBilledEvent(
                     BilledSource.PRN_ADMINISTRATION,

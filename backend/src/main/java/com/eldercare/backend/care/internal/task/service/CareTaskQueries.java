@@ -115,7 +115,7 @@ public class CareTaskQueries {
                 }
             }
             var items = List.copyOf(planItems.values());
-            // Q-571: đã có kế hoạch thì chỉ còn mốc riêng của mức chăm sóc
+            // Q-572: đã có kế hoạch thì chỉ còn mốc riêng của mức chăm sóc
             var other = sources.stream()
                     .flatMap(source -> source.sources(resident, s.startsAt(), s.endsAt()).stream())
                     .filter(v -> v.type() != TaskSourcePort.SourceType.DAILY_ROUTINE
