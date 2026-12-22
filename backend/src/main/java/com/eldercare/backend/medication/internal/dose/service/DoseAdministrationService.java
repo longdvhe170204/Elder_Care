@@ -201,6 +201,12 @@ public class DoseAdministrationService {
         result.attachPreDoseMeasurements(measurementsJson);
         doseResultRepository.save(result);
 
+        // Thuốc gia đình gửi: ghi Đã dùng thì trừ số lượng lô (D yêu cầu 2026-12-22); liều thuộc lần giao không áp
+        if (dose.getMedicationSource() == MedicationSource.FAMILY_SENT && request.leaveHandoverId() == null) {
+            familyMedications.consumeForDose(
+                    dose.getResidentId(), dose.getPrescriptionId(), dose.getDosage(), recorderId);
+        }
+
         // Facility source fee event (FR-033)
         if (dose.getMedicationSource() == MedicationSource.FACILITY && request.leaveHandoverId() == null) {
             eventPublisher.publishEvent(new MedicationBilledEvent(
