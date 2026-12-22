@@ -785,6 +785,13 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
         assertThat(routineTasks(regular)).containsExactly("NOT_YET_DUE");
         assertThat(routineTasks(special)).isEmpty();
 
+        String planTask = """
+                SELECT id, status FROM care_task
+                WHERE shift_id=? AND resident_id=? AND basis_type='CARE_PLAN_ITEM' AND basis_id=?
+                """;
+        var before = jdbc.queryForMap(planTask, shiftId, residentId, sourceId);
+        assertThat(before.get("status")).isEqualTo("NOT_YET_DUE");
+
         var from = time.startOfDay(time.today());
         ResidentHistoryRows.insertCareLevel(
                 jdbc, residentId, "SPECIAL", from, "ASSESSMENT", TestUsers.nextId(), caregiver.staffId());
@@ -798,11 +805,7 @@ class BR_18_ShiftTaskPlanningIT extends MySqlIntegrationTestBase {
 
         assertThat(routineTasks(regular)).containsExactly("CANCELLED");
         assertThat(routineTasks(special)).containsExactly("NOT_YET_DUE");
-        assertThat(jdbc.queryForObject(
-                        "SELECT status FROM care_task WHERE basis_type='CARE_PLAN_ITEM' AND basis_id=?",
-                        String.class,
-                        sourceId))
-                .isEqualTo("NOT_YET_DUE");
+        assertThat(jdbc.queryForMap(planTask, shiftId, residentId, sourceId)).isEqualTo(before);
     }
 
     private List<String> routineTasks(long routine) {

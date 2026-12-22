@@ -75,12 +75,18 @@ abstract class ChangeTestBase extends ContractTestBase {
      */
     protected void currentRoomAllows(long contractId, CareLevel level) {
         String code = level == CareLevel.REGULAR ? "FREQUENT" : level.name();
-        jdbc.update("""
-                UPDATE room r JOIN bed b ON b.room_id = r.id
-                  JOIN bed_allocation a ON a.bed_id = b.id AND a.status = 'ACTIVE'
-                  JOIN contract c ON c.resident_id = a.resident_id AND c.id = ?
-                SET r.allowed_care_levels = JSON_ARRAY_APPEND(r.allowed_care_levels, '$', ?)
-                WHERE NOT JSON_CONTAINS(r.allowed_care_levels, JSON_QUOTE(?))""", contractId, code, code);
+        var rooms = jdbc.queryForList("""
+                SELECT DISTINCT b.room_id FROM contract c
+                JOIN bed_allocation a ON a.resident_id = c.resident_id AND a.status = 'ACTIVE'
+                JOIN bed b ON b.id = a.bed_id
+                WHERE c.id = ?
+                ORDER BY b.room_id
+                """, Long.class, contractId);
+        for (long room : rooms) {
+            jdbc.update("""
+                    UPDATE room SET allowed_care_levels = JSON_ARRAY_APPEND(allowed_care_levels, '$', ?)
+                    WHERE id = ? AND NOT JSON_CONTAINS(allowed_care_levels, JSON_QUOTE(?))""", code, room, code);
+        }
     }
 
     /**
