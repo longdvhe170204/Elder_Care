@@ -15,6 +15,19 @@ Backend của hệ thống quản lý viện dưỡng lão: một ứng dụng S
 
 Test `*IT` cần MySQL đang chạy và biến `TEST_DB_URL`, `TEST_DB_ADMIN_USER`, `TEST_DB_ADMIN_PASSWORD` (CLAUDE.md mục "Công nghệ và cấu trúc mã").
 
+### Hồ sơ mẫu của profile `demo`
+
+Flyway nạp các migration từ `V900_46` đến `V900_48` khi khởi động backend. Giữ nguyên cơ sở dữ liệu hiện tại để bảo toàn tài khoản và các thao tác đã thực hiện. Hồ sơ mẫu không có ảnh đại diện mặc định. Ảnh người dùng tự tải lên được giữ nguyên.
+
+| Hồ sơ | Kịch bản |
+| --- | --- |
+| 9001, 9002 | Lập mới hồ sơ sức khỏe ban đầu. Vẫn có đánh giá đầu vào và tiền sử. |
+| 9101 | Xem thông tin cá nhân, bệnh nền, bản nháp sức khỏe và liên kết người đại diện. |
+| 9104, 9105 | So sánh chăm sóc thường xuyên và đặc biệt. 9104 có dị ứng ghi tay. |
+| 9031, 9032, 9042 | Hai trường hợp bán trú và một trường hợp đang nằm viện. |
+
+Liên hệ và CCCD mới là dữ liệu giả lập. Thuốc khai khi tiếp nhận không tạo đơn thuốc. Một số nhân viên chưa có tầng làm việc theo kịch bản phân công của `V900_45`.
+
 ## 1. Gói gốc `com.eldercare.backend`
 
 | Gói | Nội dung |

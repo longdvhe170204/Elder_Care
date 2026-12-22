@@ -13,6 +13,23 @@ import org.junit.jupiter.api.Test;
 /** BR-M09-10, FR-019 → FR-025, FR-045: đổi ca người nhận đồng ý, trưởng tầng duyệt, một yêu cầu mở mỗi (ca, nhân viên). */
 class BR_51_ShiftSwapIT extends SwapTestBase {
 
+    @Test
+    void FR_019_onlyEligibleColleaguesAreListedForMyPublishedShift() throws Exception {
+        long x = shift(base.plus(Duration.ofHours(7)), 8, null, giver, third);
+        shift(base.plus(Duration.ofHours(16)), 8, null, recipient);
+        person(Role.CAREGIVER);
+        var otherFloor = person(Role.NURSING_STAFF);
+        jdbc.update("UPDATE staff_profile SET work_floor_id = NULL WHERE id = ?", otherFloor.staffId());
+        String path = "/api/v1/shift-swaps/recipients?shiftXId=" + x;
+        fetch(path, giver)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(recipient.staffId()))
+                .andExpect(jsonPath("$[0].fullName").isNotEmpty())
+                .andExpect(jsonPath("$[0].phoneNumber").doesNotExist());
+        fetch(path, recipient).andExpect(status().isConflict());
+    }
+
     private String statusOf(long requestId) {
         return jdbc.queryForObject("SELECT status FROM approval_request WHERE id=?", String.class, requestId);
     }

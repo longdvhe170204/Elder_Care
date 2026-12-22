@@ -27,17 +27,76 @@ class DemoDataMigrationIT extends MySqlIntegrationTestBase {
     }
 
     @Test
-    void demoMigrations_applyOnTopOfAllMigrations_andSeedQuickstartData() {
+    void demoMigrations_applyOnTopOfAllMigrations_AndSeedQuickstartData() {
         Flyway base = scratchFlyway(SUFFIX);
         Flyway demo = Flyway.configure()
                 .configuration(base.getConfiguration())
                 .locations("classpath:db/migration", "classpath:db/demo")
                 .load();
-        demo.migrate();
-
         var config = base.getConfiguration();
         var jdbc =
                 new JdbcTemplate(new DriverManagerDataSource(config.getUrl(), config.getUser(), config.getPassword()));
+        Flyway.configure()
+                .configuration(demo.getConfiguration())
+                .target("900.45")
+                .load()
+                .migrate();
+        var accounts = jdbc.queryForList("SELECT * FROM account ORDER BY id");
+        var roles = jdbc.queryForList("SELECT * FROM permission_assignment ORDER BY id");
+        var stays = jdbc.queryForList("SELECT id, status, current_care_level FROM resident ORDER BY id");
+        var assignments =
+                jdbc.queryForList("SELECT id, account_id, work_floor_id, phone_number FROM staff_profile ORDER BY id");
+        var family = jdbc.queryForList("SELECT * FROM family_relationship ORDER BY id");
+        // Mô phỏng dữ liệu nhập tay trước khi nâng cấp, kể cả liên hệ chỉ có một trường.
+        jdbc.update("UPDATE resident SET contact=JSON_OBJECT('phoneNumber','0001112223') WHERE id=9001");
+        jdbc.update("UPDATE staff_profile SET specialty='Điều dưỡng phục hồi chức năng' WHERE id=9005");
+        demo.migrate();
+        assertThat(jdbc.queryForObject("SELECT contact->>'$.phoneNumber' FROM resident WHERE id=9001", String.class))
+                .isEqualTo("0001112223");
+        assertThat(jdbc.queryForObject("SELECT specialty FROM staff_profile WHERE id=9005", String.class))
+                .isEqualTo("Điều dưỡng phục hồi chức năng");
+        assertThat(jdbc.queryForList("SELECT * FROM family_relationship ORDER BY id"))
+                .isEqualTo(family);
+        assertThat(jdbc.queryForList("SELECT id FROM resident WHERE photo_file_id IS NOT NULL", Long.class))
+                .isEmpty();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM simple_record i JOIN resident r ON r.id=i.resident_id
+                WHERE i.kind='M01.INITIAL_HEALTH_RECORD' AND i.unique_key=CONCAT('M01.IHR:',r.id)
+                  AND r.id NOT IN (9001,9002) AND i.status='DRAFT' AND i.locked_at IS NULL
+                  AND JSON_CONTAINS_PATH(i.content,'all','$.bloodType','$.mobility','$.selfCareAbility',
+                      '$.cognition','$.initialNeedsNote','$.nutritionNeeds','$.currentMedications','$.performedBy','$.performedAt')
+                """, Integer.class)).isEqualTo(stays.size() - 2);
+        assertThat(jdbc.queryForList("""
+                SELECT resident_id FROM simple_record WHERE kind='M01.INITIAL_HEALTH_RECORD'
+                    AND resident_id IN (9001,9002)
+                """, Long.class)).isEmpty();
+        assertThat(jdbc.queryForList("SELECT * FROM account ORDER BY id")).isEqualTo(accounts);
+        assertThat(jdbc.queryForList("SELECT * FROM permission_assignment ORDER BY id"))
+                .isEqualTo(roles);
+        assertThat(jdbc.queryForList("SELECT id, status, current_care_level FROM resident ORDER BY id"))
+                .isEqualTo(stays);
+        assertThat(jdbc.queryForList(
+                        "SELECT id, account_id, work_floor_id, phone_number FROM staff_profile ORDER BY id"))
+                .isEqualTo(assignments);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT r.id_document_number) FROM resident r
+                JOIN assessment a ON a.resident_id=r.id AND a.type='INITIAL' AND a.status='CONFIRMED'
+                  AND a.care_level=r.current_care_level
+                JOIN contract c ON c.resident_id=r.id AND c.status='ACTIVE' AND c.residence_type=a.proposed_residence_type
+                JOIN resident_balance b ON b.resident_id=r.id
+                JOIN family_relationship f ON f.resident_id=r.id AND f.representative
+                JOIN family_member m ON m.id=f.family_member_id AND m.id_document_number IS NOT NULL
+                WHERE r.id_document_type='CITIZEN_ID' AND r.id_document_number REGEXP '^[0-9]{12}$'
+                  AND r.contact->>'$.phoneNumber' REGEXP '^[0-9]{10}$' AND r.contact->>'$.email' LIKE '%@example.com'
+                  AND r.contact_address<>'' AND r.special_notes<>''
+                  AND EXISTS (SELECT 1 FROM health_item h WHERE h.resident_id=r.id AND h.status='ACTIVE')
+                  AND (c.residence_type='DAY_CARE' OR EXISTS (
+                    SELECT 1 FROM bed_allocation x WHERE x.resident_id=r.id AND x.status='ACTIVE'))
+                """, Integer.class)).isEqualTo(stays.size());
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT s.email) FROM staff_profile s JOIN staff_department d ON d.staff_id=s.id
+                WHERE s.specialty<>'' AND s.email LIKE '%@example.com' AND s.address<>''
+                """, Integer.class)).isEqualTo(assignments.size());
         // V900_15 nối ca ngày, ca đêm của mọi tầng tới hết tháng sau (V900_02, V900_09, V900_11 có 7 ngày đầu)
         int days = jdbc.queryForObject(
                 "SELECT DATEDIFF(LAST_DAY(d + INTERVAL 1 MONTH), d) + 1 FROM (SELECT DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR) d) x",
